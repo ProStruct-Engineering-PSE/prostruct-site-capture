@@ -104,6 +104,27 @@ final class ReviewFlowAttackTests: XCTestCase {
         XCTAssertEqual(coordinator.phase(for: session.visitID), .uploaded, "sealed visit never queued")
     }
 
+    // MARK: wall types
+
+    /// "Wall types are measured once at an opening and applied to every wall of that type." Re-measuring a type
+    /// through its form changes only the type: walls keep the old thickness (WallTypes.changesAfterTypeUpdate exists
+    /// but nothing calls it). The seal is then blocked with "thickness_in differs from its type" for every wall of the
+    /// type, and the engineer has to reopen and save each wall by hand.
+    func testBUG_remeasuredWallTypeIsAppliedToEveryWallOfThatType() throws {
+        let w = MemoryVisitWriter(try flowSampleDraft())
+        let type = try XCTUnwrap(w.draft.floorplan.wallTypes.first)
+        let walls = w.draft.floorplan.walls.filter { $0.values.wallTypeID == type.id }
+        XCTAssertGreaterThan(walls.count, 1)
+        var f = WallTypeForm(editing: type)
+        f.thicknessIn.value = (type.values.thicknessIn ?? 5) + 0.75
+        try FormSaver(writer: w, engineerID: "ENG-0007").save(f)
+        let newT = w.draft.floorplan.wallTypes.first { $0.id == type.id }?.values.thicknessIn
+        XCTAssertEqual(newT, (type.values.thicknessIn ?? 5) + 0.75)
+        for wall in w.draft.floorplan.walls where wall.values.wallTypeID == type.id {
+            XCTAssertEqual(wall.values.thicknessIn, newT, "\(wall.id) kept the old thickness")
+        }
+    }
+
     // MARK: plan gen questions
 
     /// An answer type the app doesn't know is shown as plain text and never dropped. But when it lists fields other
