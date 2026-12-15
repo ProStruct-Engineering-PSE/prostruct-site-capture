@@ -231,6 +231,13 @@
       "alert": "talha",
       "alert_after": null,
       "user_message": ""
+    },
+    "NETWORK_UNAVAILABLE": {
+      "http": 0,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "No connection. You can keep working; this will retry by itself."
     }
   }
 }

@@ -48,4 +48,5 @@
 | R-07 | One-week v1. | Not field-proven | See `docs/PHASES.md`: code-complete + device test in week 1 |
 | R-08 | Debug builds on a free Apple team expire after 7 days on the phone. | Re-install needed | Get the company Apple Developer team (HANDOFF §5) |
 | R-10 | Hub scope text sent to Fable may contain a client's name; we mask emails and phones but can't reliably remove names. | Privacy | Data stays in our AWS account (Bedrock); ask Aakash if scope text may be sent |
+| R-11 | Only the Visits/ and Logs/ folders get file protection; the app-wide data-protection entitlement is not set (may not be allowed on a free Apple ID team). | Cached project files less protected | Add the entitlement once the company Apple team exists (`apple_team`) |
 | R-09 | macOS CI minutes on a private GitHub repo are billed at a higher rate than Linux. | Cost | iOS build runs only on PR and on demand; ask Talha before raising it |

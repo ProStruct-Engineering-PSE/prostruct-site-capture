@@ -6,6 +6,7 @@ import Foundation
 public enum LogEvent: String, CaseIterable, Codable, Sendable {
     case appCrashReport = "app.crash_report"
     case appLaunched = "app.launched"
+    case appLogDropped = "app.log_dropped"
     case appStandinActive = "app.standin_active"
     case authCodeSent = "auth.code_sent"
     case authDenied = "auth.denied"

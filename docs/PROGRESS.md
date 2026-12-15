@@ -27,7 +27,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | B-06 Photos | written, not compiled, NEEDS DEVICE TEST | merged; tag logic tested |
 | B-07 Voice notes | written, not compiled, NEEDS DEVICE TEST | merged |
 | B-08 Typed measurements | done | merged; parsing tested; SwiftUI fields not compiled |
-| B follow-up | in progress | move scan bookkeeping from a side file into the journal (`VisitChange.setCaptureState`) |
+| B-09 Capture state journaled | done | merged; scan bookkeeping now in the crash-safe journal; tape checks recomputed after rescans |
 | D-01 Server skeleton | done | merged; request ids, contract errors, /health, production refuses stand-ins |
 | D-02 Auth | done (stand-in Hub sign-in) | merged; allow-list before Hub, own sessions, refresh rotation with reuse detection |
 | D-03 Hub read-only | done (stand-in projects) | merged; client names stripped, file names never sent, files streamed via our 15-min URLs |
@@ -35,7 +35,14 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | D-05 Verify + finalize | done | merged; integration test uploads both samples through the API and the validator passes the stored packages |
 | D-06 Monitoring + alerts | done | merged; stuck-visit sweep, dedupe, digest; alerts are log lines (STAND-IN `alert_email`) |
 | D-07 App logs intake | done | merged |
-| A-*, C-* | in progress | agents running in their own worktrees |
+| A-01 Visit store (journal + snapshots) | done | merged; disk-full, failed fsync, crash-before-rename tests |
+| A-02 Crash recovery | done | merged; torn tail kept in recovered/, orphans listed not deleted; a crashed-and-recovered visit passes the Python validator |
+| A-03 Package assembler, checker, SHA-256/MD5, corrections | done | merged; assembled sample passes the Python validator |
+| A-04 Upload queue + HTTP client | done (fake server) | merged; drops, restart mid-upload, URL expiry, duplicate finalize, session expiry |
+| A-05 App log | done | merged; scrubber keeps GPS, addresses, transcripts, tokens off disk |
+| A-06 Storage guard + deletion policy | done | merged |
+| A Platform adapters (background upload, Keychain, NWPathMonitor, file protection, MetricKit) | written, not compiled, NEEDS DEVICE TEST | merged |
+| C-* | in progress | agent running |
 | R-* | todo | after A-E are merged |
 
 ## Stand-ins (release builds fail while any is active)
@@ -78,3 +85,5 @@ Agents A-E running. Next: check and merge each agent (run tests myself), then Ag
 - 2026-12-15: Agent D merged, Agent E's checklist provider wired into the server. Fixed the log scrubber after the
   `code` change (a `code` field is kept only if it is a contract error code). New codes NOT_FOUND,
   DOWNLOAD_URL_EXPIRED, VISIT_STUCK; stand-in `alert_email`. Tests: Swift 89, server 97, validator 26.
+- 2026-12-15: Agent A and B-09 merged. Same `code` scrubber rule in Swift. API types got public initializers;
+  NETWORK_UNAVAILABLE and `app.log_dropped` added. Tests: Swift 161, server 97, validator 26.

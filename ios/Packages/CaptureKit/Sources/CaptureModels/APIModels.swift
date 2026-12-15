@@ -3,7 +3,11 @@ import Foundation
 // App-side types for contracts/api/openapi.yaml. Lead-owned. JSON names match the contract.
 
 public struct APIErrorBody: Codable, Equatable, Sendable {
+    public init(error: Inner) { self.error = error }
     public struct Inner: Codable, Equatable, Sendable {
+        public init(code: String, message: String, retry: String, requestID: String) {
+            self.code = code; self.message = message; self.retry = retry; self.requestID = requestID
+        }
         public var code: String
         public var message: String
         public var retry: String
@@ -14,6 +18,11 @@ public struct APIErrorBody: Codable, Equatable, Sendable {
 }
 
 public struct SessionTokens: Codable, Equatable, Sendable {
+    public init(accessToken: String, accessExpiresAt: String, refreshToken: String, refreshExpiresAt: String,
+                engineer: EngineerRef, standinsActive: [String]? = nil) {
+        self.accessToken = accessToken; self.accessExpiresAt = accessExpiresAt; self.refreshToken = refreshToken
+        self.refreshExpiresAt = refreshExpiresAt; self.engineer = engineer; self.standinsActive = standinsActive
+    }
     public var accessToken: String
     public var accessExpiresAt: String
     public var refreshToken: String
@@ -44,6 +53,9 @@ public struct ProjectSummary: Codable, Equatable, Sendable, Identifiable {
 }
 
 public struct ProjectFile: Codable, Equatable, Sendable, Identifiable {
+    public init(fileID: String, kind: String, bytes: Int64, contentType: String, label: String?) {
+        self.fileID = fileID; self.kind = kind; self.bytes = bytes; self.contentType = contentType; self.label = label
+    }
     public var fileID: String
     public var kind: String
     public var bytes: Int64
@@ -54,6 +66,11 @@ public struct ProjectFile: Codable, Equatable, Sendable, Identifiable {
 }
 
 public struct ProjectDetail: Codable, Equatable, Sendable {
+    public init(projectNumber: String, address: String, jobType: JobType?, jobTypeSource: String, scopeSummary: String,
+                files: [ProjectFile]) {
+        self.projectNumber = projectNumber; self.address = address; self.jobType = jobType
+        self.jobTypeSource = jobTypeSource; self.scopeSummary = scopeSummary; self.files = files
+    }
     public var projectNumber: String
     public var address: String
     public var jobType: JobType?
@@ -68,7 +85,22 @@ public struct ProjectDetail: Codable, Equatable, Sendable {
 
 /// GET /projects/{n}/checklist.
 public struct ChecklistResponse: Codable, Equatable, Sendable {
+    public init(projectNumber: String, jobType: JobType, standardListVersion: String, items: [Item],
+                questions: JSONValue?, questionSetID: String?, questionsErrorCode: String? = nil, fable: Fable) {
+        self.projectNumber = projectNumber; self.jobType = jobType; self.standardListVersion = standardListVersion
+        self.items = items; self.questions = questions; self.questionSetID = questionSetID
+        self.questionsErrorCode = questionsErrorCode; self.fable = fable
+    }
     public struct Item: Codable, Equatable, Sendable {
+        public init(id: String, source: ChecklistFile.Source, section: String, title: String, where: String? = nil,
+                    how: ChecklistFile.How, values: [String]? = nil, why: String? = nil, required: Bool,
+                    alsoAskedBy: [ChecklistFile.Source]? = nil, requiredIfPresent: Bool? = nil,
+                    questionKey: String? = nil, help: String? = nil) {
+            self.id = id; self.source = source; self.section = section; self.title = title; self.where = `where`
+            self.how = how; self.values = values; self.why = why; self.required = required
+            self.alsoAskedBy = alsoAskedBy; self.requiredIfPresent = requiredIfPresent; self.questionKey = questionKey
+            self.help = help
+        }
         public var id: String
         public var source: ChecklistFile.Source
         public var section: String
@@ -88,6 +120,9 @@ public struct ChecklistResponse: Codable, Equatable, Sendable {
         }
     }
     public struct Fable: Codable, Equatable, Sendable {
+        public init(status: ChecklistFile.FableStatus, schemaVersion: String?, errorCode: String? = nil) {
+            self.status = status; self.schemaVersion = schemaVersion; self.errorCode = errorCode
+        }
         public var status: ChecklistFile.FableStatus
         public var schemaVersion: String?
         public var errorCode: String?
@@ -125,6 +160,9 @@ public struct FileToUpload: Codable, Equatable, Sendable {
 }
 
 public struct UploadURL: Codable, Equatable, Sendable {
+    public init(path: String, url: String, method: String = "PUT", headers: [String: String], expiresAt: String) {
+        self.path = path; self.url = url; self.method = method; self.headers = headers; self.expiresAt = expiresAt
+    }
     public var path: String
     public var url: String
     public var method: String
@@ -135,6 +173,9 @@ public struct UploadURL: Codable, Equatable, Sendable {
 }
 
 public struct RemoteFileStatus: Codable, Equatable, Sendable {
+    public init(path: String, state: State, errorCode: String? = nil, attempts: Int? = nil) {
+        self.path = path; self.state = state; self.errorCode = errorCode; self.attempts = attempts
+    }
     public enum State: String, Codable, Sendable { case pending, urlIssued = "url_issued", uploaded, verified, failed }
     public var path: String
     public var state: State
@@ -144,6 +185,11 @@ public struct RemoteFileStatus: Codable, Equatable, Sendable {
 }
 
 public struct RemoteVisitStatus: Codable, Equatable, Sendable {
+    public init(visitID: String, projectNumber: String, state: State, filesTotal: Int, filesVerified: Int,
+                manifestWrittenAt: String?, files: [RemoteFileStatus]) {
+        self.visitID = visitID; self.projectNumber = projectNumber; self.state = state; self.filesTotal = filesTotal
+        self.filesVerified = filesVerified; self.manifestWrittenAt = manifestWrittenAt; self.files = files
+    }
     public enum State: String, Codable, Sendable { case registered, uploading, verifying, finalized, stuck }
     public var visitID: String
     public var projectNumber: String

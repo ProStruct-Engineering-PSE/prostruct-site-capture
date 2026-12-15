@@ -3,6 +3,7 @@
   "events": [
     "app.crash_report",
     "app.launched",
+    "app.log_dropped",
     "app.standin_active",
     "auth.code_sent",
     "auth.denied",
