@@ -1,0 +1,215 @@
+{
+  "_note": "Error codes shared by app and server. Lead-owned. http 0 = app-only.",
+  "codes": {
+    "AUTH_CODE_INVALID": {
+      "http": 401,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "That code didn't work. Check it, or ask for a new one."
+    },
+    "AUTH_NOT_ALLOWED": {
+      "http": 403,
+      "retry": "never",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "This email isn't set up for site visits. Ask Talha to add you."
+    },
+    "AUTH_SESSION_EXPIRED": {
+      "http": 401,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Sign in again to upload. Your visits are safe on this iPad."
+    },
+    "AUTH_RATE_LIMITED": {
+      "http": 429,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Too many tries. Wait a minute and try again."
+    },
+    "HUB_UNAVAILABLE": {
+      "http": 503,
+      "retry": "auto",
+      "alert": "talha",
+      "alert_after": "15m",
+      "user_message": "Design Hub isn't answering. Try again later."
+    },
+    "HUB_PROJECT_NOT_FOUND": {
+      "http": 404,
+      "retry": "never",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "This project isn't in Design Hub for your account."
+    },
+    "HUB_FILE_UNAVAILABLE": {
+      "http": 502,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "This drawing couldn't be downloaded. You can still start the visit."
+    },
+    "CHECKLIST_QUESTIONS_UNAVAILABLE": {
+      "http": 200,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Plan gen questions aren't available for this project. The standard checklist is ready."
+    },
+    "CHECKLIST_QUESTIONS_FORMAT": {
+      "http": 422,
+      "retry": "never",
+      "alert": "talha+utsav",
+      "alert_after": null,
+      "user_message": "The plan gen questions file has a format this app doesn't know. Questions shown as plain text."
+    },
+    "FABLE_FAILED": {
+      "http": 200,
+      "retry": "user",
+      "alert": "talha",
+      "alert_after": "3/1h",
+      "user_message": "Extra checklist items from Fable are missing for this project."
+    },
+    "FABLE_STANDIN": {
+      "http": 200,
+      "retry": "never",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Fable checklist is a stand-in: no extra items."
+    },
+    "VISIT_NOT_FOUND": {
+      "http": 404,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "The server doesn't know this visit. Contact Talha."
+    },
+    "VISIT_WRONG_ENGINEER": {
+      "http": 403,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "This visit belongs to another engineer's account."
+    },
+    "VISIT_NOT_LINKED": {
+      "http": 409,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Link this visit to a Design Hub project before uploading."
+    },
+    "UPLOAD_URL_EXPIRED": {
+      "http": 403,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": ""
+    },
+    "UPLOAD_NETWORK": {
+      "http": 0,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "No connection. Uploading will continue by itself."
+    },
+    "UPLOAD_CHECKSUM_MISMATCH": {
+      "http": 400,
+      "retry": "auto",
+      "alert": "talha",
+      "alert_after": "3/24h",
+      "user_message": "A file didn't arrive intact. Retrying."
+    },
+    "UPLOAD_FILE_MISSING": {
+      "http": 409,
+      "retry": "auto",
+      "alert": "talha",
+      "alert_after": "3/24h",
+      "user_message": "A file hasn't reached storage yet. Retrying."
+    },
+    "UPLOAD_FILE_TOO_LARGE": {
+      "http": 413,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "A file is too large to send. Contact Talha."
+    },
+    "PACKAGE_INVALID": {
+      "http": 422,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "This visit can't be sent because of a data problem. Contact Talha."
+    },
+    "MANIFEST_EXISTS": {
+      "http": 409,
+      "retry": "never",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": ""
+    },
+    "STORAGE_UNAVAILABLE": {
+      "http": 503,
+      "retry": "auto",
+      "alert": "talha",
+      "alert_after": "15m",
+      "user_message": "Storage isn't answering. Uploading will retry."
+    },
+    "STORE_WRITE_FAILED": {
+      "http": 0,
+      "retry": "user",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "Couldn't save to the iPad. Free some space and try again."
+    },
+    "STORE_JOURNAL_TRUNCATED": {
+      "http": 0,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "The app recovered after a crash. Check the last capture."
+    },
+    "STORAGE_LOW": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Less than 1 GB free. Free up space before taking more photos."
+    },
+    "STORAGE_CRITICAL": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Almost no space left. You can finish with notes and typed values only."
+    },
+    "REVIEW_REQUIRED_MISSING": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Some required items are missing. Capture them or give a reason."
+    },
+    "STANDIN_IN_RELEASE": {
+      "http": 500,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "This build uses test stand-ins and can't be used on site."
+    },
+    "BAD_REQUEST": {
+      "http": 400,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "Something went wrong. Contact Talha with the reference."
+    },
+    "SERVER_ERROR": {
+      "http": 500,
+      "retry": "auto",
+      "alert": "talha",
+      "alert_after": "5/1h",
+      "user_message": "Something went wrong on our side. Retrying."
+    }
+  }
+}

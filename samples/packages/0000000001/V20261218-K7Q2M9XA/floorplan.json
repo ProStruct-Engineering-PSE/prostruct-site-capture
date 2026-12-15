@@ -1,0 +1,556 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20261218-K7Q2M9XA",
+  "buildings": [
+    {
+      "id": "B-1",
+      "name": "Main house",
+      "origin": "South-west outside corner of the house, at the top of the foundation",
+      "x_axis": "East, along the south (street) wall",
+      "y_axis": "North, along the west wall",
+      "north_angle_deg": 90,
+      "floor_ids": [
+        "first",
+        "second"
+      ],
+      "tape_check_ids": [
+        "M-1",
+        "M-2"
+      ],
+      "method": "measured",
+      "method_by_field": {
+        "north_angle_deg": "seen"
+      },
+      "photos": [
+        "IMG_001"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:05:00Z",
+      "null_reasons": {},
+      "note": "North taken from the iPad compass, rounded to 90"
+    }
+  ],
+  "floors": [
+    {
+      "id": "first",
+      "building_id": "B-1",
+      "level_ft": 0,
+      "ceiling_height_ft": 8.0,
+      "floor_depth_in": 8.0,
+      "roof_slope_in_per_ft": null,
+      "method": "measured",
+      "method_by_field": {
+        "ceiling_height_ft": "scan"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:10:00Z",
+      "null_reasons": {
+        "roof_slope_in_per_ft": "Not applicable: second floor above"
+      },
+      "note": null
+    },
+    {
+      "id": "second",
+      "building_id": "B-1",
+      "level_ft": 8.92,
+      "ceiling_height_ft": 8.08,
+      "floor_depth_in": 8.0,
+      "roof_slope_in_per_ft": 4,
+      "method": "measured",
+      "method_by_field": {
+        "ceiling_height_ft": "scan"
+      },
+      "photos": [
+        "IMG_016"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:40:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "wall_types": [
+    {
+      "id": "WT-1",
+      "thickness_in": 5.5,
+      "includes_finishes": true,
+      "measured_at_wall_id": "W-1",
+      "measured_at_opening_id": "O-1",
+      "stud_width_in": 1.5,
+      "stud_depth_in": 3.5,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_010"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:08:00Z",
+      "null_reasons": {},
+      "note": "Stucco outside, drywall inside; studs seen at the open door jamb"
+    },
+    {
+      "id": "WT-2",
+      "thickness_in": 4.5,
+      "includes_finishes": true,
+      "measured_at_wall_id": "W-5",
+      "measured_at_opening_id": "O-3",
+      "stud_width_in": 1.5,
+      "stud_depth_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_011"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:09:00Z",
+      "null_reasons": {
+        "stud_depth_in": "Studs not visible: drywall on both sides"
+      },
+      "note": null
+    }
+  ],
+  "walls": [
+    {
+      "id": "W-1",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 0,
+        "y_ft": 0
+      },
+      "end": {
+        "x_ft": 40,
+        "y_ft": 0
+      },
+      "wall_type_id": "WT-1",
+      "thickness_in": 5.5,
+      "height_ft": 8.0,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [
+        "IMG_010"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site"
+      },
+      "note": null
+    },
+    {
+      "id": "W-2",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 40,
+        "y_ft": 0
+      },
+      "end": {
+        "x_ft": 40,
+        "y_ft": 30
+      },
+      "wall_type_id": "WT-1",
+      "thickness_in": 5.5,
+      "height_ft": 8.0,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site"
+      },
+      "note": null
+    },
+    {
+      "id": "W-3",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 40,
+        "y_ft": 30
+      },
+      "end": {
+        "x_ft": 0,
+        "y_ft": 30
+      },
+      "wall_type_id": "WT-1",
+      "thickness_in": 5.5,
+      "height_ft": 8.0,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site"
+      },
+      "note": null
+    },
+    {
+      "id": "W-4",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 0,
+        "y_ft": 30
+      },
+      "end": {
+        "x_ft": 0,
+        "y_ft": 0
+      },
+      "wall_type_id": "WT-1",
+      "thickness_in": 5.5,
+      "height_ft": 8.0,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site"
+      },
+      "note": null
+    },
+    {
+      "id": "W-5",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 12.5,
+        "y_ft": 0
+      },
+      "end": {
+        "x_ft": 12.5,
+        "y_ft": 30
+      },
+      "wall_type_id": "WT-2",
+      "thickness_in": 4.5,
+      "height_ft": 8.0,
+      "side": "interior",
+      "status": "to_be_removed",
+      "removal_source": {
+        "kind": "plan_sheet",
+        "ref": "A2.1 demolition plan, keynote 3"
+      },
+      "bearing": true,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [
+        "IMG_011",
+        "IMG_022"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "W-11",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 0,
+        "y_ft": 0
+      },
+      "end": {
+        "x_ft": 40,
+        "y_ft": 0
+      },
+      "wall_type_id": "WT-1",
+      "thickness_in": 5.5,
+      "height_ft": 8.08,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site"
+      },
+      "note": null
+    },
+    {
+      "id": "W-12",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 40,
+        "y_ft": 0
+      },
+      "end": {
+        "x_ft": 40,
+        "y_ft": 30
+      },
+      "wall_type_id": "WT-1",
+      "thickness_in": 5.5,
+      "height_ft": 8.08,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site"
+      },
+      "note": null
+    },
+    {
+      "id": "W-13",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 40,
+        "y_ft": 30
+      },
+      "end": {
+        "x_ft": 0,
+        "y_ft": 30
+      },
+      "wall_type_id": "WT-1",
+      "thickness_in": 5.5,
+      "height_ft": 8.08,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {
+        "thickness_in": "measured"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site"
+      },
+      "note": null
+    },
+    {
+      "id": "W-14",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 0,
+        "y_ft": 30
+      },
+      "end": {
+        "x_ft": 0,
+        "y_ft": 0
+      },
+      "wall_type_id": null,
+      "thickness_in": null,
+      "height_ft": 8.08,
+      "side": "exterior",
+      "status": "existing",
+      "removal_source": null,
+      "bearing": null,
+      "method": "scan",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {
+        "bearing": "Not confirmed on site",
+        "wall_type_id": "Looks thicker than WT-1; no opening to measure it at",
+        "thickness_in": "Wall type not confirmed"
+      },
+      "note": null
+    }
+  ],
+  "openings": [
+    {
+      "id": "O-1",
+      "kind": "door",
+      "wall_id": "W-1",
+      "offset_ft": 6.0,
+      "width_ft": 3.0,
+      "height_ft": 6.67,
+      "sill_height_ft": 0,
+      "method": "scan",
+      "method_by_field": {},
+      "photos": [
+        "IMG_010"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "O-2",
+      "kind": "window",
+      "wall_id": "W-1",
+      "offset_ft": 25.0,
+      "width_ft": 5.0,
+      "height_ft": 4.0,
+      "sill_height_ft": 3.0,
+      "method": "scan",
+      "method_by_field": {
+        "sill_height_ft": "measured"
+      },
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:12:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "O-3",
+      "kind": "opening",
+      "wall_id": "W-5",
+      "offset_ft": 12.0,
+      "width_ft": 3.0,
+      "height_ft": 6.67,
+      "sill_height_ft": 0,
+      "method": "scan",
+      "method_by_field": {},
+      "photos": [
+        "IMG_011"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:13:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "O-4",
+      "kind": "window",
+      "wall_id": "W-13",
+      "offset_ft": 10.0,
+      "width_ft": 3.0,
+      "height_ft": 4.0,
+      "sill_height_ft": 3.0,
+      "method": "scan",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:41:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "rooms": [
+    {
+      "id": "R-1",
+      "name": "Kitchen",
+      "floor_id": "first",
+      "scan_file": "scans/R-1.usdz",
+      "wall_ids": [
+        "W-1",
+        "W-3",
+        "W-4",
+        "W-5"
+      ],
+      "ceiling_height_ft": 8.0,
+      "method": "scan",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:14:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "R-2",
+      "name": "Living room",
+      "floor_id": "first",
+      "scan_file": "scans/R-2.usdz",
+      "wall_ids": [
+        "W-1",
+        "W-2",
+        "W-3",
+        "W-5"
+      ],
+      "ceiling_height_ft": 8.0,
+      "method": "scan",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:18:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "R-3",
+      "name": "Bedroom",
+      "floor_id": "second",
+      "scan_file": "scans/R-3.usdz",
+      "wall_ids": [
+        "W-11",
+        "W-12",
+        "W-13",
+        "W-14"
+      ],
+      "ceiling_height_ft": 8.08,
+      "method": "scan",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:42:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ]
+}

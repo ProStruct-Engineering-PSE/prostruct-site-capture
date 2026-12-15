@@ -1,0 +1,153 @@
+import Foundation
+
+// App-side types for contracts/api/openapi.yaml. Lead-owned. JSON names match the contract.
+
+public struct APIErrorBody: Codable, Equatable, Sendable {
+    public struct Inner: Codable, Equatable, Sendable {
+        public var code: String
+        public var message: String
+        public var retry: String
+        public var requestID: String
+        enum CodingKeys: String, CodingKey { case code, message, retry, requestID = "request_id" }
+    }
+    public var error: Inner
+}
+
+public struct SessionTokens: Codable, Equatable, Sendable {
+    public var accessToken: String
+    public var accessExpiresAt: String
+    public var refreshToken: String
+    public var refreshExpiresAt: String
+    public var engineer: EngineerRef
+    public var standinsActive: [String]?
+    enum CodingKeys: String, CodingKey {
+        case accessToken = "access_token", accessExpiresAt = "access_expires_at", refreshToken = "refresh_token"
+        case refreshExpiresAt = "refresh_expires_at", engineer, standinsActive = "standins_active"
+    }
+}
+
+public struct ProjectSummary: Codable, Equatable, Sendable, Identifiable {
+    public var projectNumber: String
+    public var address: String
+    public var jobType: JobType?
+    public var jobTypeSource: String
+    public var scopeSummary: String
+    public var id: String { projectNumber }
+    public init(projectNumber: String, address: String, jobType: JobType?, jobTypeSource: String, scopeSummary: String) {
+        self.projectNumber = projectNumber; self.address = address; self.jobType = jobType
+        self.jobTypeSource = jobTypeSource; self.scopeSummary = scopeSummary
+    }
+    enum CodingKeys: String, CodingKey {
+        case projectNumber = "project_number", address, jobType = "job_type", jobTypeSource = "job_type_source"
+        case scopeSummary = "scope_summary"
+    }
+}
+
+public struct ProjectFile: Codable, Equatable, Sendable, Identifiable {
+    public var fileID: String
+    public var kind: String
+    public var bytes: Int64
+    public var contentType: String
+    public var label: String?
+    public var id: String { fileID }
+    enum CodingKeys: String, CodingKey { case fileID = "file_id", kind, bytes, contentType = "content_type", label }
+}
+
+public struct ProjectDetail: Codable, Equatable, Sendable {
+    public var projectNumber: String
+    public var address: String
+    public var jobType: JobType?
+    public var jobTypeSource: String
+    public var scopeSummary: String
+    public var files: [ProjectFile]
+    enum CodingKeys: String, CodingKey {
+        case projectNumber = "project_number", address, jobType = "job_type", jobTypeSource = "job_type_source"
+        case scopeSummary = "scope_summary", files
+    }
+}
+
+/// GET /projects/{n}/checklist.
+public struct ChecklistResponse: Codable, Equatable, Sendable {
+    public struct Item: Codable, Equatable, Sendable {
+        public var id: String
+        public var source: ChecklistFile.Source
+        public var section: String
+        public var title: String
+        public var `where`: String?
+        public var how: ChecklistFile.How
+        public var values: [String]?
+        public var why: String?
+        public var required: Bool
+        public var alsoAskedBy: [ChecklistFile.Source]?
+        enum CodingKeys: String, CodingKey {
+            case id, source, section, title, `where`, how, values, why, required, alsoAskedBy = "also_asked_by"
+        }
+    }
+    public struct Fable: Codable, Equatable, Sendable {
+        public var status: ChecklistFile.FableStatus
+        public var schemaVersion: String?
+        public var errorCode: String?
+        enum CodingKeys: String, CodingKey { case status, schemaVersion = "schema_version", errorCode = "error_code" }
+    }
+    public var projectNumber: String
+    public var jobType: JobType
+    public var standardListVersion: String
+    public var items: [Item]
+    /// The raw site question file, or nil. Read it with SiteQuestionsFormat.readQuestions.
+    public var questions: JSONValue?
+    public var questionSetID: String?
+    public var fable: Fable
+    enum CodingKeys: String, CodingKey {
+        case projectNumber = "project_number", jobType = "job_type", standardListVersion = "standard_list_version"
+        case items, questions, questionSetID = "question_set_id", fable
+    }
+}
+
+public struct FileToUpload: Codable, Equatable, Sendable {
+    public var path: String
+    public var bytes: Int64
+    public var sha256: String
+    public var md5Base64: String
+    public var contentType: String
+    public init(path: String, bytes: Int64, sha256: String, md5Base64: String, contentType: String) {
+        self.path = path; self.bytes = bytes; self.sha256 = sha256; self.md5Base64 = md5Base64
+        self.contentType = contentType
+    }
+    enum CodingKeys: String, CodingKey {
+        case path, bytes, sha256, md5Base64 = "md5_base64", contentType = "content_type"
+    }
+}
+
+public struct UploadURL: Codable, Equatable, Sendable {
+    public var path: String
+    public var url: String
+    public var method: String
+    /// Send exactly these headers (Content-Type, Content-MD5, x-goog-if-generation-match: 0).
+    public var headers: [String: String]
+    public var expiresAt: String
+    enum CodingKeys: String, CodingKey { case path, url, method, headers, expiresAt = "expires_at" }
+}
+
+public struct RemoteFileStatus: Codable, Equatable, Sendable {
+    public enum State: String, Codable, Sendable { case pending, urlIssued = "url_issued", uploaded, verified, failed }
+    public var path: String
+    public var state: State
+    public var errorCode: String?
+    public var attempts: Int?
+    enum CodingKeys: String, CodingKey { case path, state, errorCode = "error_code", attempts }
+}
+
+public struct RemoteVisitStatus: Codable, Equatable, Sendable {
+    public enum State: String, Codable, Sendable { case registered, uploading, verifying, finalized, stuck }
+    public var visitID: String
+    public var projectNumber: String
+    public var state: State
+    public var filesTotal: Int
+    public var filesVerified: Int
+    public var manifestWrittenAt: String?
+    public var files: [RemoteFileStatus]
+    enum CodingKeys: String, CodingKey {
+        case visitID = "visit_id", projectNumber = "project_number", state, filesTotal = "files_total"
+        case filesVerified = "files_verified", manifestWrittenAt = "manifest_written_at", files
+    }
+}

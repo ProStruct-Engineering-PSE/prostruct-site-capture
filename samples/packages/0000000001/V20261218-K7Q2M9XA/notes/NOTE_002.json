@@ -1,0 +1,17 @@
+{
+  "format_version": "0.1",
+  "id": "NOTE_002",
+  "audio_file": "notes/NOTE_002.m4a",
+  "recorded_at": "2026-12-18T17:36:00Z",
+  "recorded_by": "ENG-0007",
+  "duration_s": 4.0,
+  "room_id": null,
+  "photo_id": "IMG_026",
+  "checklist_item_id": "LT-2",
+  "transcript": null,
+  "locale": "en-US",
+  "null_reasons": {
+    "transcript": "On-device speech recognition was not available"
+  },
+  "carried_from_visit": null
+}

@@ -1,0 +1,29 @@
+# Everything that runs on Linux. `make test` before every commit.
+SWIFT ?= swift
+
+.PHONY: test test-contracts test-validator test-swift test-server samples schemas
+
+test: test-contracts test-validator test-swift test-server
+
+test-contracts:
+	python3 tools/schema/build_schemas.py --check
+	python3 tools/contracts/gen_swift.py --check
+	python3 tools/samples/make_samples.py --check
+	python3 tools/contracts/check_standins.py --report
+
+test-validator:
+	python3 -m unittest discover -s tools/validator -p 'test_*.py'
+	for v in samples/packages/0000000001/*/; do python3 tools/validator/validate_package.py "$$v" --questions samples/site_questions_SAMPLE_v2.json || exit 1; done
+
+test-swift:
+	cd ios/Packages/CaptureKit && $(SWIFT) test
+
+test-server:
+	@if [ -f server/package.json ]; then cd server && npm test; else echo "server: not started yet"; fi
+
+schemas:
+	python3 tools/schema/build_schemas.py
+	python3 tools/contracts/gen_swift.py
+
+samples: schemas
+	python3 tools/samples/make_samples.py

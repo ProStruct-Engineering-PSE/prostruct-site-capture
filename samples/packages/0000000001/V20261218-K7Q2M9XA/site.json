@@ -1,0 +1,171 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20261218-K7Q2M9XA",
+  "ground_slopes": [
+    {
+      "id": "GS-1",
+      "building_id": "B-1",
+      "near_wall_id": "W-3",
+      "direction": "y",
+      "drop_ft": 1.5,
+      "over_distance_ft": 20.0,
+      "method": "measured",
+      "method_by_field": {
+        "drop_ft": "estimated"
+      },
+      "photos": [
+        "IMG_032"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:52:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "property_lines": [
+    {
+      "id": "PL-1",
+      "side": "front",
+      "from_wall_id": "W-1",
+      "distance_ft": 20.0,
+      "identified_by": "plans",
+      "identified_note": "Site plan sheet A1.0",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_001"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:53:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "PL-2",
+      "side": "rear",
+      "from_wall_id": "W-3",
+      "distance_ft": 25.5,
+      "identified_by": "fence",
+      "identified_note": "Wood fence; owner not sure it is on the line",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_030"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:54:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "PL-3",
+      "side": "left",
+      "from_wall_id": "W-4",
+      "distance_ft": 5.2,
+      "identified_by": "survey_marker",
+      "identified_note": "Brass pin at the front corner",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:55:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "PL-4",
+      "side": "right",
+      "from_wall_id": "W-2",
+      "distance_ft": null,
+      "identified_by": "other",
+      "identified_note": "Not reached",
+      "method": null,
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:56:00Z",
+      "null_reasons": {
+        "distance_ft": "Locked side gate; no access to that side"
+      },
+      "note": null
+    }
+  ],
+  "nearby_structures": [
+    {
+      "id": "NS-1",
+      "kind": "shed",
+      "description": "Detached wood shed",
+      "from_wall_id": "W-2",
+      "distance_ft": 6.5,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_031"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:57:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "utilities": [
+    {
+      "id": "U-1",
+      "kind": "electrical_panel",
+      "wall_id": "W-2",
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_027"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:58:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "U-2",
+      "kind": "water_heater",
+      "wall_id": "W-3",
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_028"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:59:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "U-3",
+      "kind": "gas_meter",
+      "wall_id": "W-2",
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_029"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:59:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "yard": {
+    "photos": [
+      "IMG_030"
+    ],
+    "note": "Lawn at the back, slopes down to the north fence"
+  }
+}

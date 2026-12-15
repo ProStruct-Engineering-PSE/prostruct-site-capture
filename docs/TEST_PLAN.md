@@ -1,0 +1,92 @@
+# Test plan
+
+Kinds: **U** unit test on Linux (`make test`) · **I** integration test on Linux (server + fakes, app core +
+validator) · **B** macOS CI build · **D** device test by Talha (`NEEDS DEVICE TEST`) · **F** field test · **M** manual
+review. Test names are file paths or test IDs; "planned" until the task lands.
+
+## 1. Spec requirements
+
+| Requirement | Test | Kind |
+|---|---|---|
+| Project list from Hub | `server/test/hub.test.ts` (fake Hub), T-03 | I, D |
+| Pull files and info; client fields stripped | `server/test/hub.test.ts` "strips client fields" | I |
+| Fable checklist on server, versioned JSON | `server/test/checklist.fable.test.ts` schema + version | I |
+| Required vs nice to have; Fable adds, never replaces | `ChecklistMergeTests.testNeverRemovesStandard` | U |
+| Download before leaving, works offline | T-04 (airplane mode after download) | D |
+| Drawings open on site | T-05 | D |
+| Item links to captures; review blocks missing required | `ReviewGateTests` | U |
+| Link back to Hub project | validator `hub_project_link` check | U |
+| Job types ADU, garage, addition, remodel | `StandardListTests.testEveryJobTypeHasList` | U |
+| Arrive: GPS, date, time, 2 photos | `StandardListTests` (ARR-1..3), T-06 | U, D |
+| Room scans named from pick list, walls/doors/windows shown | T-07 | D |
+| Guided structure photos | T-08 | D |
+| Voice notes tied to room and photo | `NoteRecordTests`, T-09 | U, D |
+| 2-3 tape measurements check scale | `ScaleCheckTests` | U |
+| Review with reasons | `ReviewGateTests.testReasonClosesRequired` | U |
+| Upload with progress | `UploadQueueTests.testProgress`, T-10 | U, D |
+| Wall lengths within 1 in or 2% | acceptance A-1 | F |
+| Photos full resolution, tagged | `PhotoRecordTests`, T-08 (check `width_px`) | U, D |
+| Typed measurement tied to wall | `MeasurementTests` | U |
+| Metadata (project, engineer, address, GPS, times, device, app) | validator manifest schema | U |
+| Never mix captures between projects | `VisitStoreTests.testFilesStayInVisitFolder`; validator checks project number in every file | U |
+| Fully offline; stays signed in | `SessionTests.testOfflineStartFinish`, T-04 | U, D |
+| Saved as taken; survives crash | `JournalTests.testTornWrite`, `RecoveryTests`, T-11 | U, D |
+| Upload by itself, resume, check every file | `UploadQueueTests` (drop, resume, md5), T-10 | U, D |
+| Status: Saved / Uploading % / Uploaded | `VisitStatusTests` | U |
+| Keep until server confirms; free space with OK; low storage warning | `StorageGuardTests`, `DeletionRuleTests` | U |
+| Versioned manifest read with no person | validator on samples; acceptance A-6 | U, F |
+| List of what was missed and why | validator `checklist.json` reasons | U |
+
+## 2. Plan gen requirements
+
+| Requirement | Test | Kind |
+|---|---|---|
+| Units in field names, decimal ft/in | JSON schema (field name pattern) + `UnitsTests` | U |
+| App shows feet-inches | `UnitsTests.testFeetInchesFormat` | U |
+| Walls: points, type ID, thickness, height, side | schema + `FloorPlanMergeTests` | U |
+| Wall status existing/to_be_removed with source; never new | validator `wall_status` | U |
+| Wall types measured once, applied per type, null + reason when unsure | `WallTypeTests`; validator | U |
+| Bearing only if confirmed | validator (null needs reason) | U |
+| Openings: kind, wall, offset, width, height, sill | schema | U |
+| Floors: ceiling height, depth, level, roof slope | schema | U |
+| Members with actual sizes, spacing, span, direction, species/grade, condition | schema; `MemberFormTests` | U |
+| Foundation values | schema | U |
+| Sheathing, hold-downs, straps | schema | U |
+| Chimneys; roofing (tile) | schema | U |
+| Ground slope; property lines + identified_by; structures within 10 ft | schema; validator requires `identified_by` | U |
+| Utilities name the wall | validator `utility_wall` | U |
+| One origin per building, axes stated, 2+ tape checks | validator `building_axes`, `tape_checks_min2` | U |
+| Evidence on every value; null needs reason; never a guess | validator `null_reasons` | U |
+| `method_by_field` only lists differing fields | validator | U |
+| direction x / y / degrees; `north_angle_deg` | schema | U |
+| Site questions: only "site visit", all required, null + reason, photo_required, assumed_now hidden then compared, unknown type → text, never dropped | `SiteQuestionTests`, `QuestionFormModelTests` | U |
+| Return project number, key, exact text, question_set_id | `SiteAnswersWriterTests`; validator vs questions file | U |
+| Works with no questions | `ChecklistMergeTests.testNoQuestions` | U |
+| One site_answers.json, listed in manifest | validator | U |
+| Same value in answer and main JSON, else fail | validator `answer_element_mismatch` (+ broken sample) | U |
+| Storage path; manifest last; never changed | `server/test/finalize.test.ts` (generation-match), `UploadQueueTests.testManifestLast` | I, U |
+| Correction: new package, `replaces`, carried who/when kept | `CorrectionTests`; correction sample passes validator | U |
+| Manifest fields; sizes and checksums | validator | U |
+| No client names, phones, emails | validator PII scan; `ScrubberTests` | U |
+| format_version check on questions/answers | `SiteQuestionTests.testRejectsUnknownMajor` | U |
+
+## 3. Acceptance (spec)
+
+| # | Item | Test | Kind |
+|---|---|---|---|
+| A-1 | 95% of walls within 1 in (2%) on 3 sites with as-builts | Compare `floorplan.json` with as-built dims; script `tools/accuracy/compare.py` (phase 8) | F |
+| A-2 | 5 visits, plan gen needs nothing more | psdraft question list after import is empty of WHO_SITE items | F |
+| A-3 | Checklist catches it on 5 pilots | Same, per item source | F |
+| A-4 | Engineer alone < 45 min | Visit `started_at`→`ended_at` in manifests | F |
+| A-5 | No data loss: force-quit, battery dead, airplane mode | T-11, T-12 | D, F |
+| A-6 | 5 packages load by manifest alone | Utsav's reader + our validator | F |
+| A-7 | EOR signs off on 3 jobs | Aakash | F |
+| A-8 | Cost per visit well under $400 | Engineer time + Fable cost log + storage; Aakash | F |
+
+## 4. Device checks for Talha (iPhone 14 Pro Max first, then the iPad)
+
+T-01 app installs and opens · T-02 sign in (stand-in account) · T-03 project list · T-04 download, then airplane mode,
+everything still opens · T-05 drawings viewer · T-06 arrive photos + GPS · T-07 RoomPlan scan of 2 rooms, merged plan
+shows both · T-08 photos with tags, full resolution · T-09 voice note + transcript offline · T-10 upload with progress
+(to the dev server) · T-11 force-quit during a photo and during upload, then relaunch: nothing lost · T-12 low-battery
+shutdown mid-visit, then relaunch: nothing lost.
