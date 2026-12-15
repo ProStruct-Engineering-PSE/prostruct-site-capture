@@ -1,0 +1,148 @@
+import CaptureModels
+import Foundation
+
+// C-08 Upload status per visit, and the "Free up space" prompt.
+
+/// What the visit list shows. Mirrors CaptureCore's upload phases (`.savedOnDevice`, `.uploading(percent:)`,
+/// `.uploaded`, `.needsSignIn`, `.blocked(ErrorCode)`); the app maps them one to one.
+public enum UploadDisplayPhase: Equatable, Sendable {
+    /// Not sealed yet: still being captured.
+    case notFinished
+    case savedOnDevice
+    case uploading(percent: Int)
+    case uploaded
+    case needsSignIn
+    case blocked(ErrorCode)
+    /// Uploaded, and the photos and scans were removed from this iPad (journal and summary kept).
+    case spaceFreed
+
+    public var text: String {
+        switch self {
+        case .notFinished: return "Not finished (saved on iPad)"
+        case .savedOnDevice: return "Saved on iPad"
+        case .uploading(let p): return "Uploading \(max(0, min(100, p)))%"
+        case .uploaded: return "Uploaded"
+        case .needsSignIn: return SignInText.signInToUpload
+        case .blocked(let code):
+            let m = code.userMessage
+            return m.isEmpty ? "Waiting to upload" : m
+        case .spaceFreed: return "Uploaded (removed from this iPad)"
+        }
+    }
+
+    public enum Tone: Sendable { case neutral, progress, good, attention }
+    public var tone: Tone {
+        switch self {
+        case .notFinished, .savedOnDevice: return .neutral
+        case .uploading: return .progress
+        case .uploaded, .spaceFreed: return .good
+        case .needsSignIn, .blocked: return .attention
+        }
+    }
+
+    /// 0...1 for a progress bar, or nil.
+    public var fraction: Double? {
+        if case .uploading(let p) = self { return Double(max(0, min(100, p))) / 100 }
+        return nil
+    }
+}
+
+/// Upload state per visit, from CaptureCore's upload queue and storage guard (Agent A).
+public protocol UploadStatusSource: AnyObject {
+    func phase(for visitID: String) -> UploadDisplayPhase
+    /// True only when the server confirmed every file and the deletion rules allow it (StorageGuard).
+    func canFreeSpace(visitID: String) -> Bool
+    /// Remove the visit's files from the iPad, keeping its journal and summary. Called only after confirmation.
+    func freeSpace(visitID: String) throws
+}
+
+/// A fixed status for previews and tests.
+public final class MemoryUploadStatus: UploadStatusSource {
+    public var phases: [String: UploadDisplayPhase] = [:]
+    public var freeable: Set<String> = []
+    public private(set) var freed: [String] = []
+    public init() {}
+    public func phase(for visitID: String) -> UploadDisplayPhase { phases[visitID] ?? .savedOnDevice }
+    public func canFreeSpace(visitID: String) -> Bool { freeable.contains(visitID) }
+    public func freeSpace(visitID: String) throws {
+        guard freeable.contains(visitID) else { throw ServerError(code: .badRequest) }
+        freed.append(visitID); freeable.remove(visitID); phases[visitID] = .spaceFreed
+    }
+}
+
+/// Lists the visits on this iPad. Wired by the app to Agent A's `VisitStore.listVisits()`.
+public protocol VisitListing: AnyObject {
+    func visitIDs() throws -> [String]
+}
+
+/// One row of the visit list.
+public struct VisitRow: Equatable, Sendable, Identifiable {
+    public var visitID: String
+    public var projectNumber: String?
+    public var address: String
+    public var jobType: JobType
+    public var startedAt: String
+    public var sealed: Bool
+    public var replaces: String?
+    public var phase: UploadDisplayPhase
+    public var canFreeSpace: Bool
+    public var id: String { visitID }
+    /// A sealed visit can be corrected (a new visit that replaces it).
+    public var canCorrect: Bool { sealed }
+    public var title: String { projectNumber.map { "Project \($0)" } ?? "No project yet" }
+}
+
+public enum VisitList {
+    /// The phase to show: an unsealed visit is "not finished"; a sealed visit with no project is blocked until it is
+    /// linked; otherwise the upload queue's phase.
+    public static func phase(_ d: VisitDraft, source: UploadStatusSource) -> UploadDisplayPhase {
+        guard d.state == .sealed else { return .notFinished }
+        if let code = ProjectLink.uploadBlocker(d) { return .blocked(code) }
+        return source.phase(for: d.visitID)
+    }
+
+    public static func row(_ d: VisitDraft, source: UploadStatusSource) -> VisitRow {
+        let p = phase(d, source: source)
+        return VisitRow(visitID: d.visitID, projectNumber: d.project.projectNumber, address: d.project.address,
+                        jobType: d.project.jobType, startedAt: d.startedAt, sealed: d.state == .sealed,
+                        replaces: d.replaces, phase: p,
+                        canFreeSpace: p == .uploaded && source.canFreeSpace(visitID: d.visitID))
+    }
+
+    /// Newest first. A visit that can't be opened is skipped (it shows in the store's recovery list instead).
+    public static func rows(listing: VisitListing, repository: VisitRepository, source: UploadStatusSource) -> [VisitRow] {
+        let ids = (try? listing.visitIDs()) ?? []
+        return ids.compactMap { id in (try? repository.open(visitID: id)).map { row($0.draft, source: source) } }
+            .sorted { $0.startedAt > $1.startedAt }
+    }
+}
+
+/// "Free up space": shown only when allowed, and always asks first.
+public struct FreeSpaceFlow: Equatable, Sendable {
+    public enum State: Equatable, Sendable { case hidden, offered, confirming, done, failed(String) }
+    public private(set) var state: State
+    public let visitID: String
+
+    public static let confirmTitle = "Remove this visit's photos and scans from the iPad?"
+    public static let confirmMessage = "The server has every file. The visit stays in your list. This can't be undone."
+
+    public init(row: VisitRow) {
+        visitID = row.visitID
+        state = row.canFreeSpace ? .offered : .hidden
+    }
+
+    public mutating func ask() { if state == .offered { state = .confirming } }
+    public mutating func cancel() { if state == .confirming { state = .offered } }
+
+    public mutating func confirm(source: UploadStatusSource, log: FlowLog = NoFlowLog()) {
+        guard state == .confirming else { return }
+        guard source.canFreeSpace(visitID: visitID) else { state = .hidden; return }
+        do {
+            try source.freeSpace(visitID: visitID)
+            log.log(.storeLocalDeleted, ["visit_id": visitID])
+            state = .done
+        } catch {
+            state = .failed("Couldn't free the space. Nothing was removed.")
+        }
+    }
+}
