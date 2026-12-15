@@ -36,6 +36,12 @@ public enum ChecklistMerge {
         }
     }
 
+    /// Site-visit questions whose answer type the app doesn't know: answered as plain text. The caller logs each as
+    /// `checklist.question_unknown_type` (key and type only).
+    public static func unknownTypeQuestions(_ set: SiteQuestionSet?) -> [SiteQuestion] {
+        (set?.siteVisitQuestions ?? []).filter { $0.form.unknownType != nil }
+    }
+
     public static func merge(standard: [ChecklistEntry], questions: SiteQuestionSet?,
                              fable: [ChecklistResponse.Item]) -> [ChecklistEntry] {
         var out = standard
