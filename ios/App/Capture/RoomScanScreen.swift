@@ -148,8 +148,8 @@ final class RoomScanModel: ObservableObject {
     let engineerID: String
     /// One frame per presentation of this screen: rooms scanned here share the AR session's world frame.
     let sessionFrame = "session:\(UUID().uuidString)"
-    private let store: ScanStateStore
-    private var state: ScanState
+    /// Journaled in the visit (VisitDraft.captureState); read fresh each time.
+    private var state: CaptureState { PlanSender.state(writer) }
 
     @Published var phase: Phase = .choosing
     @Published var target: RoomTarget = .new(name: ScannedRoom.namePickList[0])
@@ -174,8 +174,6 @@ final class RoomScanModel: ObservableObject {
 
     init(writer: VisitWriter, buildingID: String, floor: FloorID, engineerID: String) {
         self.writer = writer; self.buildingID = buildingID; self.floor = floor; self.engineerID = engineerID
-        self.store = ScanStateStore(visitID: writer.draft.visitID)
-        self.state = store.load()
     }
 
     var floorWalls: [Record<WallValues>] {
@@ -293,22 +291,11 @@ final class RoomScanModel: ObservableObject {
         try writer.saveFile(try JSONEncoder().encode(room), at: PackageFormat.roomScanData(roomID))
         try writer.apply(.addRoomScan(roomID: roomID))
 
-        // 2. Plain values for the merge, in this session's frame.
+        // 2. Plain values for the merge, in this session's frame; then state + plan changes, state first.
         let scanned = RoomPlanAdapter.scannedRoom(room, roomID: roomID, name: target.name, floor: floor,
                                                   frame: sessionFrame)
-        state.roomBuildings[roomID] = buildingID
-        if state.buildings[buildingID] == nil {
-            state.buildings[buildingID] = ScanState.Building(referenceFrame: sessionFrame, origin: nil)
-        }
-        let aligned = state.buildings[buildingID]?.referenceFrame == sessionFrame
-            || state.frameTransforms[sessionFrame] != nil
-        if aligned {
-            state.rooms[roomID] = scanned
-            state.pendingRooms[roomID] = nil
-        } else {
-            // Keep the previous scan of this room on the plan until the new session is aligned.
-            state.pendingRooms[roomID] = scanned
-        }
+        let (plan, aligned) = try CapturePlanner.roomScanned(scanned, buildingID: buildingID, in: writer.draft,
+                                                             engineerID: engineerID, recordedAt: CaptureClock.now())
         sessionRooms[roomID] = room
         hasScannedInThisSession = true
         CaptureEvents.record(.captureScanSaved, [
@@ -316,9 +303,8 @@ final class RoomScanModel: ObservableObject {
             "doors": "\(room.doors.count)", "windows": "\(room.windows.count)", "openings": "\(room.openings.count)",
             "aligned": aligned ? "true" : "false",
         ])
-
-        // 3. Merge the floor and send the upserts.
-        if aligned { try remerge(floors: [floor]) } else { try store.save(state) }
+        // 3. Send. Until the new session is aligned, the room's previous scan (if any) stays on the plan.
+        try send(plan)
         message = aligned ? "\(roomID) saved: \(RoomPlanAdapter.summary(room))."
             : "\(roomID) saved. It was scanned in a new session: align it to put it on the plan."
         messageIsError = false
@@ -352,29 +338,29 @@ final class RoomScanModel: ObservableObject {
 
     // MARK: plan
 
-    private func remerge(floors: [FloorID]?) throws {
-        let out = try PlanUpdater.remerge(buildingID: buildingID, floors: floors, state: &state, writer: writer,
-                                          engineerID: engineerID)
-        warnings = out.warnings.map(\.message)
-        try store.save(state)
+    private func send(_ plan: CapturePlanner.Plan) throws {
+        try PlanSender.send(plan, writer: writer)
+        warnings = plan.warnings.map(\.message)
+            + plan.scaleWarnings.map { "Tape check \($0) is over the limit after the new scan. Check it." }
         revision += 1
     }
 
     /// Move the origin to an end of a merged wall, +x along that wall. Every floor of the building follows.
     func setOrigin(wallID: String, end: WallEnd) {
+        let state = self.state
         guard let building = state.buildings[buildingID], let current = building.origin,
               let w = floorWalls.first(where: { $0.id == wallID }) else { return }
         do {
-            let rooms = Array(state.rooms.values)
-            let toBuilding = try FloorPlanMerger.originTransform(current, rooms: rooms,
+            let toBuilding = try FloorPlanMerger.originTransform(current, rooms: Array(state.rooms.values),
                                                                  referenceFrame: building.referenceFrame,
                                                                  frameTransforms: state.frameTransforms)
             func reference(_ p: PlanPoint) -> Vec2 {
                 toBuilding.inverse.apply(Vec2(WorldTransform.metres(fromFeet: p.xFt), WorldTransform.metres(fromFeet: p.yFt)))
             }
             let (o, x) = end == .start ? (w.values.start, w.values.end) : (w.values.end, w.values.start)
-            state.buildings[buildingID]?.origin = .points(origin: reference(o), xToward: reference(x))
-            try remerge(floors: nil)
+            try send(try CapturePlanner.setOrigin(.points(origin: reference(o), xToward: reference(x)),
+                                                  buildingID: buildingID, in: writer.draft, engineerID: engineerID,
+                                                  recordedAt: CaptureClock.now()))
             message = "Origin moved to the \(end.rawValue) of \(wallID). Every floor of the building now uses it."
             messageIsError = false
         } catch {
@@ -421,12 +407,9 @@ final class RoomScanModel: ObservableObject {
     func align(frame: String, pairs: [ReferencePair]) -> String? {
         do {
             let fit = try FloorAlignment.solve(pairs)
-            state.frameTransforms[frame] = fit.transform
-            for r in state.pendingRooms.values where r.frame == frame {
-                state.rooms[r.roomID] = r
-                state.pendingRooms[r.roomID] = nil
-            }
-            try remerge(floors: nil)
+            try send(try CapturePlanner.aligned(frame: frame, transform: fit.transform, buildingID: buildingID,
+                                                in: writer.draft, engineerID: engineerID,
+                                                recordedAt: CaptureClock.now()))
             message = "Aligned: reference points agree within \(Units.inchesText(fit.maxResidualIn)). "
                 + "Check the plan against a tape measurement."
             messageIsError = false
