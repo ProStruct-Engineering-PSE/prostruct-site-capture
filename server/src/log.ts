@@ -1,14 +1,17 @@
-import { logEvents, neverLogFields } from "./contracts.js";
+import { errorCodes, logEvents, neverLogFields } from "./contracts.js";
 
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/g;
 
 export type Level = "debug" | "info" | "warn" | "error";
+export const LEVELS: readonly Level[] = ["debug", "info", "warn", "error"];
 export interface LogContext {
   visit_id?: string | null;
   project_number?: string | null;
   request_id?: string;
   engineer_id?: string;
+  app_version?: string | null;
+  /** An error code from contracts/errors.json. Anything else under this key is dropped (it could be a sign-in code). */
   code?: string | null;
 }
 
@@ -27,6 +30,16 @@ export function scrub(value: unknown): unknown {
   return value;
 }
 
+/**
+ * Context is scrubbed like fields, except `code`: "code" is a never-log field name (sign-in codes), but the context
+ * `code` is the error code. It is kept only when it is a key of contracts/errors.json.
+ */
+function scrubContext(ctx: LogContext): Record<string, unknown> {
+  const out = scrub(ctx) as Record<string, unknown>;
+  if (typeof ctx.code === "string" && errorCodes[ctx.code]) out.code = ctx.code;
+  return out;
+}
+
 export type Sink = (line: string) => void;
 let sink: Sink = (line) => process.stdout.write(line + "\n");
 export function setLogSink(s: Sink): void {
@@ -36,6 +49,29 @@ export function setLogSink(s: Sink): void {
 /** One JSON line per event. Event names must be in contracts/log-events.json. */
 export function log(level: Level, event: string, ctx: LogContext = {}, fields: Record<string, unknown> = {}): void {
   if (!logEvents.has(event)) throw new Error(`log event ${event} is not in contracts/log-events.json`);
-  const entry = { ts: new Date().toISOString(), level, event, ...(scrub(ctx) as object), ...(scrub(fields) as object) };
+  const ts = new Date().toISOString();
+  // Fields and context cannot replace ts, level or event.
+  const entry = Object.assign({ ts, level, event }, scrub(fields) as object, scrubContext(ctx), { ts, level, event });
   sink(JSON.stringify(entry));
+}
+
+/**
+ * A log line forwarded from the app (POST /logs). Scrubbed again here; tagged source=app; the app's own timestamp is
+ * kept as app_ts. Throws for an unknown event (the caller counts those instead of failing the batch).
+ */
+export function logFromApp(
+  entry: { ts: string; level: Level; event: string; fields?: Record<string, unknown> },
+  ctx: LogContext,
+): void {
+  if (!logEvents.has(entry.event)) throw new Error(`log event ${entry.event} is not in contracts/log-events.json`);
+  const line = {
+    ts: new Date().toISOString(),
+    level: entry.level,
+    event: entry.event,
+    ...(scrub({ fields: entry.fields ?? {} }) as object),
+    ...scrubContext(ctx),
+    app_ts: scrub(entry.ts),
+    source: "app",
+  };
+  sink(JSON.stringify(line));
 }

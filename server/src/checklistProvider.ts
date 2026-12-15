@@ -1,0 +1,44 @@
+// The checklist endpoint's dependency. Agent E implements it in server/src/checklist/ and exports
+// `createChecklistProvider(config): ChecklistProvider`; the lead wires it in src/index.ts (see WIRING POINT there).
+import { AppError } from "./errors.js";
+import type { JobType } from "./hub/map.js";
+
+/** Body of GET /projects/{n}/checklist: the contract's Checklist schema (contracts/api/openapi.yaml). */
+export interface ChecklistResponseBody {
+  project_number: string;
+  job_type: JobType;
+  standard_list_version: string;
+  items: {
+    id: string;
+    source: "standard" | "plan_gen" | "fable";
+    section: string;
+    title: string;
+    where?: string | null;
+    how: "scan" | "photo" | "measurement" | "note" | "form" | "auto";
+    values?: string[];
+    why: string | null;
+    required: boolean;
+    also_asked_by?: ("plan_gen" | "fable")[];
+  }[];
+  questions: Record<string, unknown> | null;
+  question_set_id: string | null;
+  fable: { status: "ok" | "failed" | "standin"; schema_version: string | null; error_code?: string | null };
+}
+
+export interface ChecklistProvider {
+  build(
+    projectNumber: string,
+    jobType: JobType,
+    project: { scope_summary: string; address_city?: string; file_kinds: string[] },
+    ctx: { request_id: string },
+  ): Promise<ChecklistResponseBody>;
+  /** Optional: stand-ins this provider is using right now (e.g. question_source, fable_checklist), for /health. */
+  standIns?(): string[];
+}
+
+/** Used until the lead wires Agent E's provider: the endpoint answers SERVER_ERROR instead of pretending. */
+export const unwiredChecklistProvider: ChecklistProvider = {
+  async build() {
+    throw new AppError("SERVER_ERROR", "checklist provider not wired yet (Agent E's createChecklistProvider)");
+  },
+};
