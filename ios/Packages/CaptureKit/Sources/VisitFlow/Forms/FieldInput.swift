@@ -14,9 +14,9 @@ public struct FieldInput<T: Equatable & Sendable>: Equatable, Sendable {
     public var cantCheck: Bool
     public var reason: String
     /// Method for this field only, when it differs from the record's method (e.g. span from the scan).
-    public var method: Method?
+    public var method: CaptureModels.Method?
 
-    public init(_ value: T? = nil, method: Method? = nil) {
+    public init(_ value: T? = nil, method: CaptureModels.Method? = nil) {
         self.value = value; cantCheck = false; reason = ""; self.method = method
     }
 
@@ -37,12 +37,12 @@ public struct FieldInput<T: Equatable & Sendable>: Equatable, Sendable {
 
 /// The evidence part of a form: main method, photos, voice notes, free note.
 public struct EvidenceInput: Equatable, Sendable {
-    public var method: Method?
+    public var method: CaptureModels.Method?
     public var photos: [String]
     public var notes: [String]
     public var note: String
 
-    public init(method: Method? = .measured, photos: [String] = [], notes: [String] = [], note: String = "") {
+    public init(method: CaptureModels.Method? = .measured, photos: [String] = [], notes: [String] = [], note: String = "") {
         self.method = method; self.photos = photos; self.notes = notes; self.note = note
     }
 
@@ -58,7 +58,7 @@ public struct EvidenceInput: Equatable, Sendable {
 public struct RecordAssembler {
     public private(set) var problems: [FormProblem] = []
     var nullReasons: [String: String] = [:]
-    var overrides: [String: Method] = [:]
+    var overrides: [String: CaptureModels.Method] = [:]
     var valuesGiven = 0
 
     public init() {}
@@ -102,7 +102,7 @@ public struct RecordAssembler {
 
     /// The evidence for the record. The method is null only when every value is null.
     public mutating func evidence(_ e: EvidenceInput, recordedBy: String, recordedAt: String) -> Evidence {
-        let method: Method? = valuesGiven > 0 ? e.method : nil
+        let method: CaptureModels.Method? = valuesGiven > 0 ? e.method : nil
         if valuesGiven > 0 && e.method == nil { problem("method", "Pick how these values were found.") }
         let byField = overrides.filter { $0.value != method }
         return Evidence(method: method, methodByField: byField, photos: e.photos, notes: e.notes,

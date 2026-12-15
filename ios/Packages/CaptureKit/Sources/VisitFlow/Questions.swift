@@ -33,7 +33,7 @@ public struct QuestionFieldInput: Equatable, Sendable, Identifiable {
     public var cantCheck: Bool
     public var reason: String
     /// Method for this field only, when it differs from the answer's method.
-    public var method: Method?
+    public var method: CaptureModels.Method?
     public var id: String { name }
 
     public init(field: AnswerField) {
@@ -105,7 +105,7 @@ public struct QuestionFormModel: Equatable, Sendable {
     /// The whole answer can't be given (e.g. no access). Needs a reason.
     public var wholeNull: Bool
     public var wholeNullReason: String
-    public var method: Method?
+    public var method: CaptureModels.Method?
     public var photos: [String]
     /// Why there is no photo, when the question requires one.
     public var photoNullReason: String
@@ -179,7 +179,7 @@ public struct QuestionFormModel: Equatable, Sendable {
         var answer: [String: JSONValue]?
         var nullReason: String?
         var nullReasons: [String: String] = [:]
-        var byField: [String: Method] = [:]
+        var byField: [String: CaptureModels.Method] = [:]
         var anyValue = false
 
         if wholeNull || noChoiceFits {
@@ -222,7 +222,7 @@ public struct QuestionFormModel: Equatable, Sendable {
         if question.photoRequired && photos.isEmpty && !ReasonText.isValid(photoNullReason) {
             problems.append(FormProblem(field: "photos", message: "Take a photo, or say why there is none."))
         }
-        let m: Method? = anyValue ? method : nil
+        let m: CaptureModels.Method? = anyValue ? method : nil
         let a = SiteAnswer(key: question.key, question: question.question, elementIDs: elementIDs, answer: answer,
                            nullReason: nullReason, nullReasons: nullReasons, method: m,
                            methodByField: byField.filter { $0.value != m }, photos: photos,

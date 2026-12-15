@@ -72,7 +72,7 @@ public struct LastUsed: Codable, Equatable, Sendable {
         forms[form, default: [:]][field] = v
     }
     public func double(_ form: String, _ field: String) -> Double? { value(form, field).flatMap(Double.init) }
-    public func method(_ form: String) -> Method? { value(form, "method").flatMap(Method.init(rawValue:)) }
+    public func method(_ form: String) -> CaptureModels.Method? { value(form, "method").flatMap(CaptureModels.Method.init(rawValue:)) }
 }
 
 public protocol LastUsedStore: AnyObject {

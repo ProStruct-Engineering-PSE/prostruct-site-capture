@@ -65,7 +65,7 @@ extension String {
     }
 }
 
-extension Method {
+extension CaptureModels.Method {
     /// Plain-English label for pickers.
     public var label: String {
         switch self {
