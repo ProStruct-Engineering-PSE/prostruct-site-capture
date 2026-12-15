@@ -110,9 +110,11 @@ test("config: defaults for dev, strict for production, engineers validated", () 
   assert.match(dev.devSigninCode, /^[0-9]{6}$/);
   assert.throws(() => loadConfig({ NODE_ENV: "production" }), /SESSION_SECRET/);
   assert.throws(() => loadConfig({ NODE_ENV: "production", SESSION_SECRET: "x".repeat(40) }), /ENGINEERS/);
-  assert.throws(() => loadConfig({ HUB_MODE: "http" }), /HUB_BASE_URL/);
-  assert.throws(() => loadConfig({ STORAGE_MODE: "gcs" }), /CAPTURE_BUCKET/);
-  assert.throws(() => loadConfig({ SESSION_SECRET: "short" }), /32/);
+  assert.throws(() => loadConfig({ NODE_ENV: "development", HUB_MODE: "http" }), /HUB_BASE_URL/);
+  assert.throws(() => loadConfig({ NODE_ENV: "development", STORAGE_MODE: "gcs" }), /CAPTURE_BUCKET/);
+  assert.throws(() => loadConfig({ NODE_ENV: "development", SESSION_SECRET: "short" }), /32/);
+  // Fail closed: no NODE_ENV is production.
+  assert.throws(() => loadConfig({}), /SESSION_SECRET/);
   assert.throws(() => parseEngineers('[{"email":"a@b.example","engineer_id":"bad","name":"X"}]'), /engineer_id/);
   assert.deepEqual(parseEngineers('[{"email":" A@B.example ","engineer_id":"ENG-0001","name":"X"}]')[0].email, "a@b.example");
 });

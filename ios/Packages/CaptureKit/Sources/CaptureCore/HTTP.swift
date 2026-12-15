@@ -112,7 +112,7 @@ struct APIRequester: Sendable {
     static func error(_ r: HTTPResponse, fallback: ErrorCode?) -> ServerError {
         if let b = try? JSONDecoder().decode(APIErrorBody.self, from: r.body) {
             return ServerError(code: ErrorCode(rawValue: b.error.code) ?? fallbackCode(r.status, fallback),
-                               requestID: b.error.requestID)
+                               requestID: b.error.requestID, details: b.error.details ?? [])
         }
         return ServerError(code: fallbackCode(r.status, fallback))
     }

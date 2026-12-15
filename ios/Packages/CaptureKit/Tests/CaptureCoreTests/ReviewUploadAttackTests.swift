@@ -99,7 +99,9 @@ final class StrictBucket: UploadTransport, @unchecked Sendable {
     func finalize(visitID: String, manifest: Data) async throws -> RemoteVisitStatus {
         try locked {
             calls += 1
-            if storedManifest != nil { throw ServerError(code: .manifestExists) }
+            if let m = storedManifest {
+                throw ServerError(code: .manifestExists, details: [m == manifest ? "identical" : "different"])
+            }
             storedManifest = manifest
             finalizeWrites += 1
             if killAtCall == calls { throw Killed() }
@@ -253,7 +255,7 @@ final class ReviewUploadAttackTests: XCTestCase {
     /// finalize answers MANIFEST_EXISTS because a DIFFERENT manifest is already stored (server message "a different
     /// manifest is already written", alert raised). The queue asks for status, sees "finalized" and reports the visit
     /// Uploaded (and later allows freeing the iPad's copy), though the stored package is not the one on this iPad.
-    func testBUG_manifestExistsWithADifferentManifestIsNotReportedUploaded() async throws {
+    func testFixed_manifestExistsWithADifferentManifestIsNotReportedUploaded() async throws {
         try await newQueue().enqueue(try makePackage(count: 2))
         bucket.storedManifest = Data(#"{"format":"site-capture-package","visit_id":"V20261218-K7Q2M9XA","files":[]}"#.utf8)
         let s = await newQueue().run(visitID: visitID)
@@ -312,7 +314,8 @@ final class ReviewUploadAttackTests: XCTestCase {
         try Data(repeating: 9, count: 700).write(to: pkg.fileURL("photos/IMG_002.jpg"))
         let (s, _) = await runUntilUploaded(limit: 4)
         XCTAssertNotEqual(s?.phase, .uploaded)
-        XCTAssertEqual(s?.lastError, .uploadChecksumMismatch)
+        // The local copy no longer matches the manifest: retrying can never work, so the visit stops (not forever).
+        XCTAssertEqual(s?.phase, .blocked(.packageInvalid))
         XCTAssertNil(bucket.stored["photos/IMG_002.jpg"])
         XCTAssertNil(bucket.storedManifest)
     }
@@ -321,7 +324,7 @@ final class ReviewUploadAttackTests: XCTestCase {
 
     /// The iPad clock jumps BACK a day after a retry was scheduled (manual change, wrong NTP). The retry waits for the
     /// whole jump instead of at most the 30-minute cap (only a network change, which ignores backoff, gets it going).
-    func testBUG_clockMovingBackwardsDoesNotDelayRetriesBeyondTheCap() async throws {
+    func testFixed_clockMovingBackwardsDoesNotDelayRetriesBeyondTheCap() async throws {
         try await newQueue().enqueue(try makePackage(count: 2))
         bucket.authExpiresOnURLCall = nil
         bucket.verifyMissingOnce = ["photos/IMG_001.jpg"]

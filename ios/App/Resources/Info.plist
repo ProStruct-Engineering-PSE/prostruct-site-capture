@@ -25,5 +25,12 @@
 	<key>UIBackgroundModes</key><array><string>fetch</string><string>processing</string></array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>com.prostructengineering.sitecapture.upload</string></array>
 	<key>UIFileSharingEnabled</key><false/>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<!-- Dev test only: the server runs on Talha's Mac over plain HTTP on the local Wi-Fi. HTTPS stays required
+		     for everything else. Remove once the server has a public HTTPS address. -->
+		<key>NSAllowsLocalNetworking</key><true/>
+	</dict>
+	<key>NSLocalNetworkUsageDescription</key><string>Site Capture connects to the test server on your local network to sign in and upload visits.</string>
 </dict>
 </plist>

@@ -7,6 +7,8 @@ import { errorCodes } from "./contracts.js";
 import type { ChecklistProvider } from "./checklistProvider.js";
 import { contextMiddleware, errorHandler } from "./http.js";
 import { HubTokenVault, SessionService } from "./auth/sessions.js";
+import { AppError } from "./errors.js";
+import { HubUnavailableError } from "./hub/types.js";
 import type { HubAuth, HubClient } from "./hub/types.js";
 import { Alerts, type AlertSink } from "./monitor/alerts.js";
 import { Monitor } from "./monitor/sweep.js";
@@ -52,8 +54,29 @@ export function createApp(deps: AppDeps): CreatedApp {
   const vault = new HubTokenVault(config.sessionSecret, store, clock);
   const alerts = new Alerts(store, deps.alertSink, clock);
   const monitor = new Monitor(store, alerts, clock);
-  const visits = new VisitService(config, store, deps.storage, clock, alerts);
-  const projectDeps = { config, clock, hub: deps.hub, hubAuth: deps.hubAuth, vault, checklist: deps.checklist };
+  // Projects each engineer has been shown (GET /projects, /projects/{n}). Checked first, so an upload days later does
+  // not need a live Hub session; otherwise Hub is asked now with the engineer's Hub tokens.
+  const seen = new Map<string, Set<string>>();
+  const remember = (engineerId: string, numbers: string[]) => {
+    const s = seen.get(engineerId) ?? new Set<string>();
+    for (const n of numbers) s.add(n);
+    seen.set(engineerId, s);
+  };
+  const canUseProject = async (engineer: { engineer_id: string }, n: string): Promise<boolean> => {
+    if (seen.get(engineer.engineer_id)?.has(n)) return true;
+    const tokens = await vault.get(engineer.engineer_id);
+    if (!tokens) return false;
+    try {
+      const p = await deps.hub.getProject(tokens, n);
+      if (p) remember(engineer.engineer_id, [n]);
+      return !!p;
+    } catch (e) {
+      if (e instanceof HubUnavailableError) throw new AppError("HUB_UNAVAILABLE");
+      return false;
+    }
+  };
+  const visits = new VisitService(config, store, deps.storage, clock, alerts, canUseProject);
+  const projectDeps = { config, clock, hub: deps.hub, hubAuth: deps.hubAuth, vault, checklist: deps.checklist, remember };
 
   const app = express();
   app.disable("x-powered-by");

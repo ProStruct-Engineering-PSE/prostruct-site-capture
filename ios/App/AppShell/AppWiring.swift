@@ -77,7 +77,8 @@ final class LiveSystem {
     func start() {
         guard scheduler == nil else { return }
         crashReporter = CrashReporter(log: appLog)
-        let s = UploadScheduler(queue: queue)
+        let coordinator = self.coordinator
+        let s = UploadScheduler(queue: queue, run: { ignoring in await coordinator.runAll(ignoringBackoff: ignoring) })
         coordinator.onQueued = { [weak s] in Task { @MainActor in s?.kick(ignoringBackoff: true) } }
         s.start()
         scheduler = s
@@ -217,7 +218,10 @@ final class AppFlowLog: FlowLog {
         let visitID = fields["visit_id"], project = fields["project_number"]
         let code = fields["code"].flatMap(ErrorCode.init(rawValue:))
         f["visit_id"] = nil; f["project_number"] = nil; f["code"] = nil
-        log.log(event, level: .info, visitID: visitID, projectNumber: project, code: code, fields: f)
+        let name = event.rawValue
+        let level: LogLevel = ["failed", "invalid", "truncated", "stuck", "blocked", "denied", "unavailable"]
+            .contains { name.contains($0) } ? .warn : .info
+        log.log(event, level: level, visitID: visitID, projectNumber: project, code: code, fields: f)
     }
 }
 

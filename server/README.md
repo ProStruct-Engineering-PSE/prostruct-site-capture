@@ -88,7 +88,7 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `NODE_ENV` | `development` | `production` needs `SESSION_SECRET`, an allow-list, and no stand-ins |
+| `NODE_ENV` | none = production (fail closed); `npm run dev` sets `development` | `production` needs `SESSION_SECRET`, an allow-list, and no stand-ins |
 | `HOST` | `127.0.0.1` | Listen address. `0.0.0.0` for phone tests on the same Wi-Fi |
 | `PORT` | `8080` | Listen port |
 | `PUBLIC_BASE_URL` | `http://<HOST>:<PORT>` | Base URL the app reaches the server at; signed URLs point here |

@@ -97,7 +97,7 @@ final class FakeServer: UploadTransport, @unchecked Sendable {
             calls.append("finalize")
             finalizeCalls += 1
             if !finalizeErrors.isEmpty { throw finalizeErrors.removeFirst() }
-            if finalized { throw ServerError(code: .manifestExists) }
+            if finalized { throw ServerError(code: .manifestExists, details: ["identical"]) }
             XCTAssertNoThrow(try JSONDecoder().decode(Manifest.self, from: manifest))
             finalized = true
             finalizedManifest = manifest

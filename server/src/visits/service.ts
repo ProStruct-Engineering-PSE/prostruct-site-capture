@@ -80,6 +80,8 @@ export class VisitService {
     private readonly storage: StorageBackend,
     private readonly clock: Clock,
     private readonly alerts: Alerts,
+    /** Can this engineer use this project? (Seen in their Hub project list, or found in Hub now.) */
+    private readonly canUseProject?: (engineer: EngineerEntry, projectNumber: string) => Promise<boolean>,
   ) {}
 
   private ctx(v: { visit_id: string; project_number: string }, engineer: EngineerEntry, extra: LogContext = {}): LogContext {
@@ -110,6 +112,10 @@ export class VisitService {
       throw new AppError("BAD_REQUEST", "replaces must be a visit id or null");
     }
     if (replaces === visitId) throw new AppError("PACKAGE_INVALID", "a visit cannot replace itself");
+    // Never mix captures between projects: only a project this engineer can see in Hub.
+    if (this.canUseProject && !(await this.canUseProject(engineer, projectNumber))) {
+      throw new AppError("HUB_PROJECT_NOT_FOUND", "project not in this engineer's Hub projects");
+    }
     const now = this.clock.now().toISOString();
     const result = await this.store.update((d) => {
       const existing = d.visits[visitId];
@@ -375,6 +381,7 @@ export class VisitService {
     if (!same) {
       await this.alerts.raise({ kind: "error", code: "MANIFEST_EXISTS", visit_id: v.visit_id, project_number: v.project_number, reason: "finalize sent a different manifest; stored one kept" });
     }
-    throw new AppError("MANIFEST_EXISTS", same ? "identical manifest already written" : "a different manifest is already written");
+    throw new AppError("MANIFEST_EXISTS", same ? "identical manifest already written" : "a different manifest is already written",
+      [same ? "identical" : "different"]);
   }
 }

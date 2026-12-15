@@ -87,7 +87,10 @@ actor FakeBucketTransport: UploadTransport {
     }
     func finalize(visitID: String, manifest: Data) async throws -> RemoteVisitStatus {
         let dest = folder(visitID).appendingPathComponent("manifest.json")
-        guard !FileManager.default.fileExists(atPath: dest.path) else { throw ServerError(code: .manifestExists) }
+        if FileManager.default.fileExists(atPath: dest.path) {
+            let same = (try? Data(contentsOf: dest)) == manifest
+            throw ServerError(code: .manifestExists, details: [same ? "identical" : "different"])
+        }
         try manifest.write(to: dest)
         finalized.insert(visitID)
         return try await status(visitID: visitID)

@@ -104,7 +104,9 @@ public struct SiteQuestion: Codable, Equatable, Sendable {
             let ch = choices ?? (answerType == "yes_no" ? ["Yes", "No"] : [])
             return AnswerForm(kind: .choice, fields: [AnswerField(name: "value", kind: .choice)], choices: ch)
         default:
-            return AnswerForm(kind: .plainText, fields: [AnswerField(name: "value", kind: .text)], choices: nil,
+            // Unknown type: one plain-text box per listed field (just "value" when none are listed).
+            let names = answerFields.isEmpty ? ["value"] : answerFields
+            return AnswerForm(kind: .plainText, fields: names.map { AnswerField(name: $0, kind: .text) }, choices: nil,
                               unknownType: answerType)
         }
     }
@@ -121,7 +123,9 @@ public struct AnswerForm: Equatable, Sendable {
         self.kind = kind; self.fields = fields; self.choices = choices; self.unknownType = unknownType
     }
     /// Field names the app doesn't know how to enter (shown as text and logged).
-    public var unknownFields: [String] { fields.filter { $0.kind == .text && $0.name != "value" }.map(\.name) }
+    public var unknownFields: [String] {
+        kind == .plainText ? [] : fields.filter { $0.kind == .text && $0.name != "value" }.map(\.name)
+    }
 }
 
 public struct AnswerField: Equatable, Sendable {
@@ -246,9 +250,8 @@ public struct SiteAnswer: Codable, Equatable, Sendable {
                !(v.stringValue.map(ch.contains) ?? false) {
                 out.append("value is not one of the choices: use null with a reason")
             }
-            if let assumed = q.assumedNow, a.values.contains(where: { $0.stringValue == assumed }) {
-                out.append("assumed_now must never be copied into the answer")
-            }
+            // assumed_now is never pre-filled (the form hides it until the engineer has answered). An engineer who
+            // independently finds the same thing may say so, so equal values are not refused here.
         } else if !NullReason.isValid(nullReason) {
             out.append("a null answer needs a reason")
         }
@@ -265,8 +268,9 @@ public struct SiteAnswer: Codable, Equatable, Sendable {
     public func differsFromAssumption(_ q: SiteQuestion) -> Bool? {
         guard let assumed = q.assumedNow?.lowercased(), let a = answer else { return nil }
         if let v = a["value"]?.stringValue {
-            let first = v.lowercased().split(separator: ",").first.map(String.init) ?? v.lowercased()
-            return !assumed.hasPrefix(first.trimmingCharacters(in: .whitespaces))
+            // The whole chosen value must start the assumption ("No" matches "No, asphalt shingles";
+            // "Perpendicular to the wall, resting on it" does not match "..., passing over it").
+            return !assumed.hasPrefix(v.lowercased().trimmingCharacters(in: .whitespaces))
         }
         let assumedNumbers = assumed.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
         guard !assumedNumbers.isEmpty else { return nil }

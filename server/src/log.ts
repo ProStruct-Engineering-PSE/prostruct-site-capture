@@ -1,7 +1,31 @@
 import { errorCodes, logEvents, neverLogFields } from "./contracts.js";
 
-const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
-const PHONE = /(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/g;
+// Same rules as the app's LogScrubber (CaptureCore/AppLog.swift), so POST /logs from any client is cleaned the same.
+const TEXT_MASKS: [RegExp, string][] = [
+  [/bearer\s+[A-Za-z0-9._~+/=-]+/gi, "[token]"],
+  [/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?/g, "[token]"],
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, "[email]"],
+  [/-?\d{1,3}\.\d{3,}(?:\s*,\s*|\s+)-?\d{1,3}\.\d{3,}/g, "[gps]"],
+  [/(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}/g, "[phone]"],
+  [/\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){0,5}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|way|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy)\b\.?/gi, "[address]"],
+];
+const DENIED_PARTS = new Set(["address", "gps", "lat", "lon", "lng", "latitude", "longitude", "transcript", "token", "otp",
+  "email", "phone", "password", "secret", "authorization", "client", "cookie", "credential", "credentials", "street",
+  "location", "coordinates", "coords"]);
+// "token" alone is a name PART (access_token, idToken); as a substring it would also hit the Fable cost fields
+// input_tokens / output_tokens, which are safe numbers we must keep.
+const DENIED_SUBSTRINGS = ["address", "accesstoken", "refreshtoken", "idtoken", "authtoken", "bearer", "transcript",
+  "email", "phone", "password", "secret", "latitude", "longitude", "apikey", "api_key"];
+
+/** A field name that must never be logged: the contract list, any name part on the deny list, or a deny substring. */
+export function isDeniedField(key: string): boolean {
+  const k = key.toLowerCase();
+  if (neverLogFields.has(k)) return true;
+  if (k.split(/[_\-. ]|(?<=[a-z])(?=[A-Z])/).some((p) => DENIED_PARTS.has(p))) return true;
+  const camel = key.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase().split(/[_\-. ]/);
+  if (camel.some((p) => DENIED_PARTS.has(p))) return true;
+  return DENIED_SUBSTRINGS.some((s) => k.includes(s));
+}
 
 export type Level = "debug" | "info" | "warn" | "error";
 export const LEVELS: readonly Level[] = ["debug", "info", "warn", "error"];
@@ -17,12 +41,12 @@ export interface LogContext {
 
 /** Drop never-log fields (any depth) and mask email/phone patterns. */
 export function scrub(value: unknown): unknown {
-  if (typeof value === "string") return value.replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  if (typeof value === "string") return TEXT_MASKS.reduce((s, [re, mask]) => s.replace(re, mask), value);
   if (Array.isArray(value)) return value.map(scrub);
   if (value && typeof value === "object") {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
-      if (neverLogFields.has(k.toLowerCase())) continue;
+      if (k.toLowerCase() !== "code" && isDeniedField(k)) continue;
       // A field named `code` may only hold a contract error code; anything else (e.g. a sign-in code) is dropped.
       if (k.toLowerCase() === "code") {
         if (typeof v === "string" && errorCodes[v]) out[k] = v;

@@ -122,7 +122,7 @@ test("another engineer cannot touch a visit: upload-urls, verify, status, finali
   }
 });
 
-test("BUG: registering a visit on a project the engineer cannot see in Hub is refused", async () => {
+test("FIXED: registering a visit on a project the engineer cannot see in Hub is refused", async () => {
   // The visit register only checks the number's shape. Any signed-in engineer can register (and fill) a package
   // under any ten-digit project, e.g. a typo or another team's project, and psdraft will read it as that project's
   // existing conditions ("never mix captures between projects").
@@ -289,7 +289,7 @@ test("finalize answering MANIFEST_EXISTS with a different manifest: stored one k
   }
 });
 
-test("BUG: the app can tell whether MANIFEST_EXISTS kept ITS manifest", async () => {
+test("FIXED: the app can tell whether MANIFEST_EXISTS kept ITS manifest", async () => {
   // Same code (409 MANIFEST_EXISTS) and the same GET /visits status for "identical" and "different" manifests; only
   // the free-text message differs. The app (UploadQueue) then marks the visit Uploaded either way and lets the
   // engineer free the iPad's copy. Expected: a machine-readable signal (e.g. manifest_sha256 in the status, or a
@@ -370,7 +370,7 @@ test("app log entries with GPS or emails under known names are scrubbed; the ser
   }
 });
 
-test("BUG: server scrubber drops GPS pairs and addresses under names outside the exact deny list", async () => {
+test("FIXED: server scrubber drops GPS pairs and addresses under names outside the exact deny list", async () => {
   // The app's scrubber (LogScrubber) matches name PARTS and masks GPS pairs and street addresses inside text. The
   // server's scrub() only drops exact names and masks emails/phones, so POST /logs from any client (an older build,
   // a bug) can write these into our logs.
@@ -387,7 +387,7 @@ test("the production guard refuses stand-ins (contract list and runtime parts)",
   assert.doesNotThrow(() => assertNoStandInsInProduction({ NODE_ENV: "development" }));
 });
 
-test("BUG: the production guard fails closed for any non-dev NODE_ENV", () => {
+test("FIXED: the production guard fails closed for any non-dev NODE_ENV", () => {
   // The guard and the strict config switch on NODE_ENV === "production" exactly. A deploy with NODE_ENV=prod (or
   // "Production", or unset) starts with stand-ins active, a random SESSION_SECRET and the made-up dev engineers.
   for (const env of ["prod", "Production", "PRODUCTION", "production "]) {

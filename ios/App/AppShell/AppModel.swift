@@ -40,6 +40,7 @@ final class AppModel {
             return DemoServerAPI(fileDirectory: deps.paths.demoFiles)
         }
         if case .live(let url) = serverChoice, let make = deps.liveServer { return make(url) }
+        if let make = deps.liveServer { return make(deps.defaultServerURL) }  // Release: never the demo server
         return DemoServerAPI(fileDirectory: deps.paths.demoFiles)
     }
 

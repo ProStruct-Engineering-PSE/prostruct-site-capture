@@ -16,10 +16,23 @@ public actor TokenProvider {
         self.tokens = tokens; self.refresh = refresh; self.now = now
     }
 
+    /// One refresh at a time: callers that arrive while it runs wait for its result. Two refreshes with the same
+    /// refresh token would look like a replay to the server, which then revokes the whole session.
+    private var inFlight: Task<String?, Never>?
+
     public func accessToken() async -> String? {
         guard let t = try? tokens.loadTokens() else { return nil }
         if let exp = Timestamps.date(t.accessExpiresAt), exp.timeIntervalSince(now()) > Self.margin { return t.accessToken }
         if let rexp = Timestamps.date(t.refreshExpiresAt), rexp <= now() { return nil }
+        if let running = inFlight { return await running.value }
+        let task = Task { await self.refreshNow(t) }
+        inFlight = task
+        let result = await task.value
+        inFlight = nil
+        return result
+    }
+
+    private func refreshNow(_ t: SessionTokens) async -> String? {
         do {
             let fresh = try await refresh(t.refreshToken)
             try tokens.saveTokens(fresh)

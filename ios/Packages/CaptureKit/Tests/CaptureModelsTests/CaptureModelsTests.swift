@@ -260,9 +260,10 @@ final class SiteQuestionTests: XCTestCase {
         a = answers.answers[1]
         a.nullReason = nil
         XCTAssertEqual(a.problems(for: set.questions[1]), ["a null answer needs a reason"])
+        // An answer equal to the assumption is allowed (the form never pre-fills it).
         a = answers.answers[4]
-        a.answer = ["value": .string("No, asphalt shingles")]
-        XCTAssertTrue(a.problems(for: set.questions[4]).contains("assumed_now must never be copied into the answer"))
+        a.answer = ["value": .string("No")]
+        XCTAssertEqual(a.problems(for: set.questions[4]), [])
     }
 
     func testAssumptionComparison() throws {

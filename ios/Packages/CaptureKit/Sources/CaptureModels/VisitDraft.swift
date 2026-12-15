@@ -233,7 +233,12 @@ public enum VisitChange: Codable, Equatable, Sendable {
         case .setItemProgress(let id, let p): d.progress[id] = p
         case .answerQuestion(let a):
             if let i = d.answers.firstIndex(where: { $0.key == a.key }) { d.answers[i] = a } else { d.answers.append(a) }
-        case .seal(let at): d.endedAt = at; d.state = .sealed
+        case .seal(let at):
+            // A clock moved backwards must not produce a visit that ends before it started.
+            if let end = Timestamps.date(at), let start = Timestamps.date(d.startedAt), end < start {
+                throw VisitChangeError.endBeforeStart
+            }
+            d.endedAt = at; d.state = .sealed
         }
     }
 }
@@ -242,4 +247,6 @@ public enum VisitChangeError: Error, Equatable, Sendable {
     case visitSealed
     case badProjectNumber
     case removalNeedsSource
+    /// The end time is before the start time (the device clock moved backwards).
+    case endBeforeStart
 }

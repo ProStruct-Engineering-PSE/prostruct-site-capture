@@ -170,7 +170,8 @@ final class PackageAssemblerTests: XCTestCase {
             .contains { $0.contains("closed_with_reason without a reason") })
         XCTAssertTrue(try problems { $0.arrivalGPS = nil; $0.arrivalGPSNullReason = nil }
             .contains { $0.contains("gps is null without a reason") })
-        XCTAssertTrue(try problems { $0.project.projectNumber = nil }.contains { $0.contains("not linked") })
+        // Not linked is fine for SEALING (linked later); the package build refuses it instead (AssembleError.notLinked).
+        XCTAssertFalse(try problems { $0.project.projectNumber = nil }.contains { $0.contains("not linked") })
         XCTAssertTrue(try problems { $0.photos[0].gps = nil }.contains { $0.contains("'gps' is null without a reason") })
         var d = try sampleDraft()
         XCTAssertTrue(PackageChecker.check(draft: d, fileExists: { !$0.hasPrefix("photos/IMG_001") })

@@ -60,8 +60,23 @@ public final class UploadCoordinator: UploadStatusSource, @unchecked Sendable {
         return true
     }
 
-    /// Run every queued upload once, then refresh the server status of visits that finished (for free-space rules).
+    /// Queue every sealed, linked visit that has no upload queue yet (the app may have died between sealing and
+    /// building the package, or the build failed, e.g. disk full). Safe to call often.
+    public func queuePending() async {
+        for s in (try? store.listVisits()) ?? [] where s.state == .sealed && s.projectNumber != nil && !s.localFilesDeleted {
+            let folder = store.visitFolder(s.visitID)
+            guard ((try? UploadQueueFile.load(visitFolder: folder, fileSystem: RealFileSystem())) ?? nil) == nil,
+                  let session = try? store.open(visitID: s.visitID) else { continue }
+            do { try await queueIfReady(session) } catch {
+                log?.log(.packageInvalid, ["visit_id": s.visitID, "code": ErrorCode.packageInvalid.rawValue])
+            }
+        }
+    }
+
+    /// Queue anything pending, run every queued upload once, then refresh the server status of visits that finished
+    /// (for the free-space rules).
     public func runAll(ignoringBackoff: Bool = false) async {
+        await queuePending()
         let statuses = await queue.runAll(ignoringBackoff: ignoringBackoff)
         for s in statuses where s.phase == .uploaded { await refreshRemote(visitID: s.visitID) }
     }

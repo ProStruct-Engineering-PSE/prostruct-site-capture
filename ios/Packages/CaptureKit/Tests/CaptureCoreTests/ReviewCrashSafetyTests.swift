@@ -3,7 +3,7 @@ import Foundation
 import XCTest
 @testable import CaptureCore
 
-// R-02 (review agent F): attacks on crash safety, sealing and corrections. Tests named testBUG_... expose a real bug
+// R-02 (review agent F): attacks on crash safety, sealing and corrections. Tests named testFixed_... expose a real bug
 // and are expected to FAIL until it is fixed (see the review report).
 
 final class ReviewCrashSafetyTests: XCTestCase {
@@ -130,7 +130,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
 
     /// A crash in assembly leaves `package/.staging-<uuid>/`, a full copy of every photo and scan. Nothing ever
     /// deletes it (recovery cleans only files/.tmp and .tmp), so each crash wastes the size of the whole visit.
-    func testBUG_crashDuringAssemblyLeavesAStagingCopyForever() throws {
+    func testFixed_crashDuringAssemblyLeavesAStagingCopyForever() throws {
         let fs = FaultyFileSystem()
         let s = try sampleSession(VisitStore(root: root, fileSystem: fs))
         try s.apply(.seal(endedAt: try endedAt()))
@@ -192,7 +192,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
     /// A journal line written by a NEWER app version (valid checksum, a change kind this version does not know),
     /// followed by good lines. Today the reader stops there and truncates the journal, dropping every later change
     /// (they survive only as bytes in recovered/). Expected: never lose them; refuse to open (or keep them) instead.
-    func testBUG_futureVersionChangeLineMustNotTruncateLaterChanges() throws {
+    func testFixed_futureVersionChangeLineMustNotTruncateLaterChanges() throws {
         let s = try VisitStore(root: root).create(try emptySampleDraft())
         try s.apply(member(1))
         // A line from a future version, correctly checksummed.
@@ -222,7 +222,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
 
     /// The iPad clock moved backwards between arrival and sealing (manual change, time zone bug): the package says the
     /// visit ended before it started. Neither the app checks nor the validator catch it.
-    func testBUG_sealWithEndedAtBeforeStartedAtIsAccepted() throws {
+    func testFixed_sealWithEndedAtBeforeStartedAtIsAccepted() throws {
         let s = try sampleSession(VisitStore(root: root))
         let started = s.draft.startedAt
         let before = Timestamps.string(Timestamps.date(started)!.addingTimeInterval(-3600))
@@ -262,7 +262,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
 
     /// A null reason the app accepts must also pass the validator. The schema needs at least 3 characters; the app
     /// only checks that a reason exists, so "ab" seals, assembles, and then the package fails validation.
-    func testBUG_shortNullReasonSealsButFailsTheValidator() throws {
+    func testFixed_shortNullReasonSealsButFailsTheValidator() throws {
         var d = try sampleDraft()
         let i = try XCTUnwrap(d.structure.members.firstIndex { $0.id == "J-1" })
         d.structure.members[i].evidence.nullReasons["species_grade"] = "ab"
@@ -294,7 +294,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
 
     /// A sealed visit that is already linked can be re-linked to ANOTHER project: its package would then go to the
     /// wrong project's folder ("never mix captures between projects").
-    func testBUG_sealedLinkedVisitCanBeRelinkedToAnotherProject() throws {
+    func testFixed_sealedLinkedVisitCanBeRelinkedToAnotherProject() throws {
         let s = try sampleSession(VisitStore(root: root))
         try s.apply(.seal(endedAt: try endedAt()))
         XCTAssertThrowsError(try s.apply(.linkProject(projectNumber: "0000000002")))
@@ -305,7 +305,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
     /// VisitDraft.apply, the Review screen's warning, SealingWriter's link-after-seal path). The seal check refuses
     /// it ("visit is not linked"), so the engineer cannot finish an unlinked visit offline, and ended_at becomes the
     /// time of linking.
-    func testBUG_unlinkedVisitCannotBeSealedThoughDesignAllowsIt() throws {
+    func testFixed_unlinkedVisitCannotBeSealedThoughDesignAllowsIt() throws {
         var d = try sampleDraft()
         d.project.projectNumber = nil
         let s = try sampleSession(VisitStore(root: root), d)
@@ -318,7 +318,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
     /// Once assembled (and possibly partly uploaded), the package must never be rebuilt. If any file in it no longer
     /// matches, `assemble` silently deletes and rebuilds the folder, with the manifest date taken from the CURRENT
     /// time zone. Expected: refuse (or return the original manifest unchanged).
-    func testBUG_assembleNeverRebuildsAnExistingPackage() throws {
+    func testFixed_assembleNeverRebuildsAnExistingPackage() throws {
         let s = try sampleSession(VisitStore(root: root))
         let first = try PackageAssembler.sealAndAssemble(session: s, endedAt: try endedAt(), timeZone: utc)
         // A file in the package folder changes on disk after assembly.
@@ -350,7 +350,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
 
     /// A correction of a correction: values carried twice must keep their ORIGINAL visit in carried_from_visit, as
     /// they keep their original recorded_by and recorded_at. Today the middle visit overwrites it.
-    func testBUG_correctionOfACorrectionKeepsTheEarliestCarriedFromVisit() throws {
+    func testFixed_correctionOfACorrectionKeepsTheEarliestCarriedFromVisit() throws {
         let store = VisitStore(root: root)
         let a = try sampleSession(store)
         try a.apply(.seal(endedAt: try endedAt()))
@@ -366,7 +366,7 @@ final class ReviewCrashSafetyTests: XCTestCase {
 
     /// Correcting a visit whose local files were freed copies no photos, scans or audio, but the new visit still
     /// names them: it can never be sealed. Expected: refuse to start the correction (and say why).
-    func testBUG_correctionOfAFreedVisitIsRefused() throws {
+    func testFixed_correctionOfAFreedVisitIsRefused() throws {
         let store = VisitStore(root: root)
         let a = try sampleSession(store)
         try a.apply(.seal(endedAt: try endedAt()))

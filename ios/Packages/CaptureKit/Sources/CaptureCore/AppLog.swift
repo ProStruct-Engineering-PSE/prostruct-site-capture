@@ -57,7 +57,7 @@ public enum LogScrubber {
             (re(#"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?"#), "[token]"),
             (re(#"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#), "[email]"),
             // Coordinate pairs like "37.0001, -122.0001".
-            (re(#"-?\d{1,3}\.\d{3,}\s*,\s*-?\d{1,3}\.\d{3,}"#), "[gps]"),
+            (re(#"-?\d{1,3}\.\d{3,}(?:\s*,\s*|\s+)-?\d{1,3}\.\d{3,}"#), "[gps]"),
             // Same phone pattern as the package validator.
             (re(#"(?<![\w.])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w.])"#), "[phone]"),
             // Street addresses: a house number, words, a street word.

@@ -1,3 +1,4 @@
+import { isProduction } from "./standins.js";
 // Server configuration. Everything comes from environment variables (see server/README.md and server/.env.example).
 // No secrets in the repo: dev defaults are random per start or obviously fake.
 import { randomBytes, randomInt } from "node:crypto";
@@ -79,8 +80,8 @@ export const DEV_ENGINEERS: EngineerEntry[] = [
 ];
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
-  const nodeEnv = env.NODE_ENV || "development";
-  const production = nodeEnv === "production";
+  const nodeEnv = (env.NODE_ENV ?? "").trim().toLowerCase() || "production";
+  const production = isProduction(env);
   const serverDir = resolve(repoRoot, "server");
   const host = env.HOST || "127.0.0.1";
   const port = int(env, "PORT", 8080);

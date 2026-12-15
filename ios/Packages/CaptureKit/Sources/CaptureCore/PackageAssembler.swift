@@ -76,6 +76,10 @@ public enum PackageAssembler {
             throw AssembleError.checkFailed(problems)
         }
 
+        // Staging folders left by an assembly that crashed: each is a full copy of the visit, so clear them.
+        for name in (try? fs.contentsOfDirectory(packageRoot)) ?? [] where name.hasPrefix(".staging-") {
+            try? fs.remove(packageRoot.appendingPathComponent(name))
+        }
         let staging = packageRoot.appendingPathComponent(".staging-\(UUID().uuidString)")
         do {
             try fs.remove(finalDir)  // an incomplete earlier attempt without manifest.json

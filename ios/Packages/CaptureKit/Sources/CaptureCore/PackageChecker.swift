@@ -12,7 +12,8 @@ public enum PackageChecker {
     /// `fileExists` answers for package-relative paths in the visit's files ("photos/IMG_001.jpg").
     public static func check(draft d: VisitDraft, fileExists: (String) -> Bool) -> [String] {
         var p: [String] = []
-        if d.project.projectNumber == nil { p.append("visit is not linked to a Design Hub project") }
+        // Not linked yet is fine for sealing (a visit started from an address is linked later); the package is
+        // only built and uploaded once it is linked (PackageAssembler: notLinked).
         if d.arrivalGPS == nil && !NullReason.isValid(d.arrivalGPSNullReason) {
             p.append("manifest: gps is null without a reason")
         }

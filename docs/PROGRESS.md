@@ -52,7 +52,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | C-08 Upload status + free space | done | merged; now fed by the real queue (L-07) |
 | C-09 Corrections | done (logic tested) | merged |
 | L-07 Integration | done on Linux; app not compiled | wiring to real APIs, `UploadCoordinator` (seal → package → queue → upload), `TokenProvider` (1 h token refresh), app delegate for background upload events, linking after seal, floors per building. Linux test: a sealed visit uploads through a fake server and the stored package passes the Python validator |
-| R-01, R-02 Review agent | in progress | first reviewer's findings 1-8 fixed by the lead (journal from a newer app no longer truncated; one ≥3-character null-reason rule; no re-linking a linked sealed visit; packages never rebuilt once queued; corrections keep the first origin and refuse when files were freed; validator gaps closed). Second reviewer writing break tests |
+| R-01 Review against requirements | done | every requirement met, partly met or device-only; remaining "partly": names inside free text can't be detected (R-10); "structures within 10 ft" is a checklist item, not a distance rule |
+| R-02 Break tests | done | 78 attack tests merged; all 28 real bugs fixed and their tests renamed `testFixed_` / `FIXED:` / `test_fixed_` (see session log) |
 | macOS build of the app | running | workflow `ios-build` now runs on pushes to claude/** while the repo is public; errors readable as annotations |
 
 ## Stand-ins (release builds fail while any is active)
@@ -95,5 +96,14 @@ All five build agents merged. Next: Agent F review (R-01, R-02), then the first 
   DOWNLOAD_URL_EXPIRED, VISIT_STUCK; stand-in `alert_email`. Tests: Swift 89, server 97, validator 26.
 - 2026-12-15: Agent A and B-09 merged. Same `code` scrubber rule in Swift. API types got public initializers;
   NETWORK_UNAVAILABLE and `app.log_dropped` added. Tests: Swift 161, server 97, validator 26.
+- 2026-12-15: Review (R-01/R-02) merged and every bug it found fixed: newer-app journal lines refused not truncated;
+  one ≥3-character null-reason rule (app + validator); sealing allowed before linking, no re-linking after; package
+  never rebuilt once queued; staging copies cleaned; end-before-start refused; corrections keep the first origin and
+  refuse when files were freed; sealed-but-unqueued visits queued at every run; token refresh single-flight;
+  re-measured wall types applied to their walls; assumed_now equal answers allowed, whole-value re-check; unknown
+  answer types answerable; MANIFEST_EXISTS says identical/different and the app blocks on "different"; corrupted
+  package files stop the visit instead of retrying forever; clock jumps capped; server: visits only on projects the
+  engineer can see, log scrubber matches the app's, production guard fails closed; iOS: free-space status refresh,
+  Release never uses the demo server, local-network ATS for the dev server. Tests: Swift 273, server 115, validator 51.
 - 2026-12-15: Agent C merged. Lead integration L-07 (see table). PR #1 had been merged into main by Talha with the
   docs and foundation; main merged back into the branch. Tests: Swift 228, server 97, validator 26.

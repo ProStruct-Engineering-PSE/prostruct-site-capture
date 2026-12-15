@@ -135,6 +135,8 @@ def check_evidence(rec, rec_schema, where, rep: Report):
     for f in nulls:
         if f not in reasons:
             rep.err(where, f"'{f}' is null without a reason in null_reasons (never a guess)")
+        elif len(str(reasons[f]).strip()) < 3:
+            rep.err(where, f"the reason for '{f}' is blank or too short (at least 3 characters)")
     for f in reasons:
         if f not in rec:
             rep.err(where, f"null_reasons names unknown field '{f}'")

@@ -5,14 +5,17 @@ import Foundation
 public struct APIErrorBody: Codable, Equatable, Sendable {
     public init(error: Inner) { self.error = error }
     public struct Inner: Codable, Equatable, Sendable {
-        public init(code: String, message: String, retry: String, requestID: String) {
+        public init(code: String, message: String, retry: String, requestID: String, details: [String]? = nil) {
             self.code = code; self.message = message; self.retry = retry; self.requestID = requestID
+            self.details = details
         }
         public var code: String
         public var message: String
         public var retry: String
         public var requestID: String
-        enum CodingKeys: String, CodingKey { case code, message, retry, requestID = "request_id" }
+        /// e.g. ["identical"] / ["different"] for MANIFEST_EXISTS; failing paths for PACKAGE_INVALID.
+        public var details: [String]?
+        enum CodingKeys: String, CodingKey { case code, message, retry, requestID = "request_id", details }
     }
     public var error: Inner
 }

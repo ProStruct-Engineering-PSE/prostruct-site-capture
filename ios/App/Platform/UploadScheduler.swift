@@ -42,7 +42,14 @@ final class UploadScheduler {
     private var monitor: ConnectivityMonitor?
     private var timer: Timer?
 
-    init(queue: UploadQueue) { self.queue = queue }
+    /// What one run does. Default: run the queue. The app passes the upload coordinator's run, which also queues
+    /// sealed visits whose package was never built and refreshes the server status used by "Free up space".
+    private let run: @Sendable (Bool) async -> Void
+
+    init(queue: UploadQueue, run: (@Sendable (Bool) async -> Void)? = nil) {
+        self.queue = queue
+        self.run = run ?? { ignoring in _ = await queue.runAll(ignoringBackoff: ignoring) }
+    }
 
     /// Call once at launch.
     func start() {
@@ -56,9 +63,9 @@ final class UploadScheduler {
 
     /// Run the queue now (e.g. after sealing a visit or signing in again).
     func kick(ignoringBackoff: Bool) {
-        let queue = self.queue
+        let run = self.run
         Task { @MainActor in
-            await queue.runAll(ignoringBackoff: ignoringBackoff)
+            await run(ignoringBackoff)
             await self.scheduleNextRetry()
         }
     }

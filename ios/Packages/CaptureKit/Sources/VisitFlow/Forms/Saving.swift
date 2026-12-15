@@ -1,4 +1,5 @@
 import CaptureModels
+import FloorPlan
 import Foundation
 
 /// What happened when a form was saved.
@@ -32,6 +33,10 @@ public struct FormSaver {
         let built = try form.build(id: id, stamp: stamp)
         if let o = form.original, Self.sameContent(o, built) { return .unchanged(id: id) }
         try writer.apply(F.change(built))
+        // A wall type is measured once and applies to every wall of that type: carry a new thickness to its walls.
+        if let wallType = built as? Record<WallTypeValues> {
+            for change in WallTypes.changesAfterTypeUpdate(wallType, in: writer.draft) { try writer.apply(change) }
+        }
         try markDone(itemIDs, capture: id)
         log.log(.captureFormSaved, ["visit_id": writer.draft.visitID, "element_id": id])
         return .saved(id: id)

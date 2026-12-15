@@ -75,7 +75,7 @@ final class ReviewLogPrivacyTests: XCTestCase {
 
     /// The app scrubber masks "37.0001, -122.0001" but not the same pair written with a space only, a common way
     /// coordinates are printed (e.g. "37.77493 -122.41942" from a description of a CLLocation).
-    func testBUG_scrubberMasksSpaceSeparatedCoordinatePairs() {
+    func testFixed_scrubberMasksSpaceSeparatedCoordinatePairs() {
         let out = LogScrubber.scrub("fix at 37.77493 -122.41942 (5 m)")
         XCTAssertFalse(out.contains("37.77493"), out)
     }

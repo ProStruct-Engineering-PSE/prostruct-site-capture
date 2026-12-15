@@ -5,7 +5,7 @@ import XCTest
 @testable import VisitFlow
 
 // R-02 (review agent F): attacks on the screens' logic: upload coordinator, token refresh, plan gen question forms.
-// testBUG_... tests expose a real bug and fail until it is fixed (see the review report).
+// testFixed_... tests expose a real bug and fail until it is fixed (see the review report).
 
 /// Our server's refresh rule (server/src/auth/sessions.ts): a refresh token works once; using it again revokes the
 /// whole family, so every later refresh fails too.
@@ -37,7 +37,7 @@ final class ReviewFlowAttackTests: XCTestCase {
     /// shipping). TokenProvider is an actor, but actors are re-entrant at `await`: both calls send the SAME refresh
     /// token. The server treats the second as a stolen-token replay and revokes the family: the engineer is signed out
     /// and every upload stops with "Sign in to upload".
-    func testBUG_concurrentTokenRequestsRefreshOnlyOnce() async throws {
+    func testFixed_concurrentTokenRequestsRefreshOnlyOnce() async throws {
         let engineer = EngineerRef(engineerID: "ENG-0007", name: "Sample Engineer (fictional)")
         let store = MemoryTokenStore(SessionTokens(accessToken: "a1", accessExpiresAt: "2026-12-18T17:01:00Z", refreshToken: "r-a1",
                                                    refreshExpiresAt: "2027-01-15T00:00:00Z", engineer: engineer))
@@ -88,7 +88,7 @@ final class ReviewFlowAttackTests: XCTestCase {
     /// (or the build failed: disk full). After relaunch nothing ever builds and queues it: `queueIfReady` is called
     /// only from SealingWriter.apply(.seal / .linkProject), and the launch path only runs the queue. The visit shows
     /// "Saved on iPad" forever and never uploads; it cannot be sealed again.
-    func testBUG_sealedVisitWhosePackageWasNeverBuiltIsQueuedAfterRelaunch() async throws {
+    func testFixed_sealedVisitWhosePackageWasNeverBuiltIsQueuedAfterRelaunch() async throws {
         let visits = root.appendingPathComponent("Visits")
         let session = try sealedSession(VisitStore(root: visits))
         try session.apply(.seal(endedAt: "2026-12-18T18:01:00Z"))   // journaled; the app dies before the build task
@@ -110,7 +110,7 @@ final class ReviewFlowAttackTests: XCTestCase {
     /// through its form changes only the type: walls keep the old thickness (WallTypes.changesAfterTypeUpdate exists
     /// but nothing calls it). The seal is then blocked with "thickness_in differs from its type" for every wall of the
     /// type, and the engineer has to reopen and save each wall by hand.
-    func testBUG_remeasuredWallTypeIsAppliedToEveryWallOfThatType() throws {
+    func testFixed_remeasuredWallTypeIsAppliedToEveryWallOfThatType() throws {
         let w = MemoryVisitWriter(try flowSampleDraft())
         let type = try XCTUnwrap(w.draft.floorplan.wallTypes.first)
         let walls = w.draft.floorplan.walls.filter { $0.values.wallTypeID == type.id }
@@ -130,7 +130,7 @@ final class ReviewFlowAttackTests: XCTestCase {
     /// An answer type the app doesn't know is shown as plain text and never dropped. But when it lists fields other
     /// than "value", the plain-text form writes only "value", and the answer rule then demands the listed fields: the
     /// question can only be closed as "can't answer", never with the engineer's actual answer.
-    func testBUG_unknownAnswerTypeWithOwnFieldsCanBeAnswered() throws {
+    func testFixed_unknownAnswerTypeWithOwnFieldsCanBeAnswered() throws {
         let qs = questionSet(withExtra: """
             {"key": "stage1:Q9", "question": "Describe the condition of the existing sill plate and its anchorage.",
              "step": 2, "step_name": "Existing building and site", "who_can_answer": "site visit",
@@ -149,7 +149,7 @@ final class ReviewFlowAttackTests: XCTestCase {
     /// assumed_now must never be COPIED into the answer, but an engineer who independently finds the same thing must
     /// be able to say so. When plan gen's assumption is exactly one of the choices, picking that choice is refused
     /// ("assumed_now must never be copied into the answer"): the true answer can't be given.
-    func testBUG_answerThatMatchesTheAssumptionCanBeGiven() throws {
+    func testFixed_answerThatMatchesTheAssumptionCanBeGiven() throws {
         let qs = questionSet(withExtra: """
             {"key": "stage1:Q8", "question": "Is there a crawl space under the kitchen?",
              "step": 2, "step_name": "Existing building and site", "who_can_answer": "site visit",
@@ -166,7 +166,7 @@ final class ReviewFlowAttackTests: XCTestCase {
     /// The re-check prompt compares a chosen value with plan gen's assumption using only the text before the first
     /// comma. Choices that share that start ("Perpendicular to the wall, resting on it" vs "... passing over it") are
     /// treated as the same, so a different answer gets no re-check.
-    func testBUG_choiceThatDiffersAfterACommaAsksForRecheck() throws {
+    func testFixed_choiceThatDiffersAfterACommaAsksForRecheck() throws {
         let qs = questionSet(withExtra: """
             {"key": "stage1:Q7", "question": "Which way do the ceiling joists run above the hall wall?",
              "step": 2, "step_name": "Existing building and site", "who_can_answer": "site visit",

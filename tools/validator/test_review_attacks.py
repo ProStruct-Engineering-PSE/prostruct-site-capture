@@ -94,7 +94,7 @@ class ValidatorGaps(unittest.TestCase):
         finally:
             b.cleanup()
 
-    def test_BUG_floor_reference_is_checked_per_building(self):
+    def test_fixed_floor_reference_is_checked_per_building(self):
         # A second building (detached garage) names floor "first", but only B-1 has a floor "first". Floors are
         # checked by name across all buildings, so the missing B-2 floor (level, ceiling height...) goes unnoticed.
         def f(o):
@@ -105,7 +105,7 @@ class ValidatorGaps(unittest.TestCase):
         errs = self.errors_after("floorplan.json", f)
         self.assertTrue(any("B-2" in e and "first" in e for e in errs), errs)
 
-    def test_BUG_manifest_path_cannot_point_outside_the_package(self):
+    def test_fixed_manifest_path_cannot_point_outside_the_package(self):
         # The manifest path pattern allows "..", and the validator opens folder / path: a manifest can list (and the
         # validator happily hashes) a file OUTSIDE the package folder.
         b = Broken()
@@ -122,14 +122,14 @@ class ValidatorGaps(unittest.TestCase):
         finally:
             b.cleanup()
 
-    def test_BUG_true_is_not_equal_to_1_in_answer_comparison(self):
+    def test_fixed_true_is_not_equal_to_1_in_answer_comparison(self):
         # Python's True == 1: an answer saying plies = true "matches" a joist with plies 1.
         def f(o):
             answer(o, "stage1:Q1")["answer"]["plies"] = True
         errs = self.errors_after("site_answers.json", f)
         self.assertTrue(any("plies" in e for e in errs), errs)
 
-    def test_BUG_answer_method_by_field_checked_like_records(self):
+    def test_fixed_answer_method_by_field_checked_like_records(self):
         # In records, method_by_field may only name value fields that have a value. In answers only "repeats the
         # main method" is checked: a method for a null field, or for a field the answer doesn't have, passes.
         def f(o):
@@ -138,11 +138,11 @@ class ValidatorGaps(unittest.TestCase):
         self.assertTrue(any("species_grade" in e for e in errs), errs)
         self.assertTrue(any("not_a_field" in e for e in errs), errs)
 
-    def test_BUG_ended_at_before_started_at(self):
+    def test_fixed_ended_at_before_started_at(self):
         errs = self.errors_after("manifest.json", lambda o: o.update(ended_at="2026-12-18T16:00:00Z"))
         self.assertTrue(any("ended_at" in e for e in errs), errs)
 
-    def test_BUG_blank_null_reason(self):
+    def test_fixed_blank_null_reason(self):
         # "Null only with a reason, never a guess": three spaces pass the minLength 3 rule.
         def f(o):
             member(o, "J-1")["null_reasons"]["species_grade"] = "   "

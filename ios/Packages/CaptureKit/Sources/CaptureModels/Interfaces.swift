@@ -32,5 +32,9 @@ public protocol ServerAPI: Sendable {
 public struct ServerError: Error, Equatable, Sendable {
     public var code: ErrorCode
     public var requestID: String?
-    public init(code: ErrorCode, requestID: String? = nil) { self.code = code; self.requestID = requestID }
+    /// Machine-readable detail from the error body, e.g. ["identical"] or ["different"] for MANIFEST_EXISTS.
+    public var details: [String]
+    public init(code: ErrorCode, requestID: String? = nil, details: [String] = []) {
+        self.code = code; self.requestID = requestID; self.details = details
+    }
 }

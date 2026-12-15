@@ -19,6 +19,8 @@ export interface ProjectDeps {
   hubAuth: HubAuth;
   vault: HubTokenVault;
   checklist: ChecklistProvider;
+  /** Record the projects an engineer was shown (used to allow visits on them later). */
+  remember?: (engineerId: string, projectNumbers: string[]) => void;
 }
 
 const FILE_ID = /^[A-Za-z0-9_\-]{1,100}$/;
@@ -79,6 +81,7 @@ export function projectRoutes(d: ProjectDeps): Router {
       const engineer = ctxOf(res).engineer!;
       const raw = await withHub(d, res, engineer, (t) => d.hub.listProjects(t));
       const projects = raw.map(toSummary).filter((p): p is NonNullable<typeof p> => !!p);
+      d.remember?.(engineer.engineer_id, projects.map((p) => p.project_number));
       log("info", "hub.projects_listed", logCtx(res), { count: projects.length, skipped_not_ten_digits: raw.length - projects.length, standin: d.hub.standIn });
       res.json({ projects });
     }),
@@ -95,6 +98,7 @@ export function projectRoutes(d: ProjectDeps): Router {
       });
       const summary = project ? toSummary(project) : null;
       if (!summary) throw new AppError("HUB_PROJECT_NOT_FOUND");
+      d.remember?.(engineer.engineer_id, [summary.project_number]);
       const list = toFiles(files);
       log("info", "hub.project_read", logCtx(res), { files: list.length, job_type_source: summary.job_type_source, standin: d.hub.standIn });
       res.json({ ...summary, files: list });

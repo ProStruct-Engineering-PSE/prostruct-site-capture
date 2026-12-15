@@ -261,7 +261,9 @@ public actor UploadQueue {
         guard var q = try? UploadQueueFile.load(visitFolder: f, fileSystem: fs) else { return nil }
         if q.finalized || q.blockedCode != nil || q.pausedForSignIn { return status(q) }
         let now = clock.now()
-        if !ignoringBackoff, let next = q.nextAttemptAt, now < next { return status(q) }
+        // A retry scheduled further ahead than the longest backoff means the clock moved backwards: retry now.
+        if !ignoringBackoff, let next = q.nextAttemptAt, now < next,
+           next.timeIntervalSince(now) <= backoff.cap * (1 + backoff.jitter) { return status(q) }
 
         // After a restart, a file caught mid-PUT is sent again (a 412 tells us it had arrived).
         for i in q.files.indices where q.files[i].state == .uploading { q.files[i].state = .urlIssued }
@@ -341,7 +343,18 @@ public actor UploadQueue {
             q.registered = true
             log?.log(.uploadVisitRegistered, visitID: vid, projectNumber: pn)
             if remote.state == .finalized {
-                // Already complete (e.g. local queue state was lost after a successful finalize).
+                // Already complete (e.g. local queue state was lost after a successful finalize)? Only if the stored
+                // manifest is OURS: ask the server to compare (it answers MANIFEST_EXISTS with "identical"/"different").
+                let manifestURL = f.appendingPathComponent(q.packagePath).appendingPathComponent(PackageFormat.manifest)
+                guard let manifest = try? fs.read(manifestURL) else { throw Stop(code: .packageInvalid) }
+                do { _ = try await transport.finalize(visitID: vid, manifest: manifest) } catch let e as ServerError
+                    where e.code == .manifestExists {
+                    guard e.details.contains("identical") else {
+                        log?.log(.uploadManifestExists, level: .error, visitID: vid, projectNumber: pn,
+                                 code: .manifestExists, fields: ["identical": .bool(false)])
+                        throw Stop(code: .manifestExists)
+                    }
+                }
                 for i in q.files.indices { q.files[i].state = .verified }
                 q.finalized = true
                 try save(q, f)
@@ -396,6 +409,18 @@ public actor UploadQueue {
                         expired = true
                         try save(q, f)
                     case .uploadChecksumMismatch, .storageUnavailable, .serverError, .uploadFileMissing:
+                        // A checksum refusal can mean the local copy changed on disk. Check it: if the file no longer
+                        // matches the manifest, retrying can never work: stop the visit (PACKAGE_INVALID, alert).
+                        if code == .uploadChecksumMismatch {
+                            let local = try? FileDigests.of(file: f.appendingPathComponent(q.packagePath)
+                                .appendingPathComponent(path), fileSystem: fs)
+                            if local?.sha256 != q.files[i].file.sha256 {
+                                log?.log(.packageInvalid, level: .error, visitID: vid, projectNumber: pn,
+                                         code: .packageInvalid, fields: ["path": .string(path),
+                                                                         "reason": .string("local_file_changed")])
+                                throw Stop(code: .packageInvalid)
+                            }
+                        }
                         // This file failed; carry on with the others, then back off.
                         q.files[i].attempts += 1
                         q.files[i].state = .failed(code: code, attempts: q.files[i].attempts)
@@ -458,11 +483,15 @@ public actor UploadQueue {
             try save(q, f)
             log?.log(.uploadFinalized, visitID: vid, projectNumber: pn)
         } catch let e as ServerError where e.code == .manifestExists {
-            // Finalized before (our earlier call got through but the answer was lost)? Ask the server.
+            // Finalized before (our earlier call got through but the answer was lost)? Only if the server says the
+            // stored manifest is IDENTICAL to ours. A different one means this package did not land as sent: block,
+            // so the iPad copy is kept and Talha is alerted (never shown as Uploaded).
+            let identical = e.details.contains("identical")
             let remote = try await call { try await transport.status(visitID: vid) }
-            log?.log(.uploadManifestExists, level: remote.state == .finalized ? .info : .error, visitID: vid,
-                     projectNumber: pn, code: .manifestExists, fields: ["server_state": .string(remote.state.rawValue)])
-            guard remote.state == .finalized else { throw Stop(code: .manifestExists) }
+            log?.log(.uploadManifestExists, level: identical && remote.state == .finalized ? .info : .error,
+                     visitID: vid, projectNumber: pn, code: .manifestExists,
+                     fields: ["server_state": .string(remote.state.rawValue), "identical": .bool(identical)])
+            guard identical, remote.state == .finalized else { throw Stop(code: .manifestExists) }
             q.finalized = true
             try save(q, f)
         } catch let e as ServerError where e.code == .uploadFileMissing {
