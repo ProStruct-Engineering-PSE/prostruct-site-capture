@@ -190,6 +190,21 @@ final class VisitStoreTests: XCTestCase {
         XCTAssertEqual(r.draft, s.draft)
     }
 
+    func testSnapshotAheadOfADamagedJournalKeepsNewChanges() throws {
+        let store = VisitStore(root: root)
+        store.snapshotInterval = 3
+        let s = try store.create(try emptySampleDraft())
+        for n in 1...7 { try s.apply(memberChange(n)) }  // snapshot at 6
+        let url = s.visitFolder.appendingPathComponent("journal.jsonl")
+        let lines = try String(contentsOf: url).split(separator: "\n")
+        try (lines.prefix(4).joined(separator: "\n") + "\n").write(to: url, atomically: false, encoding: .utf8)
+        let r = try VisitStore(root: root).open(visitID: s.visitID)
+        XCTAssertEqual(r.draft.structure.members.count, 6, "the snapshot holds 1-6; line 7 was lost with the journal")
+        try r.apply(memberChange(8))
+        let again = try VisitStore(root: root).open(visitID: s.visitID)
+        XCTAssertEqual(again.draft.structure.members.map(\.id), ["J-1", "J-2", "J-3", "J-4", "J-5", "J-6", "J-8"])
+    }
+
     func testSaveFileRejectsPathsOutsideTheVisit() throws {
         let s = try VisitStore(root: root).create(try emptySampleDraft())
         for bad in ["../x.jpg", "/etc/x", "photos/../../x", "", ".tmp/x", "photos//x"] {

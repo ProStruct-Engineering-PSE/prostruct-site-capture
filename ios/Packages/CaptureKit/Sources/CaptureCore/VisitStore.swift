@@ -499,12 +499,14 @@ enum Journal {
         return out
     }
 
-    /// Lines up to the first bad one, and the byte length of that good prefix.
+    /// Lines up to the first bad one (torn, wrong checksum, or a sequence number that does not increase), and the
+    /// byte length of that good prefix. Gaps are allowed: after a snapshot that is ahead of a damaged journal, new
+    /// lines continue from the snapshot's number.
     static func parse(_ bytes: Data) -> (lines: [Line], goodLength: Int) {
         var lines: [Line] = []
         var good = 0
         var start = bytes.startIndex
-        var expected = 1
+        var previous = 0
         while start < bytes.endIndex {
             guard let nl = bytes[start...].firstIndex(of: 0x0A) else { break }  // last line has no newline: torn
             let raw = bytes[start..<nl]
@@ -512,9 +514,9 @@ enum Journal {
             let json = Data(raw[raw.startIndex..<tab])
             let sum = String(decoding: raw[(tab + 1)...], as: UTF8.self)
             guard sum == Digest.hex(SHA256Hasher.hash(json)),
-                  let line = try? JSONDecoder().decode(Line.self, from: json), line.seq == expected else { break }
+                  let line = try? JSONDecoder().decode(Line.self, from: json), line.seq > previous else { break }
             lines.append(line)
-            expected += 1
+            previous = line.seq
             start = nl + 1
             good = start - bytes.startIndex
         }

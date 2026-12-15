@@ -127,7 +127,7 @@ public final class AppLog: @unchecked Sendable {
         self.segmentBytes = max(1024, maxBytes / 10); self.minimumLevel = minimumLevel
         try? fs.createDirectory(directory)
         if let d = try? fs.read(stateURL), let s = try? JSONDecoder().decode(State.self, from: d) { state = s }
-        let last = readAll().last?.seq ?? state.ackedThrough
+        let last = segments().last.flatMap { readSegment($0.1).last?.seq } ?? state.ackedThrough
         nextSeq = max(last, state.ackedThrough) + 1
     }
 
