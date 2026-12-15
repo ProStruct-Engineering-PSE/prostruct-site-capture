@@ -154,9 +154,9 @@ export function downloadRoute(d: ProjectDeps): Router {
       const [body, sig] = String(req.params.token).split(".");
       const want = createHmac("sha256", key).update(body ?? "").digest();
       const got = Buffer.from(sig ?? "", "base64url");
-      if (!body || got.length !== want.length || !timingSafeEqual(got, want)) throw new AppError("UPLOAD_URL_EXPIRED", "bad signature");
+      if (!body || got.length !== want.length || !timingSafeEqual(got, want)) throw new AppError("DOWNLOAD_URL_EXPIRED", "bad signature");
       const c = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as DownloadClaims;
-      if (c.x * 1000 <= d.clock.now().getTime()) throw new AppError("UPLOAD_URL_EXPIRED", "download URL expired");
+      if (c.x * 1000 <= d.clock.now().getTime()) throw new AppError("DOWNLOAD_URL_EXPIRED", "download URL expired");
       const engineer = d.config.engineers.find((e) => e.engineer_id === c.e);
       if (!engineer) throw new AppError("AUTH_SESSION_EXPIRED");
       ctxOf(res).engineer = engineer;

@@ -65,7 +65,7 @@ test("a bad X-Visit-Id is not put into logs; unknown routes answer 404 in the er
   try {
     const r = await h.req("GET", "/nope", { headers: { "X-Visit-Id": "not-a-visit <script>" } });
     assert.equal(r.status, 404);
-    assert.equal(r.json.error.code, "BAD_REQUEST");
+    assert.equal(r.json.error.code, "NOT_FOUND");
     await new Promise((ok) => setTimeout(ok, 20));
     assert.equal(h.logs.events("server.request").at(-1)!.visit_id, null);
   } finally {

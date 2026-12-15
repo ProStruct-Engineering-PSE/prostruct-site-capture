@@ -120,7 +120,7 @@ test("project file: short-lived signed URL served by this server; the bytes are 
     h.clock.advance(15 * 60_000);
     const late = await fetch(u.json.url);
     assert.equal(late.status, 403);
-    assert.equal(((await late.json()) as { error: { code: string } }).error.code, "UPLOAD_URL_EXPIRED");
+    assert.equal(((await late.json()) as { error: { code: string } }).error.code, "DOWNLOAD_URL_EXPIRED");
     assert.equal((await h.req("GET", "/v1/projects/0000000001/files/nope", { token: s.access_token })).json.error.code, "HUB_FILE_UNAVAILABLE");
   } finally {
     await h.close();

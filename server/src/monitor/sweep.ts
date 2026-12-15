@@ -58,7 +58,7 @@ export class Monitor {
     });
     for (const f of fresh) {
       log("warn", "monitor.visit_stuck", { visit_id: f.visit_id, project_number: f.project_number }, { reason: f.reason });
-      await this.alerts.raise({ kind: "visit_stuck", code: null, visit_id: f.visit_id, project_number: f.project_number, reason: f.reason });
+      await this.alerts.raise({ kind: "visit_stuck", code: "VISIT_STUCK", visit_id: f.visit_id, project_number: f.project_number, reason: f.reason });
     }
     await this.alerts.flushDigest();
     return fresh;

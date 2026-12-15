@@ -23,6 +23,11 @@ export function scrub(value: unknown): unknown {
     const out: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(value)) {
       if (neverLogFields.has(k.toLowerCase())) continue;
+      // A field named `code` may only hold a contract error code; anything else (e.g. a sign-in code) is dropped.
+      if (k.toLowerCase() === "code") {
+        if (typeof v === "string" && errorCodes[v]) out[k] = v;
+        continue;
+      }
       out[k] = scrub(v);
     }
     return out;
@@ -31,8 +36,7 @@ export function scrub(value: unknown): unknown {
 }
 
 /**
- * Context is scrubbed like fields, except `code`: "code" is a never-log field name (sign-in codes), but the context
- * `code` is the error code. It is kept only when it is a key of contracts/errors.json.
+ * Context is scrubbed like fields. `code` is kept only when it is a key of contracts/errors.json (see scrub).
  */
 function scrubContext(ctx: LogContext): Record<string, unknown> {
   const out = scrub(ctx) as Record<string, unknown>;

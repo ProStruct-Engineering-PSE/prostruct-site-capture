@@ -82,7 +82,7 @@ export function createApp(deps: AppDeps): CreatedApp {
   app.use((_req, res) => {
     const ctx = res.locals.ctx as { request_id: string; error_code: string | null };
     ctx.error_code = "BAD_REQUEST";
-    res.status(404).json({ error: { code: "BAD_REQUEST", message: errorCodes.BAD_REQUEST.user_message, retry: "never", request_id: ctx.request_id } });
+    res.status(404).json({ error: { code: "NOT_FOUND", message: errorCodes.NOT_FOUND.user_message, retry: "never", request_id: ctx.request_id } });
   });
   app.use(
     errorHandler((code, ctx) => {

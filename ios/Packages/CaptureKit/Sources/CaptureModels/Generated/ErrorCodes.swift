@@ -34,6 +34,9 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
     case standinInRelease = "STANDIN_IN_RELEASE"
     case badRequest = "BAD_REQUEST"
     case serverError = "SERVER_ERROR"
+    case notFound = "NOT_FOUND"
+    case downloadUrlExpired = "DOWNLOAD_URL_EXPIRED"
+    case visitStuck = "VISIT_STUCK"
 
     public enum Retry: String, Sendable { case auto, user, never }
     public enum Alert: String, Sendable { case none, talha, talhaAndUtsav = "talha+utsav" }
@@ -71,6 +74,9 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .standinInRelease: return "This build uses test stand-ins and can't be used on site."
         case .badRequest: return "Something went wrong. Contact Talha with the reference."
         case .serverError: return "Something went wrong on our side. Retrying."
+        case .notFound: return "That wasn't found on the server."
+        case .downloadUrlExpired: return ""
+        case .visitStuck: return ""
         }
     }
 
@@ -106,6 +112,9 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .standinInRelease: return .never
         case .badRequest: return .never
         case .serverError: return .auto
+        case .notFound: return .never
+        case .downloadUrlExpired: return .auto
+        case .visitStuck: return .never
         }
     }
 
@@ -141,6 +150,9 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .standinInRelease: return .talha
         case .badRequest: return .talha
         case .serverError: return .talha
+        case .notFound: return .none
+        case .downloadUrlExpired: return .none
+        case .visitStuck: return .talha
         }
     }
 
@@ -177,6 +189,9 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .standinInRelease: return 500
         case .badRequest: return 400
         case .serverError: return 500
+        case .notFound: return 404
+        case .downloadUrlExpired: return 403
+        case .visitStuck: return 0
         }
     }
 }

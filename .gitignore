@@ -8,6 +8,7 @@ server/dist/
 server/.data/
 .env
 .env.*
+!server/.env.example
 *.p8
 *.p12
 *.mobileprovision

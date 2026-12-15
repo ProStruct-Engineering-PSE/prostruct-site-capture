@@ -28,7 +28,14 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | B-07 Voice notes | written, not compiled, NEEDS DEVICE TEST | merged |
 | B-08 Typed measurements | done | merged; parsing tested; SwiftUI fields not compiled |
 | B follow-up | in progress | move scan bookkeeping from a side file into the journal (`VisitChange.setCaptureState`) |
-| A-*, C-*, D-* | in progress | agents running in their own worktrees |
+| D-01 Server skeleton | done | merged; request ids, contract errors, /health, production refuses stand-ins |
+| D-02 Auth | done (stand-in Hub sign-in) | merged; allow-list before Hub, own sessions, refresh rotation with reuse detection |
+| D-03 Hub read-only | done (stand-in projects) | merged; client names stripped, file names never sent, files streamed via our 15-min URLs |
+| D-04 Visits + signed uploads | done (local stand-in bucket) | merged; GCS V4 signing checked offline only, never against a real bucket |
+| D-05 Verify + finalize | done | merged; integration test uploads both samples through the API and the validator passes the stored packages |
+| D-06 Monitoring + alerts | done | merged; stuck-visit sweep, dedupe, digest; alerts are log lines (STAND-IN `alert_email`) |
+| D-07 App logs intake | done | merged |
+| A-*, C-* | in progress | agents running in their own worktrees |
 | R-* | todo | after A-E are merged |
 
 ## Stand-ins (release builds fail while any is active)
@@ -42,6 +49,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | `storage_bucket` | GCS bucket | Talha (HANDOFF §4) |
 | `standard_checklist_approval` | Approved standard lists | Aakash + US engineer (Q-07) |
 | `apple_team` | Company Apple Developer team | Aakash |
+| `alert_email` | Alert emails (alerts are log lines now) | Talha: choose the mail service |
 
 ## Blockers
 
@@ -67,3 +75,6 @@ Agents A-E running. Next: check and merge each agent (run tests myself), then Ag
   item `required_if_present`/`question_key`/`help` (server to fill them during Agent D integration), `code` no longer
   a never-log field.
 - 2026-12-15: Agent B merged (Swift 89 tests). Added journaled `captureState` to the visit model.
+- 2026-12-15: Agent D merged, Agent E's checklist provider wired into the server. Fixed the log scrubber after the
+  `code` change (a `code` field is kept only if it is a contract error code). New codes NOT_FOUND,
+  DOWNLOAD_URL_EXPIRED, VISIT_STUCK; stand-in `alert_email`. Tests: Swift 89, server 97, validator 26.

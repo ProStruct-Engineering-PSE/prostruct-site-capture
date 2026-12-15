@@ -210,6 +210,27 @@
       "alert": "talha",
       "alert_after": "5/1h",
       "user_message": "Something went wrong on our side. Retrying."
+    },
+    "NOT_FOUND": {
+      "http": 404,
+      "retry": "never",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "That wasn't found on the server."
+    },
+    "DOWNLOAD_URL_EXPIRED": {
+      "http": 403,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": ""
+    },
+    "VISIT_STUCK": {
+      "http": 0,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": ""
     }
   }
 }

@@ -96,7 +96,10 @@ Verified in `ProStruct-Affiliate-Hub-Backend` (main, commit `3fb9a7d`):
   a V4 `write` URL valid 15 minutes. We copy the **pattern** into our server and our own bucket. We never call that
   endpoint or write to Hub's bucket.
 
-We only call existing Hub GET endpoints plus its sign-in endpoints. Anything else we need is a request in
+We only call existing Hub GET endpoints plus its sign-in endpoints (`otp/send`, `otp/verify`, `auth/me`, and
+`auth/refresh` on a Hub 401: it only reads in Hub, `src/services/cp/auth.ts:43`). Hub's file URLs live about a
+year (`src/services/common/generateSignedUrls.ts:32`), so our server fetches the bytes and serves them to the app
+through its own 15-minute signed URL; the long-lived URL never reaches the iPad. Anything else we need is a request in
 `docs/HANDOFF.md`, with our fallback.
 
 ## 5. Auth, including offline sign-in

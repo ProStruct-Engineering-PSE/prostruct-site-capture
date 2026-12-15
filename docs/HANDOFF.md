@@ -26,7 +26,7 @@
 
 | # | Request | Why | Our fallback until then |
 |---|---|---|---|
-| H-1 | OK to call `POST /v1/cp/otp/send` and `/v1/cp/otp/verify` from our server for allow-listed engineers | App sign-in without Firebase SDK | STAND-IN dev accounts on our server |
+| H-1 | OK to call `POST /v1/cp/otp/send`, `/v1/cp/otp/verify`, `GET /v1/cp/auth/me` and `POST /v1/cp/auth/refresh` from our server for allow-listed engineers | App sign-in without Firebase SDK | STAND-IN dev accounts on our server |
 | H-2 | Confirm which Hub role/`cpTypes` site-visit engineers have, so `projects_v2` lists their projects | Project list | STAND-IN project list with made-up projects |
 | H-3 | A field that says the job type (ADU / garage conversion / addition / remodel) | Pick the standard checklist | Map from `service_type` text; engineer confirms on the iPad |
 | H-4 | Confirm `GET /v1/cp/all-files/:hsObjectId` returns download URLs for drawings and permits | Offline drawings | Engineer can start without drawings; flagged on screen |

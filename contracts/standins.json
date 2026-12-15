@@ -42,6 +42,12 @@
       "replaces": "Company Apple Developer team (signing, TestFlight)",
       "provider": "Aakash",
       "active": true
+    },
+    {
+      "name": "alert_email",
+      "replaces": "Alert emails to Talha (alerts are log lines for now)",
+      "provider": "Talha (choose the mail service)",
+      "active": true
     }
   ]
 }
