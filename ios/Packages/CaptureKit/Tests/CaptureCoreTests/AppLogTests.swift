@@ -29,6 +29,8 @@ final class AppLogTests: XCTestCase {
         let out = LogScrubber.scrub(fields: fields)
         XCTAssertEqual(Set(out.keys), ["nested", "files", "path"])
         XCTAssertEqual(out["nested"], .object(["deeper": .array([.object(["keep": .string("ok")])])]))
+        // `code` survives only as a contract error code.
+        XCTAssertEqual(LogScrubber.scrub(fields: ["code": .string("UPLOAD_NETWORK")])["code"], .string("UPLOAD_NETWORK"))
         for f in LogPolicy.neverLogFields { XCTAssertTrue(LogScrubber.isDenied(f), f) }
     }
 

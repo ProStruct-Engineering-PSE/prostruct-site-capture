@@ -94,7 +94,14 @@ public enum LogScrubber {
 
     public static func scrub(fields: [String: JSONValue]) -> [String: JSONValue] {
         var out: [String: JSONValue] = [:]
-        for (k, v) in fields where !isDenied(k) { out[k] = scrub(v) }
+        for (k, v) in fields where !isDenied(k) {
+            // A field named `code` may only hold a contract error code; anything else (e.g. a sign-in code) is dropped.
+            if k.lowercased() == "code" {
+                if let s = v.stringValue, ErrorCode(rawValue: s) != nil { out[k] = v }
+                continue
+            }
+            out[k] = scrub(v)
+        }
         return out
     }
 }
