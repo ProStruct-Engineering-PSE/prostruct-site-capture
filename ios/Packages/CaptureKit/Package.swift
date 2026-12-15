@@ -12,6 +12,7 @@ let package = Package(
         .library(name: "CaptureCore", targets: ["CaptureCore"]),
         .library(name: "FloorPlan", targets: ["FloorPlan"]),
         .library(name: "Checklist", targets: ["Checklist"]),
+        .library(name: "VisitFlow", targets: ["VisitFlow"]),
     ],
     targets: [
         // Lead-owned: package schema v0.1 types, units, IDs, errors, log events, stand-ins.
@@ -22,9 +23,12 @@ let package = Package(
         .target(name: "FloorPlan", dependencies: ["CaptureModels"]),
         // Agent E: standard lists, plan gen questions, Fable items, review gate.
         .target(name: "Checklist", dependencies: ["CaptureModels"], resources: [.copy("Resources")]),
+        // Agent C: screen logic without UI (visit steps, form models, project download state). Linux-tested.
+        .target(name: "VisitFlow", dependencies: ["CaptureModels", "CaptureCore", "FloorPlan", "Checklist"]),
         .testTarget(name: "CaptureModelsTests", dependencies: ["CaptureModels"]),
         .testTarget(name: "CaptureCoreTests", dependencies: ["CaptureCore"]),
         .testTarget(name: "FloorPlanTests", dependencies: ["FloorPlan"]),
         .testTarget(name: "ChecklistTests", dependencies: ["Checklist"]),
+        .testTarget(name: "VisitFlowTests", dependencies: ["VisitFlow"]),
     ]
 )

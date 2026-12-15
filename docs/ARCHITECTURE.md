@@ -43,6 +43,7 @@ The app is split so most logic is plain Swift that builds and tests on Linux (we
 | `CaptureCore` | `.../Sources/CaptureCore` | Agent A | yes | Visit store (journal on disk), crash recovery, package assembly, SHA-256 and MD5, upload queue state machine, app log buffer, storage guard |
 | `FloorPlan` | `.../Sources/FloorPlan` | Agent B | yes | Merge room scans into one plan per building, one origin, tape-measure scale check, wall-thickness fallback |
 | `Checklist` | `.../Sources/Checklist` | Agent E | yes | Standard lists, merge with plan gen questions and Fable items, review gate rules |
+| `VisitFlow` | `.../Sources/VisitFlow` | Agent C | yes | Screen logic without UI: visit steps, form models that build records, project download state |
 | App target | `ios/App` | Agents B (capture), C (screens) | no (macOS CI build only) | SwiftUI screens, RoomPlan, ARKit/AVFoundation camera, audio + Speech, Keychain, background URLSession |
 
 Swift terms: a **package** (Swift sense) is a folder of code with a `Package.swift`; a **target** is one module in

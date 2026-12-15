@@ -36,6 +36,8 @@ targets:
         product: FloorPlan
       - package: CaptureKit
         product: Checklist
+      - package: CaptureKit
+        product: VisitFlow
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prostructengineering.sitecapture
