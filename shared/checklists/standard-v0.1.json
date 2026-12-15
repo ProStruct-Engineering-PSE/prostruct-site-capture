@@ -1,0 +1,356 @@
+{
+  "_status": "DRAFT. Not approved. These lists stay DRAFT until Aakash and a US engineer approve them (Q-07, stand-in standard_checklist_approval). Source: docs/CHECKLIST.md sections 1 and 2.",
+  "_note": "Single source for the app (bundled copy in ios/Packages/CaptureKit/Sources/Checklist/Resources, synced by tools/checklists/sync_checklists.py) and the server (server/src/checklist). 'values' are package field names (docs/PACKAGE_SCHEMA.md) the item asks for; 'records' says where they live, as '<file>.<list>' or '<file>' for top-level fields. A test checks every value field in the package schema is asked for by at least one item.",
+  "format": "standard-checklist",
+  "version": "0.1-draft",
+  "approved": false,
+  "job_types": ["adu", "garage_conversion", "addition", "remodel"],
+  "items": [
+    {
+      "id": "ARR-1", "section": "Arrive", "title": "Street-front photo", "how": "photo",
+      "required": true, "required_if_present": false, "values": [], "records": [],
+      "why": "Shows the building as a whole and confirms the right property.",
+      "help": "Stand across the street and take one photo of the whole front of the building."
+    },
+    {
+      "id": "ARR-2", "section": "Arrive", "title": "Address number photo", "how": "photo",
+      "required": true, "required_if_present": false, "values": [], "records": [],
+      "why": "Proves the visit was at the project address.",
+      "help": "Close-up photo of the house number on the building or the curb."
+    },
+    {
+      "id": "ARR-3", "section": "Arrive", "title": "GPS, date, time (automatic)", "how": "auto",
+      "required": true, "required_if_present": false, "values": ["gps"], "records": ["manifest"],
+      "why": "Records where and when the visit happened.",
+      "help": "Recorded by the app when you tap Arrive. If GPS is not available, give a reason."
+    },
+    {
+      "id": "BLD-1", "section": "Building", "title": "Origin, x and y directions per building", "how": "form",
+      "required": true, "required_if_present": false, "values": ["origin", "x_axis", "y_axis"],
+      "records": ["floorplan.buildings"],
+      "why": "Every position on every floor is measured from one origin per building.",
+      "help": "Pick a corner you can find on every floor (e.g. the front-left outside corner). Say in words which way x and y run."
+    },
+    {
+      "id": "BLD-2", "section": "Building", "title": "North angle per building", "how": "form",
+      "required": false, "required_if_present": false, "values": ["north_angle_deg"], "records": ["floorplan.buildings"],
+      "why": "Lets plan gen draw the north arrow and orient the site plan.",
+      "help": "Angle from the plan's x axis to true north, counter-clockwise. Leave empty with a reason if not checked."
+    },
+    {
+      "id": "BLD-3", "section": "Building", "title": "Two or more overall tape dimensions per building", "how": "measurement",
+      "required": true, "required_if_present": false, "values": ["length_ft", "plan_length_ft"],
+      "records": ["measurements.measurements"],
+      "why": "Checks the scale of the scanned plan against a tape.",
+      "help": "Tape at least two long overall dimensions (e.g. the full front and the full side). The app compares each with the plan."
+    },
+    {
+      "id": "WT-1", "section": "Wall types",
+      "title": "Each wall type: thickness at an opening, finishes included?, stud size if visible", "how": "form",
+      "required": true, "required_if_present": false,
+      "values": ["thickness_in", "includes_finishes", "stud_width_in", "stud_depth_in", "wall_type_id"],
+      "records": ["floorplan.wall_types", "floorplan.walls"],
+      "why": "Wall thickness sets where the wall faces are on the plan; stud size is needed for wall checks.",
+      "help": "Measure each kind of wall once, at a door or window opening. Then assign every wall to its type."
+    },
+    {
+      "id": "RM-1", "section": "Rooms", "title": "Scan every room in the work area, named from the pick list", "how": "scan",
+      "required": true, "required_if_present": false, "values": ["name"], "records": ["floorplan.rooms"],
+      "why": "The room scans make the dimensioned floor plan.",
+      "help": "Scan each room in and next to the work area. Name it from the pick list."
+    },
+    {
+      "id": "RM-2", "section": "Rooms", "title": "Ceiling height per room (scan, or taped)", "how": "scan",
+      "required": true, "required_if_present": false, "values": ["ceiling_height_ft", "height_ft"],
+      "records": ["floorplan.rooms", "floorplan.floors", "floorplan.walls"],
+      "why": "Ceiling and wall heights are needed for sections and wall checks.",
+      "help": "Taken from the scan. Tape it where the ceiling is sloped or the scan looks wrong."
+    },
+    {
+      "id": "RM-3", "section": "Rooms", "title": "Doors and windows: width, height, sill height", "how": "scan",
+      "required": true, "required_if_present": false,
+      "values": ["offset_ft", "width_ft", "height_ft", "sill_height_ft"], "records": ["floorplan.openings"],
+      "why": "Openings are drawn on the plan and set header sizes.",
+      "help": "Check the scan found every door and window. Fix the size or add sill height where needed."
+    },
+    {
+      "id": "FL-1", "section": "Floors", "title": "Floor level, floor depth per floor", "how": "form",
+      "required": true, "required_if_present": false, "values": ["level_ft", "floor_depth_in"],
+      "records": ["floorplan.floors"],
+      "why": "Floor levels stack the plans; floor depth is needed for stairs and sections.",
+      "help": "Level of each floor above the first floor, and the depth of the floor structure (e.g. at a stair or opening)."
+    },
+    {
+      "id": "FR-1", "section": "Framing",
+      "title": "Floor joists under/over the work area: size, spacing, span, direction, condition", "how": "form",
+      "required": true, "required_if_present": false,
+      "values": ["nominal", "width_in", "depth_in", "plies", "spacing_in", "span_ft", "direction", "species_grade", "condition"],
+      "records": ["structure.members"],
+      "why": "Joist size, spacing and span decide whether the floor carries the new loads.",
+      "help": "Measure the actual size (e.g. 1.5 x 7.25 in), not only the nominal 2x8. Grade only if stamped. Photo required."
+    },
+    {
+      "id": "FR-2", "section": "Framing", "title": "Ceiling joists and rafters over the work area", "how": "form",
+      "required": true, "required_if_present": false,
+      "values": ["nominal", "width_in", "depth_in", "plies", "spacing_in", "span_ft", "direction", "species_grade", "condition"],
+      "records": ["structure.members"],
+      "why": "Roof and ceiling framing carry the roof load to the walls.",
+      "help": "From the attic where possible. Measure actual size, spacing, span and the way they run."
+    },
+    {
+      "id": "FR-3", "section": "Framing", "title": "Beams, girders, headers and posts in the load path", "how": "form",
+      "required": true, "required_if_present": false,
+      "values": ["nominal", "width_in", "depth_in", "plies", "spacing_in", "span_ft", "direction", "species_grade", "condition"],
+      "records": ["structure.members"],
+      "why": "Plan gen needs every member that carries load through the work area.",
+      "help": "Size, plies (built-up members), span and support of each beam, girder, header and post."
+    },
+    {
+      "id": "FR-4", "section": "Framing", "title": "Bearing walls: only those confirmed on site", "how": "form",
+      "required": false, "required_if_present": false, "values": ["bearing"], "records": ["floorplan.walls"],
+      "why": "A wall carrying load from above changes the design.",
+      "help": "Mark a wall bearing yes or no only if you saw what sits on it. Otherwise leave it empty with a reason."
+    },
+    {
+      "id": "FN-1", "section": "Foundation",
+      "title": "Type; footing width and depth; stem wall height and thickness", "how": "form",
+      "required": true, "required_if_present": false,
+      "values": ["type", "footing_width_in", "footing_depth_in", "stem_wall_height_in", "stem_wall_thickness_in", "slab_thickness_in"],
+      "records": ["structure.foundations"],
+      "why": "The foundation must carry the new loads.",
+      "help": "Foundation type, and sizes where you can see or dig to them. Leave a size empty with a reason if it is below grade."
+    },
+    {
+      "id": "FN-2", "section": "Foundation", "title": "Crawl space height; sill plate size", "how": "form",
+      "required": true, "required_if_present": false,
+      "values": ["crawl_space_height_in", "sill_plate_width_in", "sill_plate_depth_in"],
+      "records": ["structure.foundations"],
+      "why": "Crawl space access and the sill plate are needed for new connections.",
+      "help": "Clear height from soil to the underside of the joists, and the sill plate's actual size."
+    },
+    {
+      "id": "FN-3", "section": "Foundation", "title": "Anchor bolts: diameter, spacing, edge distance", "how": "form",
+      "required": true, "required_if_present": false,
+      "values": ["anchor_bolt_diameter_in", "anchor_bolt_spacing_in", "anchor_bolt_edge_distance_in"],
+      "records": ["structure.foundations"],
+      "why": "Anchor bolts tie the building to the foundation (wind and earthquake).",
+      "help": "Bolt diameter, spacing along the wall and distance from the bolt to the footing edge."
+    },
+    {
+      "id": "LT-1", "section": "Lateral", "title": "Wall sheathing where visible", "how": "form",
+      "required": false, "required_if_present": false, "values": ["material", "thickness_in"],
+      "records": ["structure.sheathing"],
+      "why": "Sheathing makes walls resist sideways (wind and earthquake) loads.",
+      "help": "Where you can see it (attic, garage, opened wall): material and thickness."
+    },
+    {
+      "id": "LT-2", "section": "Lateral", "title": "Hold-downs and straps where visible", "how": "form",
+      "required": false, "required_if_present": false, "values": ["kind", "label"], "records": ["structure.hardware"],
+      "why": "Existing hardware changes what new hardware is needed.",
+      "help": "Photo and the stamped label (e.g. HDU5) of each hold-down or strap you can see."
+    },
+    {
+      "id": "RF-1", "section": "Roof", "title": "Roofing material (tile especially), layers, roof sheathing", "how": "form",
+      "required": true, "required_if_present": false, "values": ["material", "layers", "roof_sheathing"],
+      "records": ["structure.roofing"],
+      "why": "Roof weight (tile is heavy, extra layers add weight) changes framing and earthquake loads.",
+      "help": "Roofing material, number of layers (look at an edge) and the sheathing seen from the attic."
+    },
+    {
+      "id": "RF-2", "section": "Roof", "title": "Roof slope", "how": "form",
+      "required": true, "required_if_present": false, "values": ["roof_slope_in_per_ft"], "records": ["floorplan.floors"],
+      "why": "Slope is needed for roof loads and the elevations.",
+      "help": "Inches of rise per foot of run, e.g. 4 for a 4-in-12 roof."
+    },
+    {
+      "id": "RF-3", "section": "Roof", "title": "Chimney: material, plan size, height above roof, condition", "how": "form",
+      "required": true, "required_if_present": true,
+      "values": ["material", "plan_width_ft", "plan_depth_ft", "height_above_roof_ft", "condition"],
+      "records": ["structure.chimneys"],
+      "why": "Masonry chimneys are heavy and are a known earthquake hazard.",
+      "help": "If there is no chimney, close this item as 'not present'."
+    },
+    {
+      "id": "ST-1", "section": "Site",
+      "title": "Ground slope near the building: direction, drop over a taped distance", "how": "form",
+      "required": true, "required_if_present": false, "values": ["direction", "drop_ft", "over_distance_ft"],
+      "records": ["site.ground_slopes"],
+      "why": "Slope affects footings, drainage and retaining.",
+      "help": "Which way the ground falls, and how much it drops over a distance you tape."
+    },
+    {
+      "id": "ST-2", "section": "Site",
+      "title": "Distance to each property line + how the line was identified", "how": "measurement",
+      "required": true, "required_if_present": false, "values": ["distance_ft", "identified_by"],
+      "records": ["site.property_lines"],
+      "why": "Setbacks decide where new work can go.",
+      "help": "Tape from the wall to each line. Say how you know where the line is: a fence is not always the line."
+    },
+    {
+      "id": "ST-3", "section": "Site", "title": "Structures within about 10 ft: distance", "how": "measurement",
+      "required": true, "required_if_present": true, "values": ["kind", "description", "distance_ft"],
+      "records": ["site.nearby_structures"],
+      "why": "Nearby structures affect fire separation and footings.",
+      "help": "Any shed, garage, wall or building within about 10 ft. If none, close as 'not present'."
+    },
+    {
+      "id": "ST-4", "section": "Site", "title": "Yard photos and note", "how": "photo",
+      "required": true, "required_if_present": false, "values": [], "records": ["site.yard"],
+      "why": "Gives plan gen the site context: access, trees, fences.",
+      "help": "Photos of the yard around the work area, and a short note."
+    },
+    {
+      "id": "UT-1", "section": "Utilities", "title": "Electrical panel + label: photo, which wall", "how": "photo",
+      "required": true, "required_if_present": false, "values": ["wall_id"], "records": ["site.utilities"],
+      "why": "Panel location and rating are shown on the plans and checked for the new work.",
+      "help": "Photo of the panel and its label, then pick the wall it is on."
+    },
+    {
+      "id": "UT-2", "section": "Utilities", "title": "Water heater: photo, which wall", "how": "photo",
+      "required": true, "required_if_present": false, "values": ["wall_id"], "records": ["site.utilities"],
+      "why": "Water heater location is shown on the plans; strapping is checked.",
+      "help": "Photo of the water heater, then pick the wall it is on."
+    },
+    {
+      "id": "UT-3", "section": "Utilities", "title": "Gas meter: photo, which wall", "how": "photo",
+      "required": true, "required_if_present": false, "values": ["wall_id"], "records": ["site.utilities"],
+      "why": "Gas meter location is shown on the plans.",
+      "help": "Photo of the gas meter, then pick the wall it is on."
+    },
+    {
+      "id": "DM-1", "section": "Damage", "title": "Cracks, rot, settlement, water damage", "how": "photo",
+      "required": false, "required_if_present": false, "values": [], "records": [],
+      "why": "Damage may need repair before or with the new work.",
+      "help": "Photo and a voice note for each crack, rot, settlement or water damage you see."
+    },
+    {
+      "id": "WA-1", "section": "Work area", "title": "Planned work area photos from 4 sides", "how": "photo",
+      "required": true, "required_if_present": false, "values": [], "records": [],
+      "why": "Shows the planned work area as it is today.",
+      "help": "One photo from each of the four sides of the planned work area."
+    }
+  ],
+  "extras": {
+    "adu": [
+      {
+        "id": "ADU-1", "section": "ADU", "title": "Detached ADU: distance from the main house to the ADU pad", "how": "measurement",
+        "required": true, "required_if_present": true, "values": ["kind", "description", "distance_ft"],
+        "records": ["site.nearby_structures"],
+        "why": "Building separation sets fire rating and footing design.",
+        "help": "Tape from the main house to the ADU pad. If the ADU is attached, close as 'not present'."
+      },
+      {
+        "id": "ADU-2", "section": "ADU", "title": "Distance to every property line near the ADU pad", "how": "measurement",
+        "required": true, "required_if_present": false, "values": ["distance_ft", "identified_by"],
+        "records": ["site.property_lines"],
+        "why": "Setbacks decide where the ADU can go.",
+        "help": "Tape from the pad to each nearby line, and say how the line was identified."
+      },
+      {
+        "id": "ADU-3", "section": "ADU", "title": "Utility routes from the main house to the ADU pad (photo)", "how": "photo",
+        "required": true, "required_if_present": false, "values": [], "records": [],
+        "why": "Shows where power, water, sewer and gas lines can run.",
+        "help": "Photos along the likely path from the panel, meter and sewer line to the pad."
+      },
+      {
+        "id": "ADU-4", "section": "ADU", "title": "Ground slope at the ADU pad", "how": "form",
+        "required": true, "required_if_present": false, "values": ["direction", "drop_ft", "over_distance_ft"],
+        "records": ["site.ground_slopes"],
+        "why": "Pad slope affects footings and drainage.",
+        "help": "Which way the pad area falls, and the drop over a taped distance."
+      },
+      {
+        "id": "ADU-5", "section": "ADU", "title": "Attached ADU: tie-in wall framing, sheathing and foundation", "how": "form",
+        "required": true, "required_if_present": true,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "material", "thickness_in", "type", "footing_width_in", "footing_depth_in"],
+        "records": ["structure.members", "structure.sheathing", "structure.foundations"],
+        "why": "The new structure connects to this wall (Hub item ex-tiein).",
+        "help": "Framing, sheathing and foundation at the wall the ADU joins. If the ADU is detached, close as 'not present'."
+      },
+      {
+        "id": "ADU-6", "section": "ADU", "title": "Attached ADU: roof framing where the new roof joins", "how": "form",
+        "required": true, "required_if_present": true,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "span_ft", "direction"],
+        "records": ["structure.members"],
+        "why": "The new roof bears on or ties into this framing.",
+        "help": "Rafter or ceiling joist size, spacing and direction where the roofs meet. If detached, close as 'not present'."
+      }
+    ],
+    "garage_conversion": [
+      {
+        "id": "GC-1", "section": "Garage conversion", "title": "Garage slab: thickness at an edge if visible, cracks", "how": "form",
+        "required": true, "required_if_present": false, "values": ["slab_thickness_in"], "records": ["structure.foundations"],
+        "why": "The slab becomes a living-space floor and may carry new walls.",
+        "help": "Measure thickness at an exposed edge if you can; photo any cracks. Leave the size empty with a reason if hidden."
+      },
+      {
+        "id": "GC-2", "section": "Garage conversion", "title": "Garage door header: size and span", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "plies", "span_ft", "condition"], "records": ["structure.members"],
+        "why": "The opening is usually filled in or changed; the header carries the wall above.",
+        "help": "Actual size and plies of the header over the garage door, and its clear span."
+      },
+      {
+        "id": "GC-3", "section": "Garage conversion", "title": "Stem wall / curb height", "how": "form",
+        "required": true, "required_if_present": false, "values": ["stem_wall_height_in", "stem_wall_thickness_in"],
+        "records": ["structure.foundations"],
+        "why": "Sets the new floor build-up and the sill detail.",
+        "help": "Height of the concrete curb or stem wall above the slab, and its thickness."
+      },
+      {
+        "id": "GC-4", "section": "Garage conversion", "title": "Wall framing (often unsheathed)", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "condition", "stud_width_in", "stud_depth_in"],
+        "records": ["structure.members", "floorplan.wall_types"],
+        "why": "Garage walls are often unfinished, so studs and sheathing can be seen and checked.",
+        "help": "Stud size and spacing; note where walls have no sheathing."
+      },
+      {
+        "id": "GC-5", "section": "Garage conversion", "title": "Ceiling joists: direction and size", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "span_ft", "direction"], "records": ["structure.members"],
+        "why": "A new ceiling and finishes add load to these joists.",
+        "help": "Actual size, spacing, span and the way they run."
+      }
+    ],
+    "addition": [
+      {
+        "id": "ADD-1", "section": "Addition", "title": "Tie-in wall: framing, sheathing and foundation at the joining wall", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "material", "thickness_in", "type", "footing_width_in", "footing_depth_in"],
+        "records": ["structure.members", "structure.sheathing", "structure.foundations"],
+        "why": "The addition connects to this wall (Hub item ex-tiein).",
+        "help": "Framing, sheathing and foundation at the wall the addition joins."
+      },
+      {
+        "id": "ADD-2", "section": "Addition", "title": "Roof framing where the new roof joins", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "span_ft", "direction"], "records": ["structure.members"],
+        "why": "The new roof bears on or ties into this framing.",
+        "help": "Rafter or ceiling joist size, spacing and direction where the roofs meet; eave and soffit line."
+      }
+    ],
+    "remodel": [
+      {
+        "id": "REM-1", "section": "Remodel", "title": "Walls to be removed, with the scope or plan sheet named", "how": "form",
+        "required": true, "required_if_present": false, "values": ["bearing"], "records": ["floorplan.walls"],
+        "why": "Removing a wall may need a new beam; plan gen must know which walls go and why.",
+        "help": "Mark each wall to be removed and name the scope sentence or plan sheet that says so."
+      },
+      {
+        "id": "REM-2", "section": "Remodel", "title": "Framing above each wall to be removed", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "span_ft", "direction"], "records": ["structure.members"],
+        "why": "Shows what load the removed wall carried today.",
+        "help": "Joists or rafters above each wall to be removed: size, spacing, span and direction."
+      },
+      {
+        "id": "REM-3", "section": "Remodel", "title": "Headers over openings to be widened", "how": "form",
+        "required": true, "required_if_present": true,
+        "values": ["nominal", "width_in", "depth_in", "plies", "span_ft"], "records": ["structure.members"],
+        "why": "A wider opening needs a new header; the old one shows the wall load.",
+        "help": "Size and span of each header over an opening the scope widens. If none, close as 'not present'."
+      }
+    ]
+  }
+}
