@@ -1,0 +1,147 @@
+import CaptureModels
+import Foundation
+
+// C-07 Review gate: every checklist item is done, closed with a reason, or missing. The visit can't be sealed while a
+// required item is missing (unless the engineer gives a reason). Sealing makes the visit read-only; a correction is
+// a new visit.
+
+/// What the review gate says. The app wires `ReviewGating` to Agent E's `ReviewGate.evaluate(_:)`
+/// (`canSeal`, `blocking`, `warnings`), mapping each issue to its message.
+public struct ReviewOutcome: Equatable, Sendable {
+    public var canSeal: Bool
+    public var blocking: [String]
+    public var warnings: [String]
+    public init(canSeal: Bool, blocking: [String], warnings: [String]) {
+        self.canSeal = canSeal; self.blocking = blocking; self.warnings = warnings
+    }
+}
+
+public protocol ReviewGating {
+    func evaluate(_ draft: VisitDraft) -> ReviewOutcome
+}
+
+/// The basic rules, used when Agent E's gate is not wired in: required items closed, questions closed by valid
+/// answers, records pass the evidence rules. Plus warnings that never block.
+public struct BasicReviewGate: ReviewGating {
+    public init() {}
+    public func evaluate(_ d: VisitDraft) -> ReviewOutcome {
+        var blocking: [String] = []
+        var warnings: [String] = []
+        for i in d.checklist where i.required && ItemState.of(i, in: d) == .missing {
+            blocking.append("Missing: \(i.title)")
+        }
+        for q in d.questions?.siteVisitQuestions ?? [] {
+            if let a = d.answers.first(where: { $0.key == q.key }) {
+                for p in a.problems(for: q) { blocking.append("Question \(q.key): \(p)") }
+            }
+        }
+        blocking += Self.recordProblems(d)
+        if d.project.projectNumber == nil {
+            warnings.append("This visit has no project. Link it now; it can't be uploaded until it is linked.")
+        }
+        if d.fable.status != .ok { warnings.append(ErrorCode.fableFailed.userMessage) }
+        return ReviewOutcome(canSeal: blocking.isEmpty, blocking: blocking, warnings: warnings)
+    }
+
+    static func recordProblems(_ d: VisitDraft) -> [String] {
+        var out: [String] = []
+        func check<V>(_ list: [Record<V>]) { for r in list { out += r.evidenceProblems() } }
+        check(d.floorplan.buildings); check(d.floorplan.floors); check(d.floorplan.wallTypes); check(d.floorplan.walls)
+        check(d.floorplan.openings); check(d.floorplan.rooms); check(d.structure.members)
+        check(d.structure.foundations); check(d.structure.sheathing); check(d.structure.hardware)
+        check(d.structure.chimneys); check(d.structure.roofing); check(d.site.groundSlopes)
+        check(d.site.propertyLines); check(d.site.nearbyStructures); check(d.site.utilities)
+        check(d.measurements.measurements)
+        return out
+    }
+}
+
+/// The review screen's rows.
+public struct ReviewModel: Equatable, Sendable {
+    public struct Row: Equatable, Sendable, Identifiable {
+        public var item: ChecklistEntry
+        public var state: ItemState
+        public var captureCount: Int
+        public var id: String { item.id }
+        /// Ready-made reasons for this item.
+        public var reasonPresets: [String] {
+            var r = ["No access", "Covered by finishes, can't see", "Owner did not allow"]
+            if item.requiredIfPresent { r.insert("Not present", at: 0) }
+            return r
+        }
+    }
+    public struct Section: Equatable, Sendable, Identifiable {
+        public var title: String
+        public var rows: [Row]
+        public var id: String { title }
+    }
+
+    public let sections: [Section]
+    public let outcome: ReviewOutcome
+    public let isSealed: Bool
+
+    public init(draft d: VisitDraft, gate: ReviewGating) {
+        var order: [String] = []
+        var bySection: [String: [Row]] = [:]
+        for i in d.checklist {
+            if bySection[i.section] == nil { order.append(i.section) }
+            bySection[i.section, default: []].append(Row(item: i, state: ItemState.of(i, in: d),
+                                                         captureCount: d.progress[i.id]?.captures.count ?? 0))
+        }
+        sections = order.map { Section(title: $0, rows: bySection[$0] ?? []) }
+        outcome = gate.evaluate(d)
+        isSealed = d.state == .sealed
+    }
+
+    public var missingRequired: [Row] { sections.flatMap(\.rows).filter { $0.item.required && $0.state == .missing } }
+    public var counts: (done: Int, closed: Int, missing: Int) {
+        let all = sections.flatMap(\.rows)
+        return (all.filter { $0.state == .done }.count,
+                all.filter { if case .closedWithReason = $0.state { return true } else { return false } }.count,
+                all.filter { $0.state == .missing }.count)
+    }
+
+    /// Close an item with a reason ("no attic access").
+    public static func close(_ itemID: String, reason: String, writer: VisitWriter) throws {
+        guard ReasonText.isValid(reason) else {
+            throw FormErrors([FormProblem(field: "reason", message: "Say why (at least 3 letters).")])
+        }
+        var p = writer.draft.progress[itemID] ?? ItemProgress()
+        p.status = .closedWithReason; p.reason = ReasonText.clean(reason)
+        try writer.apply(.setItemProgress(itemID: itemID, progress: p))
+    }
+
+    /// Mark an item done by hand (the engineer checked it), keeping its captures.
+    public static func markDone(_ itemID: String, writer: VisitWriter) throws {
+        var p = writer.draft.progress[itemID] ?? ItemProgress()
+        p.status = .done; p.reason = nil
+        try writer.apply(.setItemProgress(itemID: itemID, progress: p))
+    }
+
+    /// Back to missing (keeps captures).
+    public static func reopen(_ itemID: String, writer: VisitWriter) throws {
+        var p = writer.draft.progress[itemID] ?? ItemProgress()
+        p.status = .notDone; p.reason = nil
+        try writer.apply(.setItemProgress(itemID: itemID, progress: p))
+    }
+
+    public struct Blocked: Error, Equatable, Sendable {
+        public var blocking: [String]
+        public var message: String { ErrorCode.reviewRequiredMissing.userMessage }
+    }
+
+    /// Seal: only when the gate allows it. After this the visit is read-only.
+    public static func seal(_ writer: VisitWriter, gate: ReviewGating, now: Date, log: FlowLog = NoFlowLog()) throws {
+        try AutoProgress.apply(writer)
+        let o = gate.evaluate(writer.draft)
+        var ctx = ["visit_id": writer.draft.visitID]
+        if let pn = writer.draft.project.projectNumber { ctx["project_number"] = pn }
+        guard o.canSeal else {
+            log.log(.visitReviewBlocked, ctx.merging(["code": ErrorCode.reviewRequiredMissing.rawValue,
+                                                      "blocking": "\(o.blocking.count)"]) { a, _ in a })
+            throw Blocked(blocking: o.blocking)
+        }
+        try writer.apply(.seal(endedAt: Timestamps.string(now)))
+        log.log(.visitSealed, ctx)
+    }
+}

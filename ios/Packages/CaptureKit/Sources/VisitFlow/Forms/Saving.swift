@@ -1,0 +1,125 @@
+import CaptureModels
+import Foundation
+
+/// What happened when a form was saved.
+public enum SaveOutcome: Equatable, Sendable {
+    case saved(id: String)
+    /// Nothing changed, so nothing was written. In a correction, a carried value keeps its original who/when.
+    case unchanged(id: String)
+    public var id: String {
+        switch self { case .saved(let i), .unchanged(let i): return i }
+    }
+}
+
+/// Saves forms through the visit writer (journaled to disk by CaptureCore before the screen says "Saved").
+public struct FormSaver {
+    public let writer: VisitWriter
+    public let engineerID: String
+    let now: () -> Date
+    let log: FlowLog
+
+    public init(writer: VisitWriter, engineerID: String, log: FlowLog = NoFlowLog(), now: @escaping () -> Date = Date.init) {
+        self.writer = writer; self.engineerID = engineerID; self.log = log; self.now = now
+    }
+
+    public var stamp: Stamp { Stamp(by: engineerID, date: now()) }
+
+    /// Build, check and save the form. `itemIDs` are checklist items this record answers: they are marked done and
+    /// the record's ID is added to their captures.
+    @discardableResult
+    public func save<F: RecordForm>(_ form: F, itemIDs: [String] = []) throws -> SaveOutcome {
+        let id = form.original?.id ?? form.newID(in: writer.draft)
+        let built = try form.build(id: id, stamp: stamp)
+        if let o = form.original, Self.sameContent(o, built) { return .unchanged(id: id) }
+        try writer.apply(F.change(built))
+        try markDone(itemIDs, capture: id)
+        log.log(.captureFormSaved, ["visit_id": writer.draft.visitID, "element_id": id])
+        return .saved(id: id)
+    }
+
+    /// Mark checklist items done and link a capture (photo, note, scan or element ID) to them.
+    public func markDone(_ itemIDs: [String], capture: String) throws {
+        for item in itemIDs {
+            var p = writer.draft.progress[item] ?? ItemProgress()
+            if !p.captures.contains(capture) { p.captures.append(capture) }
+            p.status = .done
+            p.reason = nil
+            try writer.apply(.setItemProgress(itemID: item, progress: p))
+        }
+    }
+
+    /// Same values and evidence, ignoring who/when. Edited values become new (new who/when, not carried);
+    /// unchanged ones are not written again, so carried values keep their original who/when.
+    public static func sameContent<V>(_ a: Record<V>, _ b: Record<V>) -> Bool {
+        guard a.values == b.values else { return false }
+        var ea = a.evidence, eb = b.evidence
+        ea.recordedBy = ""; ea.recordedAt = ""; ea.carriedFromVisit = nil
+        eb.recordedBy = ""; eb.recordedAt = ""; eb.carriedFromVisit = nil
+        return ea == eb
+    }
+}
+
+// MARK: remembering last-used values
+
+/// The values an engineer used last, per form and field, to fill in the next form faster
+/// (e.g. the last joist was "2x8 at 16 in").
+public struct LastUsed: Codable, Equatable, Sendable {
+    public var forms: [String: [String: String]] = [:]
+    public init() {}
+    public func value(_ form: String, _ field: String) -> String? { forms[form]?[field] }
+    public mutating func set(_ form: String, _ field: String, _ value: String?) {
+        guard let v = value?.nonEmpty else { return }
+        forms[form, default: [:]][field] = v
+    }
+    public func double(_ form: String, _ field: String) -> Double? { value(form, field).flatMap(Double.init) }
+    public func method(_ form: String) -> CaptureModels.Method? { value(form, "method").flatMap(CaptureModels.Method.init(rawValue:)) }
+}
+
+public protocol LastUsedStore: AnyObject {
+    func load() -> LastUsed
+    func save(_ l: LastUsed)
+}
+
+public final class MemoryLastUsedStore: LastUsedStore {
+    public var stored = LastUsed()
+    public init() {}
+    public func load() -> LastUsed { stored }
+    public func save(_ l: LastUsed) { stored = l }
+}
+
+/// Last-used values in a small JSON file in the app container. Not package data; losing it only costs typing.
+public final class FileLastUsedStore: LastUsedStore {
+    public let url: URL
+    public init(url: URL) { self.url = url }
+    public func load() -> LastUsed {
+        guard let d = try? Data(contentsOf: url), let l = try? JSONDecoder().decode(LastUsed.self, from: d) else {
+            return LastUsed()
+        }
+        return l
+    }
+    public func save(_ l: LastUsed) {
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? PackageJSON.encode(l).write(to: url, options: .atomic)
+    }
+}
+
+/// A form that can remember some of its values for the next one.
+public protocol RemembersValues {
+    static var memoryKey: String { get }
+    func remember(into l: inout LastUsed)
+}
+
+extension FormSaver {
+    /// Save, then remember the form's values for next time.
+    @discardableResult
+    public func save<F: RecordForm & RemembersValues>(_ form: F, itemIDs: [String] = [],
+                                                      lastUsed: LastUsedStore) throws -> SaveOutcome {
+        let out = try save(form, itemIDs: itemIDs)
+        var l = lastUsed.load()
+        form.remember(into: &l)
+        lastUsed.save(l)
+        return out
+    }
+}
+
+func fmt(_ d: Double?) -> String? { d.map { $0.rounded() == $0 ? String(Int($0)) : String($0) } }

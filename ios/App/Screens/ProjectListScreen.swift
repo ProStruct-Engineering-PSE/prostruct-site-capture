@@ -1,0 +1,104 @@
+import CaptureModels
+import SwiftUI
+import VisitFlow
+
+/// C-02 Projects from Design Hub (through our server), with "Ready offline" per project. Offline, it lists the
+/// projects downloaded to this iPad. A visit can also start from an address with no project.
+struct ProjectListScreen: View {
+    @Bindable var app: AppModel
+    @State private var rows: [ProjectRow] = []
+    @State private var message: String?
+    @State private var loading = false
+    @State private var showAddressStart = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let message { Section { Text(message).foregroundStyle(.secondary) } }
+                Section {
+                    ForEach(rows) { row in
+                        NavigationLink(value: row.projectNumber) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Project \(row.projectNumber)").font(.headline)
+                                Text(row.address)
+                                Text(row.scopeSummary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                HStack {
+                                    Text(row.jobType?.label ?? "Job type not set").font(.caption)
+                                    Spacer()
+                                    Label(row.offline.label, systemImage: row.offline.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(row.offline.isReady ? Color.green : Color.secondary)
+                                }
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button { showAddressStart = true } label: {
+                        Label("Start a visit from an address (no project yet)", systemImage: "mappin.and.ellipse")
+                    }
+                }
+            }
+            .navigationTitle("Projects")
+            .navigationDestination(for: String.self) { pn in
+                ProjectDetailScreen(app: app, projectNumber: pn,
+                                    summary: rows.first { $0.projectNumber == pn }) { await reload() }
+            }
+            .refreshable { await reload() }
+            .overlay { if loading && rows.isEmpty { ProgressView("Loading projects") } }
+            .task { await reload() }
+            .sheet(isPresented: $showAddressStart) { StartFromAddressSheet(app: app) }
+        }
+    }
+
+    private func reload() async {
+        loading = true
+        let model = ProjectListModel(api: app.api, cache: app.cache, log: app.deps.log)
+        rows = model.rows
+        await model.refresh()
+        rows = model.rows
+        message = model.message
+        loading = false
+    }
+}
+
+/// Start a visit on site from a street address. It can be captured and sealed; upload waits until it is linked.
+struct StartFromAddressSheet: View {
+    let app: AppModel
+    @State private var address = ""
+    @State private var jobType: JobType = .remodel
+    @State private var error: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Street address of the property") {
+                    TextField("Number and street, city", text: $address, axis: .vertical)
+                }
+                Section("Job type") {
+                    Picker("Job type", selection: $jobType) {
+                        ForEach(JobType.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
+                Section {
+                    Text("This visit is not linked to a Design Hub project yet. You can capture and finish it, but it "
+                         + "can't be uploaded until you link it (Visits tab).").font(.caption)
+                }
+                if let error { Text(error).foregroundStyle(.red) }
+            }
+            .navigationTitle("New visit")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Start") {
+                        do {
+                            try app.startVisit(origin: .address(address), jobType: jobType, projectAddress: nil)
+                            dismiss()
+                        } catch { self.error = VisitViewModel.message(error) }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,98 @@
+import CaptureModels
+import Foundation
+import Observation
+import VisitFlow
+
+/// App-wide state: who is signed in, which server, the project cache, and the open visit.
+@MainActor
+@Observable
+final class AppModel {
+    let deps: AppDependencies
+    let keeper: SessionKeeper
+    let cache: ProjectCache
+    let deviceID: String
+    private(set) var signedIn: SignedInEngineer?
+    /// Server chosen on the sign-in screen. `.demo` only exists in Debug builds.
+    var serverChoice: ServerChoice
+    /// The visit open on screen, if any.
+    var openVisit: VisitViewModel?
+    /// Bumped after anything that changes the visit list (sealed, uploaded, corrected).
+    var visitsRevision = 0
+
+    init(deps: AppDependencies) {
+        self.deps = deps
+        keeper = SessionKeeper(tokens: deps.tokens, records: deps.records, log: deps.log)
+        cache = ProjectCache(root: deps.paths.projects)
+        deviceID = AppDependencies.installID(at: deps.paths.deviceID)
+        let record = keeper.signedIn
+        signedIn = record
+        serverChoice = record?.server ?? (AppDependencies.isDebugBuild && deps.liveServer == nil ? .demo
+                                          : .live(baseURL: deps.defaultServerURL))
+        deps.log.log(.appLaunched, ["app_version": AppDependencies.appVersion])
+        for s in standins where StandIn(rawValue: s.name) != nil {
+            deps.log.log(.appStandinActive, ["standin": s.name])
+        }
+    }
+
+    /// The server for the current choice. Release builds can never pick the demo server.
+    var api: ServerAPI {
+        if AppDependencies.isDebugBuild, serverChoice == .demo {
+            return DemoServerAPI(fileDirectory: deps.paths.demoFiles)
+        }
+        if case .live(let url) = serverChoice, let make = deps.liveServer { return make(url) }
+        return DemoServerAPI(fileDirectory: deps.paths.demoFiles)
+    }
+
+    var isDemoServer: Bool { serverChoice == .demo || deps.liveServer == nil }
+
+    var standins: [StandInRow] {
+        SettingsInfo.activeStandins(server: isDemoServer ? .demo : serverChoice,
+                                    serverReported: signedIn?.serverStandins ?? [])
+    }
+
+    func signInModel() -> SignInModel {
+        SignInModel(api: api, server: serverChoice, keeper: keeper, deviceID: deviceID, log: deps.log)
+    }
+
+    func refreshSignedIn() { signedIn = keeper.signedIn }
+
+    func signOut() {
+        try? keeper.signOut()
+        openVisit = nil
+        refreshSignedIn()
+    }
+
+    var starter: VisitStarter {
+        VisitStarter(cache: cache, checklists: deps.checklists, device: deps.device,
+                     standins: standins.map(\.name).filter { StandIn(rawValue: $0) != nil }, log: deps.log)
+    }
+
+    func downloader() -> ProjectDownloader {
+        ProjectDownloader(api: api, cache: cache, fetcher: isDemoServer ? LocalFileFetcher() : deps.fetcher,
+                          log: deps.log)
+    }
+
+    /// Start a visit. Works offline.
+    func startVisit(origin: VisitOrigin, jobType: JobType, projectAddress: String?) throws {
+        let w = try starter.start(origin: origin, jobType: jobType, signedIn: signedIn, repository: deps.repository,
+                                  projectAddress: projectAddress)
+        open(w)
+    }
+
+    func resumeVisit(id: String) throws { open(try deps.repository.open(visitID: id)) }
+
+    func startCorrection(of visitID: String) throws {
+        let old = try deps.repository.open(visitID: visitID).draft
+        open(try Correction.start(from: old, using: deps.corrections, log: deps.log))
+    }
+
+    private func open(_ w: VisitWriter) {
+        deps.log.log(.visitResumed, ["visit_id": w.draft.visitID])
+        openVisit = VisitViewModel(writer: w, app: self)
+    }
+
+    func closeVisit() {
+        openVisit = nil
+        visitsRevision += 1
+    }
+}

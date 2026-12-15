@@ -1,0 +1,39 @@
+import CaptureModels
+import SwiftUI
+import VisitFlow
+
+/// App version, engineer, active stand-ins, server URL (Debug builds only), log and crash info.
+struct SettingsScreen: View {
+    @Bindable var app: AppModel
+    @State private var confirmSignOut = false
+
+    var body: some View {
+        let info = SettingsInfo(appVersion: AppDependencies.appVersion, appBuild: AppDependencies.appBuild,
+                                signedIn: app.signedIn, isDebugBuild: AppDependencies.isDebugBuild,
+                                diagnostics: app.deps.diagnostics)
+        NavigationStack {
+            Form {
+                Section("This app") {
+                    ForEach(info.rows) { r in LabeledContent(r.label, value: r.value) }
+                }
+                Section {
+                    ForEach(info.standins) { s in
+                        VStack(alignment: .leading) {
+                            Text(s.name).font(.body.monospaced())
+                            Text(s.replaces).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                } header: { Text("Stand-ins active (\(info.standins.count))") } footer: {
+                    Text("A stand-in is a placeholder for something we don't have yet. Release builds are blocked while any is active.")
+                }
+                Section {
+                    Button("Sign out", role: .destructive) { confirmSignOut = true }
+                } footer: { Text("Visits stay on this iPad. You need a connection to sign in again.") }
+            }
+            .navigationTitle("Settings")
+            .confirmationDialog("Sign out?", isPresented: $confirmSignOut) {
+                Button("Sign out", role: .destructive) { app.signOut() }
+            } message: { Text("Visits stay on this iPad. You need a connection to sign in again.") }
+        }
+    }
+}

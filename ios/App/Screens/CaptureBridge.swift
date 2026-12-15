@@ -1,0 +1,86 @@
+import CaptureModels
+import SwiftUI
+import VisitFlow
+
+// LEAD: the ONLY file in Screens that names Agent B's capture views (ios/App/Capture). Names and labels are from the
+// task brief: RoomScanScreen, PhotoCaptureView, VoiceNoteButton, FeetInchesField, InchesField, PhotoContext,
+// NoteContext. The closures' argument counts are a guess (one argument for onSaved, none for onDone); fix here.
+// Screens find what was saved by comparing the draft's photo / note IDs before and after, so the closures' argument
+// types don't matter.
+
+/// "Take photo" button: opens Agent B's camera with the right tags, then reports the new photo IDs.
+struct TakePhotoButton: View {
+    let vm: VisitViewModel
+    var title = "Take photo"
+    var roomID: String? = nil
+    var checklistItemIDs: [String] = []
+    var elementIDs: [String] = []
+    var wallID: String? = nil
+    var onNewPhotos: ([String]) -> Void = { _ in }
+    @State private var showing = false
+    @State private var before: Set<String> = []
+
+    var body: some View {
+        Button {
+            before = Set(vm.draft.photos.map(\.id))
+            showing = true
+        } label: { Label(title, systemImage: "camera") }
+        .disabled(vm.isSealed)
+        .fullScreenCover(isPresented: $showing, onDismiss: { onNewPhotos(vm.newPhotoIDs(since: before)) }) {
+            PhotoCaptureView(writer: vm.writer, engineerID: vm.engineerID,
+                             context: PhotoContext(roomID: roomID, checklistItemIDs: checklistItemIDs,
+                                                   elementIDs: elementIDs, wallID: wallID),
+                             onSaved: { _ in showing = false })
+        }
+    }
+}
+
+/// Hold-to-talk voice note (Agent B), tied to the room, photo and checklist item in view.
+struct VoiceNote: View {
+    let vm: VisitViewModel
+    var roomID: String? = nil
+    var photoID: String? = nil
+    var checklistItemID: String? = nil
+    var onNewNotes: ([String]) -> Void = { _ in }
+    @State private var before: Set<String> = []
+
+    var body: some View {
+        VoiceNoteButton(writer: vm.writer, engineerID: vm.engineerID,
+                        context: NoteContext(roomID: roomID, photoID: photoID, checklistItemID: checklistItemID),
+                        onSaved: { _ in onNewNotes(vm.newNoteIDs(since: before)) })
+            .disabled(vm.isSealed)
+            .onAppear { before = Set(vm.draft.notes.map(\.id)) }
+            .onChange(of: vm.draft.notes.count) { before = Set(vm.draft.notes.map(\.id)) }
+    }
+}
+
+/// RoomPlan scan of one room (Agent B). NEEDS DEVICE TEST.
+struct RoomScanLauncher: View {
+    let vm: VisitViewModel
+    let floor: FloorID
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: { Label("Scan a room", systemImage: "camera.metering.matrix") }
+            .buttonStyle(.borderedProminent)
+            .disabled(vm.isSealed || vm.buildingID.isEmpty)
+            .fullScreenCover(isPresented: $showing, onDismiss: { vm.refresh() }) {
+                RoomScanScreen(writer: vm.writer, buildingID: vm.buildingID, floor: floor, engineerID: vm.engineerID,
+                               onDone: { showing = false })
+            }
+    }
+}
+
+/// Feet-and-inches entry (Agent B's keypad field).
+struct FeetEntry: View {
+    let label: String
+    @Binding var value: Double?
+    var body: some View { FeetInchesField(label, value: $value) }
+}
+
+/// Inches entry (Agent B's field).
+struct InchesEntry: View {
+    let label: String
+    @Binding var value: Double?
+    var body: some View { InchesField(label, value: $value) }
+}
