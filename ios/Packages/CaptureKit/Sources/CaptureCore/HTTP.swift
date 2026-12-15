@@ -227,7 +227,7 @@ public final class HTTPUploadTransport: UploadTransport, @unchecked Sendable {
     }
 
     /// Cloud storage answers: 200/201 stored; 412 already there; MD5 mismatch; expired or bad signature.
-    static func putOutcome(_ r: HTTPResponse) throws -> PutOutcome {
+    public static func putOutcome(_ r: HTTPResponse) throws -> PutOutcome {
         let text = String(decoding: r.body, as: UTF8.self)
         switch r.status {
         case 200, 201: return .stored
