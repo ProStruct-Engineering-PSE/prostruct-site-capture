@@ -1,0 +1,72 @@
+import CaptureModels
+import Foundation
+
+// The Settings screen: app version, engineer, active stand-ins, server URL (Debug builds only), log and crash info.
+
+/// Log buffer and crash information, from CaptureCore's app log buffer and MetricKit (Agent A).
+public protocol DiagnosticsSource: AnyObject {
+    var bufferedLogLines: Int { get }
+    var droppedLogLines: Int { get }
+    /// When the last crash report arrived (ISO 8601), or nil.
+    var lastCrashReportAt: String? { get }
+}
+
+public struct StandInRow: Equatable, Sendable, Identifiable {
+    public var name: String
+    public var replaces: String
+    public var id: String { name }
+}
+
+public struct SettingsInfo: Equatable, Sendable {
+    public struct Row: Equatable, Sendable, Identifiable {
+        public var label: String
+        public var value: String
+        public var id: String { label }
+    }
+
+    public var rows: [Row]
+    public var standins: [StandInRow]
+
+    /// Every stand-in in use: those active in this build's contract, those the server reported, and the demo
+    /// server's when it is selected.
+    public static func activeStandins(server: ServerChoice, serverReported: [String]) -> [StandInRow] {
+        var names = Set(StandIn.allCases.filter(\.activeInContract).map(\.rawValue))
+        names.formUnion(serverReported)
+        if server.isStandIn { names.formUnion(DemoServerAPI.standins); names.insert("demo_server") }
+        return names.sorted().map { n in
+            if n == "demo_server" {
+                return StandInRow(name: n, replaces: "Our server (made-up projects on this device)")
+            }
+            return StandInRow(name: n, replaces: StandIn(rawValue: n)?.replaces ?? "Reported by the server")
+        }
+    }
+
+    public init(appVersion: String, appBuild: String, signedIn: SignedInEngineer?, isDebugBuild: Bool,
+                diagnostics: DiagnosticsSource?) {
+        var r: [Row] = [Row(label: "App version", value: "\(appVersion) (\(appBuild))")]
+        if let s = signedIn {
+            r.append(Row(label: "Engineer", value: "\(s.engineer.name) (\(s.engineer.engineerID))"))
+            r.append(Row(label: "Signed in", value: s.signedInAt))
+            if isDebugBuild { r.append(Row(label: "Server", value: s.server.label)) }
+        } else {
+            r.append(Row(label: "Engineer", value: "Not signed in"))
+        }
+        if let d = diagnostics {
+            r.append(Row(label: "Log lines waiting to send", value: "\(d.bufferedLogLines)"))
+            if d.droppedLogLines > 0 { r.append(Row(label: "Log lines dropped (buffer full)", value: "\(d.droppedLogLines)")) }
+            r.append(Row(label: "Last crash report", value: d.lastCrashReportAt ?? "None"))
+        }
+        rows = r
+        standins = Self.activeStandins(server: signedIn?.server ?? .live(baseURL: ""),
+                                       serverReported: signedIn?.serverStandins ?? [])
+    }
+}
+
+/// The banner text shown on every screen while any stand-in is active.
+public enum StandInBannerText {
+    public static func text(_ rows: [StandInRow], demoServer: Bool) -> String? {
+        guard !rows.isEmpty else { return nil }
+        let lead = demoServer ? "STAND-IN: demo server, made-up projects." : "TEST BUILD: stand-ins active."
+        return "\(lead) (\(rows.map(\.name).joined(separator: ", ")))"
+    }
+}
