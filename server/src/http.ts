@@ -1,9 +1,10 @@
 // Per-request context, request logging, async handler wrapper and the JSON error handler.
+import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import type { ErrorRequestHandler, NextFunction, Request, RequestHandler, Response } from "express";
 import type { EngineerEntry } from "./config.js";
 import { AppError, sendError } from "./errors.js";
-import { log, type LogContext } from "./log.js";
+import { log, setAmbientContext, type LogContext } from "./log.js";
 
 export const VISIT_ID = /^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$/;
 export const PROJECT_NUMBER = /^[0-9]{10}$/;
@@ -19,6 +20,19 @@ export interface RequestContext {
   /** Route template, set when a handler starts (req.baseUrl is reset by the time the response finishes). */
   route: string | null;
 }
+
+const current = new AsyncLocalStorage<RequestContext>();
+setAmbientContext(() => {
+  const c = current.getStore();
+  if (!c) return undefined;
+  return {
+    request_id: c.request_id,
+    visit_id: c.visit_id,
+    project_number: c.project_number,
+    app_version: c.app_version,
+    ...(c.engineer ? { engineer_id: c.engineer.engineer_id } : {}),
+  };
+});
 
 export function ctxOf(res: Response): RequestContext {
   return res.locals.ctx as RequestContext;
@@ -64,7 +78,7 @@ export function contextMiddleware(): RequestHandler {
         ms: Math.round(ms * 10) / 10,
       });
     });
-    next();
+    current.run(ctx, next);
   };
 }
 

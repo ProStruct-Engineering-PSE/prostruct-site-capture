@@ -40,10 +40,20 @@ function scrubContext(ctx: LogContext): Record<string, unknown> {
   return out;
 }
 
+/** Supplies the current request's context (request_id, visit_id, ...) so every line logged during a request has it. */
+let ambient: () => LogContext | undefined = () => undefined;
+export function setAmbientContext(fn: () => LogContext | undefined): void {
+  ambient = fn;
+}
+
 export type Sink = (line: string) => void;
 let sink: Sink = (line) => process.stdout.write(line + "\n");
 export function setLogSink(s: Sink): void {
   sink = s;
+}
+
+function dropNulls(c: LogContext): LogContext {
+  return Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null && v !== undefined)) as LogContext;
 }
 
 /** One JSON line per event. Event names must be in contracts/log-events.json. */
@@ -51,7 +61,8 @@ export function log(level: Level, event: string, ctx: LogContext = {}, fields: R
   if (!logEvents.has(event)) throw new Error(`log event ${event} is not in contracts/log-events.json`);
   const ts = new Date().toISOString();
   // Fields and context cannot replace ts, level or event.
-  const entry = Object.assign({ ts, level, event }, scrub(fields) as object, scrubContext(ctx), { ts, level, event });
+  const merged = { ...dropNulls(ambient() ?? {}), ...ctx };
+  const entry = Object.assign({ ts, level, event }, scrub(fields) as object, scrubContext(merged), { ts, level, event });
   sink(JSON.stringify(entry));
 }
 

@@ -116,3 +116,23 @@ test("config: defaults for dev, strict for production, engineers validated", () 
   assert.throws(() => parseEngineers('[{"email":"a@b.example","engineer_id":"bad","name":"X"}]'), /engineer_id/);
   assert.deepEqual(parseEngineers('[{"email":" A@B.example ","engineer_id":"ENG-0001","name":"X"}]')[0].email, "a@b.example");
 });
+
+test("lines logged deep inside a request (services) carry its request_id, visit id and app version", async () => {
+  const h = await harness();
+  try {
+    const s = await h.signIn();
+    const r = await h.req("POST", "/v1/visits", {
+      token: s.access_token,
+      headers: { "X-App-Version": "0.1.0" },
+      body: { visit_id: "V20261218-K7Q2M9XA", project_number: "0000000001", files_total: 1, replaces: null },
+    });
+    assert.equal(r.status, 201);
+    const line = h.logs.events("upload.visit_registered")[0];
+    assert.equal(line.request_id, r.headers.get("x-request-id"));
+    assert.equal(line.app_version, "0.1.0");
+    assert.equal(line.engineer_id, "ENG-0007");
+    assert.equal(line.visit_id, "V20261218-K7Q2M9XA");
+  } finally {
+    await h.close();
+  }
+});

@@ -8,8 +8,8 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "start": "node dist/src/index.js",
-    "dev": "tsx src/index.ts",
+    "start": "node --env-file-if-exists=.env dist/src/index.js",
+    "dev": "tsx --env-file-if-exists=.env src/index.ts",
     "test": "tsc -p tsconfig.json --noEmit && node --import tsx --test test/*.test.ts",
     "check-release": "python3 ../tools/contracts/check_standins.py --release"
   },
