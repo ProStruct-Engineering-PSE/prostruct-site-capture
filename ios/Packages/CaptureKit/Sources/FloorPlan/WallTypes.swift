@@ -115,7 +115,7 @@ public enum WallTypes {
         let byID = Dictionary(types.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         return walls.map { wall in
             var w = wall
-            var thicknessMethod: Method?
+            var thicknessMethod: CaptureModels.Method?
             if let tid = w.values.wallTypeID {
                 if let t = byID[tid] {
                     if let th = t.values.thicknessIn {

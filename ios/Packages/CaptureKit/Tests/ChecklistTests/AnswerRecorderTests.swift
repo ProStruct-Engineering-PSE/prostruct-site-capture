@@ -4,8 +4,8 @@ import CaptureModels
 @testable import Checklist
 
 final class AnswerRecorderTests: XCTestCase {
-    func ev(_ method: Method?, at: String, photos: [String], reasons: [String: String] = [:],
-            byField: [String: Method] = [:]) -> Evidence {
+    func ev(_ method: CaptureModels.Method?, at: String, photos: [String], reasons: [String: String] = [:],
+            byField: [String: CaptureModels.Method] = [:]) -> Evidence {
         Evidence(method: method, methodByField: byField, photos: photos, recordedBy: "ENG-0007", recordedAt: at,
                  nullReasons: reasons)
     }

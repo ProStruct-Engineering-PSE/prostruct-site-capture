@@ -46,7 +46,7 @@ public enum AnswerRecorder {
         for f in fields { answer[f] = values[f] ?? .null }
         let nullFields = Set(answer.filter { $0.value.isNull }.map(\.key))
         let hasValue = nullFields.count < answer.count
-        let method: Method? = hasValue ? evidence.method : nil
+        let method: CaptureModels.Method? = hasValue ? evidence.method : nil
         let a = SiteAnswer(key: question.key, question: question.question, elementIDs: elementIDs, answer: answer,
                            nullReasons: evidence.nullReasons.filter { nullFields.contains($0.key) }, method: method,
                            methodByField: evidence.methodByField.filter { !nullFields.contains($0.key) && $0.value != method },
