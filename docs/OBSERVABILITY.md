@@ -2,7 +2,7 @@
 
 ## 1. One visit ID end to end
 
-The visit ID (`V20261201-K7Q2M9XA`) is made on the iPad when the visit starts and is in: every app log line, the
+The visit ID (`V20261218-K7Q2M9XA`) is made on the iPad when the visit starts and is in: every app log line, the
 `X-Visit-Id` header on every server call, every server log line, the storage path, the manifest, and every alert. With
 the project number it is the only identifier logs carry. Each server request also gets a `request_id`, returned in
 error responses so the engineer can quote it.

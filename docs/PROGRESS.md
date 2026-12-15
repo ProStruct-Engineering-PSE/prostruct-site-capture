@@ -9,11 +9,11 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | ID | Status | Note |
 |---|---|---|
 | L-01 Docs | done | |
-| L-02 Repo, CI | todo | |
-| L-03 CaptureModels | todo | |
-| L-04 Schemas | todo | |
-| L-05 API contract, errors, log events, stand-ins | todo | |
-| L-06 Sample package + validator | todo | |
+| L-02 Repo, CI | done | `Makefile`, `.github/workflows/ci.yml` (Linux), `ios.yml` (macOS build, PR + manual only). CI not yet run on GitHub |
+| L-03 CaptureModels | done | 25 Swift tests on Linux; models round-trip both samples and Utsav's answer sample |
+| L-04 Schemas | done | `contracts/package-schema/v0.1/` generated from `tools/schema/build_schemas.py` |
+| L-05 API contract, errors, log events, stand-ins | done | `contracts/api/openapi.yaml`, `errors.json`, `log-events.json`, `standins.json`; Swift generated; server skeleton (4 tests) |
+| L-06 Sample package + validator | done | 2 made-up packages (remodel + correction); validator 26 tests incl. 18 broken-package cases |
 | A-*, B-*, C-*, D-*, E-*, R-* | todo | start after L-* committed |
 
 ## Stand-ins (release builds fail while any is active)
@@ -30,9 +30,9 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 
 ## Blockers
 
-- **GitHub repo `talhaf2/prostruct-site-capture` not found by this session.** Work is committed locally on
-  `claude/site-capture-v1` and pushed when the repo is visible. Talha: add the repo to the Claude GitHub App
-  (github.com/settings/installations → Claude → Configure).
+- **Push to `talhaf2/prostruct-site-capture` refused**: the repo is readable (public) but the Claude GitHub App is
+  not installed on the `talhaf2` account. Talha: github.com/apps/claude/installations/select_target → talhaf2 →
+  this repo. Work is committed locally on `claude/site-capture-v1` (rebased on `main`) and pushed once allowed.
 
 ## Next step
 
@@ -41,3 +41,4 @@ L-02..L-06 (foundation), then start agents A-E.
 ## Session log
 
 - 2026-12-15: Verified Hub, psdraft, plancheck facts (read-only clones). Swift 6.0.3 installed. Docs written (L-01).
+- 2026-12-15: Utsav's updated requirements and samples added. Foundation L-02..L-06 done; `make test` green.

@@ -1,0 +1,28 @@
+# Linux checks on every push and PR: contracts, validator, Swift packages, server.
+name: ci
+on:
+  push:
+    branches: ["claude/**"]
+  pull_request:
+jobs:
+  contracts-and-validator:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: make test-contracts test-validator
+  swift-linux:
+    runs-on: ubuntu-24.04
+    container: swift:6.0-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd ios/Packages/CaptureKit && swift test
+  server:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - run: |
+          if [ -f server/package.json ]; then cd server && npm ci && npm test; else echo "no server yet"; fi

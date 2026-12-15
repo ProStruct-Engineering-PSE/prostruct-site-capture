@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v0.1/manifest.json",
+  "title": "manifest.json",
+  "description": "Index of the package. Written last: its presence means the package is complete. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "format_version",
+    "project_number",
+    "visit_id",
+    "replaces",
+    "date",
+    "started_at",
+    "ended_at",
+    "visited_by",
+    "job_type",
+    "address",
+    "gps",
+    "null_reasons",
+    "device",
+    "checklist_summary",
+    "standins_active",
+    "hub_project_link",
+    "files"
+  ],
+  "properties": {
+    "format": {
+      "const": "site-capture-package"
+    },
+    "format_version": {
+      "const": "0.1"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "visit_id": {
+      "type": "string",
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "replaces": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+    },
+    "started_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "ended_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "visited_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engineer_id",
+        "name"
+      ],
+      "properties": {
+        "engineer_id": {
+          "type": "string",
+          "pattern": "^ENG-[0-9A-Z]{4,}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "job_type": {
+      "enum": [
+        "adu",
+        "garage_conversion",
+        "addition",
+        "remodel"
+      ]
+    },
+    "address": {
+      "type": "string",
+      "minLength": 5
+    },
+    "gps": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "lat",
+        "lon",
+        "accuracy_m"
+      ],
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lon": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "accuracy_m": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "x-value": true
+    },
+    "null_reasons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 3
+      }
+    },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model",
+        "os_version",
+        "app_version",
+        "app_build"
+      ],
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "os_version": {
+          "type": "string"
+        },
+        "app_version": {
+          "type": "string"
+        },
+        "app_build": {
+          "type": "string"
+        }
+      }
+    },
+    "checklist_summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "required_total",
+        "required_done",
+        "required_closed_with_reason",
+        "optional_total",
+        "optional_done"
+      ],
+      "properties": {
+        "required_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "required_done": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "required_closed_with_reason": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "optional_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "optional_done": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "standins_active": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "hub_project_link": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "bytes",
+          "sha256",
+          "content_type"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "pattern": "^(?!manifest\\.json$)[A-Za-z0-9_\\-./]+$"
+          },
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "content_type": {
+            "type": "string"
+          }
+        }
+      },
+      "minItems": 1
+    }
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "format": "site-answers",
+  "format_version": "0.2-draft",
+  "project_number": "0000000001",
+  "question_set_id": "QS-0000000001-001",
+  "visit_id": "V20261222-P3R8T2WC",
+  "answers": [
+    {
+      "key": "stage1:Q1",
+      "question": "What are the actual size, spacing and span of the existing second floor joists over the kitchen?",
+      "element_ids": [
+        "J-1"
+      ],
+      "answer": {
+        "width_in": 1.5,
+        "depth_in": 7.25,
+        "spacing_in": 16,
+        "span_ft": 12.1,
+        "direction": "x",
+        "species_grade": null
+      },
+      "null_reasons": {
+        "species_grade": "No grade stamp visible"
+      },
+      "method": "measured",
+      "method_by_field": {
+        "span_ft": "scan"
+      },
+      "photos": [
+        "IMG_014",
+        "IMG_015"
+      ],
+      "answered_by": "ENG-0007",
+      "answered_at": "2026-12-18T17:20:00Z",
+      "note": null,
+      "carried_from_visit": "V20261218-K7Q2M9XA"
+    },
+    {
+      "key": "stage1:Q2",
+      "question": "What are the width and depth of the existing footing under the north exterior wall?",
+      "element_ids": [
+        "F-1"
+      ],
+      "answer": {
+        "footing_width_in": 12,
+        "footing_depth_in": 15
+      },
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_021",
+        "IMG_033"
+      ],
+      "answered_by": "ENG-0007",
+      "answered_at": "2026-12-22T16:10:00Z",
+      "note": null,
+      "null_reasons": {}
+    },
+    {
+      "key": "stage1:Q3",
+      "question": "Which way do the ceiling joists run above the wall between the kitchen and the living room?",
+      "element_ids": [
+        "J-1",
+        "W-5"
+      ],
+      "answer": {
+        "value": "Perpendicular to the wall, resting on it"
+      },
+      "null_reasons": {},
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_022"
+      ],
+      "answered_by": "ENG-0007",
+      "answered_at": "2026-12-18T17:22:00Z",
+      "note": null,
+      "carried_from_visit": "V20261218-K7Q2M9XA"
+    },
+    {
+      "key": "stage1:Q4",
+      "question": "What is the spacing of the existing anchor bolts along the garage side wall?",
+      "element_ids": [
+        "F-2"
+      ],
+      "answer": {
+        "anchor_bolt_spacing_in": 48
+      },
+      "null_reasons": {},
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_020"
+      ],
+      "answered_by": "ENG-0007",
+      "answered_at": "2026-12-18T17:33:00Z",
+      "note": null,
+      "carried_from_visit": "V20261218-K7Q2M9XA"
+    },
+    {
+      "key": "stage1:Q5",
+      "question": "Is the existing roof covering clay or concrete tile?",
+      "element_ids": [
+        "RC-1"
+      ],
+      "answer": {
+        "value": "No"
+      },
+      "null_reasons": {},
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_023"
+      ],
+      "answered_by": "ENG-0007",
+      "answered_at": "2026-12-18T17:46:00Z",
+      "note": null,
+      "carried_from_visit": "V20261218-K7Q2M9XA"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+// GENERATED from contracts/ by tools/contracts/gen_swift.py. Do not edit; change the contract instead.
+
+import Foundation
+
+/// Stand-ins: placeholders for things we don't have yet (contracts/standins.json).
+/// `activeInContract` is the repo-wide state; the app's Release build fails while any is true.
+public enum StandIn: String, CaseIterable, Codable, Sendable {
+    case hubAuth = "hub_auth"
+    case hubProjects = "hub_projects"
+    case questionSource = "question_source"
+    case fableChecklist = "fable_checklist"
+    case storageBucket = "storage_bucket"
+    case standardChecklistApproval = "standard_checklist_approval"
+    case appleTeam = "apple_team"
+
+    public var replaces: String {
+        switch self {
+        case .hubAuth: return "Hub email-code sign-in relay (H-1)"
+        case .hubProjects: return "Hub project list for site engineers (H-2)"
+        case .questionSource: return "Utsav's site question export (Q-01)"
+        case .fableChecklist: return "Fable call on AWS Bedrock (Q-09)"
+        case .storageBucket: return "GCS bucket (HANDOFF 4)"
+        case .standardChecklistApproval: return "Approved standard checklists (Q-07)"
+        case .appleTeam: return "Company Apple Developer team (signing, TestFlight)"
+        }
+    }
+
+    public var provider: String {
+        switch self {
+        case .hubAuth: return "Aakash / Hub owner"
+        case .hubProjects: return "Aakash"
+        case .questionSource: return "Utsav"
+        case .fableChecklist: return "Aakash (AWS access)"
+        case .storageBucket: return "Talha"
+        case .standardChecklistApproval: return "Aakash + a US engineer"
+        case .appleTeam: return "Aakash"
+        }
+    }
+
+    public var activeInContract: Bool {
+        switch self {
+        case .hubAuth: return true
+        case .hubProjects: return true
+        case .questionSource: return true
+        case .fableChecklist: return true
+        case .storageBucket: return true
+        case .standardChecklistApproval: return true
+        case .appleTeam: return true
+        }
+    }
+
+    public static var anyActive: Bool { allCases.contains { $0.activeInContract } }
+}

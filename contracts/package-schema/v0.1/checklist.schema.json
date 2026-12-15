@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v0.1/checklist.json",
+  "title": "checklist.json",
+  "description": "Every checklist item with its status, reason if missed, and linked captures. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "project_number",
+    "visit_id",
+    "job_type",
+    "standard_list_version",
+    "question_set_id",
+    "fable",
+    "items"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "0.1"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "visit_id": {
+      "type": "string",
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "job_type": {
+      "enum": [
+        "adu",
+        "garage_conversion",
+        "addition",
+        "remodel"
+      ]
+    },
+    "standard_list_version": {
+      "type": "string"
+    },
+    "question_set_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "schema_version"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "ok",
+            "failed",
+            "standin"
+          ]
+        },
+        "schema_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "source",
+          "section",
+          "title",
+          "how",
+          "required",
+          "status",
+          "reason",
+          "captures"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "standard",
+              "plan_gen",
+              "fable"
+            ]
+          },
+          "section": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "how": {
+            "enum": [
+              "scan",
+              "photo",
+              "measurement",
+              "note",
+              "form",
+              "auto"
+            ]
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "closed_with_reason",
+              "not_done"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "captures": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

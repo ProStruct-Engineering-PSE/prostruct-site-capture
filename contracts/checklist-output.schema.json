@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/checklist-output/1",
+  "title": "Fable checklist output",
+  "description": "What the Fable call must return (structured output). schema_version 1.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "project_number",
+    "items"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "items": {
+      "type": "array",
+      "maxItems": 40,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "where",
+          "how",
+          "values",
+          "why",
+          "required",
+          "duplicates_standard_id"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 160
+          },
+          "where": {
+            "type": "string",
+            "maxLength": 160
+          },
+          "how": {
+            "enum": [
+              "scan",
+              "photo",
+              "measurement",
+              "note",
+              "form"
+            ]
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]+$"
+            }
+          },
+          "why": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "duplicates_standard_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

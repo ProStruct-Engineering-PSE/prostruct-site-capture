@@ -31,6 +31,8 @@
 | Q-08 | Where does our server run (same VM as psdraft-server, Cloud Run, other)? Costs to be confirmed by Aakash. | Aakash |
 | Q-09 | Which AWS account/role runs Fable for us (plancheck's, or a new one)? | Aakash |
 | Q-10 | Photo format: we use JPEG (quality 0.92) so psdraft reads it without extra libraries. OK? | Utsav |
+| Q-11 | `photo_required` with no photo possible: we add `photo_null_reason` to the answer (not in his 0.2-draft). OK, or another name? | Utsav |
+| Q-12 | The repo was made public to attach it. It holds company code (no secrets). Switch back to private once the Claude app is installed? | Talha |
 
 ## Risks
 

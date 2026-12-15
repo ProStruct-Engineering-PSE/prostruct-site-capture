@@ -2,14 +2,14 @@
 
 **Status: DRAFT until Utsav has loaded a sample package in psdraft and confirmed it.** Any change after that bumps
 `format_version`. Machine-readable schemas: `contracts/package-schema/v0.1/*.schema.json`. Validator:
-`tools/validator/validate_package.py`. Full made-up example: `samples/packages/1000000001/V20261201-K7Q2M9XA/`.
+`tools/validator/validate_package.py`. Full made-up example: `samples/packages/0000000001/V20261218-K7Q2M9XA/`.
 
 Where this differs from `docs/SPEC.md`, the plan gen requirements win (listed in `docs/DECISIONS.md` D-02..D-09).
 
 ## 1. Folder and delivery rules
 
 ```
-<project number>/<visit id>/            e.g. 1000000001/V20261201-K7Q2M9XA/
+<project number>/<visit id>/            e.g. 0000000001/V20261218-K7Q2M9XA/
   manifest.json        index of every other file; uploaded LAST; its presence = package complete
   floorplan.json       buildings, floors, wall types, walls, openings, rooms, tape checks
   structure.json       joists, rafters, beams, posts, foundation, sheathing, hardware, chimneys, roofing
@@ -166,7 +166,7 @@ utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note.
 ```json
 {
   "format": "site-capture-package", "format_version": "0.1",
-  "project_number": "1000000001", "visit_id": "V20261201-K7Q2M9XA", "replaces": null,
+  "project_number": "0000000001", "visit_id": "V20261218-K7Q2M9XA", "replaces": null,
   "date": "2026-12-01", "started_at": "2026-12-01T17:02:00Z", "ended_at": "2026-12-01T17:51:00Z",
   "visited_by": {"engineer_id": "ENG-0007", "name": "Sample Engineer (fictional)"},
   "job_type": "remodel", "address": "100 Example Street, Sampletown, CA",
@@ -175,7 +175,7 @@ utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note.
   "checklist_summary": {"required_total": 24, "required_done": 22, "required_closed_with_reason": 2,
                         "optional_total": 6, "optional_done": 4},
   "standins_active": ["question_source", "fable_checklist"],
-  "hub_project_link": "1000000001",
+  "hub_project_link": "0000000001",
   "files": [{"path": "floorplan.json", "bytes": 5120, "sha256": "<64 hex>", "content_type": "application/json"}]
 }
 ```

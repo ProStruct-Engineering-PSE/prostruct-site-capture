@@ -1,0 +1,47 @@
+{
+  "_note": "Stand-ins: placeholders for things we don't have yet. Release builds and production server start fail while any has active=true. Lead-owned.",
+  "standins": [
+    {
+      "name": "hub_auth",
+      "replaces": "Hub email-code sign-in relay (H-1)",
+      "provider": "Aakash / Hub owner",
+      "active": true
+    },
+    {
+      "name": "hub_projects",
+      "replaces": "Hub project list for site engineers (H-2)",
+      "provider": "Aakash",
+      "active": true
+    },
+    {
+      "name": "question_source",
+      "replaces": "Utsav's site question export (Q-01)",
+      "provider": "Utsav",
+      "active": true
+    },
+    {
+      "name": "fable_checklist",
+      "replaces": "Fable call on AWS Bedrock (Q-09)",
+      "provider": "Aakash (AWS access)",
+      "active": true
+    },
+    {
+      "name": "storage_bucket",
+      "replaces": "GCS bucket (HANDOFF 4)",
+      "provider": "Talha",
+      "active": true
+    },
+    {
+      "name": "standard_checklist_approval",
+      "replaces": "Approved standard checklists (Q-07)",
+      "provider": "Aakash + a US engineer",
+      "active": true
+    },
+    {
+      "name": "apple_team",
+      "replaces": "Company Apple Developer team (signing, TestFlight)",
+      "provider": "Aakash",
+      "active": true
+    }
+  ]
+}

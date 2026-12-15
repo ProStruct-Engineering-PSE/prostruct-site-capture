@@ -26,7 +26,7 @@ make test          # all Linux-runnable tests
 ```
 
 ```bash
-python3 tools/validator/validate_package.py samples/packages/1000000001/V20261201-SAMPLE01
+python3 tools/validator/validate_package.py samples/packages/0000000001/V20261218-K7Q2M9XA
 ```
 
 The iOS app is compiled on a macOS CI runner (`.github/workflows/ios.yml`). To run it on a phone, see

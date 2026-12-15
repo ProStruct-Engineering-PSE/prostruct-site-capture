@@ -79,7 +79,7 @@ Merge order, in `Checklist/ChecklistMerge.swift` and `server/src/checklist/merge
 `contracts/checklist-output.schema.json`, versioned by `schema_version`:
 
 ```json
-{"schema_version": "1", "project_number": "1000000001",
+{"schema_version": "1", "project_number": "0000000001",
  "items": [{"title": "Attic over the kitchen: ceiling joists", "where": "Attic, above kitchen",
             "how": "photo", "values": ["width_in", "depth_in", "spacing_in", "direction"],
             "why": "Needed for the new beam's load path", "required": true,

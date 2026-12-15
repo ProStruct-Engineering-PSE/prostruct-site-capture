@@ -1,0 +1,407 @@
+openapi: 3.1.0
+info:
+  title: ProStruct Site Capture server
+  version: 0.1.0
+  description: >
+    Contract between the iPad app and our server. Lead-owned: agents implement it, only the lead changes it.
+    Every request carries `X-Visit-Id` when it concerns a visit and `X-App-Version`. Errors use the shape
+    `Error` with codes from contracts/errors.json. All times ISO 8601 UTC. Hub is used read-only.
+servers:
+  - url: https://site-capture.example/v1
+security:
+  - session: []
+components:
+  securitySchemes:
+    session:
+      type: http
+      scheme: bearer
+      description: Our own session access token (1 hour). Not a Hub token.
+  parameters:
+    ProjectNumber:
+      name: projectNumber
+      in: path
+      required: true
+      schema: {type: string, pattern: '^[0-9]{10}$'}
+    VisitId:
+      name: visitId
+      in: path
+      required: true
+      schema: {type: string, pattern: '^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$'}
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, retry, request_id]
+          properties:
+            code: {type: string, description: A key of contracts/errors.json}
+            message: {type: string, description: The user_message for the code}
+            retry: {enum: [auto, user, never]}
+            request_id: {type: string}
+    Session:
+      type: object
+      required: [access_token, access_expires_at, refresh_token, refresh_expires_at, engineer]
+      properties:
+        access_token: {type: string}
+        access_expires_at: {type: string, format: date-time}
+        refresh_token: {type: string}
+        refresh_expires_at: {type: string, format: date-time}
+        engineer: {$ref: '#/components/schemas/Engineer'}
+        standins_active: {type: array, items: {type: string}}
+    Engineer:
+      type: object
+      required: [engineer_id, name]
+      properties:
+        engineer_id: {type: string, pattern: '^ENG-[0-9A-Z]{4,}$'}
+        name: {type: string}
+    JobType: {enum: [adu, garage_conversion, addition, remodel]}
+    ProjectSummary:
+      type: object
+      description: No client names, phones or emails. Hub projectName is never passed on.
+      required: [project_number, address, job_type, job_type_source, scope_summary]
+      properties:
+        project_number: {type: string}
+        address: {type: string, description: Street address of the property}
+        job_type: {oneOf: [{$ref: '#/components/schemas/JobType'}, {type: 'null'}]}
+        job_type_source: {enum: [hub_field, mapped_from_service_type, unknown]}
+        scope_summary: {type: string}
+    ProjectDetail:
+      allOf:
+        - $ref: '#/components/schemas/ProjectSummary'
+        - type: object
+          required: [files]
+          properties:
+            files:
+              type: array
+              items:
+                type: object
+                required: [file_id, kind, bytes, content_type]
+                description: Hub file names are never sent (they can hold people's names).
+                properties:
+                  file_id: {type: string}
+                  kind: {enum: [architectural_plans, existing_drawings, permit, client_photo, plan_gen_draft, other]}
+                  bytes: {type: integer}
+                  content_type: {type: string}
+                  label: {type: string, description: Neutral label, e.g. "Architectural plans 1"}
+    Checklist:
+      type: object
+      required: [project_number, job_type, standard_list_version, items, questions, question_set_id, fable]
+      properties:
+        project_number: {type: string}
+        job_type: {$ref: '#/components/schemas/JobType'}
+        standard_list_version: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, source, section, title, how, required, why]
+            properties:
+              id: {type: string}
+              source: {enum: [standard, plan_gen, fable]}
+              section: {type: string}
+              title: {type: string}
+              where: {type: [string, 'null']}
+              how: {enum: [scan, photo, measurement, note, form, auto]}
+              values: {type: array, items: {type: string}}
+              why: {type: [string, 'null']}
+              required: {type: boolean}
+              also_asked_by: {type: array, items: {enum: [plan_gen, fable]}}
+        questions:
+          description: The raw site question file (format site-questions 0.2-draft), or null when none.
+          type: [object, 'null']
+        question_set_id: {type: [string, 'null']}
+        fable:
+          type: object
+          required: [status, schema_version]
+          properties:
+            status: {enum: [ok, failed, standin]}
+            schema_version: {type: [string, 'null']}
+            error_code: {type: [string, 'null']}
+    FileToUpload:
+      type: object
+      required: [path, bytes, sha256, md5_base64, content_type]
+      properties:
+        path: {type: string, description: Path inside the package, e.g. photos/IMG_001.jpg. Never manifest.json}
+        bytes: {type: integer, minimum: 0}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        md5_base64: {type: string, description: Sent as Content-MD5; GCS rejects a body that differs}
+        content_type: {type: string}
+    UploadUrl:
+      type: object
+      required: [path, url, method, headers, expires_at]
+      properties:
+        path: {type: string}
+        url: {type: string, description: Signed V4 URL, valid 15 minutes}
+        method: {const: PUT}
+        headers:
+          type: object
+          description: Must be sent exactly (Content-Type, Content-MD5, x-goog-if-generation-match 0)
+          additionalProperties: {type: string}
+        expires_at: {type: string, format: date-time}
+    FileStatus:
+      type: object
+      required: [path, state]
+      properties:
+        path: {type: string}
+        state: {enum: [pending, url_issued, uploaded, verified, failed]}
+        error_code: {type: [string, 'null']}
+        attempts: {type: integer}
+    VisitStatus:
+      type: object
+      required: [visit_id, project_number, state, files_total, files_verified, files]
+      properties:
+        visit_id: {type: string}
+        project_number: {type: string}
+        state: {enum: [registered, uploading, verifying, finalized, stuck]}
+        files_total: {type: integer}
+        files_verified: {type: integer}
+        manifest_written_at: {type: [string, 'null'], format: date-time}
+        files: {type: array, items: {$ref: '#/components/schemas/FileStatus'}}
+    LogEntry:
+      type: object
+      required: [ts, level, event]
+      description: Scrubbed on the device; the server scrubs again. Event names from contracts/log-events.json.
+      properties:
+        ts: {type: string, format: date-time}
+        level: {enum: [debug, info, warn, error]}
+        event: {type: string}
+        visit_id: {type: [string, 'null']}
+        project_number: {type: [string, 'null']}
+        code: {type: [string, 'null']}
+        fields: {type: object}
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+paths:
+  /auth/code/send:
+    post:
+      security: []
+      summary: Send a sign-in code (relays Hub POST /v1/cp/otp/send for allow-listed emails only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [email], properties: {email: {type: string}}}
+      responses:
+        '202': {description: Code sent (also returned for unknown emails, so emails can't be probed)}
+        '429': {$ref: '#/components/responses/Error'}
+  /auth/code/verify:
+    post:
+      security: []
+      summary: Check the code (relays Hub POST /v1/cp/otp/verify), return our own session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, device_id]
+              properties:
+                email: {type: string}
+                code: {type: string}
+                device_id: {type: string, description: Random per-install ID, not a hardware ID}
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+  /auth/refresh:
+    post:
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [refresh_token], properties: {refresh_token: {type: string}}}
+      responses:
+        '200':
+          description: New session (the refresh token rotates)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '401': {$ref: '#/components/responses/Error'}
+  /projects:
+    get:
+      summary: The engineer's Hub projects (Hub GET /v1/cp/projects_v2), client fields stripped
+      responses:
+        '200':
+          description: Projects
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [projects]
+                properties:
+                  projects: {type: array, items: {$ref: '#/components/schemas/ProjectSummary'}}
+        '503': {$ref: '#/components/responses/Error'}
+  /projects/{projectNumber}:
+    get:
+      parameters: [{$ref: '#/components/parameters/ProjectNumber'}]
+      responses:
+        '200':
+          description: Project detail
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ProjectDetail'}
+        '404': {$ref: '#/components/responses/Error'}
+  /projects/{projectNumber}/files/{fileId}:
+    get:
+      summary: Short-lived download URL for one project file
+      parameters:
+        - {$ref: '#/components/parameters/ProjectNumber'}
+        - {name: fileId, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: URL
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expires_at]
+                properties:
+                  url: {type: string}
+                  expires_at: {type: string, format: date-time}
+        '502': {$ref: '#/components/responses/Error'}
+  /projects/{projectNumber}/checklist:
+    get:
+      summary: Standard list + plan gen site questions + Fable items. Never removes a standard item
+      parameters:
+        - {$ref: '#/components/parameters/ProjectNumber'}
+        - {name: jobType, in: query, required: true, schema: {$ref: '#/components/schemas/JobType'}}
+      responses:
+        '200':
+          description: Checklist (fable.status says whether Fable items are included)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Checklist'}
+  /visits:
+    post:
+      summary: Register a visit. Idempotent by visit_id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [visit_id, project_number, files_total, replaces]
+              properties:
+                visit_id: {type: string}
+                project_number: {type: string}
+                files_total: {type: integer}
+                replaces: {type: [string, 'null']}
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VisitStatus'}
+        '200':
+          description: Already registered (same visit, same engineer)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VisitStatus'}
+        '403': {$ref: '#/components/responses/Error'}
+        '409': {$ref: '#/components/responses/Error'}
+  /visits/{visitId}:
+    get:
+      parameters: [{$ref: '#/components/parameters/VisitId'}]
+      responses:
+        '200':
+          description: Status
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VisitStatus'}
+        '404': {$ref: '#/components/responses/Error'}
+  /visits/{visitId}/upload-urls:
+    post:
+      summary: Signed PUT URLs for up to 50 files. Refused once the manifest exists
+      parameters: [{$ref: '#/components/parameters/VisitId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/FileToUpload'}}
+      responses:
+        '200':
+          description: URLs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [urls]
+                properties:
+                  urls: {type: array, items: {$ref: '#/components/schemas/UploadUrl'}}
+        '409': {$ref: '#/components/responses/Error'}
+  /visits/{visitId}/verify:
+    post:
+      summary: Server checks each named object exists with the registered size and MD5
+      parameters: [{$ref: '#/components/parameters/VisitId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [paths], properties: {paths: {type: array, items: {type: string}}}}
+      responses:
+        '200':
+          description: Per-file result
+          content:
+            application/json:
+              schema: {type: object, required: [files], properties: {files: {type: array, items: {$ref: '#/components/schemas/FileStatus'}}}}
+  /visits/{visitId}/finalize:
+    post:
+      summary: Validate the manifest against schema v0.1 and the verified files, then write manifest.json last
+      parameters: [{$ref: '#/components/parameters/VisitId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [manifest], properties: {manifest: {type: object}}}
+      responses:
+        '200':
+          description: Manifest written; package complete and immutable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/VisitStatus'}
+        '409': {description: 'MANIFEST_EXISTS (treat as success if the stored manifest is identical) or UPLOAD_FILE_MISSING'}
+        '422': {$ref: '#/components/responses/Error'}
+  /logs:
+    post:
+      summary: App log batch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [entries]
+              properties:
+                entries: {type: array, maxItems: 500, items: {$ref: '#/components/schemas/LogEntry'}}
+      responses:
+        '202': {description: Accepted}
+  /health:
+    get:
+      security: []
+      responses:
+        '200':
+          description: Alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, version, standins_active]
+                properties:
+                  ok: {type: boolean}
+                  version: {type: string}
+                  standins_active: {type: array, items: {type: string}}
