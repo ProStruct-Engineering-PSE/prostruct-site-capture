@@ -1,0 +1,230 @@
+import Foundation
+
+// The visit being captured, as one value, and the changes that build it. Lead-owned integration contract:
+// - screens (Agent C) and capture (Agent B) only ever send `VisitChange`s,
+// - the store (Agent A) journals each change to disk before applying it, and replays them after a crash,
+// - the checklist and review gate (Agent E) read the `VisitDraft`,
+// - the package assembler (Agent A) turns a sealed draft into package files.
+
+public struct ProjectRef: Codable, Equatable, Sendable {
+    /// Hub's ten-digit project number. nil for a visit started on site from an address, linked later.
+    public var projectNumber: String?
+    /// Street address of the property only.
+    public var address: String
+    public var jobType: JobType
+    public init(projectNumber: String?, address: String, jobType: JobType) {
+        self.projectNumber = projectNumber; self.address = address; self.jobType = jobType
+    }
+}
+
+public struct EngineerRef: Codable, Equatable, Sendable {
+    public var engineerID: String
+    public var name: String
+    public init(engineerID: String, name: String) { self.engineerID = engineerID; self.name = name }
+    enum CodingKeys: String, CodingKey { case engineerID = "engineer_id", name }
+}
+
+public enum VisitState: String, Codable, Sendable {
+    case inProgress = "in_progress"
+    /// Review gate passed. Nothing may change; a correction is a new visit.
+    case sealed
+}
+
+/// One checklist item as downloaded (standard + plan gen question + Fable), before capture.
+public struct ChecklistEntry: Codable, Equatable, Sendable {
+    public var id: String
+    public var source: ChecklistFile.Source
+    public var section: String
+    public var title: String
+    public var `where`: String?
+    public var how: ChecklistFile.How
+    /// Package field names this item asks for, e.g. ["width_in", "spacing_in"].
+    public var values: [String]
+    public var why: String?
+    public var required: Bool
+    /// For "R if present" items: closing as "not present" is a valid reason.
+    public var requiredIfPresent: Bool
+    /// Also asked by plan gen or Fable (de-duplicated onto this item).
+    public var alsoAskedBy: [ChecklistFile.Source]
+    /// For plan gen items: the question key.
+    public var questionKey: String?
+    public init(id: String, source: ChecklistFile.Source, section: String, title: String, where: String? = nil,
+                how: ChecklistFile.How, values: [String] = [], why: String? = nil, required: Bool,
+                requiredIfPresent: Bool = false, alsoAskedBy: [ChecklistFile.Source] = [], questionKey: String? = nil) {
+        self.id = id; self.source = source; self.section = section; self.title = title; self.where = `where`
+        self.how = how; self.values = values; self.why = why; self.required = required
+        self.requiredIfPresent = requiredIfPresent; self.alsoAskedBy = alsoAskedBy; self.questionKey = questionKey
+    }
+}
+
+/// What the engineer recorded against a checklist item.
+public struct ItemProgress: Codable, Equatable, Sendable {
+    public var status: ChecklistFile.Status
+    public var reason: String?
+    public var captures: [String]
+    public init(status: ChecklistFile.Status = .notDone, reason: String? = nil, captures: [String] = []) {
+        self.status = status; self.reason = reason; self.captures = captures
+    }
+}
+
+/// Everything captured in one visit. Values only; files (photos, audio, scans) live in the visit folder and are
+/// referenced by ID.
+public struct VisitDraft: Codable, Equatable, Sendable {
+    public var visitID: String
+    public var project: ProjectRef
+    public var engineer: EngineerRef
+    public var replaces: String?
+    public var state: VisitState
+    public var startedAt: String
+    public var endedAt: String?
+    public var arrivalGPS: GPSFix?
+    public var arrivalGPSNullReason: String?
+    public var device: Manifest.Device
+    public var standinsActive: [String]
+
+    public var checklist: [ChecklistEntry]
+    public var standardListVersion: String
+    public var fable: ChecklistFile.Fable
+    public var questions: SiteQuestionSet?
+    public var progress: [String: ItemProgress]
+    public var answers: [SiteAnswer]
+
+    public var floorplan: FloorplanFile
+    public var structure: StructureFile
+    public var site: SiteFile
+    public var measurements: MeasurementsFile
+    public var photos: [PhotoMeta]
+    public var notes: [NoteMeta]
+    /// Room IDs that have a saved scan (scans/R-n.usdz + .json in the visit folder).
+    public var scannedRooms: [String]
+
+    public init(visitID: String, project: ProjectRef, engineer: EngineerRef, replaces: String? = nil,
+                startedAt: String, device: Manifest.Device, standinsActive: [String], checklist: [ChecklistEntry],
+                standardListVersion: String, fable: ChecklistFile.Fable, questions: SiteQuestionSet?) {
+        let pn = project.projectNumber ?? ""
+        self.visitID = visitID; self.project = project; self.engineer = engineer; self.replaces = replaces
+        self.state = .inProgress; self.startedAt = startedAt; self.endedAt = nil; self.arrivalGPS = nil
+        self.arrivalGPSNullReason = nil; self.device = device; self.standinsActive = standinsActive
+        self.checklist = checklist; self.standardListVersion = standardListVersion; self.fable = fable
+        self.questions = questions; self.progress = [:]; self.answers = []
+        self.floorplan = FloorplanFile(projectNumber: pn, visitID: visitID)
+        self.structure = StructureFile(projectNumber: pn, visitID: visitID)
+        self.site = SiteFile(projectNumber: pn, visitID: visitID)
+        self.measurements = MeasurementsFile(projectNumber: pn, visitID: visitID)
+        self.photos = []; self.notes = []; self.scannedRooms = []
+    }
+
+    /// Every element ID in the draft (walls, members, ...), for reference checks and pickers.
+    public var allElementIDs: Set<String> {
+        var s = Set<String>()
+        s.formUnion(floorplan.buildings.map(\.id)); s.formUnion(floorplan.wallTypes.map(\.id))
+        s.formUnion(floorplan.walls.map(\.id)); s.formUnion(floorplan.openings.map(\.id))
+        s.formUnion(floorplan.rooms.map(\.id)); s.formUnion(structure.members.map(\.id))
+        s.formUnion(structure.foundations.map(\.id)); s.formUnion(structure.sheathing.map(\.id))
+        s.formUnion(structure.hardware.map(\.id)); s.formUnion(structure.chimneys.map(\.id))
+        s.formUnion(structure.roofing.map(\.id)); s.formUnion(site.groundSlopes.map(\.id))
+        s.formUnion(site.propertyLines.map(\.id)); s.formUnion(site.nearbyStructures.map(\.id))
+        s.formUnion(site.utilities.map(\.id)); s.formUnion(measurements.measurements.map(\.id))
+        return s
+    }
+}
+
+/// One change to a visit. The store writes each change to the journal on disk BEFORE applying it, so a crash never
+/// loses a change the screen showed as saved. Files are saved first (atomically), then their change is journaled.
+public enum VisitChange: Codable, Equatable, Sendable {
+    case setArrival(gps: GPSFix?, nullReason: String?, at: String)
+    case linkProject(projectNumber: String)
+    case upsertBuilding(Record<BuildingValues>)
+    case upsertFloor(Record<FloorValues>)
+    case upsertWallType(Record<WallTypeValues>)
+    case upsertWall(Record<WallValues>)
+    case upsertOpening(Record<OpeningValues>)
+    case upsertRoom(Record<RoomValues>)
+    case upsertMember(Record<MemberValues>)
+    case upsertFoundation(Record<FoundationValues>)
+    case upsertSheathing(Record<SheathingValues>)
+    case upsertHardware(Record<HardwareValues>)
+    case upsertChimney(Record<ChimneyValues>)
+    case upsertRoofing(Record<RoofingValues>)
+    case upsertGroundSlope(Record<GroundSlopeValues>)
+    case upsertPropertyLine(Record<PropertyLineValues>)
+    case upsertNearbyStructure(Record<NearbyStructureValues>)
+    case upsertUtility(Record<UtilityValues>)
+    case upsertMeasurement(Record<MeasurementValues>)
+    case setYard(Yard)
+    /// Remove an element the engineer added by mistake (before sealing only).
+    case removeElement(id: String)
+    /// A photo whose image file is already saved in the visit folder.
+    case addPhoto(PhotoMeta)
+    case addNote(NoteMeta)
+    /// A room scan whose files are already saved; the merged plan comes as upserts.
+    case addRoomScan(roomID: String)
+    case setItemProgress(itemID: String, progress: ItemProgress)
+    case answerQuestion(SiteAnswer)
+    case seal(endedAt: String)
+
+    /// Apply to a draft. Pure: no I/O. Sealed drafts accept nothing.
+    public func apply(to d: inout VisitDraft) throws {
+        guard d.state == .inProgress else { throw VisitChangeError.visitSealed }
+        func up<V>(_ list: inout [Record<V>], _ r: Record<V>) {
+            if let i = list.firstIndex(where: { $0.id == r.id }) { list[i] = r } else { list.append(r) }
+        }
+        switch self {
+        case .setArrival(let gps, let reason, _):
+            d.arrivalGPS = gps; d.arrivalGPSNullReason = gps == nil ? reason : nil
+        case .linkProject(let pn):
+            guard Identifiers.isProjectNumber(pn) else { throw VisitChangeError.badProjectNumber }
+            d.project.projectNumber = pn
+            d.floorplan.projectNumber = pn; d.structure.projectNumber = pn
+            d.site.projectNumber = pn; d.measurements.projectNumber = pn
+        case .upsertBuilding(let r): up(&d.floorplan.buildings, r)
+        case .upsertFloor(let r): up(&d.floorplan.floors, r)
+        case .upsertWallType(let r): up(&d.floorplan.wallTypes, r)
+        case .upsertWall(let r):
+            if r.values.status == .toBeRemoved && r.values.removalSource == nil {
+                throw VisitChangeError.removalNeedsSource
+            }
+            up(&d.floorplan.walls, r)
+        case .upsertOpening(let r): up(&d.floorplan.openings, r)
+        case .upsertRoom(let r): up(&d.floorplan.rooms, r)
+        case .upsertMember(let r): up(&d.structure.members, r)
+        case .upsertFoundation(let r): up(&d.structure.foundations, r)
+        case .upsertSheathing(let r): up(&d.structure.sheathing, r)
+        case .upsertHardware(let r): up(&d.structure.hardware, r)
+        case .upsertChimney(let r): up(&d.structure.chimneys, r)
+        case .upsertRoofing(let r): up(&d.structure.roofing, r)
+        case .upsertGroundSlope(let r): up(&d.site.groundSlopes, r)
+        case .upsertPropertyLine(let r): up(&d.site.propertyLines, r)
+        case .upsertNearbyStructure(let r): up(&d.site.nearbyStructures, r)
+        case .upsertUtility(let r): up(&d.site.utilities, r)
+        case .upsertMeasurement(let r): up(&d.measurements.measurements, r)
+        case .setYard(let y): d.site.yard = y
+        case .removeElement(let id):
+            d.floorplan.buildings.removeAll { $0.id == id }; d.floorplan.floors.removeAll { $0.id == id }
+            d.floorplan.wallTypes.removeAll { $0.id == id }; d.floorplan.walls.removeAll { $0.id == id }
+            d.floorplan.openings.removeAll { $0.id == id }; d.floorplan.rooms.removeAll { $0.id == id }
+            d.structure.members.removeAll { $0.id == id }; d.structure.foundations.removeAll { $0.id == id }
+            d.structure.sheathing.removeAll { $0.id == id }; d.structure.hardware.removeAll { $0.id == id }
+            d.structure.chimneys.removeAll { $0.id == id }; d.structure.roofing.removeAll { $0.id == id }
+            d.site.groundSlopes.removeAll { $0.id == id }; d.site.propertyLines.removeAll { $0.id == id }
+            d.site.nearbyStructures.removeAll { $0.id == id }; d.site.utilities.removeAll { $0.id == id }
+            d.measurements.measurements.removeAll { $0.id == id }
+        case .addPhoto(let p):
+            if let i = d.photos.firstIndex(where: { $0.id == p.id }) { d.photos[i] = p } else { d.photos.append(p) }
+        case .addNote(let n):
+            if let i = d.notes.firstIndex(where: { $0.id == n.id }) { d.notes[i] = n } else { d.notes.append(n) }
+        case .addRoomScan(let roomID):
+            if !d.scannedRooms.contains(roomID) { d.scannedRooms.append(roomID) }
+        case .setItemProgress(let id, let p): d.progress[id] = p
+        case .answerQuestion(let a):
+            if let i = d.answers.firstIndex(where: { $0.key == a.key }) { d.answers[i] = a } else { d.answers.append(a) }
+        case .seal(let at): d.endedAt = at; d.state = .sealed
+        }
+    }
+}
+
+public enum VisitChangeError: Error, Equatable, Sendable {
+    case visitSealed
+    case badProjectNumber
+    case removalNeedsSource
+}

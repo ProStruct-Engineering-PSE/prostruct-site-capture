@@ -14,3 +14,4 @@ server/.data/
 service-account*.json
 __pycache__/
 .DS_Store
+*.bundle
