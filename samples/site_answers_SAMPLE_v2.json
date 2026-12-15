@@ -1,0 +1,56 @@
+{
+  "_note": "SAMPLE with made-up data. Draft format: field names may still change before the first real export.",
+  "format": "site-answers",
+  "format_version": "0.2-draft",
+  "project_number": "0000000001",
+  "question_set_id": "QS-0000000001-001",
+  "visit_id": "VISIT-001",
+  "answers": [
+    {
+      "key": "stage1:Q1",
+      "question": "What are the actual size, spacing and span of the existing second floor joists over the kitchen?",
+      "element_ids": [
+        "J-1"
+      ],
+      "answer": {
+        "width_in": 1.5,
+        "depth_in": 7.25,
+        "spacing_in": 16,
+        "span_ft": 12.1,
+        "direction": "x",
+        "species_grade": null
+      },
+      "null_reasons": {
+        "species_grade": "No grade stamp visible"
+      },
+      "method": "measured",
+      "method_by_field": {
+        "span_ft": "scan"
+      },
+      "photos": [
+        "IMG_014",
+        "IMG_015"
+      ],
+      "answered_by": "Site engineer A",
+      "answered_at": "2026-12-18T18:20:00Z",
+      "note": null
+    },
+    {
+      "key": "stage1:Q2",
+      "question": "What are the width and depth of the existing footing under the north exterior wall?",
+      "element_ids": [
+        "F-1"
+      ],
+      "answer": null,
+      "null_reason": "Footing is below grade and could not be dug out during the visit",
+      "method": null,
+      "method_by_field": {},
+      "photos": [
+        "IMG_021"
+      ],
+      "answered_by": "Site engineer A",
+      "answered_at": "2026-12-18T18:35:00Z",
+      "note": null
+    }
+  ]
+}

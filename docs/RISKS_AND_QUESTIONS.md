@@ -1,0 +1,47 @@
+# Risks and open questions
+
+## Conflicts found (flagged, not chosen silently)
+
+| # | Conflict | What we did | Needs |
+|---|---|---|---|
+| C-01 | Spec: manifest holds "checklist status"; plan gen: manifest lists files. | Manifest has both (summary only); full status in `checklist.json`. | Utsav OK |
+| C-02 | Spec: photos tagged with "camera pose in the scan" and every item in a shared scan frame. Scope puts shared scan frame in v2. | v1 records pose only for photos taken during a room scan, else null + reason. | Aakash OK |
+| C-03 | Spec: exterior walk "with a LiDAR scan running" for setbacks and roofline. Constraint: LiDAR range 5 m; property lines taped. | v1: taped values + photos; exterior mesh is v2. | - |
+| C-04 | Spec: typed measurement is "number plus unit". Plan gen: unit in the field name, decimal feet/inches. | Plan gen wins for the package; the app shows feet-inches. | - |
+| C-05 | Spec: "any change bumps the version" (schema). Plan gen: never change a package; corrections are new packages with `replaces`. | Both apply: schema changes bump `format_version`; package content never changes. | - |
+| C-06 | Spec: a project can be "started on site from an address and linked later". Plan gen: storage path needs the project number. | An unlinked visit captures normally but can't upload until linked to a project number. | Aakash OK |
+| C-07 | Spec: app pulls "client notes" and "client photos". Plan gen: no client names, phones or emails in the package. | Client notes and photos may be viewed on the iPad but never go into a package or a log. | Aakash OK |
+| C-08 | Spec: "multipart" upload. | One signed PUT per file (simpler, resumable per file); multipart/resumable for big files in v2 (video). | - |
+| C-09 | Spec: product is iPad only, "No iPhone capture". Dev testing on iPhone 14 Pro Max. | Debug builds allow iPhone; Release builds are iPad-only. | - |
+| C-10 | Utsav's sample `visit_id` is `VISIT-001`; ours is `V<yyyymmdd>-<8 chars>`. | Ours; sample is made up. | Utsav OK |
+| C-11 | Utsav's sample project number `0000000001`; Hub projects use ten-digit IDs. Same shape. | - | - |
+| C-12 | Spec photos "12 MP+". ARKit high-resolution frames on some devices may be lower. | Record actual `width_px`/`height_px`. | NEEDS DEVICE TEST |
+
+## Open questions
+
+| # | Question | Who |
+|---|---|---|
+| Q-01 | Where will the site question export live (URL, bucket path), and how does our server authenticate to it? | Utsav |
+| Q-02 | Which Hub role/`cpTypes` do site-visit engineers have? Are they Hub CP contacts at all? | Aakash |
+| Q-03 | May our server relay Hub's email-code sign-in? (`otpController.ts` creates HubSpot/Firebase records for unknown emails; we allow-list to avoid that.) | Aakash / Hub owner |
+| Q-04 | With no question set: write `site_answers.json` with `question_set_id: null` and empty answers, or omit the file? | Utsav |
+| Q-05 | Is a photo-only `yard` enough, and is the utilities `wall_id` enough for psdraft? | Utsav |
+| Q-06 | Does psdraft want `bearing: false` (confirmed non-bearing) distinguished from null? We send both. | Utsav |
+| Q-07 | Who approves the standard checklists? | Aakash |
+| Q-08 | Where does our server run (same VM as psdraft-server, Cloud Run, other)? Costs to be confirmed by Aakash. | Aakash |
+| Q-09 | Which AWS account/role runs Fable for us (plancheck's, or a new one)? | Aakash |
+| Q-10 | Photo format: we use JPEG (quality 0.92) so psdraft reads it without extra libraries. OK? | Utsav |
+
+## Risks
+
+| # | Risk | Effect | Mitigation |
+|---|---|---|---|
+| R-01 | RoomPlan wall accuracy is not proven to 1 in. | Plan scale wrong | Tape checks (2+ per building), warning over 1 in / 2%; field test on 3 sites |
+| R-02 | RoomPlan doesn't keep one origin across floors (or across separate sessions). | Floors misaligned | Measured fallback: two taped reference points per floor (B-02). NEEDS DEVICE TEST |
+| R-03 | RoomPlan doesn't report wall thickness. | Missing thickness | Wall types measured at an opening, applied per type |
+| R-04 | Hub tokens last 2 d / refresh 7 d (`src/utils/jwt.ts`). | Offline > 7 days | Our own 30-day session; captures never need sign-in |
+| R-05 | Background upload behaviour differs by iOS version and power state. | Slow uploads | Foreground resume + launch resume; NEEDS DEVICE TEST |
+| R-06 | 45-minute target with many forms. | Engineers skip items | Fast forms, defaults from last value, voice notes; field timing |
+| R-07 | One-week v1. | Not field-proven | See `docs/PHASES.md`: code-complete + device test in week 1 |
+| R-08 | Debug builds on a free Apple team expire after 7 days on the phone. | Re-install needed | Get the company Apple Developer team (HANDOFF §5) |
+| R-09 | macOS CI minutes on a private GitHub repo are billed at a higher rate than Linux. | Cost | iOS build runs only on PR and on demand; ask Talha before raising it |

@@ -1,0 +1,97 @@
+{
+  "_note": "SAMPLE with made-up data. Draft format: field names may still change before the first real export.",
+  "format": "site-questions",
+  "format_version": "0.2-draft",
+  "project_number": "0000000001",
+  "question_set_id": "QS-0000000001-001",
+  "created_at": "2026-12-16T09:00:00Z",
+  "units": {
+    "lengths": "decimal feet",
+    "member_and_footing_sizes": "decimal inches"
+  },
+  "questions": [
+    {
+      "key": "stage1:Q1",
+      "question": "What are the actual size, spacing and span of the existing second floor joists over the kitchen?",
+      "step": 2,
+      "step_name": "Existing building and site",
+      "who_can_answer": "site visit",
+      "answer_type": "member",
+      "answer_fields": [
+        "width_in",
+        "depth_in",
+        "spacing_in",
+        "span_ft",
+        "direction",
+        "species_grade"
+      ],
+      "choices": null,
+      "assumed_now": "2x8 at 16 in on center",
+      "photo_required": true
+    },
+    {
+      "key": "stage1:Q2",
+      "question": "What are the width and depth of the existing footing under the north exterior wall?",
+      "step": 2,
+      "step_name": "Existing building and site",
+      "who_can_answer": "site visit",
+      "answer_type": "dimensions",
+      "answer_fields": [
+        "footing_width_in",
+        "footing_depth_in"
+      ],
+      "choices": null,
+      "assumed_now": "12 in wide, 18 in deep",
+      "photo_required": true
+    },
+    {
+      "key": "stage1:Q3",
+      "question": "Which way do the ceiling joists run above the wall between the kitchen and the living room?",
+      "step": 2,
+      "step_name": "Existing building and site",
+      "who_can_answer": "site visit",
+      "answer_type": "choice",
+      "answer_fields": [
+        "value"
+      ],
+      "choices": [
+        "Parallel to the wall",
+        "Perpendicular to the wall, resting on it",
+        "Perpendicular to the wall, passing over it"
+      ],
+      "assumed_now": null,
+      "photo_required": true
+    },
+    {
+      "key": "stage1:Q4",
+      "question": "What is the spacing of the existing anchor bolts along the garage side wall?",
+      "step": 2,
+      "step_name": "Existing building and site",
+      "who_can_answer": "site visit",
+      "answer_type": "dimensions",
+      "answer_fields": [
+        "anchor_bolt_spacing_in"
+      ],
+      "choices": null,
+      "assumed_now": null,
+      "photo_required": true
+    },
+    {
+      "key": "stage1:Q5",
+      "question": "Is the existing roof covering clay or concrete tile?",
+      "step": 2,
+      "step_name": "Existing building and site",
+      "who_can_answer": "site visit",
+      "answer_type": "yes_no",
+      "answer_fields": [
+        "value"
+      ],
+      "choices": [
+        "Yes",
+        "No"
+      ],
+      "assumed_now": "No, asphalt shingles",
+      "photo_required": true
+    }
+  ]
+}
