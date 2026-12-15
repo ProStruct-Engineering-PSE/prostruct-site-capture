@@ -76,7 +76,6 @@
     "token",
     "access_token",
     "refresh_token",
-    "code",
     "otp",
     "email",
     "phone",
@@ -87,7 +86,9 @@
     "file_name",
     "filename",
     "name",
-    "client"
+    "client",
+    "otp_code",
+    "sign_in_code"
   ],
   "required_fields": [
     "ts",

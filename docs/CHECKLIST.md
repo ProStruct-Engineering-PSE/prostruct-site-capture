@@ -86,7 +86,8 @@ Merge order, in `Checklist/ChecklistMerge.swift` and `server/src/checklist/merge
             "duplicates_standard_id": "FR-2"}]}
 ```
 
-Input to Fable: scope of work, job type, street + city (no client names, phones, emails), file list, plan gen
+Input to Fable: scope of work (emails and phone numbers masked), job type, city only (no street, no client names,
+phones or emails; names inside Hub's scope text can't be removed reliably, see RISKS R-10), file list, plan gen
 questions, and the standard list (so it adds only what is missing). Prompt: `server/src/checklist/prompt.md`, reviewed
 by Utsav.
 

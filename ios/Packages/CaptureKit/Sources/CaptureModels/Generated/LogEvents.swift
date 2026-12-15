@@ -71,6 +71,6 @@ public enum LogEvent: String, CaseIterable, Codable, Sendable {
 
 public enum LogPolicy {
     /// Field names that must never appear in a log entry.
-    public static let neverLogFields: Set<String> = ["address", "gps", "lat", "lon", "latitude", "longitude", "transcript", "token", "access_token", "refresh_token", "code", "otp", "email", "phone", "password", "secret", "authorization", "api_key", "file_name", "filename", "name", "client"]
+    public static let neverLogFields: Set<String> = ["address", "gps", "lat", "lon", "latitude", "longitude", "transcript", "token", "access_token", "refresh_token", "otp", "email", "phone", "password", "secret", "authorization", "api_key", "file_name", "filename", "name", "client", "otp_code", "sign_in_code"]
     public static let contextFields: [String] = ["visit_id", "project_number", "request_id", "engineer_id", "app_version", "code"]
 }

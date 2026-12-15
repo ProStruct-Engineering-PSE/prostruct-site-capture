@@ -125,22 +125,11 @@ public enum ReviewGate {
     }
 
     /// US dimensional lumber: nominal size -> actual size in inches (a "2x8" is 1.5 x 7.25).
-    static let lumberActualByNominal: [Double: Double] = [2: 1.5, 3: 2.5, 4: 3.5, 6: 5.5, 8: 7.25, 10: 9.25, 12: 11.25,
-                                                          14: 13.25]
 
     /// Does the answer differ from plan gen's `assumed_now`? nil when it can't tell.
-    /// Choice answers: as `SiteAnswer.differsFromAssumption`. Number answers: it differs when a number in the
-    /// assumption is not among the answer's numbers, counting actual lumber sizes as their nominal size. Extra answer
-    /// numbers the assumption doesn't mention (e.g. a span) don't count as a difference.
-    public static func differsFromAssumption(_ a: SiteAnswer, _ q: SiteQuestion) -> Bool? {
-        guard let assumed = q.assumedNow?.lowercased(), let ans = a.answer else { return nil }
-        if ans["value"]?.stringValue != nil { return a.differsFromAssumption(q) }
-        let assumedNumbers = assumed.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
-        guard !assumedNumbers.isEmpty else { return nil }
-        var answered = Set(ans.values.compactMap(\.numberValue))
-        for (nominal, actual) in lumberActualByNominal where answered.contains(actual) { answered.insert(nominal) }
-        return !assumedNumbers.allSatisfy(answered.contains)
-    }
+    /// One rule, shared with the model: `SiteAnswer.differsFromAssumption` (numbers in the assumption must appear in
+    /// the answer, actual lumber sizes counting as nominal).
+    public static func differsFromAssumption(_ a: SiteAnswer, _ q: SiteQuestion) -> Bool? { a.differsFromAssumption(q) }
 
     static func oneDecimal(_ v: Double) -> String { String(format: "%.1f", v) }
 

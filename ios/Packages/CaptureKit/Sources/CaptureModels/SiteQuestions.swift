@@ -259,16 +259,23 @@ public struct SiteAnswer: Codable, Equatable, Sendable {
     }
 
     /// After answering: does the answer differ from plan gen's assumption? Then the app asks for a re-check.
-    /// Compares numbers it can read from `assumed_now` text with the answer's numbers; nil when it can't tell.
+    /// Choice answers: differs unless the assumption starts with the chosen value. Number answers: differs when a number
+    /// in the assumption is not among the answer's numbers, counting actual lumber sizes as their nominal size
+    /// (1.5 x 7.25 counts as 2 and 8). Extra answer numbers (e.g. a span) don't count. nil when it can't tell.
     public func differsFromAssumption(_ q: SiteQuestion) -> Bool? {
         guard let assumed = q.assumedNow?.lowercased(), let a = answer else { return nil }
         if let v = a["value"]?.stringValue {
             let first = v.lowercased().split(separator: ",").first.map(String.init) ?? v.lowercased()
             return !assumed.hasPrefix(first.trimmingCharacters(in: .whitespaces))
         }
-        let assumedNumbers = Set(assumed.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) })
+        let assumedNumbers = assumed.split(whereSeparator: { !"0123456789.".contains($0) }).compactMap { Double($0) }
         guard !assumedNumbers.isEmpty else { return nil }
-        let answered = a.values.compactMap(\.numberValue)
-        return !answered.allSatisfy { v in assumedNumbers.contains(v) || assumedNumbers.contains((v * 4).rounded() / 4) }
+        var answered = Set(a.values.compactMap(\.numberValue))
+        for (nominal, actual) in Self.lumberActualByNominal where answered.contains(actual) { answered.insert(nominal) }
+        return !assumedNumbers.allSatisfy(answered.contains)
     }
+
+    /// Nominal lumber size to actual dressed size, inches.
+    public static let lumberActualByNominal: [(nominal: Double, actual: Double)] =
+        [(1, 0.75), (2, 1.5), (3, 2.5), (4, 3.5), (6, 5.5), (8, 7.25), (10, 9.25), (12, 11.25), (14, 13.25)]
 }

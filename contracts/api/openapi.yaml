@@ -108,10 +108,16 @@ components:
               why: {type: [string, 'null']}
               required: {type: boolean}
               also_asked_by: {type: array, items: {enum: [plan_gen, fable]}}
+              required_if_present: {type: boolean, description: '"R if present": closing as "not present" is a valid reason'}
+              question_key: {type: [string, 'null'], description: For plan_gen items, the question key}
+              help: {type: [string, 'null'], description: Short plain-English help for the engineer}
         questions:
           description: The raw site question file (format site-questions 0.2-draft), or null when none.
           type: [object, 'null']
         question_set_id: {type: [string, 'null']}
+        questions_error_code:
+          type: [string, 'null']
+          description: Why questions are missing (CHECKLIST_QUESTIONS_UNAVAILABLE or CHECKLIST_QUESTIONS_FORMAT), else null
         fable:
           type: object
           required: [status, schema_version]

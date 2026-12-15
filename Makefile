@@ -9,6 +9,7 @@ test-contracts:
 	python3 tools/schema/build_schemas.py --check
 	python3 tools/contracts/gen_swift.py --check
 	python3 tools/samples/make_samples.py --check
+	python3 tools/checklists/sync_checklists.py --check
 	python3 tools/contracts/check_standins.py --report
 
 test-validator:

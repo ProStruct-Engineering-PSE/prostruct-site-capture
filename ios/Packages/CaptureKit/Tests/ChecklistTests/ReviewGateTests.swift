@@ -58,7 +58,7 @@ final class ReviewGateTests: XCTestCase {
         let qs = try sampleQuestions().questions
         let d = try sampleDraft()
         let q1 = qs[0], a1 = d.answers[0]
-        XCTAssertEqual(a1.differsFromAssumption(q1), true, "lead's heuristic (reported)")
+        XCTAssertEqual(a1.differsFromAssumption(q1), false, "one shared rule since the lead adopted it")
         XCTAssertEqual(ReviewGate.differsFromAssumption(a1, q1), false)
         var bigger = a1
         bigger.answer?["depth_in"] = .number(9.25)

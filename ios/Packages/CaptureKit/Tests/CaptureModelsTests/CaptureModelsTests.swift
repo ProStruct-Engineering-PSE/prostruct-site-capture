@@ -270,8 +270,12 @@ final class SiteQuestionTests: XCTestCase {
         let answers = try SiteQuestionsFormat.readAnswers(Data(contentsOf: samplePackage.appendingPathComponent("site_answers.json")))
         // Q5 assumed "No, asphalt shingles", answered "No": same.
         XCTAssertEqual(answers.answers[4].differsFromAssumption(set.questions[4]), false)
-        // Q1 assumed "2x8 at 16 in" and answered 1.5 x 7.25 at 16: numbers differ, so the app asks to re-check.
-        XCTAssertEqual(answers.answers[0].differsFromAssumption(set.questions[0]), true)
+        // Q1 assumed "2x8 at 16 in" and answered 1.5 x 7.25 at 16: the same size, no re-check.
+        XCTAssertEqual(answers.answers[0].differsFromAssumption(set.questions[0]), false)
+        // A 2x10 answer differs.
+        var bigger = answers.answers[0]
+        bigger.answer?["depth_in"] = .number(9.25)
+        XCTAssertEqual(bigger.differsFromAssumption(set.questions[0]), true)
         // Q3 has no assumption.
         XCTAssertNil(answers.answers[2].differsFromAssumption(set.questions[2]))
     }

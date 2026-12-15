@@ -79,8 +79,12 @@ public struct ChecklistResponse: Codable, Equatable, Sendable {
         public var why: String?
         public var required: Bool
         public var alsoAskedBy: [ChecklistFile.Source]?
+        public var requiredIfPresent: Bool?
+        public var questionKey: String?
+        public var help: String?
         enum CodingKeys: String, CodingKey {
             case id, source, section, title, `where`, how, values, why, required, alsoAskedBy = "also_asked_by"
+            case requiredIfPresent = "required_if_present", questionKey = "question_key", help
         }
     }
     public struct Fable: Codable, Equatable, Sendable {
@@ -96,10 +100,12 @@ public struct ChecklistResponse: Codable, Equatable, Sendable {
     /// The raw site question file, or nil. Read it with SiteQuestionsFormat.readQuestions.
     public var questions: JSONValue?
     public var questionSetID: String?
+    /// Why questions are missing (CHECKLIST_QUESTIONS_UNAVAILABLE / _FORMAT), else nil.
+    public var questionsErrorCode: String?
     public var fable: Fable
     enum CodingKeys: String, CodingKey {
         case projectNumber = "project_number", jobType = "job_type", standardListVersion = "standard_list_version"
-        case items, questions, questionSetID = "question_set_id", fable
+        case items, questions, questionSetID = "question_set_id", questionsErrorCode = "questions_error_code", fable
     }
 }
 
