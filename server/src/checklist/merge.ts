@@ -3,8 +3,9 @@
 //
 // 1. The standard list for the job type (with its extras), unchanged and in order.
 // 2. Plan gen site questions (only who_can_answer "site visit"), each its own REQUIRED item "PG-<key>". Never dropped.
-// 3. Fable items. An item whose ID is already in the list (a standard item it repeats) is not added again: the
-//    existing item gets also_asked_by ["fable"]. Nothing already in the list is ever removed or changed otherwise.
+// 3. Fable items. An item whose ID is already in the list (a standard or plan gen item it repeats) is not added
+//    again: the existing item gets also_asked_by ["fable"]. Nothing already in the list is ever removed or
+//    changed otherwise.
 import { siteVisitQuestions, type SiteQuestion, type SiteQuestionSet } from "./questions.js";
 import type { ChecklistItem } from "./types.js";
 
@@ -45,11 +46,25 @@ export function mergeChecklist(standard: ChecklistItem[], questions: SiteQuestio
   for (const f of fable) {
     const i = index.get(f.id);
     if (i !== undefined) {
-      if (!out[i].also_asked_by.includes("fable")) out[i].also_asked_by.push("fable");
+      // A repeat of a standard or plan gen item is marked; Fable repeating its own item is just dropped.
+      if (out[i].source !== "fable" && !out[i].also_asked_by.includes("fable")) out[i].also_asked_by.push("fable");
       continue;
     }
     index.set(f.id, out.length);
     out.push({ ...f, source: "fable", section: f.section || FABLE_SECTION, values: [...f.values], also_asked_by: [] });
   }
   return out;
+}
+
+/** Fable's output as checklist items: "FB-<n>" in output order, or the standard item's ID when Fable says it repeats
+ *  one that exists (then the merge folds it into that item). */
+export function fableOutputToItems(output: { items: Array<{ title: string; where: string; how: ChecklistItem["how"];
+                                     values: string[]; why: string; required: boolean;
+                                     duplicates_standard_id: string | null }> },
+                                   standardIds: ReadonlySet<string>): ChecklistItem[] {
+  return output.items.map((it, n) => ({
+    id: it.duplicates_standard_id && standardIds.has(it.duplicates_standard_id) ? it.duplicates_standard_id : `FB-${n + 1}`,
+    source: "fable", section: FABLE_SECTION, title: it.title, where: it.where.trim() ? it.where : null, how: it.how,
+    values: [...it.values], why: it.why, required: it.required, also_asked_by: [],
+  }));
 }

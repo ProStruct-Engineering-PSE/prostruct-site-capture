@@ -2,6 +2,7 @@
 import { APIConnectionError, APIError } from "@anthropic-ai/sdk";
 import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import type { FableClient, FableConfig } from "../src/checklist/fable.js";
+import type { FableOutput } from "../src/checklist/schema.js";
 
 export type Reply = Message | Error | "hang";
 
@@ -16,7 +17,7 @@ export function message(text: string, stop_reason: Message["stop_reason"] = "end
   } as unknown as Message;
 }
 
-export const validOutput = (projectNumber = "0000000001") => ({
+export const validOutput = (projectNumber = "0000000001"): FableOutput => ({
   schema_version: "1", project_number: projectNumber,
   items: [
     { title: "Attic over the kitchen: ceiling joists", where: "Attic, above kitchen", how: "photo",

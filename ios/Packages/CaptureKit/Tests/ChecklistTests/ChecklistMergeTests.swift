@@ -73,4 +73,38 @@ final class ChecklistMergeTests: XCTestCase {
         let merged = ChecklistMerge.merge(standard: [], questions: nil, fable: [f])
         XCTAssertEqual(merged.first?.section, "Fable")
     }
+
+    /// Same fixture as the server's checklist-provider.test.ts: both merges give the same IDs and marks.
+    func testSharedFixture() throws {
+        let fx = try readJSON(JSONValue.self, repoRoot.appendingPathComponent("shared/checklists/fixtures/merge-cases.json"))
+        guard case .array(let cases)? = fx.objectValue?["cases"] else { return XCTFail("no cases") }
+        XCTAssertEqual(cases.count, 3)
+        for c in cases.compactMap(\.objectValue) {
+            let name = c["name"]?.stringValue ?? "?"
+            let jobType = try XCTUnwrap(JobType(rawValue: c["job_type"]?.stringValue ?? ""))
+            var questions: SiteQuestionSet?
+            switch c["questions"] {
+            case .string(let path)?:
+                questions = try SiteQuestionsFormat.readQuestions(Data(contentsOf: repoRoot.appendingPathComponent(path)))
+            case .object(let o)?:
+                questions = try SiteQuestionsFormat.readQuestions(JSONEncoder().encode(JSONValue.object(o)))
+            default: questions = nil
+            }
+            let fable = try JSONDecoder().decode([ChecklistResponse.Item].self, from: JSONEncoder().encode(c["fable"]!))
+            let std = try StandardChecklists.list(for: jobType).items
+            let merged = ChecklistMerge.merge(standard: std, questions: questions, fable: fable)
+            guard case .array(let tail)? = c["expected_ids_after_standard"] else { return XCTFail(name) }
+            XCTAssertEqual(merged.map(\.id), std.map(\.id) + tail.compactMap(\.stringValue), name)
+            var marks: [String: [String]] = [:]
+            for e in merged where !e.alsoAskedBy.isEmpty { marks[e.id] = e.alsoAskedBy.map(\.rawValue) }
+            let expected = (c["expected_also_asked_by"]?.objectValue ?? [:]).mapValues {
+                ($0.arrayValue ?? []).compactMap(\.stringValue)
+            }
+            XCTAssertEqual(marks, expected, name)
+        }
+    }
+}
+
+private extension JSONValue {
+    var arrayValue: [JSONValue]? { if case .array(let a) = self { return a } else { return nil } }
 }

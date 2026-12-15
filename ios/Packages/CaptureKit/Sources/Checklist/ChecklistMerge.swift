@@ -6,8 +6,9 @@ import CaptureModels
 //
 // 1. The standard list for the job type (with its extras), unchanged and in order.
 // 2. Plan gen site questions (only who_can_answer "site visit"), each its own REQUIRED item "PG-<key>". Never dropped.
-// 3. Fable items. An item whose ID is already in the list (a standard item it repeats) is not added again: the
-//    existing item gets `alsoAskedBy: [.fable]`. Nothing already in the list is ever removed or changed otherwise.
+// 3. Fable items. An item whose ID is already in the list (a standard or plan gen item it repeats) is not added
+//    again: the existing item gets `alsoAskedBy: [.fable]`. Nothing already in the list is ever removed or
+//    changed otherwise.
 
 public enum ChecklistMerge {
     public static let planGenSection = "Plan gen questions"
@@ -56,7 +57,8 @@ public enum ChecklistMerge {
         }
         for f in fable {
             if let i = index[f.id] {
-                if !out[i].alsoAskedBy.contains(.fable) { out[i].alsoAskedBy.append(.fable) }
+                // A repeat of a standard or plan gen item is marked; Fable repeating its own item is just dropped.
+                if out[i].source != .fable && !out[i].alsoAskedBy.contains(.fable) { out[i].alsoAskedBy.append(.fable) }
                 continue
             }
             index[f.id] = out.count

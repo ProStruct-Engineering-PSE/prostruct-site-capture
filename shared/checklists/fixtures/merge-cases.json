@@ -1,0 +1,47 @@
+{
+  "_note": "Test fixture, not a checklist: made-up data. Both merges (Swift ChecklistMerge, server merge.ts) must give exactly these item IDs: the job type's standard list (shared/checklists/standard-v0.1.json, standard items then extras) followed by expected_ids_after_standard, and these also_asked_by marks. 'questions' is a repo path, an inline question file, or null. 'fable' items are in the server's Checklist item shape.",
+  "cases": [
+    {
+      "name": "remodel, Utsav's sample questions, Fable repeats FR-2 and a plan gen question, adds two, one twice",
+      "job_type": "remodel",
+      "questions": "samples/site_questions_SAMPLE_v2.json",
+      "fable": [
+        {"id": "FR-2", "source": "fable", "section": "Fable", "title": "Attic over the kitchen: ceiling joists", "where": "Attic, above kitchen", "how": "photo", "values": ["width_in", "depth_in"], "why": "Needed for the new beam's load path", "required": false},
+        {"id": "FB-2", "source": "fable", "section": "Fable", "title": "Top plate of the kitchen wall", "where": "Attic", "how": "photo", "values": [], "why": "Shows what bears on the wall", "required": true},
+        {"id": "FB-3", "source": "fable", "section": "Fable", "title": "Girder line under the kitchen", "where": "Crawl space", "how": "form", "values": ["nominal", "span_ft"], "why": "New post loads land here", "required": false},
+        {"id": "FB-3", "source": "fable", "section": "Fable", "title": "Girder line under the kitchen (again)", "where": "Crawl space", "how": "form", "values": [], "why": "Repeated by mistake", "required": true},
+        {"id": "PG-stage1:Q1", "source": "fable", "section": "Fable", "title": "Second floor joists over the kitchen", "where": "Kitchen ceiling", "how": "form", "values": ["width_in"], "why": "Same as the plan gen question", "required": true}
+      ],
+      "expected_ids_after_standard": ["PG-stage1:Q1", "PG-stage1:Q2", "PG-stage1:Q3", "PG-stage1:Q4", "PG-stage1:Q5", "FB-2", "FB-3"],
+      "expected_also_asked_by": {"FR-2": ["fable"], "PG-stage1:Q1": ["fable"]}
+    },
+    {
+      "name": "adu, no questions, no Fable items",
+      "job_type": "adu",
+      "questions": null,
+      "fable": [],
+      "expected_ids_after_standard": [],
+      "expected_also_asked_by": {}
+    },
+    {
+      "name": "garage conversion, client question skipped, repeated key kept, unknown type kept, Fable repeats an extra",
+      "job_type": "garage_conversion",
+      "questions": {
+        "format": "site-questions", "format_version": "0.2-draft", "project_number": "0000000002",
+        "question_set_id": "QS-0000000002-001", "created_at": null,
+        "questions": [
+          {"key": "s1:Q1", "question": "How thick is the garage slab at the door?", "step": 2, "step_name": "Existing building and site", "who_can_answer": "site visit", "answer_type": "dimensions", "answer_fields": ["slab_thickness_in"], "choices": null, "assumed_now": "4 in", "photo_required": true},
+          {"key": "s1:Q2", "question": "Which finish does the owner want?", "step": 1, "step_name": "Brief", "who_can_answer": "client", "answer_type": "text", "answer_fields": ["value"], "choices": null, "assumed_now": null, "photo_required": false},
+          {"key": "s1:Q3", "question": "Sketch the curb at the door.", "step": 2, "step_name": "Existing building and site", "who_can_answer": "site visit", "answer_type": "sketch", "answer_fields": ["value"], "choices": null, "assumed_now": null, "photo_required": false},
+          {"key": "s1:Q1", "question": "How thick is the garage slab at the back wall?", "step": 2, "step_name": "Existing building and site", "who_can_answer": "site visit", "answer_type": "dimensions", "answer_fields": ["slab_thickness_in"], "choices": null, "assumed_now": null, "photo_required": true}
+        ]
+      },
+      "fable": [
+        {"id": "GC-2", "source": "fable", "section": "Fable", "title": "Garage door header", "where": "Garage door", "how": "form", "values": ["span_ft"], "why": "Header is changed", "required": true},
+        {"id": "FB-1", "source": "fable", "section": "", "title": "Water heater platform", "where": "Garage, back corner", "how": "photo", "values": [], "why": "It moves with the conversion", "required": false}
+      ],
+      "expected_ids_after_standard": ["PG-s1:Q1", "PG-s1:Q3", "PG-s1:Q1-2", "FB-1"],
+      "expected_also_asked_by": {"GC-2": ["fable"]}
+    }
+  ]
+}
