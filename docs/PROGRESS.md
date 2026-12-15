@@ -19,7 +19,16 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | E-03 Merge, review gate, answer recorder | done | merged; Utsav's 5 sample questions end to end |
 | E-04 Fable call on Bedrock | done (fake client) | merged; never called live: no AWS access (STAND-IN `fable_checklist`). Bedrock acceptance of our JSON schema unconfirmed |
 | E-05 Provider + fallback | done | merged; server and Swift merge checked against one shared fixture |
-| A-*, B-*, C-*, D-* | in progress | agents running in their own worktrees |
+| B-01 Floor-plan merge | done | merged; 12 tests (rectangle, L-shape, shared walls, rotated scan, stable IDs on redo) |
+| B-02 Multi-floor alignment fallback | done, NEEDS DEVICE TEST | merged; 6 tests on made-up points |
+| B-03 Wall types | done | merged; 4 tests |
+| B-04 Scale check | done, NEEDS DEVICE TEST | merged; warning over max(1 in, 2%) |
+| B-05 RoomPlan screen | written, not compiled, NEEDS DEVICE TEST | merged; compiles only on macOS CI |
+| B-06 Photos | written, not compiled, NEEDS DEVICE TEST | merged; tag logic tested |
+| B-07 Voice notes | written, not compiled, NEEDS DEVICE TEST | merged |
+| B-08 Typed measurements | done | merged; parsing tested; SwiftUI fields not compiled |
+| B follow-up | in progress | move scan bookkeeping from a side file into the journal (`VisitChange.setCaptureState`) |
+| A-*, C-*, D-* | in progress | agents running in their own worktrees |
 | R-* | todo | after A-E are merged |
 
 ## Stand-ins (release builds fail while any is active)
@@ -44,6 +53,11 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 
 Agents A-E running. Next: check and merge each agent (run tests myself), then Agent F review, then device-test hand-off.
 
+## Notes for whoever continues
+
+- If `swift test` crashes with signal 11 right after a change to a CaptureModels struct, the incremental build is
+  stale: `rm -rf ios/Packages/CaptureKit/.build` and run again.
+
 ## Session log
 
 - 2026-12-15: Verified Hub, psdraft, plancheck facts (read-only clones). Swift 6.0.3 installed. Docs written (L-01).
@@ -52,3 +66,4 @@ Agents A-E running. Next: check and merge each agent (run tests myself), then Ag
   assumed_now comparison (one shared rule: lumber actual sizes count as nominal). Contract: `questions_error_code`,
   item `required_if_present`/`question_key`/`help` (server to fill them during Agent D integration), `code` no longer
   a never-log field.
+- 2026-12-15: Agent B merged (Swift 89 tests). Added journaled `captureState` to the visit model.

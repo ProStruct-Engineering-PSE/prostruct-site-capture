@@ -97,6 +97,10 @@ public struct VisitDraft: Codable, Equatable, Sendable {
     public var notes: [NoteMeta]
     /// Room IDs that have a saved scan (scans/R-n.usdz + .json in the visit folder).
     public var scannedRooms: [String]
+    /// Capture bookkeeping owned by the FloorPlan/capture code (room frames, origin, floor alignments, scan-surface to
+    /// element ID map, tape-check end points). Opaque here; journaled like every other change so a crash can't lose it.
+    /// Not written into the package.
+    public var captureState: JSONValue?
 
     public init(visitID: String, project: ProjectRef, engineer: EngineerRef, replaces: String? = nil,
                 startedAt: String, device: Manifest.Device, standinsActive: [String], checklist: [ChecklistEntry],
@@ -111,7 +115,7 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         self.structure = StructureFile(projectNumber: pn, visitID: visitID)
         self.site = SiteFile(projectNumber: pn, visitID: visitID)
         self.measurements = MeasurementsFile(projectNumber: pn, visitID: visitID)
-        self.photos = []; self.notes = []; self.scannedRooms = []
+        self.photos = []; self.notes = []; self.scannedRooms = []; self.captureState = nil
     }
 
     /// Every element ID in the draft (walls, members, ...), for reference checks and pickers.
@@ -159,6 +163,8 @@ public enum VisitChange: Codable, Equatable, Sendable {
     case addNote(NoteMeta)
     /// A room scan whose files are already saved; the merged plan comes as upserts.
     case addRoomScan(roomID: String)
+    /// Replace the capture bookkeeping (see VisitDraft.captureState).
+    case setCaptureState(JSONValue)
     case setItemProgress(itemID: String, progress: ItemProgress)
     case answerQuestion(SiteAnswer)
     case seal(endedAt: String)
@@ -215,6 +221,7 @@ public enum VisitChange: Codable, Equatable, Sendable {
             if let i = d.notes.firstIndex(where: { $0.id == n.id }) { d.notes[i] = n } else { d.notes.append(n) }
         case .addRoomScan(let roomID):
             if !d.scannedRooms.contains(roomID) { d.scannedRooms.append(roomID) }
+        case .setCaptureState(let v): d.captureState = v
         case .setItemProgress(let id, let p): d.progress[id] = p
         case .answerQuestion(let a):
             if let i = d.answers.firstIndex(where: { $0.key == a.key }) { d.answers[i] = a } else { d.answers.append(a) }

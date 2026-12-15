@@ -32,6 +32,7 @@
 | Q-09 | Which AWS account/role runs Fable for us (plancheck's, or a new one)? | Aakash |
 | Q-10 | Photo format: we use JPEG (quality 0.92) so psdraft reads it without extra libraries. OK? | Utsav |
 | Q-11 | `photo_required` with no photo possible: we add `photo_null_reason` to the answer (not in his 0.2-draft). OK, or another name? | Utsav |
+| Q-13 | Wall position: a wall seen from two rooms is placed on its centreline, a wall seen from one side on that face (the sample puts exterior walls on the outside face). Which does psdraft want: outside face, centreline, or stated per wall? | Utsav |
 | Q-12 | The repo was made public to attach it. It holds company code (no secrets). Switch back to private once the Claude app is installed? | Talha |
 
 ## Risks
