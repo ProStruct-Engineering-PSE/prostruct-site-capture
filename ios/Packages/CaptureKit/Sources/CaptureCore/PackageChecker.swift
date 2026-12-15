@@ -13,7 +13,7 @@ public enum PackageChecker {
     public static func check(draft d: VisitDraft, fileExists: (String) -> Bool) -> [String] {
         var p: [String] = []
         if d.project.projectNumber == nil { p.append("visit is not linked to a Design Hub project") }
-        if d.arrivalGPS == nil && (d.arrivalGPSNullReason ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+        if d.arrivalGPS == nil && !NullReason.isValid(d.arrivalGPSNullReason) {
             p.append("manifest: gps is null without a reason")
         }
         p += evidence(d)
@@ -39,7 +39,7 @@ public enum PackageChecker {
         p += site.nearbyStructures.flatMap { $0.evidenceProblems() } + site.utilities.flatMap { $0.evidenceProblems() }
         p += d.measurements.measurements.flatMap { $0.evidenceProblems() }
         func nullRule(_ id: String, _ field: String, isNull: Bool, _ reasons: [String: String]) {
-            if isNull && reasons[field] == nil { p.append("\(id): '\(field)' is null without a reason") }
+            if isNull && !NullReason.isValid(reasons[field]) { p.append("\(id): '\(field)' is null without a reason") }
             if !isNull && reasons[field] != nil { p.append("\(id): reason given for '\(field)', which has a value") }
         }
         for ph in d.photos {
@@ -142,7 +142,7 @@ public enum PackageChecker {
             ref(wh, m.values.wallID, wallIDs, "wall")
             ref(wh, m.values.buildingID, buildings, "building")
             if m.values.kind == .tapeCheck {
-                if m.values.planLengthFt == nil && m.evidence.nullReasons["plan_length_ft"] == nil {
+                if m.values.planLengthFt == nil && !NullReason.isValid(m.evidence.nullReasons["plan_length_ft"]) {
                     p.append("\(wh): tape_check needs plan_length_ft (or a reason)")
                 }
                 if let len = m.values.lengthFt, let plan = m.values.planLengthFt {
@@ -226,7 +226,7 @@ public enum PackageChecker {
             if seen.contains(a.key) { p.append("\(wh): key answered twice") }
             seen.insert(a.key)
             if let ans = a.answer {
-                for (f, v) in ans.sorted(by: { $0.key < $1.key }) where v.isNull && a.nullReasons[f] == nil {
+                for (f, v) in ans.sorted(by: { $0.key < $1.key }) where v.isNull && !NullReason.isValid(a.nullReasons[f]) {
                     p.append("\(wh): answer field '\(f)' is null without a reason")
                 }
                 for f in a.nullReasons.keys.sorted() where !(ans[f]?.isNull ?? false) {
@@ -244,7 +244,7 @@ public enum PackageChecker {
                         }
                     }
                 }
-            } else if (a.nullReason ?? "").isEmpty {
+            } else if !NullReason.isValid(a.nullReason) {
                 p.append("\(wh): answer is null without null_reason")
             }
             for ph in a.photos where !photoIDs.contains(ph) { p.append("\(wh): photo '\(ph)' not in this visit") }

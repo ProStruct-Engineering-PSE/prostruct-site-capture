@@ -275,6 +275,9 @@ def validate(folder: pathlib.Path, questions_path: pathlib.Path | None = None,
     if "site_answers" in data and visit and data["site_answers"].get("visit_id") != visit:
         rep.err("site_answers.json", "visit_id differs from the manifest")
 
+    if manifest and isinstance(manifest.get("started_at"), str) and isinstance(manifest.get("ended_at"), str) \
+            and manifest["ended_at"] < manifest["started_at"]:
+        rep.err("manifest.json", "ended_at is before started_at")
     if manifest and manifest.get("replaces") == visit:
         rep.err("manifest.json", "replaces cannot name its own visit")
     if manifest and manifest.get("gps") is None and "gps" not in (manifest.get("null_reasons") or {}):
@@ -312,6 +315,7 @@ def check_references(data, photos, notes, rep: Report, manifest):
     walls = {w["id"]: w for w in fp.get("walls", []) if isinstance(w, dict)}
     types = {t["id"]: t for t in fp.get("wall_types", []) if isinstance(t, dict)}
     floors = {f["id"] for f in fp.get("floors", []) if isinstance(f, dict)}
+    building_floors = {(f.get("building_id"), f["id"]) for f in fp.get("floors", []) if isinstance(f, dict)}
     buildings = {b["id"]: b for b in fp.get("buildings", []) if isinstance(b, dict)}
     measures = {m["id"]: m for m in (data.get("measurements") or {}).get("measurements", []) if isinstance(m, dict)}
 
@@ -327,14 +331,15 @@ def check_references(data, photos, notes, rep: Report, manifest):
             elif m.get("kind") != "tape_check":
                 rep.err(f"building {b['id']}", f"'{t}' is not a tape_check measurement")
         for fid in b.get("floor_ids", []):
-            if fid not in floors:
-                rep.err(f"building {b['id']}", f"floor '{fid}' not in floors")
+            if (b["id"], fid) not in building_floors:
+                rep.err(f"building {b['id']}", f"floor '{fid}' of this building not in floors")
     for f in fp.get("floors", []):
         ref(f"floor {f.get('id')}", f.get("building_id"), buildings, "building")
     for w in walls.values():
         where = f"wall {w['id']}"
         ref(where, w.get("building_id"), buildings, "building")
-        ref(where, w.get("floor_id"), floors, "floor")
+        if (w.get("building_id"), w.get("floor_id")) not in building_floors:
+            rep.err(where, f"floor '{w.get('floor_id')}' of building '{w.get('building_id')}' does not exist in this package")
         ref(where, w.get("wall_type_id"), types, "wall type")
         if w.get("status") == "to_be_removed" and not w.get("removal_source"):
             rep.err(where, "to_be_removed needs removal_source (scope text or plan sheet)")
@@ -457,13 +462,18 @@ def check_site_answers(data, questions_path, photos, rep: Report):
             for f, m in (a.get("method_by_field") or {}).items():
                 if m == a.get("method"):
                     rep.err(where, f"method_by_field['{f}'] repeats the main method")
+                if f not in ans:
+                    rep.err(where, f"method_by_field['{f}'] names a field that is not in the answer")
+                elif ans.get(f) is None:
+                    rep.err(where, f"method_by_field['{f}'] given for a null answer field")
             for eid in a.get("element_ids", []):
                 el = elements.get(eid)
                 if el is None:
                     rep.err(where, f"element '{eid}' does not exist in this package")
                     continue
                 for f, v in ans.items():
-                    if f in el and el[f] != v:
+                    # Python treats True == 1, so compare the kind too (a yes/no must not match a number).
+                    if f in el and (el[f] != v or isinstance(el[f], bool) != isinstance(v, bool)):
                         rep.err(where, f"'{f}' = {v!r} but element {eid} has {el[f]!r}: the two must match, "
                                        "plan gen would use neither")
         for pid in a.get("photos", []):

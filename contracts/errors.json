@@ -238,6 +238,13 @@
       "alert": "none",
       "alert_after": null,
       "user_message": "No connection. You can keep working; this will retry by itself."
+    },
+    "VISIT_NEWER_APP": {
+      "http": 0,
+      "retry": "user",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "This visit was saved by a newer version of the app. Update the app to open it. Nothing has been lost."
     }
   }
 }

@@ -38,6 +38,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
     case downloadUrlExpired = "DOWNLOAD_URL_EXPIRED"
     case visitStuck = "VISIT_STUCK"
     case networkUnavailable = "NETWORK_UNAVAILABLE"
+    case visitNewerApp = "VISIT_NEWER_APP"
 
     public enum Retry: String, Sendable { case auto, user, never }
     public enum Alert: String, Sendable { case none, talha, talhaAndUtsav = "talha+utsav" }
@@ -79,6 +80,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .downloadUrlExpired: return ""
         case .visitStuck: return ""
         case .networkUnavailable: return "No connection. You can keep working; this will retry by itself."
+        case .visitNewerApp: return "This visit was saved by a newer version of the app. Update the app to open it. Nothing has been lost."
         }
     }
 
@@ -118,6 +120,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .downloadUrlExpired: return .auto
         case .visitStuck: return .never
         case .networkUnavailable: return .auto
+        case .visitNewerApp: return .user
         }
     }
 
@@ -157,6 +160,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .downloadUrlExpired: return .none
         case .visitStuck: return .talha
         case .networkUnavailable: return .none
+        case .visitNewerApp: return .talha
         }
     }
 
@@ -197,6 +201,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .downloadUrlExpired: return 403
         case .visitStuck: return 0
         case .networkUnavailable: return 0
+        case .visitNewerApp: return 0
         }
     }
 }

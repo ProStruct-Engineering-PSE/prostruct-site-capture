@@ -80,7 +80,7 @@ public enum WallTypes {
                        evidence: Evidence(method: .measured, photos: photos, notes: notes, recordedBy: engineerID,
                                           recordedAt: recordedAt, note: note))
         for f in r.nullValueFields() {
-            guard let reason = m.nullReasons[f], !reason.trimmingCharacters(in: .whitespaces).isEmpty else {
+            guard let reason = m.nullReasons[f], NullReason.isValid(reason) else {
                 throw WallTypeError.reasonRequired(field: f)
             }
             r.evidence.nullReasons[f] = reason

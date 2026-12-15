@@ -181,6 +181,34 @@ class BrokenPackagesFail(unittest.TestCase):
         self.assertFails("does not match any allowed form")
 
 
+    def test_path_traversal_in_manifest(self):
+        def edit(m):
+            m["files"][0]["path"] = "../outside.json"
+        self.b.edit("manifest.json", edit)
+        self.assertFails("does not match")
+
+    def test_floor_must_belong_to_the_wall_building(self):
+        self.b.edit("floorplan.json", lambda o: wall(o, "W-1").update({"building_id": "B-2"}))
+        self.assertFails("of building 'B-2' does not exist")
+
+    def test_bool_is_not_a_number_in_answers(self):
+        def edit(o):
+            o["answers"][3]["answer"] = {"anchor_bolt_spacing_in": True}
+        self.b.edit("site_answers.json", edit)
+        errs = self.b.errors()
+        self.assertTrue(any("the two must match" in e for e in errs), errs)
+
+    def test_answer_method_by_field_for_missing_field(self):
+        self.b.edit("site_answers.json", lambda o: o["answers"][0]["method_by_field"].update({"depth_ft": "scan"}))
+        self.assertFails("names a field that is not in the answer")
+
+    def test_end_before_start(self):
+        def edit(m):
+            m["ended_at"] = "2026-12-18T16:00:00Z"
+        self.b.edit("manifest.json", edit)
+        self.assertFails("ended_at is before started_at")
+
+
 class SchemaRules(unittest.TestCase):
     def test_numeric_value_fields_carry_units(self):
         allowed_suffix = ("_ft", "_in", "_in_per_ft", "_deg")

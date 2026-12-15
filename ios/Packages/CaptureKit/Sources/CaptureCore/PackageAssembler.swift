@@ -24,11 +24,14 @@ public enum AssembleError: Error, Equatable, Sendable {
     /// The package checks failed; the visit is not queued and the engineer sees why.
     case checkFailed([String])
     case fileMissing(String)
+    /// The assembled package (or its queue) exists but no longer matches what is on disk. Never rebuilt silently:
+    /// the visit stops with PACKAGE_INVALID and Talha is alerted.
+    case packageChanged(String)
 
     public var code: ErrorCode {
         switch self {
         case .notLinked: return .visitNotLinked
-        case .notSealed, .checkFailed, .fileMissing: return .packageInvalid
+        case .notSealed, .checkFailed, .fileMissing, .packageChanged: return .packageInvalid
         }
     }
 }
@@ -52,8 +55,18 @@ public enum PackageAssembler {
 
         let packageRoot = session.visitFolder.appendingPathComponent(VisitFiles.package)
         let finalDir = packageRoot.appendingPathComponent(d.visitID)
-        if let existing = try? loadExisting(finalDir, visitID: d.visitID, projectNumber: pn, replaces: d.replaces, fs: fs) {
-            return existing
+        // Once a package has a manifest, or its upload is queued, it is never rebuilt: it may be partly uploaded,
+        // and a rebuild could quietly produce different bytes (or a different date in another time zone).
+        let hasManifest = fs.fileExists(finalDir.appendingPathComponent(PackageFormat.manifest))
+        let queued = ((try? UploadQueueFile.load(visitFolder: session.visitFolder, fileSystem: fs)) ?? nil) != nil
+        if hasManifest || queued {
+            do {
+                return try loadExisting(finalDir, visitID: d.visitID, projectNumber: pn, replaces: d.replaces, fs: fs)
+            } catch {
+                log?.log(.packageInvalid, level: .error, visitID: d.visitID, projectNumber: pn, code: .packageInvalid,
+                         fields: ["reason": .string("package_changed_after_assembly")])
+                throw AssembleError.packageChanged(d.visitID)
+            }
         }
 
         let problems = PackageChecker.check(draft: d, fileExists: { session.hasFile($0) })

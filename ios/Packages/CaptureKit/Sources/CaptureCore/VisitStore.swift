@@ -24,10 +24,14 @@ public enum StoreError: Error, Equatable, Sendable {
     case writeFailed(diskFull: Bool)
     case unreadable(String)
     case fileMissing(String)
+    /// A journal line with a valid checksum that this app version can't read (written by a newer app). The visit is
+    /// left untouched; the engineer must update the app.
+    case newerAppVersion(String)
 
     public var code: ErrorCode {
         switch self {
         case .writeFailed: return .storeWriteFailed
+        case .newerAppVersion: return .visitNewerApp
         case .visitNotFound: return .visitNotFound
         default: return .badRequest
         }
@@ -227,6 +231,11 @@ public final class VisitStore {
         let bytes = (try? fs.read(journalURL)) ?? Data()
         let parsed = Journal.parse(bytes)
         let pn = snapshot.draft.project.projectNumber
+        if parsed.undecodable {
+            log?.log(.storeJournalTruncated, level: .error, visitID: visitID, projectNumber: pn, code: .visitNewerApp,
+                     fields: ["last_good_seq": .number(Double(parsed.lines.last?.seq ?? 0)), "action": .string("refused_open")])
+            throw StoreError.newerAppVersion(visitID)
+        }
         if parsed.goodLength < bytes.count {
             let tail = bytes.subdata(in: parsed.goodLength..<bytes.count)
             let rel = "\(VisitFiles.recovered)/journal-tail-after-\(parsed.lines.last?.seq ?? 0)-\(UUID().uuidString.prefix(8)).bin"
@@ -502,7 +511,8 @@ enum Journal {
     /// Lines up to the first bad one (torn, wrong checksum, or a sequence number that does not increase), and the
     /// byte length of that good prefix. Gaps are allowed: after a snapshot that is ahead of a damaged journal, new
     /// lines continue from the snapshot's number.
-    static func parse(_ bytes: Data) -> (lines: [Line], goodLength: Int) {
+    static func parse(_ bytes: Data) -> (lines: [Line], goodLength: Int, undecodable: Bool) {
+        var undecodable = false
         var lines: [Line] = []
         var good = 0
         var start = bytes.startIndex
@@ -513,13 +523,15 @@ enum Journal {
             guard let tab = raw.lastIndex(of: 0x09) else { break }
             let json = Data(raw[raw.startIndex..<tab])
             let sum = String(decoding: raw[(tab + 1)...], as: UTF8.self)
-            guard sum == Digest.hex(SHA256Hasher.hash(json)),
-                  let line = try? JSONDecoder().decode(Line.self, from: json), line.seq > previous else { break }
+            guard sum == Digest.hex(SHA256Hasher.hash(json)) else { break }
+            // Checksum good but not decodable: written by a newer app, not torn. Never truncate that.
+            guard let line = try? JSONDecoder().decode(Line.self, from: json) else { undecodable = true; break }
+            guard line.seq > previous else { break }
             lines.append(line)
             previous = line.seq
             start = nl + 1
             good = start - bytes.startIndex
         }
-        return (lines, good)
+        return (lines, good, undecodable)
     }
 }

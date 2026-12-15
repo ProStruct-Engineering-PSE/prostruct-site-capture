@@ -9,23 +9,29 @@ public enum CorrectionError: Error, Equatable, Sendable {
     /// Only a sealed visit can be corrected (an open one is simply edited).
     case originalNotSealed
     case sameVisitID
+    /// The original's photos or scans were removed from this iPad ("Free up space"), so a complete correction can't
+    /// be made here. `missing` = number of files.
+    case originalFilesFreed(missing: Int)
 }
 
 /// Start a correction of a sealed visit. Copies every record, photo, note, answer and checklist progress, and the
 /// files (photos, audio, scans, merged plans). The new visit starts in progress, with its own arrival to record.
 public func startCorrection(from old: VisitSession, newVisitID: String, in store: VisitStore,
                             startedAt: String = Timestamps.string(Date()), engineer: EngineerRef? = nil,
-                            device: Manifest.Device? = nil) throws -> VisitSession {
+                            device: Manifest.Device? = nil, standinsActive: [String]? = nil) throws -> VisitSession {
     let o = old.draft
     guard o.state == .sealed else { throw CorrectionError.originalNotSealed }
     guard newVisitID != o.visitID else { throw CorrectionError.sameVisitID }
     let from = o.visitID
     var d = VisitDraft(visitID: newVisitID, project: o.project, engineer: engineer ?? o.engineer, replaces: from,
-                       startedAt: startedAt, device: device ?? o.device, standinsActive: o.standinsActive,
+                       startedAt: startedAt, device: device ?? o.device,
+                       // The stand-ins active NOW, not those of the original visit.
+                       standinsActive: standinsActive ?? StandIn.allCases.filter(\.activeInContract).map(\.rawValue),
                        checklist: o.checklist, standardListVersion: o.standardListVersion, fable: o.fable,
                        questions: o.questions)
     func carry<V>(_ list: [Record<V>]) -> [Record<V>] {
-        list.map { var r = $0; r.evidence.carriedFromVisit = from; return r }
+        // A correction of a correction keeps the visit the value first came from (its who/when belong to that visit).
+        list.map { var r = $0; r.evidence.carriedFromVisit = r.evidence.carriedFromVisit ?? from; return r }
     }
     d.floorplan = o.floorplan
     d.floorplan.visitID = newVisitID
@@ -44,15 +50,19 @@ public func startCorrection(from old: VisitSession, newVisitID: String, in store
     d.measurements = o.measurements
     d.measurements.visitID = newVisitID
     d.measurements.measurements = carry(o.measurements.measurements)
-    d.photos = o.photos.map { var p = $0; p.carriedFromVisit = from; return p }
-    d.notes = o.notes.map { var n = $0; n.carriedFromVisit = from; return n }
-    d.answers = o.answers.map { var a = $0; a.carriedFromVisit = from; return a }
+    d.photos = o.photos.map { var p = $0; p.carriedFromVisit = p.carriedFromVisit ?? from; return p }
+    d.notes = o.notes.map { var n = $0; n.carriedFromVisit = n.carriedFromVisit ?? from; return n }
+    d.answers = o.answers.map { var a = $0; a.carriedFromVisit = a.carriedFromVisit ?? from; return a }
     d.progress = o.progress
     d.scannedRooms = o.scannedRooms
 
     // Files first (each atomic), then the visit that names them.
     let oldFiles = (try? store.fs.allFiles(under: old.visitFolder.appendingPathComponent(VisitFiles.files))) ?? []
     let wanted = VisitFiles.referencedFiles(o)
+    // Merged floor plans (floorplan_<floor>.usdz) are optional evidence; photos, audio and room scans are not.
+    let optional = Set(FloorID.allCases.map(PackageFormat.floorPlanModel))
+    let missing = Set(wanted).subtracting(optional).subtracting(oldFiles)
+    guard missing.isEmpty else { throw CorrectionError.originalFilesFreed(missing: missing.count) }
     let copies = oldFiles.filter { wanted.contains($0) }.map { (from: old.fileURL($0), to: $0) }
     let session = try store.create(d, importing: copies)
     store.log?.log(.visitCorrectionStarted, visitID: newVisitID, projectNumber: o.project.projectNumber,

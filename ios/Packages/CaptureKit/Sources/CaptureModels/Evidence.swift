@@ -76,6 +76,15 @@ public struct Evidence: Codable, Equatable, Sendable {
     }
 }
 
+/// A null reason the package accepts: at least 3 characters after trimming (schema `minLength: 3`). Used by every
+/// check on the iPad so nothing seals that the validator would reject.
+public enum NullReason {
+    public static let minLength = 3
+    public static func isValid(_ r: String?) -> Bool {
+        (r ?? "").trimmingCharacters(in: .whitespacesAndNewlines).count >= minLength
+    }
+}
+
 /// The values part of a record. `valueFields` are the JSON names that need a null reason when null
 /// (the same fields marked `x-value` in contracts/package-schema/v0.1).
 public protocol RecordValues: Codable, Equatable, Sendable {
@@ -119,8 +128,9 @@ public struct Record<V: RecordValues>: Codable, Equatable, Sendable {
     public func evidenceProblems() -> [String] {
         var out: [String] = []
         let nulls = Set(nullValueFields())
-        for f in nulls.sorted() where evidence.nullReasons[f] == nil {
-            out.append("\(id): '\(f)' is null without a reason")
+        for f in nulls.sorted() where !NullReason.isValid(evidence.nullReasons[f]) {
+            out.append(evidence.nullReasons[f] == nil ? "\(id): '\(f)' is null without a reason"
+                                                      : "\(id): the reason for '\(f)' is too short (at least 3 characters)")
         }
         for f in evidence.nullReasons.keys.sorted() where !nulls.contains(f) {
             out.append("\(id): reason given for '\(f)', which has a value or is not a value field")

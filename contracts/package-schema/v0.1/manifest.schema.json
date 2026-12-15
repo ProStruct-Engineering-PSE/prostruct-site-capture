@@ -208,7 +208,7 @@
         "properties": {
           "path": {
             "type": "string",
-            "pattern": "^(?!manifest\\.json$)[A-Za-z0-9_\\-./]+$"
+            "pattern": "^(?!manifest\\.json$)(?!/)(?!.*(^|/)\\.\\.(/|$))[A-Za-z0-9_\\-./]+$"
           },
           "bytes": {
             "type": "integer",

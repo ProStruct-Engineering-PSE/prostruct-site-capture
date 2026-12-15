@@ -173,7 +173,8 @@ public enum VisitChange: Codable, Equatable, Sendable {
     public func apply(to d: inout VisitDraft) throws {
         // A sealed visit accepts only a project link (a visit started from an address may be sealed before linking).
         if d.state != .inProgress {
-            guard case .linkProject = self else { throw VisitChangeError.visitSealed }
+            // Only a first link: a sealed visit already linked to a project can never move to another one.
+            guard case .linkProject = self, d.project.projectNumber == nil else { throw VisitChangeError.visitSealed }
         }
         func up<V>(_ list: inout [Record<V>], _ r: Record<V>) {
             if let i = list.firstIndex(where: { $0.id == r.id }) { list[i] = r } else { list.append(r) }

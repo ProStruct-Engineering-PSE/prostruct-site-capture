@@ -240,7 +240,7 @@ public struct SiteAnswer: Codable, Equatable, Sendable {
         if question != q.question { out.append("question text must be returned exactly") }
         if let a = answer {
             for f in q.answerFields where a[f] == nil { out.append("'\(f)' missing: give a value or null with a reason") }
-            for (f, v) in a where v.isNull && nullReasons[f] == nil { out.append("'\(f)' is null without a reason") }
+            for (f, v) in a where v.isNull && !NullReason.isValid(nullReasons[f]) { out.append("'\(f)' is null without a reason") }
             if a.values.contains(where: { !$0.isNull }) && method == nil { out.append("method missing") }
             if let ch = q.form.choices, q.form.kind == .choice, let v = a["value"], !v.isNull,
                !(v.stringValue.map(ch.contains) ?? false) {
@@ -249,10 +249,10 @@ public struct SiteAnswer: Codable, Equatable, Sendable {
             if let assumed = q.assumedNow, a.values.contains(where: { $0.stringValue == assumed }) {
                 out.append("assumed_now must never be copied into the answer")
             }
-        } else if (nullReason ?? "").trimmingCharacters(in: .whitespaces).count < 3 {
+        } else if !NullReason.isValid(nullReason) {
             out.append("a null answer needs a reason")
         }
-        if q.photoRequired && photos.isEmpty && (photoNullReason ?? "").count < 3 {
+        if q.photoRequired && photos.isEmpty && !NullReason.isValid(photoNullReason) {
             out.append("a photo is required, or say why there is none")
         }
         return out

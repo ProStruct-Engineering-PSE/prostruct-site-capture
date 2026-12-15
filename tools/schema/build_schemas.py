@@ -254,7 +254,8 @@ checklist = top("checklist.json", HEADER_REQ + ["job_type", "standard_list_versi
 }, "Every checklist item with its status, reason if missed, and linked captures.")
 
 FILE_ENTRY = {"type": "object", "additionalProperties": False, "required": ["path", "bytes", "sha256", "content_type"],
-              "properties": {"path": {"type": "string", "pattern": r"^(?!manifest\.json$)[A-Za-z0-9_\-./]+$"},
+              "properties": {"path": {"type": "string",
+                                      "pattern": r"^(?!manifest\.json$)(?!/)(?!.*(^|/)\.\.(/|$))[A-Za-z0-9_\-./]+$"},
                              "bytes": {"type": "integer", "minimum": 0},
                              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
                              "content_type": {"type": "string"}}}

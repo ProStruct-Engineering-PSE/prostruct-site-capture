@@ -52,9 +52,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | C-08 Upload status + free space | done | merged; now fed by the real queue (L-07) |
 | C-09 Corrections | done (logic tested) | merged |
 | L-07 Integration | done on Linux; app not compiled | wiring to real APIs, `UploadCoordinator` (seal → package → queue → upload), `TokenProvider` (1 h token refresh), app delegate for background upload events, linking after seal, floors per building. Linux test: a sealed visit uploads through a fake server and the stored package passes the Python validator |
-| R-01, R-02 Review agent | todo | next |
-| macOS build of the app | not run yet | needs an open pull request (workflow `ios-build`) |
-| R-* | todo | after A-E are merged |
+| R-01, R-02 Review agent | in progress | first reviewer's findings 1-8 fixed by the lead (journal from a newer app no longer truncated; one ≥3-character null-reason rule; no re-linking a linked sealed visit; packages never rebuilt once queued; corrections keep the first origin and refuse when files were freed; validator gaps closed). Second reviewer writing break tests |
+| macOS build of the app | running | workflow `ios-build` now runs on pushes to claude/** while the repo is public; errors readable as annotations |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -71,9 +70,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 
 ## Blockers
 
-- **Push to `talhaf2/prostruct-site-capture` refused**: the repo is readable (public) but the Claude GitHub App is
-  not installed on the `talhaf2` account. Talha: github.com/apps/claude/installations/select_target → talhaf2 →
-  this repo. Work is committed locally on `claude/site-capture-v1` (rebased on `main`) and pushed once allowed.
+- None for coding. The app has not been compiled yet (first macOS CI build running).
 
 ## Next step
 
