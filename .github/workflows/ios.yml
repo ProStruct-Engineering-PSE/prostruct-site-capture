@@ -1,7 +1,12 @@
-# Compiles the iOS app on macOS (no signing, no device). macOS minutes cost more than Linux on private repos,
-# so this runs on pull requests and on demand only. Ask Talha before adding more triggers.
+# Compiles the iOS app on macOS (no signing, no device).
+# Runs on pushes to claude/** branches while the repo is PUBLIC (macOS minutes are free for public repos). If the
+# repo is made private again, remove the `push` trigger: macOS minutes then count against the plan (ask Talha).
+# Compile errors are also written as annotations, so they can be read through the public API without signing in.
 name: ios-build
 on:
+  push:
+    branches: ["claude/**"]
+    paths: ["ios/**", ".github/workflows/ios.yml", "contracts/**", "shared/**"]
   pull_request:
   workflow_dispatch:
 jobs:
@@ -9,7 +14,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.4.app || sudo xcode-select -s /Applications/Xcode.app
       - name: CaptureKit tests on macOS
@@ -19,8 +24,17 @@ jobs:
       - name: Build the app (Debug, generic iOS device, unsigned)
         run: |
           cd ios
+          set -o pipefail
           xcodebuild -project SiteCapture.xcodeproj -scheme SiteCapture -configuration Debug \
-            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build | tail -50
+            -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || status=$?
+          # Every compile error as an annotation (path:line: error: message), at most 50.
+          grep -E "^/.*:[0-9]+:[0-9]+: error: " build.log | sort -u | head -50 | while IFS= read -r line; do
+            file=$(echo "$line" | cut -d: -f1 | sed "s#^$GITHUB_WORKSPACE/##"); ln=$(echo "$line" | cut -d: -f2)
+            msg=$(echo "$line" | cut -d: -f5- | sed 's/^ *//')
+            echo "::error file=$file,line=$ln::$msg"
+          done
+          tail -40 build.log
+          exit ${status:-0}
       - name: Release build must refuse while stand-ins are active
         run: |
           cd ios

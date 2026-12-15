@@ -8,21 +8,23 @@ jobs:
   contracts-and-validator:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
       - run: make test-contracts test-validator
   swift-linux:
     runs-on: ubuntu-24.04
     container: swift:6.0-noble
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+      # Some tests run the real Python validator on assembled packages; the Swift image has no Python.
+      - run: apt-get update -qq && apt-get install -y -qq python3 > /dev/null
       - run: cd ios/Packages/CaptureKit && swift test
   server:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: {node-version: "22"}
       - run: |
           if [ -f server/package.json ]; then cd server && npm ci && npm test; else echo "no server yet"; fi
