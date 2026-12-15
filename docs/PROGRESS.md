@@ -14,7 +14,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | L-04 Schemas | done | `contracts/package-schema/v0.1/` generated from `tools/schema/build_schemas.py` |
 | L-05 API contract, errors, log events, stand-ins | done | `contracts/api/openapi.yaml`, `errors.json`, `log-events.json`, `standins.json`; Swift generated; server skeleton (4 tests) |
 | L-06 Sample package + validator | done | 2 made-up packages (remodel + correction); validator 26 tests incl. 18 broken-package cases |
-| A-*, B-*, C-*, D-*, E-*, R-* | todo | start after L-* committed |
+| A-*, B-*, C-*, D-*, E-* | in progress | 5 agents started 2026-12-15, each in its own worktree |
+| R-* | todo | after A-E are merged |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -36,7 +37,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 
 ## Next step
 
-L-02..L-06 (foundation), then start agents A-E.
+Agents A-E running. Next: check and merge each agent (run tests myself), then Agent F review, then device-test hand-off.
 
 ## Session log
 
