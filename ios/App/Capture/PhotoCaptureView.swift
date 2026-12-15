@@ -1,0 +1,298 @@
+#if os(iOS)
+import ARKit
+import AVFoundation
+import CaptureModels
+import CoreImage
+import CoreLocation
+import FloorPlan
+import ImageIO
+import SwiftUI
+import UIKit
+
+// B-06: full-resolution photos with tags. NEEDS DEVICE TEST: camera, resolution (12 MP+ is not promised: we record
+// the real width_px/height_px, C-12), pose during a scan, GPS, orientation of saved images.
+//
+// Two paths:
+// - During a room scan (an AR session is registered in ActiveScan): ARSession.captureHighResolutionFrame (iOS 16+),
+//   with the camera transform as the pose in that scan's frame ("scan:R-n").
+// - Otherwise: AVCaptureSession + AVCapturePhotoOutput at the camera's largest photo size; pose null with the reason
+//   "Taken outside a room scan (shared scan frame is v2)".
+// Every photo: JPEG quality 0.92 saved atomically to photos/IMG_nnn.jpg, then `.addPhoto(PhotoMeta)`.
+
+/// What the photo is of. Agent C passes it in.
+public struct PhotoContext: Equatable, Sendable {
+    public var roomID: String?
+    public var checklistItemIDs: [String]
+    public var elementIDs: [String]
+    public var wallID: String?
+    public init(roomID: String? = nil, checklistItemIDs: [String] = [], elementIDs: [String] = [], wallID: String? = nil) {
+        self.roomID = roomID; self.checklistItemIDs = checklistItemIDs; self.elementIDs = elementIDs; self.wallID = wallID
+    }
+}
+
+/// The AR session of the room scan in progress, if any (set by RoomScanScreen while scanning).
+@MainActor
+final class ActiveScan {
+    static let shared = ActiveScan()
+    weak var arSession: ARSession?
+    var roomID: String?
+    func set(_ session: ARSession?, roomID: String?) { arSession = session; self.roomID = roomID }
+}
+
+enum PhotoJPEG {
+    static let quality: CGFloat = 0.92
+
+    /// Pixel size of encoded JPEG data, as stored (before any EXIF orientation is applied by a viewer).
+    static func pixelSize(_ data: Data) -> (Int, Int)? {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+              let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        return (w, h)
+    }
+
+    /// ARKit's camera image is in the sensor's landscape orientation; turn it upright for the current screen.
+    @MainActor static func uprightOrientation() -> CGImagePropertyOrientation {
+        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        switch scene?.effectiveGeometry.interfaceOrientation ?? .landscapeRight {
+        case .portrait: return .right
+        case .portraitUpsideDown: return .left
+        case .landscapeLeft: return .down
+        default: return .up
+        }
+    }
+
+    static func encode(_ image: CIImage) -> Data? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CIContext().jpegRepresentation(
+            of: image, colorSpace: space,
+            options: [CIImageRepresentationOption(rawValue: kCGImageDestinationLossyCompressionQuality as String): quality])
+    }
+}
+
+/// Saves a captured JPEG and its tags into the visit. Shared by both photo paths and the scan screen's photo button.
+@MainActor
+enum PhotoSaver {
+    static func save(jpeg: Data, pose: CameraPose?, gps: GPSFix?, gpsNullReason: String?, writer: VisitWriter,
+                     engineerID: String, context: PhotoContext) throws -> PhotoMeta {
+        guard let (w, h) = PhotoJPEG.pixelSize(jpeg) else { throw CaptureMeta.Problem.badImageSize }
+        let id = CaptureMeta.nextPhotoID(in: writer.draft)
+        let meta = try CaptureMeta.photo(id: id, takenAt: CaptureClock.now(), takenBy: engineerID, roomID: context.roomID,
+                                         checklistItemIDs: context.checklistItemIDs, elementIDs: context.elementIDs,
+                                         wallID: context.wallID, gps: gps, gpsNullReason: gpsNullReason, pose: pose,
+                                         poseNullReason: nil, widthPx: w, heightPx: h)
+        try writer.saveFile(jpeg, at: PackageFormat.photoImage(id))  // file first (atomic) ...
+        try writer.apply(.addPhoto(meta))                           // ... then the change that names it
+        CaptureEvents.record(.capturePhotoSaved, ["photo_id": id, "width_px": "\(w)", "height_px": "\(h)",
+                                                  "in_scan": pose == nil ? "false" : "true"])
+        return meta
+    }
+
+    /// High-resolution frame from the running AR session (room scan). Pose = camera transform in the scan frame.
+    static func captureFromAR(_ session: ARSession, roomID: String) async throws -> (Data, CameraPose?) {
+        let orientation = PhotoJPEG.uprightOrientation()
+        let frame: ARFrame = try await withCheckedThrowingContinuation { cont in
+            session.captureHighResolutionFrame { frame, error in
+                if let frame { cont.resume(returning: frame) } else { cont.resume(throwing: error ?? CaptureFailure.noImage) }
+            }
+        }
+        let image = CIImage(cvPixelBuffer: frame.capturedImage).oriented(orientation)
+        guard let data = PhotoJPEG.encode(image) else { throw CaptureFailure.noImage }
+        return (data, CaptureMeta.cameraPose(roomID: roomID, transform: frame.camera.transform.columnMajor))
+    }
+}
+
+enum CaptureFailure: Error { case noImage, notAllowed, noCamera }
+
+/// GPS for photos: started when the camera opens, read at the shutter. Never logged.
+@MainActor
+final class PhotoLocation: NSObject, CLLocationManagerDelegate {
+    private let manager = CLLocationManager()
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyBest
+    }
+    func start() {
+        if manager.authorizationStatus == .notDetermined { manager.requestWhenInUseAuthorization() }
+        manager.startUpdatingLocation()
+    }
+    func stop() { manager.stopUpdatingLocation() }
+
+    /// The latest fix if it is recent, else nil and why.
+    func fix() -> (GPSFix?, String?) {
+        switch manager.authorizationStatus {
+        case .denied, .restricted: return (nil, "Location permission is off for Site Capture")
+        default: break
+        }
+        guard let loc = manager.location, loc.horizontalAccuracy >= 0, -loc.timestamp.timeIntervalSinceNow < 120 else {
+            return (nil, "No GPS fix when the photo was taken (indoors or still searching)")
+        }
+        return (GPSFix(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
+                       accuracyM: (loc.horizontalAccuracy * 10).rounded() / 10), nil)
+    }
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {}
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+}
+
+/// Camera for photos outside a room scan: AVCaptureSession at the largest photo size the camera supports.
+final class StillCamera: NSObject, AVCapturePhotoCaptureDelegate, @unchecked Sendable {
+    let session = AVCaptureSession()
+    private let output = AVCapturePhotoOutput()
+    private let queue = DispatchQueue(label: "capture.still-camera")
+    private var pending: CheckedContinuation<Data, Error>?
+
+    func start() async throws {
+        guard await AVCaptureDevice.requestAccess(for: .video) else { throw CaptureFailure.notAllowed }
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            queue.async {
+                do { try self.configure(); self.session.startRunning(); cont.resume() } catch { cont.resume(throwing: error) }
+            }
+        }
+    }
+
+    func stop() { queue.async { self.session.stopRunning() } }
+
+    private func configure() throws {
+        guard session.inputs.isEmpty else { return }
+        guard let device = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
+            throw CaptureFailure.noCamera
+        }
+        session.beginConfiguration()
+        defer { session.commitConfiguration() }
+        session.sessionPreset = .photo
+        let input = try AVCaptureDeviceInput(device: device)
+        guard session.canAddInput(input), session.canAddOutput(output) else { throw CaptureFailure.noCamera }
+        session.addInput(input)
+        session.addOutput(output)
+        output.maxPhotoQualityPrioritization = .quality
+        // Largest photo size this camera format supports (iOS 16+).
+        if let largest = device.activeFormat.supportedMaxPhotoDimensions
+            .max(by: { Int($0.width) * Int($0.height) < Int($1.width) * Int($1.height) }) {
+            output.maxPhotoDimensions = largest
+        }
+    }
+
+    func capture() async throws -> Data {
+        try await withCheckedThrowingContinuation { cont in
+            queue.async {
+                self.pending = cont
+                let settings = AVCapturePhotoSettings(format: [
+                    AVVideoCodecKey: AVVideoCodecType.jpeg,
+                    AVVideoCompressionPropertiesKey: [AVVideoQualityKey: PhotoJPEG.quality],
+                ])
+                settings.maxPhotoDimensions = self.output.maxPhotoDimensions
+                settings.photoQualityPrioritization = .quality
+                self.output.capturePhoto(with: settings, delegate: self)
+            }
+        }
+    }
+
+    func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let cont = pending
+        pending = nil
+        if let data = photo.fileDataRepresentation(), error == nil {
+            cont?.resume(returning: data)
+        } else {
+            cont?.resume(throwing: error ?? CaptureFailure.noImage)
+        }
+    }
+}
+
+/// Live camera preview for StillCamera.
+struct CameraPreview: UIViewRepresentable {
+    let session: AVCaptureSession
+    final class PreviewView: UIView {
+        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
+        var previewLayer: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+    }
+    func makeUIView(context: Context) -> PreviewView {
+        let v = PreviewView()
+        v.previewLayer.session = session
+        v.previewLayer.videoGravity = .resizeAspect
+        return v
+    }
+    func updateUIView(_ uiView: PreviewView, context: Context) {}
+}
+
+/// Take one or more photos for the given context. `onSaved` is called after each photo is saved in the visit.
+public struct PhotoCaptureView: View {
+    private let writer: VisitWriter
+    private let engineerID: String
+    private let context: PhotoContext
+    private let onSaved: (PhotoMeta) -> Void
+    @State private var camera = StillCamera()
+    @State private var location = PhotoLocation()
+    @State private var busy = false
+    @State private var message: String?
+    @State private var cameraReady = false
+    @State private var lastSaved: String?
+
+    public init(writer: VisitWriter, engineerID: String, context: PhotoContext,
+                onSaved: @escaping (PhotoMeta) -> Void) {
+        self.writer = writer; self.engineerID = engineerID; self.context = context; self.onSaved = onSaved
+    }
+
+    private var inScan: Bool { ActiveScan.shared.arSession != nil }
+
+    public var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                if inScan {
+                    Text("Room scan running: the photo is taken from the scan camera, with its position.")
+                        .padding()
+                } else if cameraReady {
+                    CameraPreview(session: camera.session)
+                } else {
+                    ProgressView("Starting camera…")
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.black.opacity(0.9))
+            if let message { Text(message).font(.footnote).foregroundStyle(.red) }
+            if let lastSaved { Text("Saved \(lastSaved)").font(.footnote) }
+            Button { Task { await shoot() } } label: {
+                Label(busy ? "Saving…" : "Take photo", systemImage: "camera.circle.fill").font(.title2)
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(busy || (!inScan && !cameraReady))
+            .accessibilityIdentifier("take-photo")
+        }
+        .padding()
+        .task {
+            location.start()
+            guard !inScan else { return }
+            do { try await camera.start(); cameraReady = true } catch {
+                message = "The camera isn't available. Check camera permission in Settings."
+            }
+        }
+        .onDisappear { camera.stop(); location.stop() }
+    }
+
+    @MainActor private func shoot() async {
+        busy = true
+        defer { busy = false }
+        do {
+            let (jpeg, pose): (Data, CameraPose?)
+            if let ar = ActiveScan.shared.arSession, let room = ActiveScan.shared.roomID {
+                (jpeg, pose) = try await PhotoSaver.captureFromAR(ar, roomID: room)
+            } else {
+                (jpeg, pose) = (try await camera.capture(), nil)
+            }
+            let (gps, why) = location.fix()
+            let meta = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: gps, gpsNullReason: why, writer: writer,
+                                           engineerID: engineerID, context: context)
+            lastSaved = meta.id
+            message = nil
+            onSaved(meta)
+        } catch is CaptureMeta.Problem {
+            message = "The photo couldn't be read. Try again."
+        } catch CaptureFailure.noImage {
+            message = "The camera didn't return a photo. Try again."
+        } catch {
+            CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "photo"])
+            message = ErrorCode.storeWriteFailed.userMessage
+        }
+    }
+}
+#endif
