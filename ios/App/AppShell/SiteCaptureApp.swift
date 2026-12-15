@@ -1,41 +1,37 @@
 import CaptureModels
 import SwiftUI
+import VisitFlow
 
-/// App entry. Agent C owns the screens; this shell only shows the root view and the stand-in banner.
+/// App entry: the stand-in banner on top of every screen, then sign-in or the home tabs. A visit opens full screen
+/// (the banner stays above it).
 @main
 struct SiteCaptureApp: App {
+    @State private var app = AppModel(deps: .live())
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(app: app)
         }
     }
 }
 
 struct RootView: View {
+    @Bindable var app: AppModel
+
     var body: some View {
         VStack(spacing: 0) {
-            StandInBanner()
-            NavigationStack {
-                Text("Site Capture")
-                    .font(.largeTitle)
-                    .navigationTitle("Site Capture")
+            StandInBanner(rows: app.standins, demoServer: app.isDemoServer)
+            if let vm = app.openVisit {
+                VisitScreen(vm: vm)
+            } else if app.signedIn == nil {
+                SignInScreen(app: app)
+            } else {
+                HomeScreen(app: app)
             }
         }
     }
 }
 
-/// Always visible while any stand-in is active, so nobody mistakes a test build for the real thing.
-struct StandInBanner: View {
-    private let active = StandIn.allCases.filter(\.activeInContract)
-    var body: some View {
-        if !active.isEmpty {
-            Text("TEST BUILD: stand-ins active (\(active.map(\.rawValue).joined(separator: ", ")))")
-                .font(.footnote.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .padding(6)
-                .background(Color.orange)
-                .foregroundStyle(.black)
-                .accessibilityIdentifier("standin-banner")
-        }
-    }
+#Preview {
+    RootView(app: AppModel(deps: .preview()))
 }

@@ -7,7 +7,7 @@ import Foundation
 
 /// Which server the app talks to. `demo` is the local stand-in (Debug builds only), so the whole flow runs with no
 /// server at all.
-public enum ServerChoice: Codable, Equatable, Sendable {
+public enum ServerChoice: Codable, Hashable, Sendable {
     case live(baseURL: String)
     case demo
 
