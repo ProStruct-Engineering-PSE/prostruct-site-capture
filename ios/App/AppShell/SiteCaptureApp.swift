@@ -1,11 +1,13 @@
 import CaptureModels
 import SwiftUI
+import UIKit
 import VisitFlow
 
 /// App entry: the stand-in banner on top of every screen, then sign-in or the home tabs. A visit opens full screen
 /// (the banner stays above it).
 @main
 struct SiteCaptureApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var app = AppModel(deps: .live())
 
     var body: some Scene {
@@ -34,4 +36,23 @@ struct RootView: View {
 
 #Preview {
     RootView(app: AppModel(deps: .preview()))
+}
+
+/// Starts crash reporting and upload scheduling at launch, and hands background upload events back to the
+/// transport so uploads finished while the app was closed are recorded (NEEDS DEVICE TEST).
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        LiveSystem.shared.start()
+        return true
+    }
+
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        if let t = LiveSystem.shared.transport.background {
+            t.handleEvents(forSessionIdentifier: identifier, completionHandler: completionHandler)
+        } else {
+            completionHandler()
+        }
+    }
 }

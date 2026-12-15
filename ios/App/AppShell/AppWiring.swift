@@ -5,75 +5,180 @@ import Foundation
 import os
 import VisitFlow
 
-// LEAD: this is the ONLY file in AppShell/Screens that names types from CaptureCore (Agent A), Checklist (Agent E)
-// and Platform (Agent A, Keychain). The names come from the task brief; their exact signatures could not be compiled
-// here (Linux). Fix any mismatch in this file only. Each adapter turns another module's type into a VisitFlow
-// protocol, so the screens never change.
+// The ONLY file in AppShell/Screens that names types from CaptureCore (Agent A), Checklist (Agent E) and Platform.
+// Lead integration: signatures checked against the merged modules. iOS-only; compiled on the macOS CI runner.
+
+/// Everything the live app needs for storage, logging and uploads, made once at launch.
+final class LiveSystem {
+    static let shared = LiveSystem()
+
+    let paths: AppDependencies.Paths
+    let appLog: AppLog
+    let store: VisitStore
+    let keychain = KeychainTokenStore()
+    let records: FileEngineerRecordStore
+    let tokens: TokenProvider
+    let transport: ResolvingUploadTransport
+    let queue: UploadQueue
+    let coordinator: UploadCoordinator
+    let flowLog: AppFlowLog
+    private(set) var scheduler: UploadScheduler?
+    private(set) var crashReporter: CrashReporter?
+
+    private init() {
+        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("SiteCapture", isDirectory: true)
+        paths = AppDependencies.Paths(root: root)
+        // Protect the whole app folder (visits, logs, project cache, engineer record): readable after the first unlock
+        // so background uploads work while locked; excluded from backup. New files inherit the folder's class.
+        for dir in [root, paths.visits, paths.projects, root.appendingPathComponent("Logs")] { Self.protectFolder(dir) }
+        appLog = AppLog(directory: root.appendingPathComponent("Logs"))
+        store = VisitStore(root: paths.visits, log: appLog)
+        records = FileEngineerRecordStore(url: paths.engineerRecord)
+        let records = self.records
+        let keychain = self.keychain
+        let appVersion = DeviceInfo.current().appVersion
+        // The server the engineer signed in to (nil for the demo server: nothing is uploaded there).
+        let serverURL: @Sendable () -> URL? = {
+            guard let rec = try? records.loadRecord(), case .live(let s) = rec.server else { return nil }
+            return URL(string: s)
+        }
+        tokens = TokenProvider(tokens: keychain) { refreshToken in
+            guard let url = serverURL() else { throw ServerError(code: .networkUnavailable) }
+            return try await HTTPServerAPI(baseURL: url, appVersion: appVersion, accessToken: { nil })
+                .refresh(refreshToken: refreshToken)
+        }
+        let tokens = self.tokens
+        transport = ResolvingUploadTransport(serverURL: serverURL) { url in
+            let t = BackgroundUploadTransport(baseURL: url, appVersion: appVersion, accessToken: { await tokens.accessToken() })
+            // Uploads that finished while the app was closed (iOS relaunched it) are handed back to the queue.
+            t.onRelaunchCompletion = { visitID, path, outcome in
+                Task { try? await LiveSystem.shared.queue.reconcile(visitID: visitID, path: path, outcome: outcome) }
+            }
+            return t
+        }
+        queue = UploadQueue(store: store, transport: transport)
+        flowLog = AppFlowLog(log: appLog)
+        coordinator = UploadCoordinator(store: store, queue: queue, transport: transport, log: flowLog)
+    }
+
+    static func protectFolder(_ url: URL) {
+        let fm = FileManager.default
+        let protection: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+        try? fm.createDirectory(at: url, withIntermediateDirectories: true, attributes: protection)
+        try? fm.setAttributes(protection, ofItemAtPath: url.path)
+        var folder = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+    }
+
+    /// Call once at launch: crash reports, upload scheduling (network changes, retries), log shipping.
+    func start() {
+        guard scheduler == nil else { return }
+        crashReporter = CrashReporter(log: appLog)
+        let s = UploadScheduler(queue: queue)
+        coordinator.onQueued = { [weak s] in Task { @MainActor in s?.kick(ignoringBackoff: true) } }
+        s.start()
+        scheduler = s
+    }
+}
 
 extension AppDependencies {
     /// The real app: CaptureCore's visit store and upload queue, Agent E's checklist and review gate, Keychain tokens.
     static func live() -> AppDependencies {
-        let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("SiteCapture", isDirectory: true)
-        let paths = Paths(root: root)
-        let store = LiveVisitStore(root: paths.visits)
-        let log = OSFlowLog()
+        let sys = LiveSystem.shared
+        let appVersion = DeviceInfo.current().appVersion
+        let tokens = sys.tokens
+        let repo = LiveVisitStore(system: sys)
         return AppDependencies(
-            paths: paths,
-            log: log,
-            tokens: KeychainTokenStore(), // LEAD: Agent A's Platform Keychain store, conforming to VisitFlow.TokenStore
-            records: FileEngineerRecordStore(url: paths.engineerRecord),
-            liveServer: { url in HTTPServerAPI(baseURL: URL(string: url)!) }, // LEAD: check HTTPServerAPI's init
-            defaultServerURL: "https://site-capture-dev.example.invalid/v1", // LEAD: dev server URL when it exists
+            paths: sys.paths,
+            log: sys.flowLog,
+            tokens: sys.keychain,
+            records: sys.records,
+            liveServer: { url in
+                HTTPServerAPI(baseURL: URL(string: url) ?? URL(string: "https://invalid.invalid/v1")!,
+                              appVersion: appVersion, accessToken: { await tokens.accessToken() })
+            },
+            // Talha's Mac on the same Wi-Fi during the device test (server/README.md). Editable on the sign-in screen.
+            defaultServerURL: "http://192.168.1.10:8080/v1",
             fetcher: URLSessionFileFetcher(),
-            repository: store, listing: store,
+            repository: repo, listing: repo,
             checklists: AgentEChecklists(),
             reviewGate: AgentEReviewGate(),
             answerRecorder: AgentEAnswerRecorder(),
-            uploads: LiveUploadStatus(store: store),
-            corrections: store,
+            uploads: sys.coordinator,
+            corrections: repo,
             location: CoreLocationProvider(),
-            diagnostics: nil, // LEAD: Agent A's log buffer + MetricKit, as VisitFlow.DiagnosticsSource
-            lastUsed: FileLastUsedStore(url: paths.lastUsed),
+            diagnostics: LiveDiagnostics(log: sys.appLog),
+            lastUsed: FileLastUsedStore(url: sys.paths.lastUsed),
             device: DeviceInfo.current())
     }
 }
 
-/// CaptureCore's `VisitStore` as VisitFlow's repository, listing and correction starter.
+/// The Keychain store (Platform) as VisitFlow's token store.
+extension KeychainTokenStore: TokenStore {
+    func loadTokens() throws -> SessionTokens? { load() }
+    func saveTokens(_ tokens: SessionTokens) throws { try save(tokens) }
+    func clearTokens() throws { try clear() }
+}
+
+/// CaptureCore's `VisitStore` as VisitFlow's repository, listing and correction starter. Every session handed to the
+/// screens is wrapped so that sealing queues the upload.
 final class LiveVisitStore: VisitRepository, VisitListing, CorrectionStarting {
-    let store: VisitStore
-    init(root: URL) {
-        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        store = VisitStore(root: root)
+    let system: LiveSystem
+    init(system: LiveSystem) { self.system = system }
+    func create(_ draft: VisitDraft) throws -> VisitWriter {
+        system.coordinator.writer(for: try system.store.create(draft))
     }
-    func create(_ draft: VisitDraft) throws -> VisitWriter { try store.create(draft) }
-    func open(visitID: String) throws -> VisitWriter { try store.open(visitID: visitID) }
-    func visitIDs() throws -> [String] { try store.listVisits().map(\.visitID) } // LEAD: VisitSummary's ID field
+    func open(visitID: String) throws -> VisitWriter {
+        system.coordinator.writer(for: try system.store.open(visitID: visitID))
+    }
+    func visitIDs() throws -> [String] { try system.store.listVisits().map(\.visitID) }
     func startCorrection(from visitID: String, newVisitID: String) throws -> VisitWriter {
-        try CaptureCore.startCorrection(from: visitID, newVisitID: newVisitID, in: store) // LEAD: check the call
+        let old = try system.store.open(visitID: visitID)
+        return system.coordinator.writer(for: try CaptureCore.startCorrection(from: old, newVisitID: newVisitID,
+                                                                               in: system.store))
     }
 }
 
-/// CaptureCore's upload phases mapped one to one onto what the visit list shows.
-final class LiveUploadStatus: UploadStatusSource {
-    let store: LiveVisitStore
-    init(store: LiveVisitStore) { self.store = store }
+/// Builds the background transport for the server the engineer signed in to (made again if that server changes).
+final class ResolvingUploadTransport: UploadTransport, @unchecked Sendable {
+    private let serverURL: @Sendable () -> URL?
+    private let make: (URL) -> UploadTransport
+    private let lock = NSLock()
+    private var current: (url: URL, transport: UploadTransport)?
 
-    // LEAD: read the phase from Agent A's upload queue for this visit, and use StorageGuard for the delete rules.
-    func phase(for visitID: String) -> UploadDisplayPhase { .savedOnDevice }
-    func canFreeSpace(visitID: String) -> Bool { false }
-    func freeSpace(visitID: String) throws { throw ServerError(code: .badRequest) }
-
-    /// The mapping (Agent A's case names from the brief).
-    static func map(_ p: UploadPhase) -> UploadDisplayPhase {
-        switch p {
-        case .savedOnDevice: return .savedOnDevice
-        case .uploading(let percent): return .uploading(percent: percent)
-        case .uploaded: return .uploaded
-        case .needsSignIn: return .needsSignIn
-        case .blocked(let code): return .blocked(code)
-        }
+    init(serverURL: @escaping @Sendable () -> URL?, make: @escaping (URL) -> UploadTransport) {
+        self.serverURL = serverURL; self.make = make
     }
+
+    /// The live transport, or an error when signed in to the demo server (nothing is uploaded there).
+    func resolve() throws -> UploadTransport {
+        guard let url = serverURL() else { throw ServerError(code: .networkUnavailable) }
+        lock.lock(); defer { lock.unlock() }
+        if let c = current, c.url == url { return c.transport }
+        let t = make(url)
+        current = (url, t)
+        return t
+    }
+
+    var background: BackgroundUploadTransport? { (try? resolve()) as? BackgroundUploadTransport }
+
+    func registerVisit(_ r: RegisterVisitRequest) async throws -> RemoteVisitStatus { try await resolve().registerVisit(r) }
+    func requestUploadURLs(visitID: String, files: [FileToUpload]) async throws -> [UploadURL] {
+        try await resolve().requestUploadURLs(visitID: visitID, files: files)
+    }
+    func put(fileAt url: URL, to target: UploadURL, visitID: String) async throws -> PutOutcome {
+        try await resolve().put(fileAt: url, to: target, visitID: visitID)
+    }
+    func verify(visitID: String, paths: [String]) async throws -> [RemoteFileStatus] {
+        try await resolve().verify(visitID: visitID, paths: paths)
+    }
+    func finalize(visitID: String, manifest: Data) async throws -> RemoteVisitStatus {
+        try await resolve().finalize(visitID: visitID, manifest: manifest)
+    }
+    func status(visitID: String) async throws -> RemoteVisitStatus { try await resolve().status(visitID: visitID) }
 }
 
 /// Agent E: bundled standard lists + merge with the plan gen questions (Fable items only come from the server).
@@ -87,24 +192,39 @@ struct AgentEChecklists: ChecklistProviding {
 struct AgentEReviewGate: ReviewGating {
     func evaluate(_ draft: VisitDraft) -> ReviewOutcome {
         let r = ReviewGate.evaluate(draft)
-        return ReviewOutcome(canSeal: r.canSeal, blocking: r.blocking.map { String(describing: $0) },
-                             warnings: r.warnings.map { String(describing: $0) })
+        return ReviewOutcome(canSeal: r.canSeal, blocking: r.blocking.map(\.message), warnings: r.warnings.map(\.message))
     }
 }
 
+/// Agent E's AnswerRecorder writes the answer AND the matching elements from one record.
 struct AgentEAnswerRecorder: AnswerRecording {
     func changes(for answer: SiteAnswer, question: SiteQuestion, draft: VisitDraft) throws -> [VisitChange] {
-        try AnswerRecorder.changes(for: answer, question: question, draft: draft) // LEAD: check the call
+        let evidence = Evidence(method: answer.method, methodByField: answer.methodByField, photos: answer.photos,
+                                recordedBy: answer.answeredBy, recordedAt: answer.answeredAt,
+                                nullReasons: answer.nullReasons, note: answer.note)
+        return try AnswerRecorder.record(question, values: answer.answer, nullReason: answer.nullReason,
+                                         elementIDs: answer.elementIDs, evidence: evidence,
+                                         photoNullReason: answer.photoNullReason, in: draft)
     }
 }
 
-/// Fallback log until Agent A's app log buffer is wired: writes the fixed event names to the system log, with the
-/// never-log fields removed.
-final class OSFlowLog: FlowLog {
-    private let logger = Logger(subsystem: "com.prostructengineering.sitecapture", category: "app")
+/// Screens' log calls go to Agent A's on-disk app log (scrubbed there, sent to the server later).
+final class AppFlowLog: FlowLog {
+    let log: AppLog
+    init(log: AppLog) { self.log = log }
     func log(_ event: LogEvent, _ fields: [String: String]) {
-        let safe = fields.filter { !LogPolicy.neverLogFields.contains($0.key) || $0.key == "code" }
-        let text = safe.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }.joined(separator: " ")
-        logger.info("\(event.rawValue, privacy: .public) \(text, privacy: .public)")
+        var f = fields.mapValues { JSONValue.string($0) }
+        let visitID = fields["visit_id"], project = fields["project_number"]
+        let code = fields["code"].flatMap(ErrorCode.init(rawValue:))
+        f["visit_id"] = nil; f["project_number"] = nil; f["code"] = nil
+        log.log(event, level: .info, visitID: visitID, projectNumber: project, code: code, fields: f)
     }
+}
+
+final class LiveDiagnostics: DiagnosticsSource {
+    let log: AppLog
+    init(log: AppLog) { self.log = log }
+    var bufferedLogLines: Int { log.pendingEntries().count }
+    var droppedLogLines: Int { Int(log.droppedCount) }
+    var lastCrashReportAt: String? { nil }
 }

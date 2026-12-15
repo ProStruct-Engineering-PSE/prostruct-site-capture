@@ -5,7 +5,7 @@ import Foundation
 // the engineer can open any step at any time (e.g. come back to Wall types after scanning the room with the opening).
 
 public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
-    case arrive, building, wallTypes, rooms, structure, site, utilities, measurements, questions, review
+    case arrive, building, rooms, wallTypes, structure, site, utilities, measurements, questions, review
     public var id: String { rawValue }
 
     public var title: String {

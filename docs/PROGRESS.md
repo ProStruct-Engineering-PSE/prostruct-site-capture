@@ -42,7 +42,18 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | A-05 App log | done | merged; scrubber keeps GPS, addresses, transcripts, tokens off disk |
 | A-06 Storage guard + deletion policy | done | merged |
 | A Platform adapters (background upload, Keychain, NWPathMonitor, file protection, MetricKit) | written, not compiled, NEEDS DEVICE TEST | merged |
-| C-* | in progress | agent running |
+| C-01 Sign-in + offline session + demo server | done (logic tested); screens not compiled, NEEDS DEVICE TEST | merged; Debug-only `DemoServerAPI` STAND-IN with made-up projects |
+| C-02 Project list + offline download | done (logic tested); NEEDS DEVICE TEST | merged |
+| C-03 Drawings viewer | written, not compiled, NEEDS DEVICE TEST | merged (PDFKit / Quick Look) |
+| C-04 Visit flow (10 steps) | done (logic tested); screens not compiled | merged; order now Rooms before Wall types |
+| C-05 Structured forms | done (18 form models tested) | merged |
+| C-06 Plan gen question forms | done (logic tested) | merged; assumed_now hidden until answered |
+| C-07 Review gate + seal | done (logic tested) | merged |
+| C-08 Upload status + free space | done | merged; now fed by the real queue (L-07) |
+| C-09 Corrections | done (logic tested) | merged |
+| L-07 Integration | done on Linux; app not compiled | wiring to real APIs, `UploadCoordinator` (seal → package → queue → upload), `TokenProvider` (1 h token refresh), app delegate for background upload events, linking after seal, floors per building. Linux test: a sealed visit uploads through a fake server and the stored package passes the Python validator |
+| R-01, R-02 Review agent | todo | next |
+| macOS build of the app | not run yet | needs an open pull request (workflow `ios-build`) |
 | R-* | todo | after A-E are merged |
 
 ## Stand-ins (release builds fail while any is active)
@@ -66,7 +77,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 
 ## Next step
 
-Agents A-E running. Next: check and merge each agent (run tests myself), then Agent F review, then device-test hand-off.
+All five build agents merged. Next: Agent F review (R-01, R-02), then the first macOS build of the app (needs an open PR) and its compile fixes, then the device-test hand-off.
 
 ## Notes for whoever continues
 
@@ -87,3 +98,5 @@ Agents A-E running. Next: check and merge each agent (run tests myself), then Ag
   DOWNLOAD_URL_EXPIRED, VISIT_STUCK; stand-in `alert_email`. Tests: Swift 89, server 97, validator 26.
 - 2026-12-15: Agent A and B-09 merged. Same `code` scrubber rule in Swift. API types got public initializers;
   NETWORK_UNAVAILABLE and `app.log_dropped` added. Tests: Swift 161, server 97, validator 26.
+- 2026-12-15: Agent C merged. Lead integration L-07 (see table). PR #1 had been merged into main by Talha with the
+  docs and foundation; main merged back into the branch. Tests: Swift 228, server 97, validator 26.

@@ -60,6 +60,8 @@ public enum PackageChecker {
         var p: [String] = []
         let f = d.floorplan
         let buildings = Set(f.buildings.map(\.id)), floors = Set(f.floors.map(\.id))
+        // Floors are named per building ("first" can exist in the main house and in a detached ADU).
+        let buildingFloors = Set(f.floors.map { "\($0.values.buildingID)/\($0.id)" })
         let walls = Dictionary(f.walls.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let types = Dictionary(f.wallTypes.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let measures = Dictionary(d.measurements.measurements.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -85,7 +87,7 @@ public enum PackageChecker {
                     p.append("building \(b.id): tape check '\(t)' not in measurements")
                 }
             }
-            for fl in b.values.floorIDs where !floors.contains(fl.rawValue) {
+            for fl in b.values.floorIDs where !buildingFloors.contains("\(b.id)/\(fl.rawValue)") {
                 p.append("building \(b.id): floor '\(fl.rawValue)' not in floors")
             }
         }
@@ -93,7 +95,7 @@ public enum PackageChecker {
         for w in f.walls {
             let wh = "wall \(w.id)"
             ref(wh, w.values.buildingID, buildings, "building")
-            ref(wh, w.values.floorID.rawValue, floors, "floor")
+            ref(wh, "\(w.values.buildingID)/\(w.values.floorID.rawValue)", buildingFloors, "floor")
             ref(wh, w.values.wallTypeID, Set(types.keys), "wall type")
             if w.values.status == .toBeRemoved && w.values.removalSource == nil {
                 p.append("\(wh): to_be_removed needs removal_source (scope text or plan sheet)")

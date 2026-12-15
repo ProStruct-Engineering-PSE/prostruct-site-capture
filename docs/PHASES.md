@@ -64,7 +64,7 @@ validator accepts.
 | C-01 | Sign-in (email code) + offline signed-in state + stand-in banner | L-05 | NEEDS DEVICE TEST |
 | C-02 | Project list + offline download (files, checklist, questions) | C-01 | NEEDS DEVICE TEST |
 | C-03 | Drawings viewer (PDFKit) | C-02 | NEEDS DEVICE TEST |
-| C-04 | Visit flow: arrive, exterior, wall types, rooms, structure, site, utilities, measurements, review | A-01, B-* | NEEDS DEVICE TEST |
+| C-04 | Visit flow: arrive, building setup, rooms, wall types (measured at an opening of a scanned wall), structure, site, utilities, measurements, plan gen questions, review | A-01, B-* | NEEDS DEVICE TEST |
 | C-05 | Structured forms: walls/openings, members, foundation, sheathing, hardware, chimney, roofing, site values | L-03 | - |
 | C-06 | Plan gen question forms (member, dimensions, choice, yes_no, unknown→text); assumed_now after answer | E-02 | - |
 | C-07 | Review gate + reason entry; seal visit | E-03 | - |

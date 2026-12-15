@@ -171,7 +171,10 @@ public enum VisitChange: Codable, Equatable, Sendable {
 
     /// Apply to a draft. Pure: no I/O. Sealed drafts accept nothing.
     public func apply(to d: inout VisitDraft) throws {
-        guard d.state == .inProgress else { throw VisitChangeError.visitSealed }
+        // A sealed visit accepts only a project link (a visit started from an address may be sealed before linking).
+        if d.state != .inProgress {
+            guard case .linkProject = self else { throw VisitChangeError.visitSealed }
+        }
         func up<V>(_ list: inout [Record<V>], _ r: Record<V>) {
             if let i = list.firstIndex(where: { $0.id == r.id }) { list[i] = r } else { list.append(r) }
         }
@@ -184,7 +187,11 @@ public enum VisitChange: Codable, Equatable, Sendable {
             d.floorplan.projectNumber = pn; d.structure.projectNumber = pn
             d.site.projectNumber = pn; d.measurements.projectNumber = pn
         case .upsertBuilding(let r): up(&d.floorplan.buildings, r)
-        case .upsertFloor(let r): up(&d.floorplan.floors, r)
+        case .upsertFloor(let r):
+            // Floors are keyed by building + floor name.
+            if let i = d.floorplan.floors.firstIndex(where: { $0.id == r.id && $0.values.buildingID == r.values.buildingID }) {
+                d.floorplan.floors[i] = r
+            } else { d.floorplan.floors.append(r) }
         case .upsertWallType(let r): up(&d.floorplan.wallTypes, r)
         case .upsertWall(let r):
             if r.values.status == .toBeRemoved && r.values.removalSource == nil {
