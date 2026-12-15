@@ -1,0 +1,269 @@
+import CaptureModels
+import Foundation
+
+// C-04 The visit flow: the field workflow as steps, and how complete each one is. Steps are a guide, not a lock:
+// the engineer can open any step at any time (e.g. come back to Wall types after scanning the room with the opening).
+
+public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
+    case arrive, building, wallTypes, rooms, structure, site, utilities, measurements, questions, review
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .arrive: return "Arrive"
+        case .building: return "Building setup"
+        case .wallTypes: return "Wall types"
+        case .rooms: return "Rooms"
+        case .structure: return "Structure"
+        case .site: return "Site"
+        case .utilities: return "Utilities"
+        case .measurements: return "Tape checks"
+        case .questions: return "Plan gen questions"
+        case .review: return "Review and seal"
+        }
+    }
+
+    /// One or two plain sentences shown at the top of the step.
+    public var help: String {
+        switch self {
+        case .arrive:
+            return "GPS, date and time are recorded for you. Take a photo of the street front and one of the address number."
+        case .building:
+            return "Pick one outside corner as the origin and say which way x and y run. Then the north angle "
+                + "(or why you couldn't get it), and each floor's level and depth."
+        case .wallTypes:
+            return "Measure each kind of wall once, at a door or window, so the thickness is exact. Say if finishes "
+                + "(drywall, plaster, siding) are included, and the stud size if you can see it."
+        case .rooms:
+            return "Scan each room, then give every wall a type (or say why not). Mark a wall \"to be removed\" only "
+                + "when the scope or a plan sheet says so. Bearing only if confirmed."
+        case .structure:
+            return "Framing, foundation, sheathing, hardware, roof and chimney. Every value is measured, or "
+                + "\"can't check\" with a reason."
+        case .site:
+            return "Ground slope next to the building, each property line (and how you know where it is: a fence "
+                + "is not always the line), and anything within about 10 ft."
+        case .utilities:
+            return "Electrical panel, water heater and gas meter: a photo, a note, and the wall each is on."
+        case .measurements:
+            return "Tape at least 2 overall dimensions per building. They check the scan's scale."
+        case .questions:
+            return "Questions plan gen asked about this project. Answer each, or say why it can't be answered."
+        case .review:
+            return "Every required item is done or closed with a reason. Sealing makes the visit read-only."
+        }
+    }
+
+    /// Standard checklist sections this step covers (docs/CHECKLIST.md). Items in other sections (e.g. Fable's)
+    /// show in Review.
+    public var sections: Set<String> {
+        switch self {
+        case .arrive: return ["Arrive"]
+        case .building: return ["Building", "Floors"]
+        case .wallTypes: return ["Wall types"]
+        case .rooms: return ["Rooms", "Walls"]
+        case .structure: return ["Framing", "Foundation", "Lateral", "Roof", "Damage"]
+        case .site: return ["Site", "Work area"]
+        case .utilities: return ["Utilities"]
+        case .measurements: return []
+        case .questions: return ["Plan gen questions"]
+        case .review: return []
+        }
+    }
+
+    /// Items that belong to a different step than their section says.
+    static let itemOverrides: [String: VisitStep] = ["BLD-3": .measurements]
+
+    public static func step(for item: ChecklistEntry) -> VisitStep? {
+        if let s = itemOverrides[item.id] { return s }
+        if item.source == .planGen { return .questions }
+        return allCases.first { $0.sections.contains(item.section) }
+    }
+}
+
+/// How an item stands.
+public enum ItemState: Equatable, Sendable {
+    case done
+    case closedWithReason(String)
+    case missing
+
+    public static func of(_ item: ChecklistEntry, in d: VisitDraft) -> ItemState {
+        let p = d.progress[item.id] ?? ItemProgress()
+        switch p.status {
+        case .done: return .done
+        case .closedWithReason: return ReasonText.isValid(p.reason) ? .closedWithReason(p.reason ?? "") : .missing
+        case .notDone: return .missing
+        }
+    }
+
+    public var isClosed: Bool { self != .missing }
+}
+
+public enum StepState: Equatable, Sendable {
+    case notStarted
+    case inProgress
+    case done
+}
+
+public struct StepProgress: Equatable, Sendable, Identifiable {
+    public var step: VisitStep
+    public var state: StepState
+    /// What is still missing, in plain words.
+    public var missing: [String]
+    public var id: String { step.rawValue }
+}
+
+/// Walls the scan merge has not had assigned yet carry this reason (shared with Agent B's merge).
+public enum WallAssignment {
+    public static let pendingReason = "Not assigned yet"
+
+    public static func isAssigned(_ w: Record<WallValues>) -> Bool {
+        if w.values.wallTypeID != nil { return true }
+        guard let r = w.evidence.nullReasons["wall_type_id"] else { return false }
+        return r != pendingReason
+    }
+}
+
+public enum VisitSteps {
+    public static func progress(_ d: VisitDraft, review: ReviewOutcome? = nil) -> [StepProgress] {
+        VisitStep.allCases.map { progress(of: $0, in: d, review: review) }
+    }
+
+    public static func progress(of step: VisitStep, in d: VisitDraft, review: ReviewOutcome? = nil) -> StepProgress {
+        var missing: [String] = []
+        var started = false
+        let items = d.checklist.filter { VisitStep.step(for: $0) == step }
+        for i in items {
+            let s = ItemState.of(i, in: d)
+            if s.isClosed { started = true } else if i.required { missing.append(i.title) }
+        }
+        let fp = d.floorplan
+        switch step {
+        case .arrive:
+            if d.arrivalGPS != nil || d.arrivalGPSNullReason != nil { started = true } else {
+                missing.insert("GPS, date and time", at: 0)
+            }
+        case .building:
+            if fp.buildings.isEmpty { missing.insert("Building origin and x/y directions", at: 0) } else { started = true }
+            for b in fp.buildings {
+                for f in b.values.floorIDs where !fp.floors.contains(where: { $0.id == f.rawValue }) {
+                    missing.append("\(b.values.name): \(f.label.lowercased()) details")
+                }
+            }
+        case .wallTypes:
+            if fp.wallTypes.isEmpty {
+                missing.insert(fp.walls.isEmpty ? "Wall types (scan a room first, then pick the wall you measured at)"
+                                                : "At least one wall type", at: 0)
+            } else { started = true }
+        case .rooms:
+            if fp.rooms.isEmpty { missing.insert("Scan at least one room", at: 0) } else { started = true }
+            let unassigned = fp.walls.filter { !WallAssignment.isAssigned($0) }
+            if !unassigned.isEmpty {
+                missing.append("Give a wall type (or a reason) to \(unassigned.count) wall\(unassigned.count == 1 ? "" : "s")")
+            }
+            for r in fp.rooms where r.values.ceilingHeightFt == nil && r.evidence.nullReasons["ceiling_height_ft"] == nil {
+                missing.append("\(r.values.name): ceiling height")
+            }
+        case .structure:
+            let s = d.structure
+            if !(s.members.isEmpty && s.foundations.isEmpty && s.roofing.isEmpty) { started = true }
+        case .site:
+            if !d.site.groundSlopes.isEmpty || !d.site.propertyLines.isEmpty { started = true }
+        case .utilities:
+            if !d.site.utilities.isEmpty { started = true }
+        case .measurements:
+            if fp.buildings.isEmpty { missing.append("Set up the building first") }
+            for b in fp.buildings {
+                let n = d.measurements.measurements.filter {
+                    $0.values.kind == .tapeCheck && $0.values.buildingID == b.id && $0.values.lengthFt != nil
+                }.count
+                if n > 0 { started = true }
+                if n < 2 { missing.append("\(b.values.name): \(n) of 2 tape checks") }
+            }
+        case .questions:
+            let list = QuestionListModel(draft: d)
+            if list.rows.contains(where: { $0.state != .open }) { started = true }
+            // Question items are already listed above by title; nothing extra.
+        case .review:
+            if d.state == .sealed { return StepProgress(step: step, state: .done, missing: []) }
+            missing = review?.blocking ?? []
+            return StepProgress(step: step, state: .inProgress, missing: missing)
+        }
+        let state: StepState = missing.isEmpty ? .done : (started ? .inProgress : .notStarted)
+        return StepProgress(step: step, state: state, missing: missing)
+    }
+}
+
+/// Marks standard items done when the data already shows them done (e.g. ARR-3 once GPS/time are recorded, BLD-3
+/// once a building has 2 tape checks). Never un-marks, never touches an item the engineer closed with a reason.
+public enum AutoProgress {
+    public static func changes(_ d: VisitDraft) -> [VisitChange] {
+        var out: [VisitChange] = []
+        let ids = Set(d.checklist.map(\.id))
+        func mark(_ id: String, _ captures: [String]) {
+            guard ids.contains(id), (d.progress[id]?.status ?? .notDone) == .notDone else { return }
+            out.append(.setItemProgress(itemID: id, progress: ItemProgress(status: .done, reason: nil, captures: captures)))
+        }
+        func photos(tagged item: String) -> [String] {
+            d.photos.filter { $0.checklistItemIDs.contains(item) }.map(\.id)
+        }
+        for item in ["ARR-1", "ARR-2", "WA-1", "DM-1"] {
+            let p = photos(tagged: item)
+            if !p.isEmpty { mark(item, p) }
+        }
+        if d.arrivalGPS != nil || d.arrivalGPSNullReason != nil { mark("ARR-3", []) }
+        let fp = d.floorplan
+        if !fp.buildings.isEmpty { mark("BLD-1", fp.buildings.map(\.id)) }
+        if !fp.buildings.isEmpty, fp.buildings.allSatisfy({ $0.values.northAngleDeg != nil }) {
+            mark("BLD-2", fp.buildings.map(\.id))
+        }
+        let tape = d.measurements.measurements.filter { $0.values.kind == .tapeCheck && $0.values.lengthFt != nil }
+        if !fp.buildings.isEmpty, fp.buildings.allSatisfy({ b in tape.filter { $0.values.buildingID == b.id }.count >= 2 }) {
+            mark("BLD-3", tape.map(\.id))
+        }
+        if !fp.wallTypes.isEmpty { mark("WT-1", fp.wallTypes.map(\.id)) }
+        if !d.scannedRooms.isEmpty { mark("RM-1", d.scannedRooms) }
+        if !fp.rooms.isEmpty, fp.rooms.allSatisfy({ $0.values.ceilingHeightFt != nil }) { mark("RM-2", fp.rooms.map(\.id)) }
+        if !fp.buildings.isEmpty, fp.buildings.allSatisfy({ b in
+            b.values.floorIDs.allSatisfy { f in fp.floors.contains { $0.id == f.rawValue } } }) {
+            mark("FL-1", fp.floors.map(\.id))
+        }
+        if !d.site.groundSlopes.isEmpty { mark("ST-1", d.site.groundSlopes.map(\.id)) }
+        if !d.site.propertyLines.isEmpty { mark("ST-2", d.site.propertyLines.map(\.id)) }
+        if !d.site.nearbyStructures.isEmpty { mark("ST-3", d.site.nearbyStructures.map(\.id)) }
+        if !d.site.yard.photos.isEmpty { mark("ST-4", d.site.yard.photos) }
+        for u in d.site.utilities { mark(u.values.kind.checklistItemID, [u.id] + u.evidence.photos) }
+        return out
+    }
+
+    /// Apply the changes (after any save). Ignored on a sealed visit.
+    public static func apply(_ writer: VisitWriter) throws {
+        guard writer.draft.state == .inProgress else { return }
+        for c in changes(writer.draft) { try writer.apply(c) }
+    }
+}
+
+/// Where the device is. The app wires this to CoreLocation (NEEDS DEVICE TEST).
+public protocol LocationProviding {
+    func currentFix() async -> GPSFix?
+}
+
+/// The Arrive step: GPS, date and time recorded automatically; two photos.
+public enum Arrive {
+    public static let streetFrontItem = "ARR-1"
+    public static let addressNumberItem = "ARR-2"
+    public static let noFixReason = "No GPS fix at arrival"
+
+    /// Record the arrival. With no GPS fix, a reason is written instead (never a guessed position).
+    public static func record(_ writer: VisitWriter, fix: GPSFix?, reason: String = noFixReason, now: Date) throws {
+        if fix == nil && !ReasonText.isValid(reason) { throw FormErrors([FormProblem(field: "gps", message: "Say why there is no GPS.")]) }
+        try writer.apply(.setArrival(gps: fix, nullReason: fix == nil ? ReasonText.clean(reason) : nil,
+                                     at: Timestamps.string(now)))
+        try AutoProgress.apply(writer)
+    }
+
+    /// A fix too vague to place the house is kept, with its accuracy; the screen shows this hint.
+    public static func accuracyHint(_ fix: GPSFix) -> String? {
+        fix.accuracyM > 50 ? "GPS is rough (about \(Int(fix.accuracyM)) m). Step outside and try again if you can." : nil
+    }
+}
