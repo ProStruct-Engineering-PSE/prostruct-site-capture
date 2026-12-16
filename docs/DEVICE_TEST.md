@@ -67,8 +67,9 @@ time it runs on a real phone. Write down what you see at each step (OK / what we
     - **Arrive**: allow location; take the street-front and address photos (T-06).
     - **Building setup**: **Add a building**, pick the origin corner and x direction, the north angle (or why not),
       then each floor's level and depth.
-    - **Rooms**: **Start scan**, walk the room, **Done scanning ...**; for the next room pick it in **Room** and tap
-      **Scan next room** (T-07). Answer anything the app lists under "Same space?", "Room outline not closed",
+    - **Rooms**: tap the **Rooms** step, then under "Scan a room" pick the room in **Room** (e.g. "New: Kitchen")
+      and tap **Start scan**. Walk the room, then **Done scanning ...**. For the next room pick it in **Room** and
+      tap **Scan next room** (T-07). Answer anything the app lists under "Same space?", "Room outline not closed",
       "May be furniture" and "Origin check".
     - **Wall types**: **Add a wall type**, measured at a door opening.
     - **Structure, Site, Utilities, Tape checks**: fill a few forms; use "can't check" with a reason for some.
@@ -94,15 +95,19 @@ Do these in a new visit, with nothing mirroring the screen, in about 20 minutes.
   one room, no double walls. Back-to-back rooms with a wall between them must still share that wall.
 - **R-3 Part of a wall missing (A3).** Scan a room where furniture blocks part of one side. Expect "Room outline
   not closed" with about how long the gap is. Tap it and choose **I'll rescan this room**, **Open side: there is no
-  wall here**, a **Taped length**, or a **Reason** ("furniture in the way"). "Scan every room" (RM-1) must stay
+  wall here**, type a length and tap **Save taped length**, or type a reason ("furniture in the way") and tap
+  **Save reason**. "Scan every room" (RM-1) must stay
   open until every gap is answered. A short, low piece (a cabinet side) shows under "May be furniture": **Keep** or
   **Remove**.
 - **R-4 Origin (A4).** After the first scan, the "Origin check" section shows what Building setup said. If the
   corner on the plan is that corner, tap **The origin on the plan is the building setup corner**. If not, move the
-  origin with the walls listed under "Origin and x direction", or pick how x differs (e.g. **x runs the same way
-  as planned**). Sealing must refuse while this is not answered.
+  origin with the walls listed under "Origin and x direction", or open **That corner isn't in the scan: use the one
+  on the plan** and pick how x differs (e.g. **x runs the same way as planned**). Sealing must refuse while this is
+  not answered. If you confirmed an outside corner, the building note says the plan's corner is on the inside wall
+  faces.
 - **R-5 Wall notes (A5).** Scan two rooms that share a wall. Open that wall: its side is interior and it must NOT
-  say "no scanned room on the other side".
+  say "no scanned room on the other side". The wall form now has a **Side** control (Exterior / Interior): change
+  it on one wall, scan another room, and check your choice stayed.
 - **R-6 Tape checks (A6).** Tape checks: **Add a tape check** with "can't check" and a reason: "Two or more overall
   tape dimensions" must stay open and show "Main house: 0 of 2 measured". Add one real length: "1 of 2 measured".
   Add a second: done. Edit one back to "can't check": it goes back to open. Also: a foundation form with only the

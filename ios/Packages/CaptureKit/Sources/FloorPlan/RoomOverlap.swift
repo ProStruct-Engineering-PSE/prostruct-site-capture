@@ -16,7 +16,7 @@ public enum RoomOverlap {
     public static let scanHint = "Open space? Scan it once, as one room."
     /// Ask when this part of the smaller room's floor is inside the other room. Back-to-back rooms overlap by a
     /// few percent at most (a wall's faces crossing by scan noise), so this never fires for them.
-    public static let askFraction = 0.2
+    public static let askFraction = 0.1
     /// Grid spacing for the overlap measure, metres.
     static let sampleStepM = 0.1
     /// Corner tolerance when closing a scan's outline, metres.

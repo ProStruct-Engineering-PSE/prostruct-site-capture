@@ -55,6 +55,12 @@ public enum OriginCheck {
                 } else if let rec, let w = b.confirmedWords, w != OriginWords(rec.values) {
                     out.append("\(name): the origin words in building setup changed after the plan's numbers were set. "
                                + "Pick the matching corner again on the Rooms screen.")
+                } else if let rec, isGenerated(OriginWords(rec.values)),
+                          describeCurrentOrigin(buildingID: bid, in: d) != OriginWords(rec.values) {
+                    // Words written for a scanned corner ("Corner at the start of wall W-2") went stale: a later scan
+                    // moved that wall (e.g. to its centreline once the room behind it was scanned).
+                    out.append("\(name): a later scan moved the wall the written origin names, so the words no longer "
+                               + "match the plan. Confirm the origin again on the Rooms screen.")
                 }
             }
         }
@@ -75,6 +81,15 @@ public enum OriginCheck {
         return "y must run 90 degrees counter-clockwise from x, seen from above. With x to the right (seen from the "
             + "street) y runs toward the back; with x to the left, y runs toward the street. Fix the x or y direction."
     }
+
+    /// True for words this file wrote (`describeCurrentOrigin`), which can be re-checked against the plan.
+    static func isGenerated(_ w: OriginWords) -> Bool {
+        w.origin.hasPrefix("Corner at the ") || w.origin.hasPrefix("A point picked on the room scan")
+    }
+
+    /// Added to the building note when an OUTSIDE corner is confirmed: a room scan sees inside wall faces only.
+    public static let insideFaceNote = "The plan's origin is the scanned corner, which is on the inside faces of the "
+        + "walls. The outside corner written above is about one wall thickness away in x and y (see the wall types)."
 
     /// Words for the origin the plan uses now: the plan wall that starts or ends at (0, 0) and runs along +x.
     public static func describeCurrentOrigin(buildingID: String, in d: VisitDraft) -> OriginWords {
@@ -119,6 +134,7 @@ extension CapturePlanner {
         case .matchesBuildingSetup:
             b.confirmedWords = current
             b.plannedWords = nil
+            if current.origin.lowercased().contains("outside corner") { automatic.append(OriginCheck.insideFaceNote) }
         case .differentCorner(let turn):
             guard [0, 90, 180, 270].contains(turn) else { throw MergeError.badXTurn(turn) }
             let planned = b.plannedWords ?? current

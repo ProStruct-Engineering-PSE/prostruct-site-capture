@@ -21,8 +21,18 @@ public enum ItemEvidence {
     /// Items decided only by `AutoProgress` rules.
     public static let ruled: Set<String> = [
         "ARR-1", "ARR-2", "ARR-3", "BLD-1", "BLD-2", "BLD-3", "WT-1", "RM-1", "RM-2", "FL-1",
-        "ST-1", "ST-2", "ST-3", "ST-4", "UT-1", "UT-2", "UT-3", "WA-1", "DM-1",
+        "ST-1", "ST-2", "ST-3", "ST-4", "UT-1", "UT-2", "UT-3", "WA-1", "DM-1", "RF-2", "FR-4",
     ]
+
+    /// Standard items a form save links records to (the screens pass these as `itemIDs`). Only these are "value
+    /// items". Job-type extras (REM-, ADU-, GC-, ADD-) are not linked by any form: the engineer marks them done by hand
+    /// (photo extras are also done by a tagged photo).
+    public static let formLinked: Set<String> = [
+        "RM-3", "FR-1", "FR-2", "FR-3", "FN-1", "FN-2", "FN-3", "LT-1", "LT-2", "RF-1", "RF-3",
+    ]
+
+    /// Fields a form pre-fills (plies 1, layers 1, a door's sill 0): a value there alone doesn't show real work.
+    public static let prefilledFields: Set<String> = ["plies", "layers", "sill_height_ft"]
 
     public static func isRuled(_ itemID: String) -> Bool { ruled.contains(itemID) }
 
@@ -42,7 +52,7 @@ public enum ItemEvidence {
 
     /// Standard (or job-type extra) items with values, not decided by a rule: done only from a record with a value.
     static func isValueItem(_ item: ChecklistEntry) -> Bool {
-        item.source == .standard && !isRuled(item.id) && (item.how == .photo || !askedValues(item).isEmpty)
+        item.source == .standard && formLinked.contains(item.id) && !askedValues(item).isEmpty
     }
 
     /// The record with this ID as flat JSON (values and evidence), or nil if no record has the ID.
@@ -77,7 +87,7 @@ public enum ItemEvidence {
         let asked = askedValues(item).filter { o[$0] != nil }
         // A record of a kind the item doesn't describe (no asked field in it): it can't show the item done.
         guard !asked.isEmpty else { return false }
-        return asked.contains { !(o[$0]?.isNull ?? true) }
+        return asked.contains { !prefilledFields.contains($0) && !(o[$0]?.isNull ?? true) }
     }
 
     /// For a value item: is it backed by at least one of its captures?

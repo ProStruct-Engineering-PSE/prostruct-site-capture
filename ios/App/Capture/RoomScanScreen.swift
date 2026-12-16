@@ -316,8 +316,11 @@ final class RoomScanModel: ObservableObject {
                                                 allowDark: true)
                 let (stats, exif) = PhotoJPEG.stats(jpeg)
                 let dark = PhotoCheck.evaluate(stats, exif: exif) == .dark
+                if dark { CaptureEvents.record(.capturePhotoDarkWarned, ["path": "scan", "kept": "true"]) }
                 liveSummary = (dark ? "Photo \(saved.id) saved, very dark. " : "Photo saved. ") + liveSummary
             } catch PhotoRejected.blank {
+                // Shown on the scanner itself (the message area is only on the room chooser).
+                liveSummary = "No picture: the camera gave a black frame. Not saved. " + liveSummary
                 show(error: PhotoCheck.blankMessage)
             } catch {
                 show(error: "The photo during the scan couldn't be saved.")

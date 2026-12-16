@@ -15,9 +15,11 @@ public struct ImageStats: Equatable, Sendable {
     public var count: Int
     public var mean: Double
     public var maxLuma: UInt8
+    public var minLuma: UInt8
     public init(luma: [UInt8]) {
         count = luma.count
         maxLuma = luma.max() ?? 0
+        minLuma = luma.min() ?? 0
         mean = luma.isEmpty ? 0 : Double(luma.reduce(0) { $0 + Int($1) }) / Double(luma.count)
     }
 }
@@ -43,12 +45,16 @@ public enum PhotoCheck {
     public static let blankMaxLuma: UInt8 = 3
     /// With EXIF exposure 0 and ISO 0, an average at or below this is also no picture.
     public static let blankMeanWhenNotExposed = 10.0
+    /// Without EXIF (the AR frame path writes none): a frame this flat (brightest minus darkest) and at or below
+    /// `blankMeanWhenNotExposed` on average is no picture either. A real dark room still has some variation.
+    public static let blankFlatRange: UInt8 = 2
     /// Average below this (of 255) = very dark: warn.
     public static let darkMean = 30.0
 
     public static func evaluate(_ s: ImageStats, exif: PhotoExif?) -> Result {
         if s.count == 0 || s.maxLuma <= blankMaxLuma { return .blank }
         if exif?.neverExposed == true && s.mean <= blankMeanWhenNotExposed { return .blank }
+        if exif == nil && s.maxLuma - s.minLuma <= blankFlatRange && s.mean <= blankMeanWhenNotExposed { return .blank }
         return s.mean < darkMean ? .dark : .ok
     }
 
@@ -106,7 +112,9 @@ public enum VoiceNoteCheck {
         guard let d = fileDurationS, d.isFinite, d >= 0 else { return .rejected(.unreadable) }
         if heldS >= 1 && d < heldS * minimumShareOfHold { return .rejected(.fileTooShort) }
         if d < minimumSeconds { return .rejected(.tooShort) }
-        if let p = peakDB, p <= silenceDB { return .rejected(.silent) }
+        // A loudness that couldn't be measured is not taken as sound (the mirroring case gave unreadable silence).
+        guard let p = peakDB else { return .rejected(.unreadable) }
+        if p <= silenceDB { return .rejected(.silent) }
         return .ok(durationS: (d * 100).rounded() / 100)
     }
 }
