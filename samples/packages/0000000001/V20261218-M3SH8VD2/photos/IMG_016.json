@@ -39,33 +39,5 @@
   "width_px": 1,
   "height_px": 1,
   "null_reasons": {},
-  "carried_from_visit": null,
-  "scan_pose": {
-    "frame_id": "SF-2",
-    "transform_m": [
-      1,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-      0,
-      0,
-      0,
-      1,
-      0,
-      1.2,
-      1.5,
-      -0.8,
-      1
-    ]
-  },
-  "position": {
-    "building_id": "B-1",
-    "x_ft": 6.56,
-    "y_ft": 19.03,
-    "z_ft": 13.51,
-    "heading_deg": 180.0
-  }
+  "carried_from_visit": null
 }

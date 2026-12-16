@@ -21,33 +21,5 @@
   "null_reasons": {
     "pose": "Taken outside a room scan (shared scan frame is v2)"
   },
-  "carried_from_visit": null,
-  "scan_pose": {
-    "frame_id": "SF-3",
-    "transform_m": [
-      0.866025,
-      0,
-      -0.5,
-      0,
-      0,
-      1,
-      0,
-      0,
-      0.5,
-      0,
-      0.866025,
-      0,
-      1,
-      0.2,
-      -3,
-      1
-    ]
-  },
-  "position": {
-    "building_id": "B-1",
-    "x_ft": 16.4,
-    "y_ft": -16.4,
-    "z_ft": 2.95,
-    "heading_deg": 300.0
-  }
+  "carried_from_visit": null
 }

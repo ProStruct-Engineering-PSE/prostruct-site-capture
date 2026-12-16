@@ -1,0 +1,92 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v0.1/note.json",
+  "title": "notes/NOTE_nnn.json",
+  "description": "One voice note: audio file, on-device transcript and tags. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "id",
+    "audio_file",
+    "recorded_at",
+    "recorded_by",
+    "duration_s",
+    "room_id",
+    "photo_id",
+    "checklist_item_id",
+    "transcript",
+    "locale",
+    "null_reasons",
+    "carried_from_visit"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "0.1"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^NOTE_[0-9]{3,}$"
+    },
+    "audio_file": {
+      "type": "string",
+      "pattern": "^notes/NOTE_[0-9]{3,}\\.m4a$"
+    },
+    "recorded_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "recorded_by": {
+      "type": "string",
+      "pattern": "^ENG-[0-9A-Z]{4,}$"
+    },
+    "duration_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "room_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^R-[0-9A-Za-z]+$"
+    },
+    "photo_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^IMG_[0-9]{3,}$"
+    },
+    "checklist_item_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "transcript": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "x-value": true
+    },
+    "locale": {
+      "type": "string"
+    },
+    "null_reasons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 3
+      }
+    },
+    "carried_from_visit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    }
+  }
+}

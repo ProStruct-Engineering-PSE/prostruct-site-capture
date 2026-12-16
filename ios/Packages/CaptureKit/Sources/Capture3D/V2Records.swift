@@ -42,7 +42,7 @@ public enum V2Records {
                                  thermalMax: ThermalLevel, recorded: VideoFormatOption, frameCount: Int,
                                  durationS: Double, codec: String, intrinsics: CameraIntrinsics?,
                                  intrinsicsNullReason: String?, endedBecause: CaptureEndReason,
-                                 continuesVideoID: String?) throws -> VideoMeta {
+                                 continuesVideoID: String?, note: String? = nil) throws -> VideoMeta {
         var reasons: [String: String] = [:]
         if scanFrameID == nil { reasons["scan_frame_id"] = try reason(scanFrameNullReason, "scan_frame_id") }
         if intrinsics == nil { reasons["intrinsics"] = try reason(intrinsicsNullReason, "intrinsics") }
@@ -52,28 +52,34 @@ public enum V2Records {
                          widthPx: recorded.widthPx, heightPx: recorded.heightPx, fpsNominal: recorded.fps,
                          frameCount: frameCount, durationS: (durationS * 1000).rounded() / 1000, codec: codec,
                          hasAudio: false, requested: VideoFormatChooser.requested, intrinsics: intrinsics,
-                         endedBecause: endedBecause, continuesVideoID: continuesVideoID, nullReasons: reasons)
+                         endedBecause: endedBecause, continuesVideoID: continuesVideoID, nullReasons: reasons,
+                         note: note)
     }
 
-    /// scan_pose + position for a photo/note, and the null reasons to merge into its `null_reasons`: both null with
-    /// `noPoseReason` when no AR session ran; position null when the pose's frame is not tied to a building.
-    public static func position(pose: ScanPose?, registry: ScanFrameRegistry,
-                                noPoseReason: String) -> (V2Position, [String: String]) {
+    /// The schema has no field for the measured frame rate, so it goes into the video record's `note` next to the
+    /// nominal `fps_nominal` (review C): frames written / duration, one decimal.
+    public static func measuredFpsNote(_ fps: Double) -> String {
+        "Measured frame rate \(String(format: "%.1f", fps)) fps (frames written / duration)"
+    }
+
+    /// scan_pose + position for a photo/note (a capture_v2.json entry, D-30), with the null reasons inside: both null
+    /// with `noPoseReason` when no AR session ran; position null when the pose's frame is not tied to a building.
+    public static func position(pose: ScanPose?, registry: ScanFrameRegistry, noPoseReason: String) -> V2Position {
         guard let pose else {
             let r = NullReason.isValid(noPoseReason) ? noPoseReason : noARSessionReason
-            return (V2Position(scanPose: nil, position: nil), ["scan_pose": r, "position": r])
+            return V2Position(scanPose: nil, position: nil, nullReasons: ["scan_pose": r, "position": r])
         }
         guard pose.transformM.count == 16, FrameMath.isRigid(pose.transformM),
               registry.file.frames.contains(where: { $0.id == pose.frameID }) else {
-            return (V2Position(scanPose: nil, position: nil),
-                    ["scan_pose": unusablePoseReason, "position": unusablePoseReason])
+            return V2Position(scanPose: nil, position: nil,
+                              nullReasons: ["scan_pose": unusablePoseReason, "position": unusablePoseReason])
         }
         guard let tie = registry.tie(of: pose.frameID) else {
-            return (V2Position(scanPose: pose, position: nil),
-                    ["position": "Scan frame \(pose.frameID) is not placed in the building"])
+            return V2Position(scanPose: pose, position: nil,
+                              nullReasons: ["position": "Scan frame \(pose.frameID) is not placed in the building"])
         }
         let (p, reasons) = FrameMath.position(tie: tie, pose: pose.transformM)
-        return (V2Position(scanPose: pose, position: p), reasons)
+        return V2Position(scanPose: pose, position: p, nullReasons: reasons)
     }
 
     /// Next MESH-n: one more than the highest used, skipping numbers whose files are already on disk (a scan saved

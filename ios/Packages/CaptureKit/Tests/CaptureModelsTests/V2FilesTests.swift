@@ -15,6 +15,7 @@ final class V2FilesTests: XCTestCase {
     func testV2SampleRoundTrips() throws {
         try assertRoundTrip(Manifest.self, v2Package.appendingPathComponent("manifest.json"))
         try assertRoundTrip(ScanFramesFile.self, v2Package.appendingPathComponent("scan_frames.json"), ignoring: ["_note"])
+        try assertRoundTrip(CaptureV2File.self, v2Package.appendingPathComponent("capture_v2.json"), ignoring: ["_note"])
         for n in try names("meshes", ".json") {
             try assertRoundTrip(MeshMeta.self, v2Package.appendingPathComponent("meshes/\(n)"), ignoring: ["_note"])
         }
@@ -28,7 +29,10 @@ final class V2FilesTests: XCTestCase {
             try assertRoundTrip(NoteMeta.self, v2Package.appendingPathComponent("notes/\(n)"))
         }
         let m = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: v2Package.appendingPathComponent("manifest.json")))
-        XCTAssertEqual(m.captureFeatures, [.mesh, .video, .scanFrame])
+        let extra = try JSONDecoder().decode(CaptureV2File.self, from: Data(contentsOf: v2Package.appendingPathComponent("capture_v2.json")))
+        XCTAssertEqual(extra.captureFeatures, [.mesh, .video, .scanFrame])
+        XCTAssertEqual(extra.format, CaptureV2File.formatName)
+        XCTAssertEqual(extra.formatVersion, CaptureV2File.currentVersion)
         XCTAssertEqual(m.files.first { $0.path.hasSuffix(".ply") }?.contentType, PackageFormat.contentType(forPath: "a.ply"))
         XCTAssertEqual(m.files.first { $0.path.hasSuffix(".jsonl") }?.contentType, PackageFormat.contentType(forPath: "a.jsonl"))
     }
@@ -46,15 +50,23 @@ final class V2FilesTests: XCTestCase {
         }
     }
 
-    func testPhotoAndNoteV2FieldsPresence() throws {
-        let p = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: v2Package.appendingPathComponent("photos/IMG_001.json")))
-        XCTAssertEqual(p.v2Position, V2Position(scanPose: nil, position: nil), "present keys with null values → set")
-        let n = try JSONDecoder().decode(NoteMeta.self, from: Data(contentsOf: v2Package.appendingPathComponent("notes/NOTE_001.json")))
-        XCTAssertEqual(n.v2Position?.scanPose?.frameID, "SF-1")
-        XCTAssertNil(n.v2Position?.position?.headingDeg)
-        // Absent keys → nil.
-        let v1 = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: samplePackage.appendingPathComponent("photos/IMG_001.json")))
-        XCTAssertNil(v1.v2Position)
+    /// D-30: photo/note v2 fields live in capture_v2.json, keyed by ID, with their own null reasons.
+    func testPhotoAndNoteV2FieldsInCaptureV2File() throws {
+        let extra = try JSONDecoder().decode(CaptureV2File.self, from: Data(contentsOf: v2Package.appendingPathComponent("capture_v2.json")))
+        let p = try XCTUnwrap(extra.photos["IMG_001"])
+        XCTAssertNil(p.scanPose); XCTAssertNil(p.position)
+        XCTAssertEqual(Set(p.nullReasons.keys), ["scan_pose", "position"])
+        let n = try XCTUnwrap(extra.notes["NOTE_001"])
+        XCTAssertEqual(n.scanPose?.frameID, "SF-1")
+        XCTAssertNil(n.position?.headingDeg)
+        XCTAssertNotNil(n.nullReasons["position.heading_deg"])
+        // The v2 sample's photos and notes are plain v0.1 records.
+        for dir in ["photos", "notes"] {
+            for name in try names(dir, ".json") {
+                let text = try String(contentsOf: v2Package.appendingPathComponent("\(dir)/\(name)"), encoding: .utf8)
+                XCTAssertFalse(text.contains("scan_pose") || text.contains("\"position"), name)
+            }
+        }
     }
 
     /// v1 photo, note and manifest encode exactly as before when the v2 fields are nil.
@@ -74,12 +86,13 @@ final class V2FilesTests: XCTestCase {
             XCTAssertFalse(text.contains("capture_features"), path)
             XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: out), try JSONDecoder().decode(JSONValue.self, from: data))
         }
-        // Setting the pair writes both keys, nulls as null.
-        var p = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: samplePackage.appendingPathComponent("photos/IMG_014.json")))
-        p.v2Position = V2Position(scanPose: ScanPose(frameID: "SF-1", transformM: Array(repeating: 0, count: 16)), position: nil)
-        let o = try PackageJSON.tree(p).objectValue!
+        // A capture_v2.json entry writes both keys, nulls as null, plus its null reasons.
+        let e = V2Position(scanPose: ScanPose(frameID: "SF-1", transformM: Array(repeating: 0, count: 16)), position: nil,
+                           nullReasons: ["position": "Not placed"])
+        let o = try PackageJSON.tree(e).objectValue!
         XCTAssertEqual(o["position"], .null)
         XCTAssertNotNil(o["scan_pose"]?.objectValue)
+        XCTAssertEqual(o["null_reasons"], .object(["position": .string("Not placed")]))
     }
 
     func testVisitDraftFromV1LoadsWithEmptyV2Fields() throws {
@@ -90,10 +103,11 @@ final class V2FilesTests: XCTestCase {
                            fable: ChecklistFile.Fable(status: .standin, schemaVersion: nil), questions: nil)
         guard case .object(var o) = try JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(d)) else { return XCTFail() }
         XCTAssertNotNil(o["meshes"])
-        o["meshes"] = nil; o["videos"] = nil; o["scanFrames"] = nil  // what a v1 app wrote
+        o["meshes"] = nil; o["videos"] = nil; o["scanFrames"] = nil; o["v2Positions"] = nil  // what a v1 app wrote
         let back = try JSONDecoder().decode(VisitDraft.self, from: JSONEncoder().encode(JSONValue.object(o)))
         XCTAssertEqual(back, d)
         XCTAssertEqual(back.meshes, []); XCTAssertEqual(back.videos, []); XCTAssertNil(back.scanFrames)
+        XCTAssertEqual(back.v2Positions, [:])
     }
 
     func testV2ChangesApplyAndAreRefusedAfterSeal() throws {
@@ -110,8 +124,12 @@ final class V2FilesTests: XCTestCase {
         try VisitChange.addVideo(video).apply(to: &d)
         try VisitChange.setScanFrames(frames).apply(to: &d)
         XCTAssertEqual(d.meshes, [mesh]); XCTAssertEqual(d.videos, [video]); XCTAssertEqual(d.scanFrames, frames)
+        let placed = V2Position(scanPose: nil, position: nil, nullReasons: ["scan_pose": "No AR", "position": "No AR"])
+        try VisitChange.setV2Position(recordID: "IMG_001", placed).apply(to: &d)
+        XCTAssertEqual(d.v2Positions, ["IMG_001": placed])
         // Journal lines encode and decode.
-        for c in [VisitChange.addMesh(mesh), .addVideo(video), .setScanFrames(frames), .removeMesh(id: "MESH-1")] {
+        for c in [VisitChange.addMesh(mesh), .addVideo(video), .setScanFrames(frames), .removeMesh(id: "MESH-1"),
+                  .setV2Position(recordID: "IMG_001", placed)] {
             XCTAssertEqual(try JSONDecoder().decode(VisitChange.self, from: JSONEncoder().encode(c)), c)
         }
         try VisitChange.removeMesh(id: "MESH-1").apply(to: &d)
@@ -123,6 +141,7 @@ final class V2FilesTests: XCTestCase {
 
     func testPackagePaths() {
         XCTAssertEqual(PackageFormat.scanFrames, "scan_frames.json")
+        XCTAssertEqual(PackageFormat.captureV2, "capture_v2.json")
         XCTAssertEqual(PackageFormat.meshMeta("MESH-1"), "meshes/MESH-1.json")
         XCTAssertEqual(PackageFormat.meshUSDZ("MESH-1"), "meshes/MESH-1.usdz")
         XCTAssertEqual(PackageFormat.meshPLY("MESH-1"), "meshes/MESH-1.ply")

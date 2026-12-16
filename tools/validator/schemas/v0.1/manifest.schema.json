@@ -224,17 +224,6 @@
         }
       },
       "minItems": 1
-    },
-    "capture_features": {
-      "type": "array",
-      "items": {
-        "enum": [
-          "mesh",
-          "video",
-          "scan_frame"
-        ]
-      },
-      "minItems": 1
     }
   }
 }

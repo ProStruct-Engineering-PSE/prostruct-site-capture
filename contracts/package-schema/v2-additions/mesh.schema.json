@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://prostruct.example/site-capture/package/v0.1/mesh.json",
+  "$id": "https://prostruct.example/site-capture/package/v2-additions/mesh.json",
   "title": "meshes/MESH-n.json",
   "description": "One ARKit mesh scan (scene reconstruction): its USDZ and PLY files (metres, in the scan frame named by scan_frame_id) and what the scan covered. Evidence for the engineer and 3D tools; values plan gen uses stay in the JSON files. Optional v2 addition. DRAFT until Utsav confirms.",
   "type": "object",

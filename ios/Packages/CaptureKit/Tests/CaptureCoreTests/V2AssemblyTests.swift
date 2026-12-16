@@ -92,11 +92,9 @@ final class V2AssemblyTests: XCTestCase {
             ("IMG_010", ScanPose(frameID: crawl, transformM: FrameMath.identity)),
         ]
         for (pid, pose) in poses {
-            guard var photo = s.draft.photos.first(where: { $0.id == pid }) else { return XCTFail(pid) }
-            let (v2, reasons) = V2Records.position(pose: pose, registry: reg, noPoseReason: V2Records.noARSessionReason)
-            photo.v2Position = v2
-            photo.nullReasons.merge(reasons) { _, new in new }
-            try s.apply(.addPhoto(photo))
+            guard s.draft.photos.contains(where: { $0.id == pid }) else { return XCTFail(pid) }
+            let v2 = V2Records.position(pose: pose, registry: reg, noPoseReason: V2Records.noARSessionReason)
+            try s.apply(.setV2Position(recordID: pid, v2))
         }
         var prog = s.draft.progress["BLD-1"] ?? ItemProgress(status: .done)
         prog.captures += [id1, vid]
@@ -112,9 +110,9 @@ final class V2AssemblyTests: XCTestCase {
         let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: try endedAt(), timeZone: utc)
         let (code, out) = try runValidator(pkg.directory)
         XCTAssertEqual(code, 0, out)
-        XCTAssertEqual(pkg.manifest.captureFeatures, [.mesh, .video, .scanFrame])
+        XCTAssertEqual(try captureV2(pkg).captureFeatures, [.mesh, .video, .scanFrame])
         let paths = Set(pkg.manifest.files.map(\.path))
-        for p in ["scan_frames.json", "meshes/MESH-1.json", "meshes/MESH-1.usdz", "meshes/MESH-1.ply", "meshes/MESH-2.ply",
+        for p in ["capture_v2.json", "scan_frames.json", "meshes/MESH-1.json", "meshes/MESH-1.usdz", "meshes/MESH-1.ply", "meshes/MESH-2.ply",
                   "video/VID-1.json", "video/VID-1.mov", "video/VID-1.poses.jsonl"] {
             XCTAssertTrue(paths.contains(p), p)
         }
@@ -127,12 +125,14 @@ final class V2AssemblyTests: XCTestCase {
         }
         XCTAssertEqual(pkg.manifest.files.first { $0.path == "meshes/MESH-1.ply" }?.contentType, "application/x-ply")
         XCTAssertEqual(pkg.manifest.files.first { $0.path == "video/VID-1.poses.jsonl" }?.contentType, "application/x-ndjson")
-        // Photos without an AR position got both fields null with a reason (scan_frame is listed).
-        let other = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: pkg.fileURL("photos/IMG_011.json")))
-        XCTAssertEqual(other.v2Position, V2Position(scanPose: nil, position: nil))
+        // Photos without an AR position got both fields null with a reason (scan_frame is listed), in capture_v2.json.
+        let extra = try captureV2(pkg)
+        let other = try XCTUnwrap(extra.photos["IMG_011"])
+        XCTAssertNil(other.scanPose); XCTAssertNil(other.position)
         XCTAssertEqual(other.nullReasons["scan_pose"], V2Package.noPositionRecordedReason)
-        let positioned = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: pkg.fileURL("photos/IMG_001.json")))
-        XCTAssertNotNil(positioned.v2Position?.position)
+        XCTAssertNotNil(extra.photos["IMG_001"]?.position)
+        // D-30: the photo and note JSON stay exactly v0.1, and the v0.1-era validator accepts the whole package.
+        try assertV01Files(pkg)
         // The log names the features, never a position or a transform.
         let entry = log.pendingEntries().last { $0.event == .packageAssembled }
         XCTAssertEqual(entry?.fields["capture_features"], .string("mesh,video,scan_frame"))
@@ -151,7 +151,8 @@ final class V2AssemblyTests: XCTestCase {
             durationS: 0.1, codec: "hevc", intrinsics: nil, intrinsicsNullReason: "Not reported", endedBecause: .stopped,
             continuesVideoID: nil)))
         let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: try endedAt(), timeZone: utc)
-        XCTAssertEqual(pkg.manifest.captureFeatures, [.video])
+        XCTAssertEqual(try captureV2(pkg).captureFeatures, [.video])
+        XCTAssertEqual(try captureV2(pkg).photos, [:])
         XCTAssertFalse(pkg.manifest.files.contains { $0.path == "scan_frames.json" })
         let (code, out) = try runValidator(pkg.directory)
         XCTAssertEqual(code, 0, out)
@@ -165,8 +166,8 @@ final class V2AssemblyTests: XCTestCase {
         let s = try sampleSession(VisitStore(root: root))
         let early = try XCTUnwrap(s.draft.photos.first)
         let earlyNote = try XCTUnwrap(s.draft.notes.first)
-        XCTAssertNil(early.v2Position)
-        XCTAssertNil(earlyNote.v2Position)
+        XCTAssertNil(s.draft.v2Positions[early.id])
+        XCTAssertNil(s.draft.v2Positions[earlyNote.id])
         XCTAssertNil(s.draft.scanFrames)
 
         // The first AR session starts after them (made-up frame, never placed).
@@ -174,36 +175,36 @@ final class V2AssemblyTests: XCTestCase {
         let sf = reg.open(kind: .arSession, label: "Attic (after the first photos)", startedAt: "2026-12-18T17:40:00Z")
         try s.apply(.setScanFrames(reg.file))
         // A later photo in that frame: scan_pose kept, position null with the registry's reason (frame not placed).
-        var later = try XCTUnwrap(s.draft.photos.last)
+        let later = try XCTUnwrap(s.draft.photos.last)
         XCTAssertNotEqual(later.id, early.id)
-        let (v2, reasons) = V2Records.position(pose: ScanPose(frameID: sf, transformM: FrameMath.identity), registry: reg,
-                                               noPoseReason: V2Records.noARSessionReason)
-        later.v2Position = v2
-        later.nullReasons.merge(reasons) { _, new in new }
-        try s.apply(.addPhoto(later))
+        let v2 = V2Records.position(pose: ScanPose(frameID: sf, transformM: FrameMath.identity), registry: reg,
+                                    noPoseReason: V2Records.noARSessionReason)
+        try s.apply(.setV2Position(recordID: later.id, v2))
 
         XCTAssertEqual(PackageChecker.check(draft: s.draft, fileExists: s.hasFile), [])
         let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: try endedAt(), timeZone: utc)
-        XCTAssertEqual(pkg.manifest.captureFeatures, [.scanFrame])
+        let extra = try captureV2(pkg)
+        XCTAssertEqual(extra.captureFeatures, [.scanFrame])
         let (code, out) = try runValidator(pkg.directory)
         XCTAssertEqual(code, 0, out)
+        try assertV01Files(pkg)
 
-        let photo = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.photoMeta(early.id))))
-        XCTAssertEqual(photo.v2Position, V2Position(scanPose: nil, position: nil))
+        let photo = try XCTUnwrap(extra.photos[early.id])
+        XCTAssertNil(photo.scanPose); XCTAssertNil(photo.position)
         XCTAssertEqual(photo.nullReasons["scan_pose"], V2Package.noPositionRecordedReason)
         XCTAssertEqual(photo.nullReasons["position"], V2Package.noPositionRecordedReason)
-        let note = try JSONDecoder().decode(NoteMeta.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.noteMeta(earlyNote.id))))
-        XCTAssertEqual(note.v2Position, V2Position(scanPose: nil, position: nil))
+        let note = try XCTUnwrap(extra.notes[earlyNote.id])
+        XCTAssertNil(note.scanPose); XCTAssertNil(note.position)
         XCTAssertEqual(note.nullReasons["scan_pose"], V2Package.noPositionRecordedReason)
         XCTAssertEqual(note.nullReasons["position"], V2Package.noPositionRecordedReason)
         // Both keys are written as JSON null (not left out), as §7.6 asks.
-        let raw = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.noteMeta(earlyNote.id))))
-        guard case .object(let fields) = raw else { return XCTFail("note is not an object") }
+        let raw = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.captureV2)))
+        guard case .object(let fields) = raw.objectValue?["notes"]?.objectValue?[earlyNote.id] else { return XCTFail("note entry") }
         XCTAssertEqual(fields["scan_pose"], .null)
         XCTAssertEqual(fields["position"], .null)
-        let placed = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.photoMeta(later.id))))
-        XCTAssertEqual(placed.v2Position?.scanPose?.frameID, sf)
-        XCTAssertNil(placed.v2Position?.position)
+        let placed = try XCTUnwrap(extra.photos[later.id])
+        XCTAssertEqual(placed.scanPose?.frameID, sf)
+        XCTAssertNil(placed.position)
         XCTAssertNotNil(placed.nullReasons["position"])
     }
 
@@ -211,7 +212,7 @@ final class V2AssemblyTests: XCTestCase {
     func testV1VisitUnchanged() throws {
         let s = try sampleSession(VisitStore(root: root))
         let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: try endedAt(), timeZone: utc)
-        XCTAssertNil(pkg.manifest.captureFeatures)
+        XCTAssertFalse(pkg.files.contains { $0.path == PackageFormat.captureV2 })
         XCTAssertEqual(try RealFileSystem().allFiles(under: pkg.directory), try RealFileSystem().allFiles(under: samplePackage))
         for path in try RealFileSystem().allFiles(under: pkg.directory) {
             let ours = try Data(contentsOf: pkg.fileURL(path))
@@ -328,9 +329,18 @@ final class V2AssemblyTests: XCTestCase {
             .contains { $0.contains("transform_m must only turn about the vertical") })
         // A position that no longer matches its pose.
         let i = d.photos.firstIndex { $0.id == "IMG_001" }!
-        XCTAssertTrue(problems { $0.photos[i].v2Position?.position?.xFt += 1 }.contains("photo IMG_001: position differs from pose and frame"))
-        XCTAssertTrue(problems { $0.photos[i].nullReasons["position"] = "stray reason" }
+        XCTAssertNotNil(d.photos.firstIndex { $0.id == "IMG_001" })
+        XCTAssertTrue(problems { $0.v2Positions["IMG_001"]?.position?.xFt += 1 }.contains("photo IMG_001: position differs from pose and frame"))
+        XCTAssertTrue(problems { $0.v2Positions["IMG_001"]?.nullReasons["position"] = "stray reason" }
             .contains("IMG_001: reason given for 'position', which has a value"))
+        // A blank reason is refused like everywhere (review C).
+        XCTAssertTrue(problems { $0.v2Positions["IMG_010"]?.nullReasons["position"] = "    " }
+            .contains("IMG_010: 'position' is null without a reason"))
+        XCTAssertTrue(problems { $0.v2Positions["IMG_010"]?.nullReasons["position.x_ft"] = "Not sure" }
+            .contains("IMG_010: null_reasons names unknown field 'position.x_ft'"))
+        // A photo's own null_reasons never carries v2 keys any more (D-30).
+        XCTAssertTrue(problems { $0.photos[i].nullReasons["scan_pose"] = "stray" }
+            .contains("IMG_001: null_reasons names unknown field 'scan_pose'"))
         // Missing mesh file.
         try FileManager.default.removeItem(at: s.fileURL("meshes/MESH-2.usdz"))
         XCTAssertTrue(problems { _ in }.contains { $0.contains("meshes/MESH-2.usdz' is missing") })

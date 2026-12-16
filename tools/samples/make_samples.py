@@ -8,9 +8,10 @@ Package 1: a fictional two-storey remodel (remove the kitchen/living wall), proj
 sample questions (samples/site_questions_SAMPLE_v2.json) so the validator can check every question is closed.
 Package 2: a correction of package 1 that rechecks the north footing; everything else is carried over with its
 original who and when.
-Package 3 (v2 additions, optional fields, still format 0.1): the same made-up house captured with the v2 app on the
-same day: mesh scans (exterior, attic, crawl space), two video segments with pose logs (the first cut short by a phone
-call), scan_frames.json tying each AR session to the building, and photo/note positions (or null with a reason).
+Package 3 (v2 additions, D-30: only NEW files, every v0.1 file stays exactly v0.1): the same made-up house captured
+with the v2 app on the same day: mesh scans (exterior, attic, crawl space), two video segments with pose logs (the
+first cut short by a phone call), scan_frames.json tying each AR session to the building, and capture_v2.json with the
+feature list and photo/note positions (or null with a reason).
 
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.
 """
@@ -462,7 +463,7 @@ def position_of(tie, pose, building="B-1", vertical_tied=True):
         return [m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + w * m[12 + r] for r in range(3)]
     x, y, z = apply(tie, (pose[12], pose[13], pose[14]), 1)
     fx, fy, _ = apply(tie, (-pose[8], -pose[9], -pose[10]), 0)
-    reasons = {}
+    reasons = {}  # keys of a capture_v2.json entry's null_reasons
     heading = None
     if math.hypot(fx, fy) >= 0.2:
         heading = round(math.degrees(math.atan2(fy, fx)) % 360, 1)
@@ -594,8 +595,15 @@ def build_visit_3(v1):
     exterior = {"IMG_030": camera_pose(1.0, 0.2, -3.0, yaw_deg=30), "IMG_031": camera_pose(4.0, 0.1, -6.0, yaw_deg=90),
                 "IMG_032": camera_pose(-1.0, 0.0, -9.0, yaw_deg=200)}
     crawl = {"IMG_019", "IMG_020", "IMG_021"}
+    placed = {"photos": {}, "notes": {}}  # capture_v2.json entries; photos/ and notes/ JSON stay exactly v0.1
+
+    def entry(kind, rid):
+        placed[kind][rid] = {"scan_pose": None, "position": None, "null_reasons": {}}
+        return placed[kind][rid]
+
     for pid, ph in photos.items():
-        nr = ph["null_reasons"]
+        e = entry("photos", pid)
+        nr = e["null_reasons"]
         if ph["room_id"] in room_frame:
             frame = room_frame[ph["room_id"]]
             pose = ph["pose"]["transform"]
@@ -604,29 +612,30 @@ def build_visit_3(v1):
         elif pid in crawl:
             frame, pose = "SF-5", camera_pose(0.5, -0.3, -1.0, yaw_deg=10 * int(pid[-2:]))
         else:
-            ph["scan_pose"], ph["position"] = None, None
             nr.update({"scan_pose": NO_AR, "position": NO_AR})
             continue
-        ph["scan_pose"] = {"frame_id": frame, "transform_m": pose}
+        e["scan_pose"] = {"frame_id": frame, "transform_m": pose}
         if frame in ties:
-            ph["position"], reasons = position_of(ties[frame], pose)
+            e["position"], reasons = position_of(ties[frame], pose)
             nr.update(reasons)
         else:
-            ph["position"] = None
             nr["position"] = "Frame SF-5 (crawl space) is not tied to the building"
-    n1 = notes["NOTE_001"]
+    assert set(notes) == {"NOTE_001", "NOTE_002"}, "every note needs an entry when scan_frame is listed"
+    n1 = entry("notes", "NOTE_001")
     pose = camera_pose(1.0, 1.2, -1.5, yaw_deg=0, pitch_deg=-90)
     n1["scan_pose"] = {"frame_id": "SF-1", "transform_m": pose}
     n1["position"], reasons = position_of(ties["SF-1"], pose)
     n1["null_reasons"].update(reasons)
-    n2 = notes["NOTE_002"]
-    n2["scan_pose"], n2["position"] = None, None
-    n2["null_reasons"].update({"scan_pose": "Recorded with no AR session running",
-                               "position": "Recorded with no AR session running"})
+    entry("notes", "NOTE_002")["null_reasons"].update({"scan_pose": "Recorded with no AR session running",
+                                                         "position": "Recorded with no AR session running"})
     caps = {"ST-4": ["MESH-1", "VID-1", "VID-2"], "FR-2": ["MESH-2"], "FN-2": ["MESH-3"]}
     for it in data["checklist.json"]["items"]:
         it["captures"] = it["captures"] + caps.get(it["id"], [])
-    manifest.update({"visit_id": v, "capture_features": ["mesh", "video", "scan_frame"],
+    data["capture_v2.json"] = {
+        "_note": "MADE-UP sample: v2 additions of a fictional house (D-30: kept out of the v0.1 files).",
+        "format": "site-capture-v2-additions", "format_version": "0.2-draft", "project_number": PROJECT,
+        "visit_id": v, "capture_features": ["mesh", "video", "scan_frame"], **placed}
+    manifest.update({"visit_id": v,
                      "device": {"model": "iPad Pro (sample)", "os_version": "18.0", "app_version": "0.2.0",
                                 "app_build": "1"}})
     return data, photos, notes, manifest, extra
@@ -671,7 +680,7 @@ def render(pkg, rooms):
                    "content_type": CONTENT_TYPES[pathlib.Path(p).suffix]} for p, b in sorted(files.items())]
     order = ["format", "format_version", "project_number", "visit_id", "replaces", "date", "started_at", "ended_at",
              "visited_by", "job_type", "address", "gps", "null_reasons", "device", "checklist_summary",
-             "standins_active", "hub_project_link", "files", "capture_features"]
+             "standins_active", "hub_project_link", "files"]
     files["manifest.json"] = dumps({k: m[k] for k in order if k in m}).encode()
     return files
 

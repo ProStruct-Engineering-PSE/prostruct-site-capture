@@ -11,11 +11,7 @@
   "transcript": null,
   "locale": "en-US",
   "null_reasons": {
-    "transcript": "On-device speech recognition was not available",
-    "scan_pose": "Recorded with no AR session running",
-    "position": "Recorded with no AR session running"
+    "transcript": "On-device speech recognition was not available"
   },
-  "carried_from_visit": null,
-  "scan_pose": null,
-  "position": null
+  "carried_from_visit": null
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://prostruct.example/site-capture/package/v0.1/video_pose_row.json",
+  "$id": "https://prostruct.example/site-capture/package/v2-additions/video_pose_row.json",
   "title": "video/VID-n.poses.jsonl (one line)",
   "description": "One frame of a video's pose log (JSON Lines: one object per line, one line per video frame, in frame order). i = frame index from 0; t_s = seconds since the first frame; transform_m = camera-to-frame 4x4 column-major, metres, in the video's scan frame, or null with null_reason when tracking was not available. Optional v2 addition. DRAFT until Utsav confirms.",
   "type": "object",

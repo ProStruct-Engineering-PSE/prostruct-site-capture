@@ -9,6 +9,10 @@ generated schema is flat, standard JSON Schema (draft 2020-12) with additionalPr
 Value properties carry "x-value": true: the validator requires a null_reasons entry for each one that is null.
 Capture metadata of the optional v2 additions carries "x-needs-reason": true instead (same null rule, but not a plan
 gen value, so no checklist item has to ask for it).
+
+v2 additions (D-30, docs/PACKAGE_SCHEMA.md §7) live only in NEW files with their own schemas in
+contracts/package-schema/v2-additions/. The v0.1 schemas are exactly the ones a v0.1 reader has: a v2 package keeps
+every v0.1 file v0.1-valid, with no new keys.
 """
 import json
 import pathlib
@@ -18,6 +22,9 @@ VERSION = "0.1"
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "contracts" / "package-schema" / f"v{VERSION}"
 COPY = ROOT / "tools" / "validator" / "schemas" / f"v{VERSION}"  # so the validator folder works on its own
+V2_DIR = "v2-additions"  # schemas of the files that only a v2 package has (next to v0.1/ in both places)
+V2_FORMAT = "site-capture-v2-additions"
+V2_FORMAT_VERSION = "0.2-draft"
 
 METHODS = ["measured", "scan", "seen", "estimated"]
 VISIT_ID = r"^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
@@ -299,7 +306,7 @@ V2_COMMON_REQ = ["format_version", "id", "recorded_by", "started_at", "ended_at"
 
 def v2_schema(name, title, description, required, props):
     return {"$schema": "https://json-schema.org/draft/2020-12/schema",
-            "$id": f"https://prostruct.example/site-capture/package/v{VERSION}/{name}", "title": title,
+            "$id": f"https://prostruct.example/site-capture/package/{V2_DIR}/{name}", "title": title,
             "description": description + " Optional v2 addition. DRAFT until Utsav confirms.",
             "type": "object", "additionalProperties": False, "required": required, "properties": props}
 
@@ -430,8 +437,6 @@ manifest = top("manifest.json", ["format", "format_version", "project_number", "
     "standins_active": {"type": "array", "items": {"type": "string"}},
     "hub_project_link": {"type": ["string", "null"]},
     "files": {"type": "array", "items": FILE_ENTRY, "minItems": 1},
-    # v2 addition (optional; docs/PACKAGE_SCHEMA.md "v2 additions"). Absent = a v0.1 package with none of them.
-    "capture_features": {"type": "array", "items": {"enum": CAPTURE_FEATURES}, "minItems": 1},
 }, "Index of the package. Written last: its presence means the package is complete.")
 
 POSE = {"type": ["object", "null"], "additionalProperties": False, "required": ["frame", "transform"],
@@ -453,9 +458,7 @@ photo = {"$schema": "https://json-schema.org/draft/2020-12/schema",
                         "wall_id": idref("W", nullable=True), "gps": GPS, "pose": POSE,
                         "width_px": {"type": "integer", "minimum": 1}, "height_px": {"type": "integer", "minimum": 1},
                         "null_reasons": EVIDENCE["null_reasons"],
-                        "carried_from_visit": EVIDENCE["carried_from_visit"],
-                        # v2 additions (optional): pose in the shared scan frame, position in the building
-                        "scan_pose": SCAN_POSE, "position": POSITION}}
+                        "carried_from_visit": EVIDENCE["carried_from_visit"]}}
 note = {"$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": f"https://prostruct.example/site-capture/package/v{VERSION}/note.json", "title": "notes/NOTE_nnn.json",
         "description": "One voice note: audio file, on-device transcript and tags. DRAFT until Utsav confirms.",
@@ -469,9 +472,7 @@ note = {"$schema": "https://json-schema.org/draft/2020-12/schema",
                        "checklist_item_id": {"type": ["string", "null"]},
                        "transcript": val({"type": ["string", "null"]}), "locale": {"type": "string"},
                        "null_reasons": EVIDENCE["null_reasons"],
-                       "carried_from_visit": EVIDENCE["carried_from_visit"],
-                       # v2 additions (optional): where the engineer was when the note started
-                       "scan_pose": SCAN_POSE, "position": POSITION}}
+                       "carried_from_visit": EVIDENCE["carried_from_visit"]}}
 
 # Utsav's format (samples/site_answers_SAMPLE_v2.json). Kept loose where his draft may change; the validator checks
 # the rules (every site-visit question closed, exact text, values match elements).
@@ -504,9 +505,33 @@ site_answers = {"$schema": "https://json-schema.org/draft/2020-12/schema",
 
 SCHEMAS = {"manifest": manifest, "floorplan": floorplan, "structure": structure, "site": site,
            "measurements": measurements, "checklist": checklist, "photo": photo, "note": note,
-           "site_answers": site_answers,
-           # v2 additions (optional files)
-           "mesh": mesh, "video": video, "video_pose_row": video_pose_row, "scan_frames": scan_frames}
+           "site_answers": site_answers}
+
+# capture_v2.json: what the package holds beyond v0.1 (capture_features) and the v2 fields of photos and notes,
+# keyed by photo / note ID. Kept out of photos/IMG_n.json and notes/NOTE_n.json so those stay exactly v0.1 (D-30).
+PLACEMENT = {"type": "object", "additionalProperties": False, "required": ["scan_pose", "position", "null_reasons"],
+             "properties": {"scan_pose": SCAN_POSE, "position": POSITION,
+                            # keys: scan_pose, position, position.z_ft, position.heading_deg (at least 3 characters)
+                            "null_reasons": {"type": "object",
+                                             "additionalProperties": {"type": "string", "minLength": 3}}}}
+capture_v2 = v2_schema("capture_v2.json", "capture_v2.json",
+                       "The v2 additions of a package in one new file: which optional additions it holds "
+                       "(capture_features) and, for each photo and note (by ID), its pose in a shared scan frame "
+                       "(scan_pose) and its position in the building (position), each a value or null with a reason "
+                       "in that entry's null_reasons. A package without this file is a plain v0.1 package.",
+                       ["format", "format_version", "project_number", "visit_id", "capture_features", "photos",
+                        "notes"], {
+                           "_note": {"type": "string"},
+                           "format": {"const": V2_FORMAT}, "format_version": {"const": V2_FORMAT_VERSION},
+                           "project_number": s(PROJECT_NUMBER), "visit_id": s(VISIT_ID),
+                           "capture_features": {"type": "array", "items": {"enum": CAPTURE_FEATURES}, "minItems": 1},
+                           "photos": {"type": "object", "additionalProperties": PLACEMENT},
+                           "notes": {"type": "object", "additionalProperties": PLACEMENT},
+                       })
+
+# Files only a v2 package has (docs/PACKAGE_SCHEMA.md §7). Written to v2-additions/, never into v0.1/.
+V2_SCHEMAS = {"capture_v2": capture_v2, "mesh": mesh, "video": video, "video_pose_row": video_pose_row,
+              "scan_frames": scan_frames}
 
 
 def render(obj):
@@ -516,9 +541,14 @@ def render(obj):
 def main():
     check = "--check" in sys.argv
     stale = []
-    for out in (OUT, COPY):
+    for out, schemas in ((OUT, SCHEMAS), (COPY, SCHEMAS), (OUT.parent / V2_DIR, V2_SCHEMAS),
+                         (COPY.parent / V2_DIR, V2_SCHEMAS)):
         out.mkdir(parents=True, exist_ok=True)
-        for name, schema in SCHEMAS.items():
+        if check:
+            extra = sorted(p.name for p in out.glob("*.schema.json")
+                           if p.name.removesuffix(".schema.json") not in schemas)
+            stale += [f"{(out / n).relative_to(ROOT)} (not generated: remove it)" for n in extra]
+        for name, schema in schemas.items():
             path = out / f"{name}.schema.json"
             text = render(schema)
             if check:

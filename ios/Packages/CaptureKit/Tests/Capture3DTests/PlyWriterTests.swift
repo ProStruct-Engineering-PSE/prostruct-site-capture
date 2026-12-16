@@ -84,6 +84,30 @@ final class PlyWriterTests: XCTestCase {
         XCTAssertEqual(out, "binary_little_endian 1.0 4 2 True True")
     }
 
+    /// Review C: the validator also reads the binary body (byte length, face indices, classification property); the
+    /// writer's files pass, with and without classification, and a truncated file fails.
+    func testValidatorReadsTheBody() throws {
+        let dir = tempDir()
+        let plain = dir.appendingPathComponent("meshes/MESH-4.ply")
+        let classified = dir.appendingPathComponent("meshes/MESH-5.ply")
+        _ = try PlyWriter.write([square], frameID: nil, to: plain, fileSystem: RealFileSystem())
+        var c = square
+        c.classification = Array(repeating: 1, count: square.faces.count / 3)
+        _ = try PlyWriter.write([c], frameID: nil, to: classified, fileSystem: RealFileSystem())
+        let cut = dir.appendingPathComponent("cut.ply")
+        let bytes = try Data(contentsOf: plain)
+        try bytes.dropLast(3).write(to: cut)
+        let out = try python("""
+        import pathlib
+        from validate_package import ply_structure, ply_body_problem
+        for name in ['\(plain.path)', '\(classified.path)', '\(cut.path)']:
+            s = ply_structure(pathlib.Path(name))
+            face = [props for n, _, props in s[1] if n == 'face'][0]
+            print(ply_body_problem(pathlib.Path(name), s) is None, any(p == 'classification' for p, _, _ in face))
+        """)
+        XCTAssertEqual(out, "True False\nTrue True\nFalse False")
+    }
+
     func testEmptyMeshAndBadChunks() throws {
         let url = tempDir().appendingPathComponent("meshes/MESH-3.ply")
         let r = try PlyWriter.write([], frameID: nil, to: url, fileSystem: RealFileSystem())

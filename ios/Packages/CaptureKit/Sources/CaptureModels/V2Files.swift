@@ -1,11 +1,13 @@
 import Foundation
 
-// v2 package additions (docs/PACKAGE_SCHEMA.md §7, decision D-23): JSON shapes of scan_frames.json,
-// meshes/MESH-n.json, video/VID-n.json, one pose-log row, and the scan_pose/position pair on photos and notes.
+// v2 package additions (docs/PACKAGE_SCHEMA.md §7, decisions D-23 and D-30): JSON shapes of capture_v2.json (feature
+// list + the scan_pose/position of each photo and note), scan_frames.json, meshes/MESH-n.json, video/VID-n.json and one
+// pose-log row. D-30: v2 data lives only in these new files; photos/IMG_n.json, notes/NOTE_n.json and manifest.json
+// stay exactly v0.1 (no new keys), so a v0.1 reader still accepts a v2 package.
 // Lead-approved exception to rule 4 (docs/V2_IMPLEMENTATION_BRIEF.md §2.1): Agent A owns exactly these types.
 // Every field the schema requires with a null value is written as an explicit `null` (`@Nullable`).
 
-/// What a package contains beyond v0.1 (`manifest.capture_features`).
+/// What a package contains beyond v0.1 (`capture_v2.json` `capture_features`).
 public enum CaptureFeature: String, Codable, CaseIterable, Sendable { case mesh, video, scanFrame = "scan_frame" }
 
 /// iOS's own reading of how hot the device is. Ordered from cool to hot.
@@ -63,22 +65,58 @@ public struct PlanPosition: Codable, Equatable, Sendable {
     }
 }
 
-/// The two v2 fields of a photo or note. nil on PhotoMeta/NoteMeta = fields absent (a v0.1 record). When set, both
-/// keys are written (each a value or null; a null needs a reason in the record's null_reasons).
+/// The v2 fields of one photo or note: one entry of capture_v2.json `photos` / `notes` (keyed by the record's ID).
+/// Both fields are always written (each a value or null); every null needs a reason of at least 3 characters in this
+/// entry's `nullReasons`, keys `scan_pose`, `position`, `position.z_ft`, `position.heading_deg`.
 public struct V2Position: Codable, Equatable, Sendable {
     public var scanPose: ScanPose?
     public var position: PlanPosition?
-    public init(scanPose: ScanPose?, position: PlanPosition?) { self.scanPose = scanPose; self.position = position }
-    enum CodingKeys: String, CodingKey { case scanPose = "scan_pose", position }
+    public var nullReasons: [String: String]
+    public static let reasonKeys: Set<String> = ["scan_pose", "position", "position.z_ft", "position.heading_deg"]
+    public init(scanPose: ScanPose?, position: PlanPosition?, nullReasons: [String: String] = [:]) {
+        self.scanPose = scanPose; self.position = position; self.nullReasons = nullReasons
+    }
+    enum CodingKeys: String, CodingKey { case scanPose = "scan_pose", position, nullReasons = "null_reasons" }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         scanPose = try c.decodeIfPresent(ScanPose.self, forKey: .scanPose)
         position = try c.decodeIfPresent(PlanPosition.self, forKey: .position)
+        nullReasons = try c.decodeIfPresent([String: String].self, forKey: .nullReasons) ?? [:]
     }
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(Nullable(wrappedValue: scanPose), forKey: .scanPose)
         try c.encode(Nullable(wrappedValue: position), forKey: .position)
+        try c.encode(nullReasons, forKey: .nullReasons)
+    }
+}
+
+// MARK: capture_v2.json
+
+/// capture_v2.json: which v2 additions the package holds and the v2 fields of its photos and notes. Present only in a
+/// package with v2 additions (a package without it is a plain v0.1 package).
+public struct CaptureV2File: Codable, Equatable, Sendable {
+    public static let formatName = "site-capture-v2-additions"
+    public static let currentVersion = "0.2-draft"
+    public var format: String
+    public var formatVersion: String
+    public var projectNumber: String
+    public var visitID: String
+    /// In the order mesh, video, scan_frame; never empty.
+    public var captureFeatures: [CaptureFeature]
+    /// Photo ID → its scan_pose and position. With `scan_frame` in the list, every photo of the package has one.
+    public var photos: [String: V2Position]
+    /// Note ID → its scan_pose (the iPad when recording started) and position.
+    public var notes: [String: V2Position]
+    public init(format: String = formatName, formatVersion: String = currentVersion, projectNumber: String,
+                visitID: String, captureFeatures: [CaptureFeature], photos: [String: V2Position] = [:],
+                notes: [String: V2Position] = [:]) {
+        self.format = format; self.formatVersion = formatVersion; self.projectNumber = projectNumber
+        self.visitID = visitID; self.captureFeatures = captureFeatures; self.photos = photos; self.notes = notes
+    }
+    enum CodingKeys: String, CodingKey {
+        case format, formatVersion = "format_version", projectNumber = "project_number", visitID = "visit_id"
+        case captureFeatures = "capture_features", photos, notes
     }
 }
 
@@ -349,17 +387,24 @@ extension KeyedDecodingContainer {
     }
 }
 
-extension V2Position {
-    /// Read the pair from a photo/note container: nil when neither key is present (a v0.1 record).
-    static func decodeIfPresent<K: CodingKey>(_ c: KeyedDecodingContainer<K>, scanPose: K, position: K) throws -> V2Position? {
-        guard c.contains(scanPose) || c.contains(position) else { return nil }
-        return V2Position(scanPose: try c.decodeIfPresent(ScanPose.self, forKey: scanPose),
-                          position: try c.decodeIfPresent(PlanPosition.self, forKey: position))
+/// A dictionary that decodes as empty when its key is missing (so a draft saved by an earlier app loads). Encodes as
+/// the plain dictionary.
+@propertyWrapper
+public struct EmptyMapIfMissing<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
+    public var wrappedValue: [String: Value]
+    public init(wrappedValue: [String: Value]) { self.wrappedValue = wrappedValue }
+    public init(from decoder: Decoder) throws {
+        wrappedValue = try decoder.singleValueContainer().decode([String: Value].self)
     }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(wrappedValue)
+    }
+}
 
-    /// Write both keys (each a value or null) into a photo/note container.
-    func encode<K: CodingKey>(into c: inout KeyedEncodingContainer<K>, scanPose: K, position: K) throws {
-        try c.encode(Nullable(wrappedValue: self.scanPose), forKey: scanPose)
-        try c.encode(Nullable(wrappedValue: self.position), forKey: position)
+extension KeyedDecodingContainer {
+    /// A missing (or null) key decodes as an empty dictionary.
+    public func decode<T>(_ type: EmptyMapIfMissing<T>.Type, forKey key: Key) throws -> EmptyMapIfMissing<T> {
+        try decodeIfPresent(type, forKey: key) ?? EmptyMapIfMissing(wrappedValue: [:])
     }
 }

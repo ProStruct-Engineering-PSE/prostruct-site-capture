@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://prostruct.example/site-capture/package/v0.1/video.json",
+  "$id": "https://prostruct.example/site-capture/package/v2-additions/video.json",
   "title": "video/VID-n.json",
   "description": "One video segment written from ARKit frames, with a pose log (one row per frame). width_px, height_px and fps_nominal are what the device really recorded; requested is what the spec asked for (it may be higher). Optional v2 addition. DRAFT until Utsav confirms.",
   "type": "object",

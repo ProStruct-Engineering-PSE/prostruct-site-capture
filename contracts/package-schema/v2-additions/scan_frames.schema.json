@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://prostruct.example/site-capture/package/v0.1/scan_frames.json",
+  "$id": "https://prostruct.example/site-capture/package/v2-additions/scan_frames.json",
   "title": "scan_frames.json",
   "description": "Every AR session frame of the visit and how it is tied to a building's frame. transform_m turns a point in the session frame (metres, ARKit: y up) into the building frame (metres: x and y = the plan's axes, z up, 0 at the first floor's level). It is a turn about the vertical plus a shift (ARKit frames are level). to_building null = not tied, with a reason. Optional v2 addition. DRAFT until Utsav confirms.",
   "type": "object",

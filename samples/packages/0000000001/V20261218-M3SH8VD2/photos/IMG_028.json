@@ -19,11 +19,7 @@
   "width_px": 1,
   "height_px": 1,
   "null_reasons": {
-    "pose": "Taken outside a room scan (shared scan frame is v2)",
-    "scan_pose": "Taken with the plain camera, outside an AR session",
-    "position": "Taken with the plain camera, outside an AR session"
+    "pose": "Taken outside a room scan (shared scan frame is v2)"
   },
-  "carried_from_visit": null,
-  "scan_pose": null,
-  "position": null
+  "carried_from_visit": null
 }

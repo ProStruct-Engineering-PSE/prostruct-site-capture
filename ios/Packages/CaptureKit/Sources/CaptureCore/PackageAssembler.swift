@@ -107,16 +107,19 @@ public enum PackageAssembler {
             let checklist = checklistFile(d)
             try put(PackageJSON.encode(checklist), PackageFormat.checklist)
             try put(SiteQuestionsFormat.writeAnswers(siteAnswersFile(d)), PackageFormat.siteAnswers)
-            let v2 = V2Package(d, projectNumber: pn)
-            for p in v2.photos {
+            // Photos and notes exactly as v0.1 (D-30: their v2 fields go into capture_v2.json).
+            for p in d.photos {
                 try put(PackageJSON.encode(p), PackageFormat.photoMeta(p.id))
                 try copy(p.file)
             }
-            for n in v2.notes {
+            for n in d.notes {
                 try put(PackageJSON.encode(n), PackageFormat.noteMeta(n.id))
                 try copy(n.audioFile)
             }
-            // v2 additions, only when present (a visit without them assembles byte-for-byte as in v1).
+            // v2 additions, only when present and only in new files (a visit without them assembles byte-for-byte
+            // as in v1; with them, every v0.1 file is still exactly v0.1).
+            let v2 = V2Package(d, projectNumber: pn)
+            if let extra = v2.captureV2 { try put(PackageJSON.encode(extra), PackageFormat.captureV2) }
             if let frames = v2.scanFrames { try put(PackageJSON.encode(frames), PackageFormat.scanFrames) }
             for m in d.meshes {
                 try put(PackageJSON.encode(m), PackageFormat.meshMeta(m.id))
@@ -153,8 +156,7 @@ public enum PackageAssembler {
                 address: d.project.address, gps: d.arrivalGPS,
                 nullReasons: d.arrivalGPS == nil ? ["gps": d.arrivalGPSNullReason ?? ""] : [:],
                 device: d.device, checklistSummary: Manifest.ChecklistSummary(items: checklist.items),
-                standinsActive: d.standinsActive, hubProjectLink: pn, files: entries,
-                captureFeatures: v2.captureFeatures)
+                standinsActive: d.standinsActive, hubProjectLink: pn, files: entries)
             // Manifest last, then the whole folder appears at once.
             try fs.writeAndSync(PackageJSON.encode(manifest), to: staging.appendingPathComponent(PackageFormat.manifest))
             try fs.rename(staging, to: finalDir)
@@ -208,19 +210,23 @@ public enum PackageAssembler {
     }
 }
 
-/// The v2 parts of a package as they are written (docs/PACKAGE_SCHEMA.md §7), shared by the assembler and the checker
-/// so both see the same records.
+/// The v2 parts of a package as they are written (docs/PACKAGE_SCHEMA.md §7, D-30: only in new files), shared by the
+/// assembler and the checker so both see the same records.
 public struct V2Package: Equatable, Sendable {
     /// Reason given to a photo or note without an AR position when the package uses the shared scan frame (every
-    /// photo and note then needs the two fields, docs/PACKAGE_SCHEMA.md §7.6).
+    /// photo and note then needs an entry in capture_v2.json, docs/PACKAGE_SCHEMA.md §7.6).
     public static let noPositionRecordedReason = "No AR camera position was recorded for this capture"
 
-    public var photos: [PhotoMeta]
-    public var notes: [NoteMeta]
+    /// capture_v2.json entries by photo ID (only photos in the package).
+    public var photoPositions: [String: V2Position]
+    /// capture_v2.json entries by note ID (only notes in the package).
+    public var notePositions: [String: V2Position]
     /// scan_frames.json, with the package's project number and visit ID; nil when the visit has no frames.
     public var scanFrames: ScanFramesFile?
     /// `capture_features` in the order mesh, video, scan_frame; nil when the package has no v2 additions.
     public var captureFeatures: [CaptureFeature]?
+    /// capture_v2.json; nil when the package has no v2 additions (a plain v0.1 package).
+    public var captureV2: CaptureV2File?
 
     public init(_ d: VisitDraft, projectNumber: String) {
         var frames: ScanFramesFile?
@@ -229,25 +235,24 @@ public struct V2Package: Equatable, Sendable {
             frames?.projectNumber = projectNumber
             frames?.visitID = d.visitID
         }
-        let anyPosition = d.photos.contains { $0.v2Position != nil } || d.notes.contains { $0.v2Position != nil }
-        let usesFrames = frames != nil || anyPosition
-        var photos = d.photos, notes = d.notes
+        let photoIDs = d.photos.map(\.id), noteIDs = d.notes.map(\.id)
+        var photos = d.v2Positions.filter { photoIDs.contains($0.key) }
+        var notes = d.v2Positions.filter { noteIDs.contains($0.key) }
+        let usesFrames = frames != nil || !photos.isEmpty || !notes.isEmpty
         if usesFrames {
             let r = Self.noPositionRecordedReason
-            for i in photos.indices where photos[i].v2Position == nil {
-                photos[i].v2Position = V2Position(scanPose: nil, position: nil)
-                photos[i].nullReasons["scan_pose"] = r; photos[i].nullReasons["position"] = r
-            }
-            for i in notes.indices where notes[i].v2Position == nil {
-                notes[i].v2Position = V2Position(scanPose: nil, position: nil)
-                notes[i].nullReasons["scan_pose"] = r; notes[i].nullReasons["position"] = r
-            }
+            let none = V2Position(scanPose: nil, position: nil, nullReasons: ["scan_pose": r, "position": r])
+            for id in photoIDs where photos[id] == nil { photos[id] = none }
+            for id in noteIDs where notes[id] == nil { notes[id] = none }
         }
         var features: [CaptureFeature] = []
         if !d.meshes.isEmpty { features.append(.mesh) }
         if !d.videos.isEmpty { features.append(.video) }
         if usesFrames { features.append(.scanFrame) }
-        self.photos = photos; self.notes = notes; self.scanFrames = frames
+        self.photoPositions = photos; self.notePositions = notes; self.scanFrames = frames
         self.captureFeatures = features.isEmpty ? nil : features
+        self.captureV2 = features.isEmpty ? nil
+            : CaptureV2File(projectNumber: projectNumber, visitID: d.visitID, captureFeatures: features,
+                            photos: photos, notes: notes)
     }
 }

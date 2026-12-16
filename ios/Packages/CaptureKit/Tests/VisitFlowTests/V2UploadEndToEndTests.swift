@@ -134,12 +134,10 @@ final class V2UploadEndToEndTests: XCTestCase {
             recorded: VideoFormatOption(widthPx: 1920, heightPx: 1440, fps: 30), frameCount: 12, durationS: 0.4,
             codec: "hevc", intrinsics: nil, intrinsicsNullReason: "Not recorded in this test", endedBecause: .stopped,
             continuesVideoID: nil)))
-        guard var photo = s.draft.photos.first(where: { $0.id == "IMG_001" }) else { return XCTFail("sample photo") }
-        let (v2, reasons) = V2Records.position(pose: ScanPose(frameID: ext, transformM: FrameMath.identity), registry: reg,
-                                               noPoseReason: V2Records.noARSessionReason)
-        photo.v2Position = v2
-        photo.nullReasons.merge(reasons) { _, b in b }
-        try s.apply(.addPhoto(photo))
+        guard s.draft.photos.contains(where: { $0.id == "IMG_001" }) else { return XCTFail("sample photo") }
+        let v2 = V2Records.position(pose: ScanPose(frameID: ext, transformM: FrameMath.identity), registry: reg,
+                                    noPoseReason: V2Records.noARSessionReason)
+        try s.apply(.setV2Position(recordID: "IMG_001", v2))
     }
 
     func testV2VisitWith100MiBVideoThroughOurServerKilledMidWay() async throws {
@@ -163,7 +161,9 @@ final class V2UploadEndToEndTests: XCTestCase {
         try addV2(s, videoBytes: 100 * MiB)
         let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: "2026-12-18T18:01:00Z",
                                                        timeZone: TimeZone(identifier: "UTC")!)
-        XCTAssertEqual(pkg.manifest.captureFeatures, [.mesh, .video, .scanFrame])
+        XCTAssertTrue(pkg.files.contains { $0.path == PackageFormat.captureV2 })
+        let extra = try JSONDecoder().decode(CaptureV2File.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.captureV2)))
+        XCTAssertEqual(extra.captureFeatures, [.mesh, .video, .scanFrame])
 
         let http = HTTPUploadTransport(baseURL: server.base, appVersion: "0.2.0-test", policy: .debug, accessToken: { token })
         // Life 1: killed after two chunks of the video.

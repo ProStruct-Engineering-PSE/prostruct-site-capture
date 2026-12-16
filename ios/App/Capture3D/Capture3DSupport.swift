@@ -124,7 +124,7 @@ enum ScanFrames {
     /// `scan_pose` + `position` for a photo or note: the hub's pose when an AR session runs, else both null with the
     /// reason. Nil (fields left out, a v0.1 record) only when the visit has no scan frames at all.
     static func v2Position(pose: ScanPose?, draft: VisitDraft,
-                           reason: String = V2Records.noARSessionReason) -> (V2Position, [String: String])? {
+                           reason: String = V2Records.noARSessionReason) -> V2Position? {
         guard pose != nil || draft.scanFrames != nil else { return nil }
         return V2Records.position(pose: pose, registry: registry(draft), noPoseReason: reason)
     }

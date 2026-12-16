@@ -19,7 +19,8 @@ public enum PackageFormat {
     public static func roomScan(_ roomID: String) -> String { "scans/\(roomID).usdz" }
     public static func roomScanData(_ roomID: String) -> String { "scans/\(roomID).json" }
     public static func floorPlanModel(_ floor: FloorID) -> String { "floorplan_\(floor.rawValue).usdz" }
-    // v2 (docs/PACKAGE_SCHEMA.md §7)
+    // v2 (docs/PACKAGE_SCHEMA.md §7, D-30): only new files; every v0.1 file above stays exactly v0.1.
+    public static let captureV2 = "capture_v2.json"
     public static let scanFrames = "scan_frames.json"
     public static func meshMeta(_ id: String) -> String { "meshes/\(id).json" }
     public static func meshUSDZ(_ id: String) -> String { "meshes/\(id).usdz" }
@@ -121,19 +122,16 @@ public struct Manifest: Codable, Equatable, Sendable {
     public var standinsActive: [String]
     @Nullable public var hubProjectLink: String?
     public var files: [FileEntry]
-    /// v2: which optional additions the package holds (nil = none: the key is not written, a plain v0.1 manifest).
-    public var captureFeatures: [CaptureFeature]?
 
     public init(projectNumber: String, visitID: String, replaces: String?, date: String, startedAt: String,
                 endedAt: String, visitedBy: VisitedBy, jobType: JobType, address: String, gps: GPSFix?,
                 nullReasons: [String: String], device: Device, checklistSummary: ChecklistSummary,
-                standinsActive: [String], hubProjectLink: String?, files: [FileEntry],
-                captureFeatures: [CaptureFeature]? = nil) {
+                standinsActive: [String], hubProjectLink: String?, files: [FileEntry]) {
         self.projectNumber = projectNumber; self.visitID = visitID; self.replaces = replaces; self.date = date
         self.startedAt = startedAt; self.endedAt = endedAt; self.visitedBy = visitedBy; self.jobType = jobType
         self.address = address; self.gps = gps; self.nullReasons = nullReasons; self.device = device
         self.checklistSummary = checklistSummary; self.standinsActive = standinsActive
-        self.hubProjectLink = hubProjectLink; self.files = files; self.captureFeatures = captureFeatures
+        self.hubProjectLink = hubProjectLink; self.files = files
     }
 
     enum CodingKeys: String, CodingKey {
@@ -141,7 +139,7 @@ public struct Manifest: Codable, Equatable, Sendable {
         case replaces, date, startedAt = "started_at", endedAt = "ended_at", visitedBy = "visited_by"
         case jobType = "job_type", address, gps, nullReasons = "null_reasons", device
         case checklistSummary = "checklist_summary", standinsActive = "standins_active"
-        case hubProjectLink = "hub_project_link", files, captureFeatures = "capture_features"
+        case hubProjectLink = "hub_project_link", files
     }
 }
 
@@ -224,8 +222,6 @@ public struct PhotoMeta: Codable, Equatable, Sendable {
     public var heightPx: Int
     public var nullReasons: [String: String]
     @Nullable public var carriedFromVisit: String?
-    /// v2 `scan_pose` + `position`. nil = neither key is written (a v0.1 photo).
-    public var v2Position: V2Position?
     public init(id: String, takenAt: String, takenBy: String, roomID: String?, checklistItemIDs: [String],
                 elementIDs: [String], wallID: String?, gps: GPSFix?, pose: CameraPose?, widthPx: Int, heightPx: Int,
                 nullReasons: [String: String], carriedFromVisit: String? = nil) {
@@ -239,45 +235,6 @@ public struct PhotoMeta: Codable, Equatable, Sendable {
         case roomID = "room_id", checklistItemIDs = "checklist_item_ids", elementIDs = "element_ids"
         case wallID = "wall_id", gps, pose, widthPx = "width_px", heightPx = "height_px"
         case nullReasons = "null_reasons", carriedFromVisit = "carried_from_visit"
-        case scanPose = "scan_pose", position
-    }
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        formatVersion = try c.decode(String.self, forKey: .formatVersion)
-        id = try c.decode(String.self, forKey: .id)
-        file = try c.decode(String.self, forKey: .file)
-        takenAt = try c.decode(String.self, forKey: .takenAt)
-        takenBy = try c.decode(String.self, forKey: .takenBy)
-        _roomID = try c.decode(Nullable<String>.self, forKey: .roomID)
-        checklistItemIDs = try c.decode([String].self, forKey: .checklistItemIDs)
-        elementIDs = try c.decode([String].self, forKey: .elementIDs)
-        _wallID = try c.decode(Nullable<String>.self, forKey: .wallID)
-        _gps = try c.decode(Nullable<GPSFix>.self, forKey: .gps)
-        _pose = try c.decode(Nullable<CameraPose>.self, forKey: .pose)
-        widthPx = try c.decode(Int.self, forKey: .widthPx)
-        heightPx = try c.decode(Int.self, forKey: .heightPx)
-        nullReasons = try c.decode([String: String].self, forKey: .nullReasons)
-        _carriedFromVisit = try c.decode(Nullable<String>.self, forKey: .carriedFromVisit)
-        v2Position = try V2Position.decodeIfPresent(c, scanPose: .scanPose, position: .position)
-    }
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(formatVersion, forKey: .formatVersion)
-        try c.encode(id, forKey: .id)
-        try c.encode(file, forKey: .file)
-        try c.encode(takenAt, forKey: .takenAt)
-        try c.encode(takenBy, forKey: .takenBy)
-        try c.encode(_roomID, forKey: .roomID)
-        try c.encode(checklistItemIDs, forKey: .checklistItemIDs)
-        try c.encode(elementIDs, forKey: .elementIDs)
-        try c.encode(_wallID, forKey: .wallID)
-        try c.encode(_gps, forKey: .gps)
-        try c.encode(_pose, forKey: .pose)
-        try c.encode(widthPx, forKey: .widthPx)
-        try c.encode(heightPx, forKey: .heightPx)
-        try c.encode(nullReasons, forKey: .nullReasons)
-        try c.encode(_carriedFromVisit, forKey: .carriedFromVisit)
-        try v2Position?.encode(into: &c, scanPose: .scanPose, position: .position)
     }
 }
 
@@ -296,8 +253,6 @@ public struct NoteMeta: Codable, Equatable, Sendable {
     public var locale: String
     public var nullReasons: [String: String]
     @Nullable public var carriedFromVisit: String?
-    /// v2 `scan_pose` (the iPad when recording started) + `position`. nil = neither key is written (a v0.1 note).
-    public var v2Position: V2Position?
     public init(id: String, recordedAt: String, recordedBy: String, durationS: Double, roomID: String?,
                 photoID: String?, checklistItemID: String?, transcript: String?, locale: String,
                 nullReasons: [String: String], carriedFromVisit: String? = nil) {
@@ -311,40 +266,5 @@ public struct NoteMeta: Codable, Equatable, Sendable {
         case recordedBy = "recorded_by", durationS = "duration_s", roomID = "room_id", photoID = "photo_id"
         case checklistItemID = "checklist_item_id", transcript, locale, nullReasons = "null_reasons"
         case carriedFromVisit = "carried_from_visit"
-        case scanPose = "scan_pose", position
-    }
-    public init(from decoder: Decoder) throws {
-        let c = try decoder.container(keyedBy: CodingKeys.self)
-        formatVersion = try c.decode(String.self, forKey: .formatVersion)
-        id = try c.decode(String.self, forKey: .id)
-        audioFile = try c.decode(String.self, forKey: .audioFile)
-        recordedAt = try c.decode(String.self, forKey: .recordedAt)
-        recordedBy = try c.decode(String.self, forKey: .recordedBy)
-        durationS = try c.decode(Double.self, forKey: .durationS)
-        _roomID = try c.decode(Nullable<String>.self, forKey: .roomID)
-        _photoID = try c.decode(Nullable<String>.self, forKey: .photoID)
-        _checklistItemID = try c.decode(Nullable<String>.self, forKey: .checklistItemID)
-        _transcript = try c.decode(Nullable<String>.self, forKey: .transcript)
-        locale = try c.decode(String.self, forKey: .locale)
-        nullReasons = try c.decode([String: String].self, forKey: .nullReasons)
-        _carriedFromVisit = try c.decode(Nullable<String>.self, forKey: .carriedFromVisit)
-        v2Position = try V2Position.decodeIfPresent(c, scanPose: .scanPose, position: .position)
-    }
-    public func encode(to encoder: Encoder) throws {
-        var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(formatVersion, forKey: .formatVersion)
-        try c.encode(id, forKey: .id)
-        try c.encode(audioFile, forKey: .audioFile)
-        try c.encode(recordedAt, forKey: .recordedAt)
-        try c.encode(recordedBy, forKey: .recordedBy)
-        try c.encode(durationS, forKey: .durationS)
-        try c.encode(_roomID, forKey: .roomID)
-        try c.encode(_photoID, forKey: .photoID)
-        try c.encode(_checklistItemID, forKey: .checklistItemID)
-        try c.encode(_transcript, forKey: .transcript)
-        try c.encode(locale, forKey: .locale)
-        try c.encode(nullReasons, forKey: .nullReasons)
-        try c.encode(_carriedFromVisit, forKey: .carriedFromVisit)
-        try v2Position?.encode(into: &c, scanPose: .scanPose, position: .position)
     }
 }

@@ -10,36 +10,6 @@
   "checklist_item_id": "FR-1",
   "transcript": "Joists over the kitchen are two by eight at sixteen inches.",
   "locale": "en-US",
-  "null_reasons": {
-    "position.heading_deg": "The iPad was pointing straight down"
-  },
-  "carried_from_visit": null,
-  "scan_pose": {
-    "frame_id": "SF-1",
-    "transform_m": [
-      1,
-      0,
-      0,
-      0,
-      0,
-      0,
-      -1,
-      0,
-      0,
-      1,
-      0,
-      0,
-      1,
-      1.2,
-      -1.5,
-      1
-    ]
-  },
-  "position": {
-    "building_id": "B-1",
-    "x_ft": 4.92,
-    "y_ft": 18.04,
-    "z_ft": 3.61,
-    "heading_deg": null
-  }
+  "null_reasons": {},
+  "carried_from_visit": null
 }

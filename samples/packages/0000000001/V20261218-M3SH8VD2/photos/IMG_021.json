@@ -20,30 +20,7 @@
   "width_px": 1,
   "height_px": 1,
   "null_reasons": {
-    "pose": "Taken outside a room scan (shared scan frame is v2)",
-    "position": "Frame SF-5 (crawl space) is not tied to the building"
+    "pose": "Taken outside a room scan (shared scan frame is v2)"
   },
-  "carried_from_visit": null,
-  "scan_pose": {
-    "frame_id": "SF-5",
-    "transform_m": [
-      -0.866025,
-      0,
-      0.5,
-      0,
-      0,
-      1,
-      0,
-      0,
-      -0.5,
-      0,
-      -0.866025,
-      0,
-      0.5,
-      -0.3,
-      -1,
-      1
-    ]
-  },
-  "position": null
+  "carried_from_visit": null
 }

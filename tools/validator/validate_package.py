@@ -10,11 +10,12 @@ unlisted files, project number and visit ID the same everywhere, null values hav
 elements, tape checks, wall types, removal sources, site answers (every site-visit question closed, exact text, values
 equal to the elements they name), checklist review gate, and no email addresses or phone numbers in any text.
 
-Optional v2 additions (docs/PACKAGE_SCHEMA.md "v2 additions"), only when present: manifest.capture_features matches
-the files and fields in the package; mesh scans come as .json + .usdz + .ply with a PLY header that matches the
-counts and says metres; video pose logs have one well-formed row per frame, in order, with rising times; scan frames
-are tied to a building by a level, rigid transform; photo and note positions agree with their pose and frame; every
-null has a reason. A package with none of them is checked exactly as before.
+Optional v2 additions (docs/PACKAGE_SCHEMA.md §7, D-30), only in NEW files, so every v0.1 file stays exactly v0.1
+(schemas in schemas/v2-additions): capture_v2.json's capture_features matches the files in the package; mesh scans
+come as .json + .usdz + .ply whose header matches the counts, says metres and whose body matches the header; video
+pose logs have one well-formed row per frame, in order, with rising times; scan frames are tied to a building by a
+level, rigid transform; photo and note positions (in capture_v2.json) agree with their pose and frame; every null has
+a reason. A package with none of them is checked exactly as before.
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-SCHEMA_DIRS = [HERE / "schemas" / "v0.1", HERE.parents[1] / "contracts" / "package-schema" / "v0.1"]
+SCHEMA_DIRS = [HERE / "schemas", HERE.parents[1] / "contracts" / "package-schema"]
+V01_DIR, V2_DIR = "v0.1", "v2-additions"
 DATA_FILES = {"floorplan.json": "floorplan", "structure.json": "structure", "site.json": "site",
               "measurements.json": "measurements", "checklist.json": "checklist", "site_answers.json": "site_answers"}
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -114,10 +116,12 @@ def check_schema(value, schema, where, rep: Report):
 
 
 def load_schemas():
+    """v0.1 schemas (exactly what a v0.1 reader has) plus the schemas of the v2-only files."""
     for d in SCHEMA_DIRS:
-        if (d / "manifest.schema.json").exists():
-            return {p.name.removesuffix(".schema.json"): json.loads(p.read_text()) for p in d.glob("*.schema.json")}
-    sys.exit("schemas not found next to the validator or in contracts/package-schema/v0.1")
+        if (d / V01_DIR / "manifest.schema.json").exists() and (d / V2_DIR / "capture_v2.schema.json").exists():
+            return {p.name.removesuffix(".schema.json"): json.loads(p.read_text())
+                    for sub in (V01_DIR, V2_DIR) for p in (d / sub).glob("*.schema.json")}
+    sys.exit("schemas not found next to the validator or in contracts/package-schema (v0.1 and v2-additions)")
 
 
 # ---------------------------------------------------------------- helpers
@@ -148,15 +152,6 @@ def check_evidence(rec, rec_schema, where, rep: Report):
         elif len(str(reasons[f]).strip()) < 3:
             rep.err(where, f"the reason for '{f}' is blank or too short (at least 3 characters)")
     for f in reasons:
-        if "." in f:
-            # A null inside an object value, e.g. "position.z_ft" (v2 additions).
-            parent, _, child = f.partition(".")
-            obj = rec.get(parent)
-            if not isinstance(obj, dict) or child not in obj:
-                rep.err(where, f"null_reasons names unknown field '{f}'")
-            elif obj[child] is not None:
-                rep.err(where, f"null_reasons gives a reason for '{f}' but it has a value")
-            continue
         if f not in rec:
             rep.err(where, f"null_reasons names unknown field '{f}'")
         elif rec.get(f) is not None:
@@ -623,14 +618,30 @@ def expected_position(tie, pose):
     return x / METRES_PER_FOOT, y / METRES_PER_FOOT, z / METRES_PER_FOOT, heading
 
 
+PLY_TYPES = {"char": ("b", 1), "int8": ("b", 1), "uchar": ("B", 1), "uint8": ("B", 1), "short": ("h", 2),
+             "int16": ("h", 2), "ushort": ("H", 2), "uint16": ("H", 2), "int": ("i", 4), "int32": ("i", 4),
+             "uint": ("I", 4), "uint32": ("I", 4), "float": ("f", 4), "float32": ("f", 4), "double": ("d", 8),
+             "float64": ("d", 8)}
+
+
 def ply_header(path: pathlib.Path):
     """(format, {element: count}, [comments]) from a PLY file's header, or a problem string."""
+    head = ply_structure(path)
+    if isinstance(head, str):
+        return head
+    fmt, elements, comments, _ = head
+    return fmt, {name: count for name, count, _ in elements}, comments
+
+
+def ply_structure(path: pathlib.Path):
+    """(format, [(element, count, [(property, type, list count type or None)])], [comments], body offset), or a
+    problem string."""
     with path.open("rb") as f:
         head = f.read(4096)
     end = head.find(b"end_header\n")
     if not head.startswith(b"ply\n") or end < 0:
         return "not a PLY file (needs 'ply' first and 'end_header' within 4 KB)"
-    fmt, elements, comments = None, {}, []
+    fmt, elements, comments = None, [], []
     for line in head[:end].decode("ascii", "replace").splitlines()[1:]:
         parts = line.split()
         if not parts:
@@ -638,12 +649,90 @@ def ply_header(path: pathlib.Path):
         if parts[0] == "format":
             fmt = " ".join(parts[1:])
         elif parts[0] == "element" and len(parts) == 3 and parts[2].isdigit():
-            elements[parts[1]] = int(parts[2])
+            elements.append((parts[1], int(parts[2]), []))
+        elif parts[0] == "property" and elements:
+            if len(parts) == 5 and parts[1] == "list" and parts[2] in PLY_TYPES and parts[3] in PLY_TYPES:
+                elements[-1][2].append((parts[4], parts[3], parts[2]))
+            elif len(parts) == 3 and parts[1] in PLY_TYPES:
+                elements[-1][2].append((parts[2], parts[1], None))
+            else:
+                return f"PLY property line not understood: '{line.strip()}'"
         elif parts[0] == "comment":
             comments.append(" ".join(parts[1:]))
     if fmt not in ("ascii 1.0", "binary_little_endian 1.0"):
         return f"PLY format '{fmt}' (use binary_little_endian 1.0 or ascii 1.0)"
-    return fmt, elements, comments
+    return fmt, elements, comments, end + len(b"end_header\n")
+
+
+def ply_body_problem(path: pathlib.Path, structure):
+    """Why the PLY body does not hold exactly what the header says (a torn or truncated write), or None. ascii: one
+    line per element with the right number of values; binary_little_endian: the bytes add up to the end of the file.
+    Face indices must name existing vertices."""
+    import struct
+    fmt, elements, _, offset = structure
+    body = path.read_bytes()[offset:]
+    vertices = next((count for name, count, _ in elements if name == "vertex"), 0)
+    if fmt == "ascii 1.0":
+        lines = [ln for ln in body.decode("ascii", "replace").split("\n") if ln.strip()]
+        want = sum(count for _, count, _ in elements)
+        if len(lines) != want:
+            return f"body has {len(lines)} data lines, the header says {want} (vertices + faces)"
+        n = 0
+        for name, count, props in elements:
+            for _ in range(count):
+                vals = lines[n].split()
+                n += 1
+                k = 0
+                for prop, _, list_type in props:
+                    if k >= len(vals):
+                        return f"{name} line {n}: fewer values than the header's properties"
+                    if list_type is None:
+                        k += 1
+                        continue
+                    try:
+                        items = int(vals[k])
+                    except ValueError:
+                        return f"{name} line {n}: list length '{vals[k]}' is not a number"
+                    idx = vals[k + 1:k + 1 + items]
+                    if len(idx) != items:
+                        return f"{name} line {n}: {prop} says {items} values but has {len(idx)}"
+                    if prop == "vertex_indices" and any(not v.isdigit() or int(v) >= vertices for v in idx):
+                        return f"{name} line {n}: vertex index out of range (0..{vertices - 1})"
+                    k += 1 + items
+                if k != len(vals):
+                    return f"{name} line {n}: {len(vals)} values, the header's properties need {k}"
+        return None
+    pos = 0
+    for name, count, props in elements:
+        if all(list_type is None for _, _, list_type in props):
+            size = sum(PLY_TYPES[ty][1] for _, ty, _ in props) * count
+            if pos + size > len(body):
+                return f"body ends inside the {name} data ({len(body)} bytes, needs at least {pos + size})"
+            pos += size
+            continue
+        for i in range(count):
+            for prop, ty, list_type in props:
+                if list_type is None:
+                    pos += PLY_TYPES[ty][1]
+                    continue
+                code, size = PLY_TYPES[list_type]
+                if pos + size > len(body):
+                    return f"body ends inside {name} {i} ({len(body)} bytes)"
+                items = struct.unpack_from("<" + code, body, pos)[0]
+                pos += size
+                icode, isize = PLY_TYPES[ty]
+                if pos + items * isize > len(body):
+                    return f"body ends inside {name} {i} ({len(body)} bytes)"
+                if prop == "vertex_indices" and items:
+                    idx = struct.unpack_from(f"<{items}{icode}", body, pos)
+                    if any(v < 0 or v >= vertices for v in idx):
+                        return f"{name} {i}: vertex index out of range (0..{vertices - 1})"
+                pos += items * isize
+            if pos > len(body):
+                return f"body ends inside {name} {i} ({len(body)} bytes)"
+    if pos != len(body):
+        return f"body is {len(body)} bytes, the header's counts need {pos}"
+    return None
 
 
 def _load_records(folder, pattern, schema, rep, kind):
@@ -669,10 +758,18 @@ def _load_records(folder, pattern, schema, rep, kind):
 def check_v2(folder, manifest, data, photos, notes, schemas, rep: Report):
     """Checks for the optional v2 additions. Returns the loaded v2 JSON objects (for the text scan)."""
     loaded = {}
-    features = manifest.get("capture_features") if isinstance(manifest, dict) else None
+    # ---- capture_v2.json: the feature list and the photo/note v2 fields (D-30: never inside v0.1 files)
+    v2file = None
+    v2_path = folder / "capture_v2.json"
+    if v2_path.exists():
+        v2file = load_json(v2_path, rep)
+        if v2file is not None:
+            loaded["capture_v2.json"] = v2file
+            check_schema(v2file, schemas["capture_v2"], "capture_v2.json", rep)
+    features = v2file.get("capture_features") if isinstance(v2file, dict) else None
     listed = set(features) if isinstance(features, list) else set()
     if isinstance(features, list) and len(listed) != len(features):
-        rep.err("manifest.json capture_features", "lists a feature twice")
+        rep.err("capture_v2.json capture_features", "lists a feature twice")
     rooms = {r.get("id") for r in (data.get("floorplan") or {}).get("rooms", []) if isinstance(r, dict)}
     buildings = {b.get("id") for b in (data.get("floorplan") or {}).get("buildings", []) if isinstance(b, dict)}
 
@@ -751,11 +848,21 @@ def check_v2(folder, manifest, data, photos, notes, schemas, rep: Report):
                 rep.err(where, f"{want} missing: a mesh scan needs both its USDZ and its PLY")
         ply = folder / f"meshes/{mid}.ply"
         if ply.is_file():
-            head = ply_header(ply)
-            if isinstance(head, str):
-                rep.err(f"meshes/{mid}.ply", head)
+            structure = ply_structure(ply)
+            if isinstance(structure, str):
+                rep.err(f"meshes/{mid}.ply", structure)
             else:
-                _, elements, comments = head
+                _, element_list, comments, _ = structure
+                elements = {name: count for name, count, _ in element_list}
+                face_props = next((props for name, _, props in element_list if name == "face"), [])
+                body = ply_body_problem(ply, structure)
+                if body:
+                    rep.err(f"meshes/{mid}.ply", body)
+                has_class = any(prop == "classification" for prop, _, _ in face_props)
+                if m.get("has_classification") is True and not has_class:
+                    rep.err(where, "has_classification is true but the PLY faces have no 'classification' property")
+                elif m.get("has_classification") is False and has_class:
+                    rep.err(where, "the PLY faces carry 'classification' but has_classification is false")
                 if elements.get("vertex") != m.get("vertex_count"):
                     rep.err(where, f"vertex_count {m.get('vertex_count')} but the PLY has {elements.get('vertex')}")
                 if elements.get("face", 0) != m.get("face_count"):
@@ -813,32 +920,40 @@ def check_v2(folder, manifest, data, photos, notes, schemas, rep: Report):
         if p.is_file() and rel not in video_files:
             rep.err(rel, "not part of a video record (each video is video/VID-n.json + .mov + .poses.jsonl)")
 
-    # ---- photo and note positions
+    # ---- photo and note positions (capture_v2.json "photos" / "notes", keyed by ID)
     any_position_fields = False
     for kind, coll in (("photos", photos), ("notes", notes)):
-        for rid, obj in coll.items():
-            where = f"{kind}/{rid}.json"
-            has_pose, has_pos = "scan_pose" in obj, "position" in obj
-            any_position_fields |= has_pose or has_pos
-            if has_pose != has_pos:
-                rep.err(where, "scan_pose and position go together (each a value or null with a reason)")
-            if "scan_frame" in listed and not (has_pose and has_pos):
-                rep.err(where, "capture_features lists scan_frame: needs scan_pose and position (or null + reason)")
-            _check_position(obj, where, frames, rep)
+        entries = v2file.get(kind) if isinstance(v2file, dict) else None
+        entries = entries if isinstance(entries, dict) else {}
+        any_position_fields |= bool(entries)
+        for rid, entry in entries.items():
+            where = f"capture_v2.json {kind}.{rid}"
+            if rid not in coll:
+                rep.err(where, f"no {kind[:-1]} '{rid}' in this package")
+            if isinstance(entry, dict):
+                _check_placement_reasons(entry, where, rep)
+                _check_position(entry, where, frames, rep)
+        if "scan_frame" in listed:
+            for rid in sorted(set(coll) - set(entries)):
+                rep.err(f"capture_v2.json {kind}", f"capture_features lists scan_frame: {rid} needs an entry "
+                                                   f"(scan_pose and position, or null + reason)")
 
     # ---- capture_features must match what is in the package
     present = {"mesh": bool(meshes) or any(folder.glob("meshes/*")),
                "video": bool(videos) or any(folder.glob("video/*")),
                "scan_frame": frames_path.exists() or any_position_fields}
-    if isinstance(manifest, dict):
-        what = {"mesh": "mesh scans (meshes/)", "video": "videos (video/)",
-                "scan_frame": "scan frames (scan_frames.json, scan_pose/position)"}
-        for f in V2_FEATURES:
-            if f in listed and not present[f]:
-                rep.err("manifest.json capture_features", f"lists '{f}' but the package has no {what[f]}")
-            if present[f] and f not in listed:
-                rep.err("manifest.json capture_features", f"the package has {what[f]} but capture_features "
-                                                          f"does not list '{f}'")
+    what = {"mesh": "mesh scans (meshes/)", "video": "videos (video/)",
+            "scan_frame": "scan frames (scan_frames.json, photo/note positions)"}
+    for f in V2_FEATURES:
+        if f in listed and not present[f]:
+            rep.err("capture_v2.json capture_features", f"lists '{f}' but the package has no {what[f]}")
+        if present[f] and f not in listed:
+            if v2file is None:
+                rep.err("capture_v2.json", f"missing: the package has {what[f]} (v2 additions need capture_v2.json "
+                                           f"with capture_features)")
+            else:
+                rep.err("capture_v2.json capture_features", f"the package has {what[f]} but capture_features "
+                                                            f"does not list '{f}'")
 
     # ---- checklist captures that name v2 items
     for it in (data.get("checklist") or {}).get("items", []):
@@ -860,9 +975,31 @@ def _check_v2_common(rec, where, frames, rooms, rep):
         rep.err(where, "ended_at is before started_at")
 
 
+PLACEMENT_REASON_KEYS = ("scan_pose", "position", "position.z_ft", "position.heading_deg")
+
+
+def _check_placement_reasons(entry, where, rep):
+    """Null-reason rules of one capture_v2.json photo/note entry: every null (scan_pose, position, position.z_ft,
+    position.heading_deg) has a reason of at least 3 characters (not blank); no reason for a value or an unknown key."""
+    reasons = entry.get("null_reasons") if isinstance(entry.get("null_reasons"), dict) else {}
+    pos = entry.get("position")
+    value = {"scan_pose": entry.get("scan_pose"), "position": pos,
+             "position.z_ft": pos.get("z_ft") if isinstance(pos, dict) else 0,
+             "position.heading_deg": pos.get("heading_deg") if isinstance(pos, dict) else 0}
+    for key in PLACEMENT_REASON_KEYS:
+        if value[key] is None and key not in reasons:
+            rep.err(where, f"'{key}' is null without a reason in null_reasons (never a guess)")
+    for key, why in reasons.items():
+        if key not in PLACEMENT_REASON_KEYS:
+            rep.err(where, f"null_reasons names unknown field '{key}'")
+        elif value[key] is not None:
+            rep.err(where, f"null_reasons gives a reason for '{key}' but it has a value")
+        elif len(str(why).strip()) < 3:
+            rep.err(where, f"the reason for '{key}' is blank or too short (at least 3 characters)")
+
+
 def _check_position(obj, where, frames, rep):
     pose, pos = obj.get("scan_pose"), obj.get("position")
-    reasons = obj.get("null_reasons") or {}
     if isinstance(pose, dict):
         if pose.get("frame_id") not in frames:
             rep.err(where, f"scan_pose frame '{pose.get('frame_id')}' is not in scan_frames.json")
@@ -874,9 +1011,6 @@ def _check_position(obj, where, frames, rep):
         if isinstance(pose, dict) and isinstance((frames.get(pose.get("frame_id")) or {}).get("to_building"), dict):
             rep.warn(where, "position is null although its frame is tied to a building")
         return
-    for sub in ("z_ft", "heading_deg"):
-        if pos.get(sub) is None and f"position.{sub}" not in reasons:
-            rep.err(where, f"position.{sub} is null without a reason in null_reasons['position.{sub}']")
     if not isinstance(obj.get("scan_pose"), dict):
         rep.err(where, "position needs a scan_pose (a position comes from a pose in a tied frame)")
         return

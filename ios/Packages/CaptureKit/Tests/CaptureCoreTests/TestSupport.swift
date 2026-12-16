@@ -200,10 +200,12 @@ func emptySampleDraft() throws -> VisitDraft {
 }
 
 /// Run the real Python validator on a package folder. Returns (exit code, output).
-func runValidator(_ dir: URL, questions: URL? = sampleQuestions) throws -> (Int32, String) {
+/// `v01Reader`: run the v0.1-era validator (tools/validator/compat/v0.1, as given to psdraft) instead of the current one.
+func runValidator(_ dir: URL, questions: URL? = sampleQuestions, v01Reader: Bool = false) throws -> (Int32, String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    var args = ["python3", repoRoot.appendingPathComponent("tools/validator/validate_package.py").path, dir.path]
+    let script = v01Reader ? "tools/validator/compat/v0.1/validate_package.py" : "tools/validator/validate_package.py"
+    var args = ["python3", repoRoot.appendingPathComponent(script).path, dir.path]
     if let q = questions { args += ["--questions", q.path] }
     p.arguments = args
     let pipe = Pipe()
@@ -216,6 +218,24 @@ func runValidator(_ dir: URL, questions: URL? = sampleQuestions) throws -> (Int3
     // Guard against a silent no-op: a run that checked the folder always ends with VALID/INVALID.
     XCTAssertTrue(text.contains("VALID"), text)
     return (p.terminationStatus, text)
+}
+
+/// capture_v2.json of an assembled package.
+func captureV2(_ pkg: AssembledPackage) throws -> CaptureV2File {
+    try JSONDecoder().decode(CaptureV2File.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.captureV2)))
+}
+
+/// D-30: every v0.1 file of a v2 package is exactly v0.1 (no v2 keys), and the v0.1-era validator accepts the package.
+func assertV01Files(_ pkg: AssembledPackage, file: StaticString = #filePath, line: UInt = #line) throws {
+    for f in pkg.files where f.path.hasPrefix("photos/") || f.path.hasPrefix("notes/") {
+        guard f.path.hasSuffix(".json") else { continue }
+        let text = String(decoding: try Data(contentsOf: pkg.fileURL(f.path)), as: UTF8.self)
+        XCTAssertFalse(text.contains("scan_pose") || text.contains("\"position"), f.path, file: file, line: line)
+    }
+    let manifest = String(decoding: try Data(contentsOf: pkg.manifestURL), as: UTF8.self)
+    XCTAssertFalse(manifest.contains("capture_features"), file: file, line: line)
+    let (code, out) = try runValidator(pkg.directory, v01Reader: true)
+    XCTAssertEqual(code, 0, "v0.1-era validator: " + out, file: file, line: line)
 }
 
 /// Log entries on disk, for assertions.

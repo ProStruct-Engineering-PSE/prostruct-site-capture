@@ -72,29 +72,45 @@ final class V2RecordsTests: XCTestCase {
         try reg.tie(tied, SharedFrame.referenceTie(buildingID: "B-1", origin: .identity, floorYM: 0))
 
         // No AR session: both null with the reason.
-        let (none, r0) = V2Records.position(pose: nil, registry: reg, noPoseReason: V2Records.noARSessionReason)
-        XCTAssertEqual(none, V2Position(scanPose: nil, position: nil))
+        let none = V2Records.position(pose: nil, registry: reg, noPoseReason: V2Records.noARSessionReason)
+        let r0 = none.nullReasons
+        XCTAssertNil(none.scanPose); XCTAssertNil(none.position)
         XCTAssertEqual(r0, ["scan_pose": "Taken with the plain camera, outside an AR session",
                             "position": "Taken with the plain camera, outside an AR session"])
         // Pose in an untied frame: position null with a reason.
         let pose = ScanPose(frameID: loose, transformM: FrameMath.identity)
-        let (half, r1) = V2Records.position(pose: pose, registry: reg, noPoseReason: V2Records.noARSessionReason)
+        let half = V2Records.position(pose: pose, registry: reg, noPoseReason: V2Records.noARSessionReason)
+        let r1 = half.nullReasons
         XCTAssertEqual(half.scanPose, pose)
         XCTAssertNil(half.position)
         XCTAssertEqual(Array(r1.keys), ["position"])
         // Tied frame: the same position as FrameMath.
         let p2 = ScanPose(frameID: tied, transformM: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 3.048, 1.524, -6.096, 1])
-        let (full, r2) = V2Records.position(pose: p2, registry: reg, noPoseReason: V2Records.noARSessionReason)
+        let full = V2Records.position(pose: p2, registry: reg, noPoseReason: V2Records.noARSessionReason)
+        let r2 = full.nullReasons
         XCTAssertEqual(full.position, PlanPosition(buildingID: "B-1", xFt: 10, yFt: 20, zFt: 5, headingDeg: 90))
         XCTAssertEqual(r2, [:])
         // A broken pose or an unknown frame is never written.
-        let (bad, r3) = V2Records.position(pose: ScanPose(frameID: tied, transformM: [1, 2, 3]), registry: reg,
-                                           noPoseReason: V2Records.noARSessionReason)
-        XCTAssertEqual(bad, V2Position(scanPose: nil, position: nil))
+        let bad = V2Records.position(pose: ScanPose(frameID: tied, transformM: [1, 2, 3]), registry: reg,
+                                     noPoseReason: V2Records.noARSessionReason)
+        let r3 = bad.nullReasons
+        XCTAssertNil(bad.scanPose); XCTAssertNil(bad.position)
         XCTAssertEqual(r3["scan_pose"], V2Records.unusablePoseReason)
-        let (unknown, _) = V2Records.position(pose: ScanPose(frameID: "SF-9", transformM: FrameMath.identity), registry: reg,
+        let unknown = V2Records.position(pose: ScanPose(frameID: "SF-9", transformM: FrameMath.identity), registry: reg,
                                               noPoseReason: V2Records.noARSessionReason)
         XCTAssertNil(unknown.scanPose)
+    }
+
+    func testMeasuredFpsGoesIntoTheNote() throws {
+        XCTAssertEqual(V2Records.measuredFpsNote(29.64), "Measured frame rate 29.6 fps (frames written / duration)")
+        let v = try V2Records.videoMeta(
+            id: "VID-1", engineerID: "ENG-0007", startedAt: "2026-12-18T17:52:00Z", endedAt: "2026-12-18T17:53:00Z",
+            roomID: nil, checklistItemIDs: [], scanFrameID: nil, scanFrameNullReason: "No frame in this test",
+            thermalMax: .nominal, recorded: VideoFormatOption(widthPx: 1920, heightPx: 1440, fps: 30), frameCount: 10,
+            durationS: 0.34, codec: "hevc", intrinsics: nil, intrinsicsNullReason: "Not in this test",
+            endedBecause: .stopped, continuesVideoID: nil, note: V2Records.measuredFpsNote(29.6))
+        XCTAssertEqual(v.fpsNominal, 30)
+        XCTAssertEqual(v.note, "Measured frame rate 29.6 fps (frames written / duration)")
     }
 
     func testNextIDsSkipFilesOnDisk() {

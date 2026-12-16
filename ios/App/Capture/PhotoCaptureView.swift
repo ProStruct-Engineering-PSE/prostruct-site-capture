@@ -42,10 +42,20 @@ final class ActiveScan {
     static let shared = ActiveScan()
     weak var arSession: ARSession?
     var roomID: String?
+    /// v2 (V-03): the RoomPlan session's frame name ("session:<uuid>"), so a voice note during the scan gets its pose
+    /// in that session's scan frame (`RoomPlanFrames.pose`).
+    var sessionFrame: String?
     /// v2: a thin wrapper around ARSessionHub until RoomScanScreen moves over; the hub is told about RoomPlan's session.
-    func set(_ session: ARSession?, roomID: String?) {
-        arSession = session; self.roomID = roomID
+    func set(_ session: ARSession?, roomID: String?, sessionFrame: String? = nil) {
+        arSession = session; self.roomID = roomID; self.sessionFrame = session == nil ? nil : sessionFrame
         ARSessionHub.shared.registerRoomPlan(session)
+    }
+
+    /// The RoomPlan camera's pose in its session's scan frame right now, or nil (no scan, or the setting off).
+    func currentScanPose(draft: VisitDraft) -> ScanPose? {
+        guard let session = arSession, let frame = sessionFrame,
+              let transform = session.currentFrame?.camera.transform.columnMajor else { return nil }
+        return RoomPlanFrames.pose(session: frame, transformM: transform, in: draft)
     }
 }
 
@@ -114,10 +124,11 @@ enum PhotoRejected: Error { case blank, dark }
 @MainActor
 enum PhotoSaver {
     /// Checks the picture first (`PhotoCheck`): a blank one is never saved; a very dark one only with `allowDark`.
-    /// v2: `v2` = `scan_pose` + `position` and their null reasons (`ScanFrames.v2Position`); nil = fields left out.
+    /// v2: `v2` = `scan_pose` + `position` and their null reasons (`ScanFrames.v2Position`), journaled right after the
+    /// photo and written into capture_v2.json (D-30: never into the photo's JSON); nil = no v2 entry.
     static func save(jpeg: Data, pose: CameraPose?, poseNullReason: String? = nil, gps: GPSFix?, gpsNullReason: String?,
                      writer: VisitWriter, engineerID: String, context: PhotoContext, allowDark: Bool = false,
-                     v2: (V2Position, [String: String])? = nil) throws -> PhotoMeta {
+                     v2: V2Position? = nil) throws -> PhotoMeta {
         guard let (w, h) = PhotoJPEG.pixelSize(jpeg) else { throw CaptureMeta.Problem.badImageSize }
         let (stats, exif) = PhotoJPEG.stats(jpeg)
         let path = pose == nil ? "camera" : "scan"
@@ -131,19 +142,16 @@ enum PhotoSaver {
         default: break
         }
         let id = CaptureMeta.nextPhotoID(in: writer.draft, fileExists: { FileManager.default.fileExists(atPath: writer.fileURL($0).path) })
-        var meta = try CaptureMeta.photo(id: id, takenAt: CaptureClock.now(), takenBy: engineerID, roomID: context.roomID,
+        let meta = try CaptureMeta.photo(id: id, takenAt: CaptureClock.now(), takenBy: engineerID, roomID: context.roomID,
                                          checklistItemIDs: context.checklistItemIDs, elementIDs: context.elementIDs,
                                          wallID: context.wallID, gps: gps, gpsNullReason: gpsNullReason, pose: pose,
                                          poseNullReason: poseNullReason, widthPx: w, heightPx: h)
-        if let v2 {
-            meta.v2Position = v2.0
-            meta.nullReasons.merge(v2.1) { _, new in new }
-        }
         try writer.saveFile(jpeg, at: PackageFormat.photoImage(id))  // file first (atomic) ...
         try writer.apply(.addPhoto(meta))                           // ... then the change that names it
+        if let v2 { try writer.apply(.setV2Position(recordID: id, v2)) }  // ... then its v2 entry
         CaptureEvents.record(.capturePhotoSaved, ["photo_id": id, "width_px": "\(w)", "height_px": "\(h)",
                                                   "in_scan": pose == nil ? "false" : "true",
-                                                  "scan_pose": v2?.0.scanPose == nil ? "false" : "true"])
+                                                  "scan_pose": v2?.scanPose == nil ? "false" : "true"])
         return meta
     }
 

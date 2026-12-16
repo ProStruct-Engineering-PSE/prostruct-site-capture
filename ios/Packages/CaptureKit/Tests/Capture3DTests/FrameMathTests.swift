@@ -102,18 +102,12 @@ final class FrameMathTests: XCTestCase {
         let frames = try loadJSON(ScanFramesFile.self, v2Sample.appendingPathComponent("scan_frames.json"))
         let ties = Dictionary(uniqueKeysWithValues: frames.frames.map { ($0.id, $0.toBuilding) })
         var checked = 0
-        var records: [(String, V2Position?, [String: String])] = []
-        for dir in ["photos", "notes"] {
-            for name in try FileManager.default.contentsOfDirectory(atPath: v2Sample.appendingPathComponent(dir).path).sorted()
-            where name.hasSuffix(".json") {
-                let url = v2Sample.appendingPathComponent("\(dir)/\(name)")
-                if dir == "photos" {
-                    let p = try loadJSON(PhotoMeta.self, url); records.append((p.id, p.v2Position, p.nullReasons))
-                } else {
-                    let n = try loadJSON(NoteMeta.self, url); records.append((n.id, n.v2Position, n.nullReasons))
-                }
-            }
-        }
+        // D-30: the photo/note v2 fields live in capture_v2.json, keyed by ID.
+        let extra = try loadJSON(CaptureV2File.self, v2Sample.appendingPathComponent("capture_v2.json"))
+        let records: [(String, V2Position?, [String: String])] =
+            (extra.photos.sorted { $0.key < $1.key } + extra.notes.sorted { $0.key < $1.key }).map { ($0.key, $0.value, $0.value.nullReasons) }
+        XCTAssertEqual(extra.photos.count, try FileManager.default.contentsOfDirectory(atPath: v2Sample.appendingPathComponent("photos").path)
+            .filter { $0.hasSuffix(".json") }.count)
         for (id, v2, reasons) in records {
             let v = try XCTUnwrap(v2, "\(id) has scan_pose/position in the v2 sample")
             guard let pose = v.scanPose, let stored = v.position, let tieOpt = ties[pose.frameID], let tie = tieOpt else { continue }

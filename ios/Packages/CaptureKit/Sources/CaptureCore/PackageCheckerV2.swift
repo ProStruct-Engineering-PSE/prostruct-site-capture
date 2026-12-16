@@ -135,9 +135,9 @@ extension PackageChecker {
         }
 
         // Photo and note positions: frame exists, pose rigid, position agrees with pose and tie.
-        let records = pkg.photos.map { ("photo \($0.id)", $0.v2Position) } + pkg.notes.map { ("note \($0.id)", $0.v2Position) }
+        let records = pkg.photoPositions.sorted { $0.key < $1.key }.map { ("photo \($0.key)", $0.value) }
+            + pkg.notePositions.sorted { $0.key < $1.key }.map { ("note \($0.key)", $0.value) }
         for (wh, v2) in records {
-            guard let v2 else { continue }
             guard let pose = v2.scanPose else {
                 if v2.position != nil { p.append("\(wh): position needs a scan_pose (a position comes from a pose in a tied frame)") }
                 continue

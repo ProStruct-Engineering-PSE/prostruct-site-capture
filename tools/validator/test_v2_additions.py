@@ -1,4 +1,4 @@
-"""Validator tests for the optional v2 additions (docs/PACKAGE_SCHEMA.md "v2 additions (optional)").
+"""Validator tests for the optional v2 additions (docs/PACKAGE_SCHEMA.md §7, D-30: only in new files).
 
 The v2 sample passes; each broken copy fails for the right reason; v0.1 packages are untouched by the new rules.
 
@@ -37,6 +37,10 @@ class Copy:
         fn(obj)
         p.write_text(json.dumps(obj, indent=2))
         self.refresh()
+
+    def edit_v2(self, kind, rid, fn):
+        """Edit one capture_v2.json entry (kind "photos" or "notes")."""
+        self.edit("capture_v2.json", lambda o: fn(o[kind][rid]))
 
     def edit_text(self, name, fn):
         p = self.dir / name
@@ -113,7 +117,22 @@ class SamplePasses(unittest.TestCase):
     def test_v2_sample_lists_all_features_and_keeps_format_0_1(self):
         m = json.loads((V2 / "manifest.json").read_text())
         self.assertEqual(m["format_version"], "0.1")
-        self.assertEqual(m["capture_features"], ["mesh", "video", "scan_frame"])
+        self.assertNotIn("capture_features", m)
+        extra = json.loads((V2 / "capture_v2.json").read_text())
+        self.assertEqual(extra["format"], "site-capture-v2-additions")
+        self.assertEqual(extra["format_version"], "0.2-draft")
+        self.assertEqual(extra["capture_features"], ["mesh", "video", "scan_frame"])
+        self.assertIn("capture_v2.json", {f["path"] for f in m["files"]})
+
+    def test_v2_sample_photos_and_notes_are_plain_v01(self):
+        """D-30: every v0.1 file of the v2 sample has no new key (photos are identical to the v0.1 sample's)."""
+        for p in sorted(V2.glob("photos/*.json")) + sorted(V2.glob("notes/*.json")):
+            obj = json.loads(p.read_text())
+            self.assertFalse({"scan_pose", "position"} & set(obj), p.name)
+            self.assertFalse([k for k in obj["null_reasons"] if k in ("scan_pose", "position") or "." in k], p.name)
+            twin = V1 / p.relative_to(V2)
+            if twin.exists():
+                self.assertEqual(p.read_bytes(), twin.read_bytes(), p.name)
 
     def test_v01_samples_have_no_v2_fields(self):
         for pkg in (V1, BASE / "V20261222-P3R8T2WC"):
@@ -135,48 +154,74 @@ class SamplePasses(unittest.TestCase):
 
 
 class CaptureFeatures(V2Base):
-    def test_feature_missing_from_manifest_fails(self):
-        self.c.edit("manifest.json", lambda m: m["capture_features"].remove("mesh"))
+    def test_feature_missing_from_list_fails(self):
+        self.c.edit("capture_v2.json", lambda o: o["capture_features"].remove("mesh"))
         self.assertFails("does not list 'mesh'")
 
     def test_feature_listed_twice_fails(self):
-        self.c.edit("manifest.json", lambda m: m["capture_features"].append("video"))
+        self.c.edit("capture_v2.json", lambda o: o["capture_features"].append("video"))
         self.assertFails("lists a feature twice")
 
     def test_unknown_feature_fails(self):
-        self.c.edit("manifest.json", lambda m: m["capture_features"].append("hologram"))
+        self.c.edit("capture_v2.json", lambda o: o["capture_features"].append("hologram"))
         self.assertFails("is not one of")
 
-    def test_photo_without_position_fields_fails_when_scan_frame_listed(self):
-        def drop(p):
-            p.pop("scan_pose")
-            p.pop("position")
-            p["null_reasons"].pop("scan_pose")
-            p["null_reasons"].pop("position")
-        self.c.edit("photos/IMG_001.json", drop)
-        self.assertFails("needs scan_pose and position")
+    def test_wrong_format_name_or_version_fails(self):
+        self.c.edit("capture_v2.json", lambda o: o.update({"format": "x", "format_version": "0.1"}))
+        self.assertFails("capture_v2.json.format")
+        self.assertFails("capture_v2.json.format_version")
 
-    def test_scan_pose_without_position_fails(self):
-        def drop(p):
-            p.pop("position")
-            p["null_reasons"].pop("position")
-        self.c.edit("photos/IMG_001.json", drop)
-        self.assertFails("go together")
+    def test_photo_without_entry_fails_when_scan_frame_listed(self):
+        self.c.edit("capture_v2.json", lambda o: o["photos"].pop("IMG_001"))
+        self.assertFails("IMG_001 needs an entry")
+
+    def test_entry_for_unknown_photo_fails(self):
+        self.c.edit("capture_v2.json", lambda o: o["photos"].__setitem__(
+            "IMG_999", {"scan_pose": None, "position": None, "null_reasons": {"scan_pose": "No AR", "position": "No AR"}}))
+        self.assertFails("no photo 'IMG_999' in this package")
+
+    def test_entry_without_position_key_fails(self):
+        def drop(e):
+            e.pop("position")
+            e["null_reasons"].pop("position")
+        self.c.edit_v2("photos", "IMG_001", drop)
+        self.assertFails("missing field 'position'")
+
+    def test_v2_files_without_capture_v2_json_fail(self):
+        self.c.remove_file("capture_v2.json")
+        self.assertFails("capture_v2.json: missing")
+
+    def test_capture_features_in_manifest_is_refused(self):
+        """D-30: the manifest stays exactly v0.1; capture_features lives in capture_v2.json."""
+        self.c.edit("manifest.json", lambda m: m.__setitem__("capture_features", ["mesh", "video", "scan_frame"]))
+        self.assertFails("unknown field 'capture_features'")
+
+    def test_v2_keys_in_a_photo_are_refused(self):
+        """D-30: photos/IMG_n.json stays exactly v0.1; scan_pose/position live in capture_v2.json."""
+        def add(p):
+            p["scan_pose"] = None
+            p["position"] = None
+        self.c.edit("photos/IMG_001.json", add)
+        self.assertFails("unknown field 'scan_pose'")
 
 
 class V01PackageWithV2Things(V2Base):
     src = V1
 
     def test_v01_package_listing_a_feature_without_files_fails(self):
-        self.c.edit("manifest.json", lambda m: m.__setitem__("capture_features", ["mesh"]))
+        self.c.add_file("capture_v2.json", json.dumps({
+            "format": "site-capture-v2-additions", "format_version": "0.2-draft", "project_number": "0000000001",
+            "visit_id": "V20261218-K7Q2M9XA", "capture_features": ["mesh"], "photos": {}, "notes": {}}).encode(),
+            "application/json")
         self.assertFails("lists 'mesh' but the package has no mesh scans")
 
     def test_v01_package_with_photo_position_but_no_feature_fails(self):
-        def add(p):
-            p["scan_pose"] = None
-            p["position"] = None
-            p["null_reasons"].update({"scan_pose": "No AR session", "position": "No AR session"})
-        self.c.edit("photos/IMG_001.json", add)
+        self.c.add_file("capture_v2.json", json.dumps({
+            "format": "site-capture-v2-additions", "format_version": "0.2-draft", "project_number": "0000000001",
+            "visit_id": "V20261218-K7Q2M9XA", "capture_features": ["mesh"], "notes": {},
+            "photos": {"IMG_001": {"scan_pose": None, "position": None,
+                                   "null_reasons": {"scan_pose": "No AR session", "position": "No AR session"}}}
+        }).encode(), "application/json")
         self.assertFails("does not list 'scan_frame'")
 
 
@@ -345,34 +390,42 @@ class ScanFrames(V2Base):
 
 class Positions(V2Base):
     def test_position_null_without_reason_fails(self):
-        self.c.edit("photos/IMG_001.json", lambda p: p["null_reasons"].pop("position"))
+        self.c.edit_v2("photos", "IMG_001", lambda e: e["null_reasons"].pop("position"))
         self.assertFails("'position' is null without a reason")
 
     def test_nested_null_without_reason_fails(self):
-        self.c.edit("notes/NOTE_001.json", lambda n: n["null_reasons"].pop("position.heading_deg"))
-        self.assertFails("position.heading_deg is null without a reason")
+        self.c.edit_v2("notes", "NOTE_001", lambda e: e["null_reasons"].pop("position.heading_deg"))
+        self.assertFails("'position.heading_deg' is null without a reason")
+
+    def test_blank_reason_fails(self):
+        self.c.edit_v2("photos", "IMG_001", lambda e: e["null_reasons"].__setitem__("scan_pose", "     "))
+        self.assertFails("the reason for 'scan_pose' is blank")
 
     def test_reason_for_nested_value_fails(self):
-        self.c.edit("photos/IMG_010.json", lambda p: p["null_reasons"].__setitem__("position.x_ft", "Not sure"))
-        self.assertFails("gives a reason for 'position.x_ft' but it has a value")
+        self.c.edit_v2("photos", "IMG_010", lambda e: e["null_reasons"].__setitem__("position.x_ft", "Not sure"))
+        self.assertFails("null_reasons names unknown field 'position.x_ft'")
+
+    def test_reason_for_a_value_fails(self):
+        self.c.edit_v2("photos", "IMG_010", lambda e: e["null_reasons"].__setitem__("position", "Not sure"))
+        self.assertFails("gives a reason for 'position' but it has a value")
 
     def test_position_that_does_not_match_pose_fails(self):
-        self.c.edit("photos/IMG_010.json", lambda p: p["position"].__setitem__("x_ft", 20.0))
+        self.c.edit_v2("photos", "IMG_010", lambda e: e["position"].__setitem__("x_ft", 20.0))
         self.assertFails("differs from pose and frame")
 
     def test_heading_that_does_not_match_pose_fails(self):
-        self.c.edit("photos/IMG_030.json", lambda p: p["position"].__setitem__("heading_deg", 10.0))
+        self.c.edit_v2("photos", "IMG_030", lambda e: e["position"].__setitem__("heading_deg", 10.0))
         self.assertFails("heading_deg 10.0 differs")
 
     def test_position_in_untied_frame_fails(self):
-        def place(p):
-            p["position"] = {"building_id": "B-1", "x_ft": 1, "y_ft": 1, "z_ft": 0, "heading_deg": 0}
-            p["null_reasons"].pop("position")
-        self.c.edit("photos/IMG_019.json", place)
+        def place(e):
+            e["position"] = {"building_id": "B-1", "x_ft": 1, "y_ft": 1, "z_ft": 0, "heading_deg": 0}
+            e["null_reasons"].pop("position")
+        self.c.edit_v2("photos", "IMG_019", place)
         self.assertFails("frame SF-5 is not tied to a building")
 
     def test_unknown_pose_frame_fails(self):
-        self.c.edit("photos/IMG_010.json", lambda p: p["scan_pose"].__setitem__("frame_id", "SF-42"))
+        self.c.edit_v2("photos", "IMG_010", lambda e: e["scan_pose"].__setitem__("frame_id", "SF-42"))
         self.assertFails("scan_pose frame 'SF-42' is not in scan_frames.json")
 
     def test_height_without_height_tie_fails(self):

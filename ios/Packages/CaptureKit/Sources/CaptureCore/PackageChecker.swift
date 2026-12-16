@@ -44,27 +44,31 @@ public enum PackageChecker {
             if isNull && !NullReason.isValid(reasons[field]) { p.append("\(id): '\(field)' is null without a reason") }
             if !isNull && reasons[field] != nil { p.append("\(id): reason given for '\(field)', which has a value") }
         }
-        // As written into the package (v2: photos/notes without an AR position get null + reason when the package
-        // uses the shared scan frame).
-        let v2 = V2Package(d, projectNumber: d.project.projectNumber ?? "")
-        func v2Rules(_ id: String, _ v: V2Position?, _ reasons: [String: String]) -> Set<String> {
-            guard let v else { return [] }
-            nullRule(id, "scan_pose", isNull: v.scanPose == nil, reasons)
-            nullRule(id, "position", isNull: v.position == nil, reasons)
-            nullRule(id, "position.z_ft", isNull: v.position != nil && v.position?.zFt == nil, reasons)
-            nullRule(id, "position.heading_deg", isNull: v.position != nil && v.position?.headingDeg == nil, reasons)
-            return ["scan_pose", "position", "position.z_ft", "position.heading_deg"]
-        }
-        for ph in v2.photos {
+        for ph in d.photos {
             nullRule(ph.id, "gps", isNull: ph.gps == nil, ph.nullReasons)
             nullRule(ph.id, "pose", isNull: ph.pose == nil, ph.nullReasons)
-            let known = Set(["gps", "pose"]).union(v2Rules(ph.id, ph.v2Position, ph.nullReasons))
-            for k in ph.nullReasons.keys.sorted() where !known.contains(k) { p.append("\(ph.id): null_reasons names unknown field '\(k)'") }
+            for k in ph.nullReasons.keys.sorted() where !["gps", "pose"].contains(k) { p.append("\(ph.id): null_reasons names unknown field '\(k)'") }
         }
-        for n in v2.notes {
+        for n in d.notes {
             nullRule(n.id, "transcript", isNull: n.transcript == nil, n.nullReasons)
-            let known = Set(["transcript"]).union(v2Rules(n.id, n.v2Position, n.nullReasons))
-            for k in n.nullReasons.keys.sorted() where !known.contains(k) { p.append("\(n.id): null_reasons names unknown field '\(k)'") }
+            for k in n.nullReasons.keys.sorted() where k != "transcript" { p.append("\(n.id): null_reasons names unknown field '\(k)'") }
+        }
+        // v2 (capture_v2.json entries, as written: photos/notes without an AR position get null + reason when the
+        // package uses the shared scan frame). Blank reasons are refused like everywhere (NullReason.isValid trims).
+        let v2 = V2Package(d, projectNumber: d.project.projectNumber ?? "")
+        for (id, v) in (v2.photoPositions.merging(v2.notePositions) { a, _ in a }).sorted(by: { $0.key < $1.key }) {
+            let r = v.nullReasons
+            nullRule(id, "scan_pose", isNull: v.scanPose == nil, r)
+            nullRule(id, "position", isNull: v.position == nil, r)
+            if let pos = v.position {
+                nullRule(id, "position.z_ft", isNull: pos.zFt == nil, r)
+                nullRule(id, "position.heading_deg", isNull: pos.headingDeg == nil, r)
+            } else {
+                for k in ["position.z_ft", "position.heading_deg"] where r[k] != nil {
+                    p.append("\(id): reason given for '\(k)', but position is null")
+                }
+            }
+            for k in r.keys.sorted() where !V2Position.reasonKeys.contains(k) { p.append("\(id): null_reasons names unknown field '\(k)'") }
         }
         return p
     }
