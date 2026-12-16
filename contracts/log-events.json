@@ -131,7 +131,8 @@
     "name",
     "client",
     "otp_code",
-    "sign_in_code"
+    "sign_in_code",
+    "session_url"
   ],
   "required_fields": [
     "ts",

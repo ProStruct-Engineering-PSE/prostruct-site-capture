@@ -114,3 +114,15 @@ Utsav, Aakash.
 V-01 ARKit mesh scans (exterior, attic, crawlspace) with USDZ + PLY · V-02 video with per-frame pose (AVAssetWriter
 from ARKit frames), Wi-Fi-only upload by default · V-03 shared scan frame for photos and notes · V-04 resumable
 uploads for large files.
+
+Design and work split: `docs/V2_ARCHITECTURE.md`, `docs/V2_IMPLEMENTATION_BRIEF.md` (task IDs V-A1..V-A10 for Agent
+A, V-B1..V-B8 for Agent B, exact names), `docs/V2_TEST_PLAN.md`. Package additions: `docs/PACKAGE_SCHEMA.md` §7.
+
+| Owner | Folders |
+|---|---|
+| Agent A (CaptureKit + server) | `Sources/Capture3D/` (new), `Sources/CaptureCore/`, `Sources/VisitFlow/`, `CaptureModels/V2Files.swift` + the listed additive edits (lead-approved), `Package.swift`, `Tests/`, `server/` |
+| Agent B (iOS app) | `ios/App/Capture3D/` (new), v2 edits in `ios/App/Capture/`, `Screens/`, `AppShell/`, `Platform/`, `ios/project.yml` |
+| Lead | `contracts/`, `tools/`, `samples/`, `CLAUDE.md`, the rest of `CaptureModels/` |
+
+Done when: `make test` green with every U/I test of `docs/V2_TEST_PLAN.md`, the app compiles on macOS CI with the v2
+setting on and off, and Talha has run V-T01..V-T14 (until then everything on a device is NEEDS DEVICE TEST).

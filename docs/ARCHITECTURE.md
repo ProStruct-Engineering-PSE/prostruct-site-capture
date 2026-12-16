@@ -144,3 +144,9 @@ On our server only (`server/src/checklist/`). Claude Fable 5.2 on AWS Bedrock th
 Structured JSON output against `contracts/checklist-output.schema.json`. Server-side refusal fallbacks don't exist
 on Bedrock, so a refusal or failure falls back to the standard list (see `docs/CHECKLIST.md`). Until we have an AWS key
 it is a **STAND-IN** that returns no extra items and says so.
+
+## 9. v2
+
+Mesh scans, video with pose, the shared scan frame and resumable uploads are designed in `docs/V2_ARCHITECTURE.md`
+(new target `Capture3D`, new app folder `ios/App/Capture3D`, new endpoints under `/visits/{visitId}/resumable-uploads`).
+Everything in this file stays as it is.

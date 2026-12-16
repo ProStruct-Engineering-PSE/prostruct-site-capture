@@ -1,4 +1,4 @@
-BUILD STATUS: WAITING FOR DEVICE TEST
+BUILD STATUS: IN PROGRESS
 
 # Progress
 
@@ -65,6 +65,10 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | B4 Real connections behind settings (server) | done (fakes only) | Hub relay + projects (endpoint allow-list, file host allow-list), GCS V4 PUT/GET + verify reads, Fable (`FABLE_MODE=bedrock`), question export over HTTP, SMTP alert emails. Stand-ins stay default. One check each: `npm run check:hub|gcs|fable|questions|email` (`docs/HANDOFF.md` §6). None run against a real service |
 | B5 Deployable server | done, image not built here | `server/Dockerfile` (multi-stage, non-root, prod deps), `.dockerignore`, `/health` + `/ready`, start-up lists every bad setting, `docs/DEPLOY.md`. No Docker daemon in this environment: the runtime layout was run locally instead. Nothing deployed |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
+| V-00 v2 docs-first (design) | done | `docs/V2_ARCHITECTURE.md`, `docs/V2_IMPLEMENTATION_BRIEF.md`, `docs/V2_TEST_PLAN.md`, "v2 device tests" in `docs/DEVICE_TEST.md`; package format v2 additions (optional, still `format_version` 0.1, D-23) in schemas, validator (+52 tests) and the made-up sample `V20261218-M3SH8VD2`; contracts: 25 log events, 11 error codes, resumable endpoints (openapi 0.2.0), `session_url` never logged. No app or server code yet |
+| V-A1..V-A10 v2 CaptureKit + server (Agent A) | not started | per `docs/V2_IMPLEMENTATION_BRIEF.md` §2-§3 |
+| V-B1..V-B8 v2 iOS app (Agent B) | not started | per `docs/V2_IMPLEMENTATION_BRIEF.md` §4-§5; everything NEEDS DEVICE TEST |
+| V-T01..V-T14 v2 device test | waiting | after V-B*; Talha, `docs/DEVICE_TEST.md` "v2 device tests" |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -83,11 +87,13 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 ## Blockers
 
-- Waiting for Talha's device test (`docs/DEVICE_TEST.md`). No coding blocker.
+- v1: waiting for Talha's device test (`docs/DEVICE_TEST.md`). No coding blocker.
+- v2: no blocker for the build agents. Open: Q-14 (Utsav: additive fields under 0.1 or 0.2?), Q-15..Q-17.
 
 ## Not built in v1 (by design or waiting on someone)
 
-- v2 items: 3D mesh scans, video with pose, shared scan frame (spec). Photos taken outside a room scan have no pose.
+- v2 items (3D mesh scans, video with pose, shared scan frame, resumable uploads): designed and specified (V-00),
+  not built yet. In v1, photos taken outside a room scan have no pose.
 - Real Hub sign-in and project list, Utsav's question export, Fable on Bedrock, the GCS bucket, alert emails, the
   company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
 - Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. The A-1 script
@@ -104,7 +110,9 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 1. Talha runs `docs/DEVICE_TEST.md` on the iPhone 14 Pro Max and reports results per step.
 2. Lead fixes what fails, re-runs CI, then asks for a second device check.
-3. After Talha confirms v1: open the single v1 pull request for review, then start v2 on `claude/site-capture-v2`.
+3. After Talha confirms v1: open the single v1 pull request for review. v2: two build agents implement
+   `docs/V2_IMPLEMENTATION_BRIEF.md` in parallel (A: CaptureKit + server; B: iOS app), then Talha runs V-T01..V-T14.
+   Ask Utsav Q-14 (0.1 vs 0.2) with the v2 sample before the first v2 field visit.
 4. When credentials exist: Talha / Aakash run the checks in `docs/HANDOFF.md` §6; the lead flips each stand-in in
    `contracts/standins.json` after its check passes. Hosting decision (Aakash), then `docs/DEPLOY.md`.
 5. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team), Utsav (Q-01, Q-04, Q-05, Q-06,
@@ -162,3 +170,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-16: B4/B5/B6 (server): real connections ready behind settings with check scripts, Dockerfile + `/ready` +
   `docs/DEPLOY.md`, security review with 18 fixes (`docs/SECURITY_REVIEW.md`). Unknown emails now get
   AUTH_CODE_INVALID; Fable needs `FABLE_MODE=bedrock`. Tests: server 148, validator 51, contracts green.
+- 2026-12-16: V-00 v2 docs-first (design agent, branch `v2-docs` from `claude/site-capture-v2`): v2 architecture,
+  implementation brief (exact paths and signatures for Agents A and B), test plan, device steps V-T01..V-T14; package
+  v2 additions kept under format 0.1 (D-23..D-29), validator v2 rules + 52 tests, v2 sample; contracts (events, codes,
+  resumable endpoints). v0.1 samples byte-identical. Tests: Swift 347, server 148, validator 103, contracts green.
