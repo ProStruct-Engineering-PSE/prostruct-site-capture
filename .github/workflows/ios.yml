@@ -32,15 +32,14 @@ jobs:
             file=$(echo "$line" | cut -d: -f1 | sed "s#^$GITHUB_WORKSPACE/##"); ln=$(echo "$line" | cut -d: -f2)
             msg=$(echo "$line" | sed -E 's/^[^:]*:[0-9]+:([0-9]+:)? //')
             echo "::error file=$file,line=$ln::$msg"
-          done
-          grep -E "Executed [0-9]+ tests|error:" pkg.log | tail -20
+          done || true   # grep finds nothing when the build is clean: not a failure
+          grep -E "Executed [0-9]+ tests|error:" pkg.log | tail -20 || true
           exit ${status:-0}
       - name: Generate the Xcode project
         run: brew install xcodegen && cd ios && xcodegen generate
       - name: Build the app (Debug, generic iOS device, unsigned)
         run: |
           cd ios
-          set -o pipefail
           xcodebuild -project SiteCapture.xcodeproj -scheme SiteCapture -configuration Debug \
             -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build > build.log 2>&1 || status=$?
           # Every compile error as an annotation (path:line: error: message), at most 50.
@@ -48,7 +47,7 @@ jobs:
             file=$(echo "$line" | cut -d: -f1 | sed "s#^$GITHUB_WORKSPACE/##"); ln=$(echo "$line" | cut -d: -f2)
             msg=$(echo "$line" | sed -E 's/^[^:]*:[0-9]+:([0-9]+:)? //')
             echo "::error file=$file,line=$ln::$msg"
-          done
+          done || true   # grep finds nothing when the build is clean: not a failure
           tail -40 build.log
           exit ${status:-0}
       - name: Release build must refuse while stand-ins are active
