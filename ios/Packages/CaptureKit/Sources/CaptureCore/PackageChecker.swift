@@ -22,6 +22,7 @@ public enum PackageChecker {
         p += siteAnswers(d)
         p += checklist(d)
         p += textScan(d)
+        p += v2(d, fileExists: fileExists)
         return p
     }
 
@@ -43,14 +44,27 @@ public enum PackageChecker {
             if isNull && !NullReason.isValid(reasons[field]) { p.append("\(id): '\(field)' is null without a reason") }
             if !isNull && reasons[field] != nil { p.append("\(id): reason given for '\(field)', which has a value") }
         }
-        for ph in d.photos {
+        // As written into the package (v2: photos/notes without an AR position get null + reason when the package
+        // uses the shared scan frame).
+        let v2 = V2Package(d, projectNumber: d.project.projectNumber ?? "")
+        func v2Rules(_ id: String, _ v: V2Position?, _ reasons: [String: String]) -> Set<String> {
+            guard let v else { return [] }
+            nullRule(id, "scan_pose", isNull: v.scanPose == nil, reasons)
+            nullRule(id, "position", isNull: v.position == nil, reasons)
+            nullRule(id, "position.z_ft", isNull: v.position != nil && v.position?.zFt == nil, reasons)
+            nullRule(id, "position.heading_deg", isNull: v.position != nil && v.position?.headingDeg == nil, reasons)
+            return ["scan_pose", "position", "position.z_ft", "position.heading_deg"]
+        }
+        for ph in v2.photos {
             nullRule(ph.id, "gps", isNull: ph.gps == nil, ph.nullReasons)
             nullRule(ph.id, "pose", isNull: ph.pose == nil, ph.nullReasons)
-            for k in ph.nullReasons.keys where k != "gps" && k != "pose" { p.append("\(ph.id): null_reasons names unknown field '\(k)'") }
+            let known = Set(["gps", "pose"]).union(v2Rules(ph.id, ph.v2Position, ph.nullReasons))
+            for k in ph.nullReasons.keys.sorted() where !known.contains(k) { p.append("\(ph.id): null_reasons names unknown field '\(k)'") }
         }
-        for n in d.notes {
+        for n in v2.notes {
             nullRule(n.id, "transcript", isNull: n.transcript == nil, n.nullReasons)
-            for k in n.nullReasons.keys where k != "transcript" { p.append("\(n.id): null_reasons names unknown field '\(k)'") }
+            let known = Set(["transcript"]).union(v2Rules(n.id, n.v2Position, n.nullReasons))
+            for k in n.nullReasons.keys.sorted() where !known.contains(k) { p.append("\(n.id): null_reasons names unknown field '\(k)'") }
         }
         return p
     }
@@ -307,6 +321,9 @@ public enum PackageChecker {
         tree(PackageAssembler.siteAnswersFile(d), "site_answers.json")
         for ph in d.photos { tree(ph, "photos/\(ph.id).json") }
         for n in d.notes { tree(n, "notes/\(n.id).json") }
+        if let f = d.scanFrames { tree(f, PackageFormat.scanFrames) }
+        for m in d.meshes { tree(m, PackageFormat.meshMeta(m.id)) }
+        for v in d.videos { tree(v, PackageFormat.videoMeta(v.id)) }
         scan(.string(d.project.address), "manifest.json.address")
         scan(.string(d.engineer.name), "manifest.json.visited_by.name")
         return p

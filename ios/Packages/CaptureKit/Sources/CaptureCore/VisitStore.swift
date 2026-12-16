@@ -289,7 +289,10 @@ public final class VisitStore {
         // Files that no change names are kept and listed.
         let referenced = VisitFiles.referencedFiles(draft)
         let onDisk = (try? fs.allFiles(under: folder.appendingPathComponent(VisitFiles.files))) ?? []
-        report.orphanFiles = onDisk.filter { !$0.hasPrefix(VisitFiles.tmp + "/") && !referenced.contains($0) }
+        // v2: ARKit world maps (files/worldmaps/) are local working data, never package files: not orphans.
+        report.orphanFiles = onDisk.filter {
+            !$0.hasPrefix(VisitFiles.tmp + "/") && !$0.hasPrefix(VisitFiles.worldMaps + "/") && !referenced.contains($0)
+        }
         for path in report.orphanFiles {
             log?.log(.storeOrphanFile, level: .warn, visitID: visitID, projectNumber: pn,
                      fields: ["path": .string(path)])
@@ -427,12 +430,13 @@ public final class VisitSession: VisitWriter {
         }
     }
 
-    /// A photo or voice note kept after a crash (an orphan) is never overwritten: the next one must take a new ID
-    /// (`CaptureMeta.nextPhotoID(in:fileExists:)`). Room scans and floor models are not protected: a redo of a room
+    /// A photo, voice note, mesh or video file kept after a crash (an orphan) is never overwritten: the next one must
+    /// take a new ID (`CaptureMeta.nextPhotoID(in:fileExists:)`, `V2Records.nextMeshID/nextVideoID`). Room scans and floor models are not protected: a redo of a room
     /// replaces its scan at the same path, which is the engineer's intent. Call with the lock held.
     private func refuseOverwritingOrphan(_ relativePath: String) throws {
+        let protected = ["photos/", "notes/", "meshes/", "video/"]
         guard recovery.orphanFiles.contains(relativePath),
-              relativePath.hasPrefix("photos/") || relativePath.hasPrefix("notes/") else { return }
+              protected.contains(where: { relativePath.hasPrefix($0) }) else { return }
         throw OrphanFileProtected(path: relativePath)
     }
 
@@ -502,6 +506,8 @@ enum VisitFiles {
     static let recovered = "recovered"
     static let package = "package"
     static let upload = "upload"
+    /// v2: saved ARKit world maps, `files/worldmaps/SF-n.arworldmap` (local only, never uploaded).
+    static let worldMaps = "worldmaps"
 
     static var encoder: JSONEncoder {
         let e = JSONEncoder()
@@ -524,6 +530,9 @@ enum VisitFiles {
         for r in d.floorplan.rooms where d.scannedRooms.contains(r.id) {
             s.insert(PackageFormat.floorPlanModel(r.values.floorID))
         }
+        // v2 captures.
+        for m in d.meshes { s.insert(m.usdzFile); s.insert(m.plyFile) }
+        for v in d.videos { s.insert(v.file); s.insert(v.poseLog) }
         return s
     }
 }
