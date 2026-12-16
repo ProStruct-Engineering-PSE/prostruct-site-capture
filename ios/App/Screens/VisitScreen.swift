@@ -18,6 +18,7 @@ struct VisitScreen: View {
                         NavigationLink(value: p.step) {
                             HStack {
                                 Image(systemName: icon(p.state)).foregroundStyle(color(p.state))
+                                    .accessibilityLabel(stateText(p.state))
                                 VStack(alignment: .leading) {
                                     Text(p.step.title)
                                     if !p.missing.isEmpty {
@@ -54,6 +55,9 @@ struct VisitScreen: View {
     }
     private func color(_ s: StepState) -> Color {
         switch s { case .done: return .green; case .inProgress: return .orange; case .notStarted: return .secondary }
+    }
+    private func stateText(_ s: StepState) -> String {
+        switch s { case .done: return "Done"; case .inProgress: return "In progress"; case .notStarted: return "Not started" }
     }
 }
 
@@ -107,8 +111,14 @@ struct StepContainer: View {
             OtherItemsSection(vm: vm, step: step)
         }
         .navigationTitle(step.title)
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) { VoiceNote(vm: vm) }
+        // B7: the voice note sits under every step, full width, instead of in the navigation bar, where its status
+        // line and the screen-capture warning were cut off (and the capsule crowded the title on iPhone).
+        .safeAreaInset(edge: .bottom) {
+            VoiceNote(vm: vm)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.thinMaterial)
         }
     }
 }
@@ -147,16 +157,23 @@ struct ChecklistItemRow: View {
     var body: some View {
         let state = ItemState.of(item, in: vm.draft)
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                switch state {
-                case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
-                case .closedWithReason: Image(systemName: "xmark.circle").foregroundStyle(.orange)
-                case .missing: Image(systemName: item.required ? "circle" : "circle.dotted").foregroundStyle(.secondary)
+            // B7: the "Required" label sits under the title, so a long title keeps the full row width on iPhone.
+            HStack(alignment: .firstTextBaseline) {
+                Group {
+                    switch state {
+                    case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                        .accessibilityLabel("Done")
+                    case .closedWithReason: Image(systemName: "xmark.circle").foregroundStyle(.orange)
+                        .accessibilityLabel("Closed with a reason")
+                    case .missing: Image(systemName: item.required ? "circle" : "circle.dotted").foregroundStyle(.secondary)
+                        .accessibilityLabel("To do")
+                    }
                 }
-                Text(item.title)
-                Spacer()
-                Text(item.required ? (item.requiredIfPresent ? "Required if present" : "Required") : "Nice to have")
-                    .font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.title)
+                    Text(item.required ? (item.requiredIfPresent ? "Required if present" : "Required") : "Nice to have")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
             }
             if let note = ItemEvidence.progressNote(item.id, in: vm.draft) { Text(note).font(.caption).bold() }
             if let w = item.where { Text("Where: \(w)").font(.caption) }
@@ -164,19 +181,28 @@ struct ChecklistItemRow: View {
             if !item.alsoAskedBy.isEmpty { Text("Also asked by \(item.alsoAskedBy.map(\.rawValue).joined(separator: ", "))").font(.caption) }
             if case .closedWithReason(let r) = state { Text("Reason: \(r)").font(.caption).foregroundStyle(.orange) }
             if !vm.isSealed {
-                HStack {
-                    if state == .missing {
-                        Button("Mark done") { vm.run { try ReviewModel.markDone(item.id, writer: vm.writer) } .forEach { vm.errorMessage = $0 } }
-                        Button("Close with a reason", action: onClose)
-                    } else {
-                        Button("Reopen") { vm.run { try ReviewModel.reopen(item.id, writer: vm.writer) } .forEach { vm.errorMessage = $0 } }
-                    }
-                    if item.how == .photo {
-                        TakePhotoButton(vm: vm, checklistItemIDs: [item.id]) { _ in vm.refresh() }
-                    }
+                // B7: side by side when they fit (iPad), stacked on a narrow iPhone row instead of cut off. Callout
+                // text and the large control size (about 50 pt high) keep them easy to tap.
+                ViewThatFits(in: .horizontal) {
+                    HStack { itemActions(state) }
+                    VStack(alignment: .leading) { itemActions(state) }
                 }
-                .buttonStyle(.bordered).font(.caption)
+                .buttonStyle(.bordered).controlSize(.large).font(.callout)
             }
+        }
+    }
+}
+
+extension ChecklistItemRow {
+    @ViewBuilder func itemActions(_ state: ItemState) -> some View {
+        if state == .missing {
+            Button("Mark done") { vm.run { try ReviewModel.markDone(item.id, writer: vm.writer) } .forEach { vm.errorMessage = $0 } }
+            Button("Close with a reason", action: onClose)
+        } else {
+            Button("Reopen") { vm.run { try ReviewModel.reopen(item.id, writer: vm.writer) } .forEach { vm.errorMessage = $0 } }
+        }
+        if item.how == .photo {
+            TakePhotoButton(vm: vm, checklistItemIDs: [item.id]) { _ in vm.refresh() }
         }
     }
 }

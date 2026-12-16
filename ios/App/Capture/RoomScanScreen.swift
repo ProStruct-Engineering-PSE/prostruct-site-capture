@@ -177,14 +177,28 @@ public struct RoomScanScreen: View {
                 if model.phase == .processing {
                     ProgressView("Processing the scan…").padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
                 } else {
-                    HStack {
-                        Button("Cancel", role: .cancel) { model.cancelScan() }.buttonStyle(.bordered)
-                        Button { model.takePhotoDuringScan() } label: { Label("Photo", systemImage: "camera") }
-                            .buttonStyle(.bordered)
-                        Button("Done scanning \(model.target.name)") { model.finishScan() }.buttonStyle(.borderedProminent)
+                    // B7 (layout only): "Done scanning Living room / Dining room" didn't fit next to Cancel and Photo
+                    // on an iPhone in portrait. Done goes on its own line when needed; large buttons for gloved hands.
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Button("Cancel", role: .cancel) { model.cancelScan() }.buttonStyle(.bordered)
+                            Button { model.takePhotoDuringScan() } label: { Label("Photo", systemImage: "camera") }
+                                .buttonStyle(.bordered)
+                            Button("Done scanning \(model.target.name)") { model.finishScan() }.buttonStyle(.borderedProminent)
+                        }
+                        VStack(spacing: 8) {
+                            Button("Done scanning \(model.target.name)") { model.finishScan() }.buttonStyle(.borderedProminent)
+                            HStack {
+                                Button("Cancel", role: .cancel) { model.cancelScan() }.buttonStyle(.bordered)
+                                Button { model.takePhotoDuringScan() } label: { Label("Photo", systemImage: "camera") }
+                                    .buttonStyle(.bordered)
+                            }
+                        }
                     }
+                    .controlSize(.large)
                 }
             }
+            .padding(.horizontal)
             .padding(.bottom, 24)
         }
     }

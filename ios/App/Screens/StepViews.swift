@@ -138,9 +138,10 @@ struct RoomsStepView: View {
         Section("Rooms (\(fp.rooms.count))") {
             ForEach(fp.rooms, id: \.id) { r in
                 Button { editing = .room(r) } label: {
-                    HStack {
+                    // B7: name and ceiling one above the other: an open-space name ("Living room / Dining room")
+                    // left too little room on an iPhone row.
+                    VStack(alignment: .leading) {
                         Text("\(r.id) \(r.values.name)")
-                        Spacer()
                         Text(r.values.ceilingHeightFt.map { "Ceiling \(Units.feetInches($0))" } ?? "Ceiling: reason given")
                             .font(.caption)
                     }

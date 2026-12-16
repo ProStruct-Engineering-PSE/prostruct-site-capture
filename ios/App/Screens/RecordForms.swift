@@ -309,11 +309,15 @@ struct MemberFormView: View {
             Section("Size") {
                 VStack(alignment: .leading) {
                     TextValueRow(label: "Nominal size (e.g. 2x8)", input: $form.nominal, help: MemberForm.help["nominal"])
-                    HStack {
-                        ForEach(["2x4", "2x6", "2x8", "2x10", "2x12", "4x4", "4x6"], id: \.self) { n in
-                            Button(n) { form.setNominal(n) }.buttonStyle(.bordered).font(.caption)
+                    // B7: seven size buttons don't fit one iPhone row: two rows when needed, each about 44 pt high.
+                    ViewThatFits(in: .horizontal) {
+                        HStack { nominalButtons(["2x4", "2x6", "2x8", "2x10", "2x12", "4x4", "4x6"]) }
+                        VStack(alignment: .leading) {
+                            HStack { nominalButtons(["2x4", "2x6", "2x8", "2x10"]) }
+                            HStack { nominalButtons(["2x12", "4x4", "4x6"]) }
                         }
                     }
+                    .buttonStyle(.bordered).font(.callout)
                 }
                 InchesRow(label: "Actual width (measured)", input: $form.widthIn)
                 InchesRow(label: "Actual depth (measured)", input: $form.depthIn)
@@ -334,6 +338,15 @@ struct MemberFormView: View {
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, roomID: form.roomID, checklistItemIDs: [itemID],
                             elementID: form.original?.id)
+        }
+    }
+}
+
+extension MemberFormView {
+    /// One button per nominal size; the label is about 44 pt high with the bordered padding.
+    func nominalButtons(_ sizes: [String]) -> some View {
+        ForEach(sizes, id: \.self) { n in
+            Button { form.setNominal(n) } label: { Text(n).frame(minWidth: 30, minHeight: 30) }
         }
     }
 }

@@ -21,7 +21,7 @@ struct VisitListScreen: View {
                 }
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack {
+                        HStack(alignment: .firstTextBaseline) {
                             Text(row.title).font(.headline)
                             if row.replaces != nil { Text("Correction").font(.caption).padding(3).background(Color.yellow.opacity(0.4)) }
                             Spacer()
@@ -30,23 +30,12 @@ struct VisitListScreen: View {
                         Text(row.address).font(.callout)
                         Text("\(row.jobType.label) · \(row.visitID)").font(.caption).foregroundStyle(.secondary)
                         UploadStatusLabel(phase: row.phase)
-                        HStack {
-                            if !row.sealed {
-                                Button("Continue") { open(row) }.buttonStyle(.borderedProminent)
-                            } else {
-                                Button("View") { open(row) }.buttonStyle(.bordered)
-                            }
-                            if row.projectNumber == nil && !row.sealed {
-                                Button("Link to project") { linking = row }.buttonStyle(.bordered)
-                            }
-                            if row.canCorrect { Button("Start a correction") { correcting = row }.buttonStyle(.bordered) }
-                            if row.canFreeSpace {
-                                Button("Free up space") {
-                                    var f = FreeSpaceFlow(row: row); f.ask(); freeing = f
-                                }.buttonStyle(.bordered)
-                            }
+                        // B7: side by side when they fit, stacked on a narrow iPhone instead of cut off.
+                        ViewThatFits(in: .horizontal) {
+                            HStack { rowActions(row) }
+                            VStack(alignment: .leading) { rowActions(row) }
                         }
-                        .font(.callout)
+                        .font(.callout).controlSize(.large)
                     }
                     .padding(.vertical, 4)
                 }
@@ -77,6 +66,23 @@ struct VisitListScreen: View {
                     reload()
                 }
             } message: { Text(FreeSpaceFlow.confirmMessage) }
+        }
+    }
+
+    @ViewBuilder private func rowActions(_ row: VisitRow) -> some View {
+        if !row.sealed {
+            Button("Continue") { open(row) }.buttonStyle(.borderedProminent)
+        } else {
+            Button("View") { open(row) }.buttonStyle(.bordered)
+        }
+        if row.projectNumber == nil && !row.sealed {
+            Button("Link to project") { linking = row }.buttonStyle(.bordered)
+        }
+        if row.canCorrect { Button("Start a correction") { correcting = row }.buttonStyle(.bordered) }
+        if row.canFreeSpace {
+            Button("Free up space") {
+                var f = FreeSpaceFlow(row: row); f.ask(); freeing = f
+            }.buttonStyle(.bordered)
         }
     }
 

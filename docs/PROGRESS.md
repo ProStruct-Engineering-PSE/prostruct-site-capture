@@ -65,6 +65,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | B4 Real connections behind settings (server) | done (fakes only) | Hub relay + projects (endpoint allow-list, file host allow-list), GCS V4 PUT/GET + verify reads, Fable (`FABLE_MODE=bedrock`), question export over HTTP, SMTP alert emails. Stand-ins stay default. One check each: `npm run check:hub|gcs|fable|questions|email` (`docs/HANDOFF.md` §6). None run against a real service |
 | B5 Deployable server | done, image not built here | `server/Dockerfile` (multi-stage, non-root, prod deps), `.dockerignore`, `/health` + `/ready`, start-up lists every bad setting, `docs/DEPLOY.md`. No Docker daemon in this environment: the runtime layout was run locally instead. Nothing deployed |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
+| B6 App security review | done (Linux tests); app wiring not compiled here | 10 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, App): Release https only (`TransportPolicy`), project numbers checked before they become folders (`remove("..")` deleted every visit), project cache per engineer, other engineers' visits hidden and not uploaded, package paths = server rule, scrubber masks URLs / secrets / drawing names, no redirects, no `file:` downloads, Release strips the ATS exception. Watch the macOS build |
+| B7 Layout review (iPhone + iPad) | done, NEEDS DEVICE TEST | `docs/LAYOUT_REVIEW.md`: 11 small SwiftUI fixes (voice note out of the nav bar, button rows that stack on iPhone, 44 pt targets, Can't-check toggle no longer fires from a field tap); 9-step phone check for Talha |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -117,6 +119,13 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
   ready). In an open space, photos taken during the second scan keep that scan's room ID (no room record).
 
+- B6 app / B7 (2026-12-16) changed these app files (not compiled on Linux): `AppShell/AppModel.swift`,
+  `AppShell/AppWiring.swift`, `AppShell/StandInBanner.swift`, `Platform/BackgroundUploadTransport.swift`,
+  `Screens/DeviceServices.swift`, `Screens/VisitListScreen.swift`, `Screens/VisitScreen.swift`, `Screens/FormKit.swift`,
+  `Screens/RecordForms.swift`, `Screens/ProjectListScreen.swift`, `Screens/StepViews.swift`,
+  `Capture/RoomScanScreen.swift`, `Capture/MeasurementFields.swift`, and `ios/project.yml` (Release post-build step).
+  Release's built-in server address is `https://invalid.invalid/v1` until the server has a public https address.
+
 - If `swift test` crashes with signal 11 right after a change to a CaptureModels struct, the incremental build is
   stale: `rm -rf ios/Packages/CaptureKit/.build` and run again.
 
@@ -162,3 +171,5 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-16: B4/B5/B6 (server): real connections ready behind settings with check scripts, Dockerfile + `/ready` +
   `docs/DEPLOY.md`, security review with 18 fixes (`docs/SECURITY_REVIEW.md`). Unknown emails now get
   AUTH_CODE_INVALID; Fable needs `FABLE_MODE=bedrock`. Tests: server 148, validator 51, contracts green.
+- 2026-12-16: B6 app security review (10 fixes, `docs/SECURITY_REVIEW.md` App) and B7 layout review (11 fixes,
+  `docs/LAYOUT_REVIEW.md`). Tests: Swift 363 (16 new), server 148, validator 51, accuracy 22.
