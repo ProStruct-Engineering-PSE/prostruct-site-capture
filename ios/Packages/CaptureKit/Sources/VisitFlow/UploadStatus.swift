@@ -54,14 +54,22 @@ public protocol UploadStatusSource: AnyObject {
     func canFreeSpace(visitID: String) -> Bool
     /// Remove the visit's files from the iPad, keeping its journal and summary. Called only after confirmation.
     func freeSpace(visitID: String) throws
+    /// v2: video bytes of this visit waiting for Wi-Fi (0 = none).
+    func waitingForWiFiBytes(visitID: String) -> Int64
+}
+
+extension UploadStatusSource {
+    public func waitingForWiFiBytes(visitID: String) -> Int64 { 0 }
 }
 
 /// A fixed status for previews and tests.
 public final class MemoryUploadStatus: UploadStatusSource {
     public var phases: [String: UploadDisplayPhase] = [:]
     public var freeable: Set<String> = []
+    public var waitingForWiFi: [String: Int64] = [:]
     public private(set) var freed: [String] = []
     public init() {}
+    public func waitingForWiFiBytes(visitID: String) -> Int64 { waitingForWiFi[visitID] ?? 0 }
     public func phase(for visitID: String) -> UploadDisplayPhase { phases[visitID] ?? .savedOnDevice }
     public func canFreeSpace(visitID: String) -> Bool { freeable.contains(visitID) }
     public func freeSpace(visitID: String) throws {
@@ -86,7 +94,15 @@ public struct VisitRow: Equatable, Sendable, Identifiable {
     public var replaces: String?
     public var phase: UploadDisplayPhase
     public var canFreeSpace: Bool
+    /// v2: video bytes waiting for Wi-Fi.
+    public var waitingForWiFiBytes: Int64 = 0
+    /// v2: show "Upload video on cellular" (video is waiting for Wi-Fi).
+    public var canUploadVideoOnCellular: Bool = false
     public var id: String { visitID }
+    /// The status line: "Uploading 40% · video waits for Wi-Fi" while video waits.
+    public var statusText: String {
+        waitingForWiFiBytes > 0 && phase != .uploaded ? phase.text + CellularVideo.waitingSuffix : phase.text
+    }
     /// A sealed visit can be corrected (a new visit that replaces it).
     public var canCorrect: Bool { sealed }
     public var title: String { projectNumber.map { "Project \($0)" } ?? "No project yet" }
@@ -103,10 +119,12 @@ public enum VisitList {
 
     public static func row(_ d: VisitDraft, source: UploadStatusSource) -> VisitRow {
         let p = phase(d, source: source)
+        let waiting = d.state == .sealed ? source.waitingForWiFiBytes(visitID: d.visitID) : 0
         return VisitRow(visitID: d.visitID, projectNumber: d.project.projectNumber, address: d.project.address,
                         jobType: d.project.jobType, startedAt: d.startedAt, sealed: d.state == .sealed,
                         replaces: d.replaces, phase: p,
-                        canFreeSpace: p == .uploaded && source.canFreeSpace(visitID: d.visitID))
+                        canFreeSpace: p == .uploaded && source.canFreeSpace(visitID: d.visitID),
+                        waitingForWiFiBytes: waiting, canUploadVideoOnCellular: waiting > 0 && p != .uploaded)
     }
 
     /// Newest first. A visit that can't be opened is skipped (it shows in the store's recovery list instead).

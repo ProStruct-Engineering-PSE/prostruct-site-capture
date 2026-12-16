@@ -41,8 +41,9 @@ public struct SettingsInfo: Equatable, Sendable {
         }
     }
 
+    /// `v2CaptureEnabled`: the "3D scans and video (v2 test)" setting, shown as a row when given.
     public init(appVersion: String, appBuild: String, signedIn: SignedInEngineer?, isDebugBuild: Bool,
-                diagnostics: DiagnosticsSource?) {
+                diagnostics: DiagnosticsSource?, v2CaptureEnabled: Bool? = nil) {
         var r: [Row] = [Row(label: "App version", value: "\(appVersion) (\(appBuild))")]
         if let s = signedIn {
             r.append(Row(label: "Engineer", value: "\(s.engineer.name) (\(s.engineer.engineerID))"))
@@ -56,6 +57,7 @@ public struct SettingsInfo: Equatable, Sendable {
             if d.droppedLogLines > 0 { r.append(Row(label: "Log lines dropped (buffer full)", value: "\(d.droppedLogLines)")) }
             r.append(Row(label: "Last crash report", value: d.lastCrashReportAt ?? "None"))
         }
+        if let on = v2CaptureEnabled { r.append(Row(label: V2Features.settingsRowLabel, value: on ? "On (test)" : "Off")) }
         rows = r
         standins = Self.activeStandins(server: signedIn?.server ?? .live(baseURL: ""),
                                        serverReported: signedIn?.serverStandins ?? [])

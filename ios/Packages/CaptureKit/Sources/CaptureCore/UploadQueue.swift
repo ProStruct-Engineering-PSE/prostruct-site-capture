@@ -132,7 +132,7 @@ extension UploadQueueFile {
     func isDone(_ i: Int) -> Bool { files[i].state == .uploaded || files[i].state == .verified }
 
     /// Bytes of video files not yet uploaded that wait for Wi-Fi on this network.
-    func waitingForWiFiBytes(network: NetworkKind) -> Int64 {
+    public func waitingForWiFiBytes(network: NetworkKind) -> Int64 {
         guard network != .unmetered, !cellularVideoAllowed else { return 0 }
         return files.indices.filter { !isDone($0) && ResumablePolicy.isWiFiOnly(contentType: files[$0].file.contentType) }
             .reduce(Int64(0)) { $0 + files[$1].file.bytes }

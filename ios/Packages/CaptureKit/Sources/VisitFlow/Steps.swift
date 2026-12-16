@@ -6,7 +6,7 @@ import Foundation
 // the engineer can open any step at any time (e.g. come back to Wall types after scanning the room with the opening).
 
 public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
-    case arrive, building, rooms, wallTypes, structure, site, utilities, measurements, questions, review
+    case arrive, building, rooms, wallTypes, structure, site, utilities, scans3D, measurements, questions, review
     public var id: String { rawValue }
 
     public var title: String {
@@ -18,6 +18,7 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         case .structure: return "Structure"
         case .site: return "Site"
         case .utilities: return "Utilities"
+        case .scans3D: return "3D scans and video"
         case .measurements: return "Tape checks"
         case .questions: return "Plan gen questions"
         case .review: return "Review and seal"
@@ -46,6 +47,9 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
                 + "is not always the line), and anything within about 10 ft."
         case .utilities:
             return "Electrical panel, water heater and gas meter: a photo, a note, and the wall each is on."
+        case .scans3D:
+            return "Optional evidence: mesh scans of the exterior, attic or crawl space, and video with the iPad's "
+                + "position. Stop and save often; a crash loses the scan in progress."
         case .measurements:
             return "Tape at least 2 overall dimensions per building. They check the scan's scale."
         case .questions:
@@ -66,6 +70,7 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         case .structure: return ["Framing", "Foundation", "Lateral", "Roof", "Damage"]
         case .site: return ["Site", "Work area"]
         case .utilities: return ["Utilities"]
+        case .scans3D: return []
         case .measurements: return []
         case .questions: return ["Plan gen questions"]
         case .review: return []
@@ -126,8 +131,14 @@ public enum WallAssignment {
 }
 
 public enum VisitSteps {
-    public static func progress(_ d: VisitDraft, review: ReviewOutcome? = nil) -> [StepProgress] {
-        VisitStep.allCases.map { progress(of: $0, in: d, review: review) }
+    /// The steps to show. The v2 step "3D scans and video" only with the setting on (D-29), so with it off the list is
+    /// exactly v1's.
+    public static func visible(v2Enabled: Bool) -> [VisitStep] {
+        VisitStep.allCases.filter { v2Enabled || $0 != .scans3D }
+    }
+
+    public static func progress(_ d: VisitDraft, review: ReviewOutcome? = nil, v2Enabled: Bool = false) -> [StepProgress] {
+        visible(v2Enabled: v2Enabled).map { progress(of: $0, in: d, review: review) }
     }
 
     public static func progress(of step: VisitStep, in d: VisitDraft, review: ReviewOutcome? = nil) -> StepProgress {
@@ -173,6 +184,10 @@ public enum VisitSteps {
             if !d.site.groundSlopes.isEmpty || !d.site.propertyLines.isEmpty { started = true }
         case .utilities:
             if !d.site.utilities.isEmpty { started = true }
+        case .scans3D:
+            // Optional evidence: done once anything was captured, never "missing".
+            let any = !d.meshes.isEmpty || !d.videos.isEmpty
+            return StepProgress(step: step, state: any ? .done : .notStarted, missing: [])
         case .measurements:
             if fp.buildings.isEmpty { missing.append("Set up the building first") }
             for b in fp.buildings {
