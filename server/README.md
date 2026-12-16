@@ -52,7 +52,7 @@ You need Node 22.9 or newer (`node --version`). Your iPhone/iPad and the Mac mus
 5. In the app (Debug build), set the Debug server setting to `http://192.168.1.20:8080/v1` (your address from
    step 2). Sign in with the email from `ENGINEERS_JSON` and the code from the console.
 
-6. Check from the phone's browser: `http://192.168.1.20:8080/v1/health` should show `"ok":true` and the active
+6. Check from the phone's browser: `http://192.168.1.20:8080/v1/health` (or `/ready`) should show `"ok":true` and the active
    stand-ins.
 
 If the phone can't connect: the Mac firewall may block Node (System Settings → Network → Firewall → allow
@@ -73,14 +73,16 @@ Each shows in `GET /v1/health` → `standins_active`, in every sign-in response 
 banner), and as a `server.standin_active` log line at start. `NODE_ENV=production` refuses to start while any is
 active (contract list or this server's own parts).
 
-| Stand-in | What it does now | Real one | Switch |
-|---|---|---|---|
-| `hub_auth` | No Hub call. Allow-listed emails sign in with `DEV_SIGNIN_CODE` (printed on the dev console only) | Hub `POST /v1/cp/otp/send` + `/otp/verify`, then `GET /v1/cp/auth/me` | `HUB_AUTH_MODE=http`, `HUB_BASE_URL` |
-| `hub_projects` | Four made-up projects ("… Example Street … (made up)"); `0000000001` is the remodel the samples belong to; three made-up PDF files each | Hub `GET /v1/cp/projects_v2`, `/project/:id`, `/all-files/:id` | `HUB_MODE=http`, `HUB_BASE_URL` |
-| `storage_bucket` | Folder `server/.data/bucket/`. The server hands out its own signed PUT URLs (15 min) and enforces the GCS rules: signed headers, `Content-MD5` (400 `BadDigest`), `x-goog-if-generation-match: 0` (412 if the object exists) | Our GCS bucket (`docs/HANDOFF.md` §4) | `STORAGE_MODE=gcs`, `CAPTURE_BUCKET`, `GCP_PROJECT_ID` |
-| `alert_email` (not yet in the contract) | Alerts are a `monitor.alert_sent` log line | Email to Talha | later |
+| Stand-in | What it does now | Real one | Switch (details: `docs/HANDOFF.md` §6) | Check |
+|---|---|---|---|---|
+| `hub_auth` | No Hub call. Allow-listed emails sign in with `DEV_SIGNIN_CODE` (printed on the dev console only) | Hub `POST /v1/cp/otp/send` + `/otp/verify`, then `GET /v1/cp/auth/me` | `HUB_AUTH_MODE=http`, `HUB_BASE_URL` | `npm run check:hub` |
+| `hub_projects` | Four made-up projects ("… Example Street … (made up)"); `0000000001` is the remodel the samples belong to; three made-up PDF files each | Hub `GET /v1/cp/projects_v2`, `/project/:id`, `/all-files/:id` | `HUB_MODE=http`, `HUB_BASE_URL` | `npm run check:hub` |
+| `storage_bucket` | Folder `server/.data/bucket/`. The server hands out its own signed PUT/GET URLs (15 min) and enforces the GCS rules: signed headers, `Content-MD5` (400 `BadDigest`), `x-goog-if-generation-match: 0` (412 if the object exists) | Our GCS bucket (`docs/HANDOFF.md` §4) | `STORAGE_MODE=gcs`, `CAPTURE_BUCKET`, `GCP_PROJECT_ID` | `npm run check:gcs` |
+| `question_source` | Utsav's sample file for project `0000000001` | Utsav's export (0.2-draft) over HTTP | `QUESTIONS_SOURCE=http`, `QUESTIONS_URL_TEMPLATE` | `npm run check:questions -- <n>` |
+| `fable_checklist` | No Fable items (`fable.status: "standin"`) | Fable 5.2 on AWS Bedrock | `FABLE_MODE=bedrock`, `FABLE_MODEL_ID`, `FABLE_AWS_REGION`, AWS credentials | `npm run check:fable` (one billed call) |
+| `alert_email` | Alerts are a `monitor.alert_sent` log line | SMTP email to Talha | `ALERT_MODE=smtp`, `SMTP_*`, `ALERT_EMAIL_*` | `npm run check:email` (sends nothing) |
 
-The checklist provider (`question_source`, `fable_checklist`) is Agent E's (`src/checklist/`).
+Production start lists every missing setting and every stand-in still switched on, by setting name (`docs/DEPLOY.md`).
 
 ## Environment variables
 
@@ -105,9 +107,15 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 | `GCP_PROJECT_ID` | - | GCS project (gcs mode); credentials from Application Default Credentials |
 | `DATA_DIR` | `server/.data` | Where `state.json` lives |
 | `MAX_FILE_BYTES` | 1 GiB | Largest file accepted (`UPLOAD_FILE_TOO_LARGE` above) |
-| `SIGNED_URL_TTL_SEC` | `900` | Signed upload/download URL lifetime |
+| `SIGNED_URL_TTL_SEC` | `900` | Signed upload/download URL lifetime (60-3600) |
 | `ACCESS_TTL_SEC` / `REFRESH_TTL_SEC` | `3600` / `2592000` | Our session lifetimes (1 h / 30 d) |
 | `SWEEP_INTERVAL_MS` | `600000` | Stuck-visit sweep interval |
+| `TRUST_PROXY` | `false` | `false`, or the number of proxies in front (1-9) so rate limits see the client's address |
+| `API_RATE_LIMIT_PER_MIN` | `600` | Requests per minute per signed-in engineer (`RATE_LIMITED` above) |
+| `HUB_FILE_HOSTS` | `storage.googleapis.com` | Hosts Hub's file download URLs may point at |
+| `QUESTIONS_SOURCE` | `sample` | `sample` (stand-in) or `http`; then `QUESTIONS_URL_TEMPLATE`, `QUESTIONS_BEARER_TOKEN`, `QUESTIONS_TIMEOUT_MS` |
+| `FABLE_MODE` | `standin` | `standin` or `bedrock`; then `FABLE_MODEL_ID`, `FABLE_AWS_REGION`, AWS credentials, optional `FABLE_*` |
+| `ALERT_MODE` | `log` | `log` (stand-in) or `smtp`; then `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` |
 
 ## Code map
 
@@ -118,12 +126,15 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 | `src/http.ts` | Request id, `X-Visit-Id` / `X-App-Version` into the log context, `server.request` lines, error handler |
 | `src/auth/` | Our HS256 access tokens, rotating refresh tokens (stored hashed; reuse revokes the family), rate limits, encrypted Hub-token vault |
 | `src/hub/` | `HubClient` / `HubAuth` interfaces, `HubHttpClient` (real, GET + sign-in calls), stand-ins, mapping (client fields stripped) |
-| `src/storage/` | `StorageBackend`, `GcsStorage` (V4 signed PUT), `LocalFolderStorage` (stand-in) |
+| `src/storage/` | `StorageBackend`, `GcsStorage` (V4 signed PUT/GET, injected bucket), `LocalFolderStorage` (stand-in) |
 | `src/visits/` | Register, upload URLs, verify, finalize; manifest schema check (ajv, draft 2020-12) |
-| `src/monitor/` | Stuck-visit sweep, alerts (24 h dedupe, digest over 5/h, thresholds from `contracts/errors.json`) |
+| `src/monitor/` | Stuck-visit sweep, alerts (24 h dedupe, digest over 5/h, thresholds from `contracts/errors.json`); `email.ts` SMTP alert sink |
+| `src/ready.ts` | `/ready`: storage check (cached 10 s) and stand-ins |
+| `scripts/` | `npm run check:*`: one connection check each (`docs/HANDOFF.md` §6) |
+| `Dockerfile` | Image build, from the repo root (`docs/DEPLOY.md`) |
 | `src/routes/` | HTTP routes |
 | `src/store.ts` | `Store` interface; `JsonFileStore` (atomic writes) and `MemoryStore` |
-| `src/checklist/` | Agent E (checklist provider) |
+| `src/checklist/` | Checklist provider: standard list, question source (sample / HTTP), Fable on Bedrock |
 
 ## Tests
 

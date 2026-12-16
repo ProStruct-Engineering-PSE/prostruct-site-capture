@@ -264,3 +264,14 @@ test("FIXED: SIGNED_URL_TTL_SEC is limited to 60..3600 seconds", () => {
   assert.throws(() => loadConfig({ ...base, SIGNED_URL_TTL_SEC: "604800" }), /SIGNED_URL_TTL_SEC/);
   assert.throws(() => loadConfig({ ...base, SIGNED_URL_TTL_SEC: "5" }), /SIGNED_URL_TTL_SEC/);
 });
+
+test("FIXED: a broken ENGINEERS_JSON is reported without echoing its content (it holds emails)", () => {
+  let msg = "";
+  try {
+    loadConfig({ NODE_ENV: "test", ENGINEERS_JSON: "private.person@example.invalid" });
+  } catch (e) {
+    msg = (e as Error).message;
+  }
+  assert.match(msg, /ENGINEERS_JSON is not valid JSON/);
+  assert.ok(!msg.includes("private"), msg); // Node quotes the first 10 characters of bad JSON
+});

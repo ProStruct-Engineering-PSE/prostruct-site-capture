@@ -76,7 +76,8 @@ Full contract: `contracts/api/openapi.yaml`. Base path `/v1`. All JSON. Errors: 
 | `POST /visits/{visitId}/finalize` | Server validates the manifest, then writes `manifest.json` (never overwrites) |
 | `GET /visits/{visitId}` | Status per file and for the package |
 | `POST /logs` | App log batch (already scrubbed on the device) |
-| `GET /health` | Liveness, plus active stand-ins |
+| `GET /health` | Liveness, plus active stand-ins (also without `/v1`) |
+| `GET /ready` | Readiness: settings loaded, storage reachable, stand-ins (also without `/v1`); `docs/DEPLOY.md` |
 
 ## 4. Reading from Hub (read-only)
 

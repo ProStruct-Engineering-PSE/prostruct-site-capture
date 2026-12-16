@@ -62,7 +62,8 @@ from the AWS Bedrock price page). No prompt or output text is logged.
 
 ## 8. Alerts without noise
 
-- Alerts go to one channel (email to Talha for now; Slack later if Aakash wants it).
+- Alerts go to one channel: email to Talha (`ALERT_MODE=smtp`, `docs/HANDOFF.md` §6.5; a log line while the
+  `alert_email` stand-in is on). A failed send is logged as `monitor.alert_failed` with the alert's fields.
 - Dedupe: one alert per (code, visit) per 24 hours; grouped digest if more than 5 in an hour.
 - Only alert on things a person must act on: package invalid, stuck visit, Fable failing repeatedly, Hub down for
   15+ min, checksum mismatches repeating. Expired URLs, single retries and offline periods never alert.
