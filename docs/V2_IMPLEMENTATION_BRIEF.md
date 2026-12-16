@@ -1,5 +1,10 @@
 # v2 implementation brief: work split for two build agents
 
+**Superseded in part by D-30 (review C fixes):** `Manifest.captureFeatures` and `PhotoMeta`/`NoteMeta.v2Position`
+below no longer exist. Photo/note v2 fields are `VisitDraft.v2Positions` (journaled with
+`VisitChange.setV2Position`), written into the new file `capture_v2.json` (`CaptureV2File`); every v0.1 file stays
+exactly v0.1. `V2Records.position` returns a `V2Position` with its null reasons inside. See `docs/PACKAGE_SCHEMA.md` §7.
+
 For **Agent A** (CaptureKit pure logic + server) and **Agent B** (iOS app code). Read first: `CLAUDE.md`,
 `docs/V2_ARCHITECTURE.md`, `docs/PACKAGE_SCHEMA.md` §7, `docs/V2_TEST_PLAN.md`. The names, paths and signatures
 below are the contract between the two of you: use them exactly so you can work in parallel. If one is wrong or

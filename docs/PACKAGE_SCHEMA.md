@@ -191,23 +191,32 @@ utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note.
 
 ## 7. v2 additions (optional)
 
-**Status: DRAFT, same as the rest of this file.** Decision D-23 (`docs/DECISIONS.md`); open question Q-14 for Utsav
-(`docs/RISKS_AND_QUESTIONS.md`). Design and maths: `docs/V2_ARCHITECTURE.md`. Made-up example:
+**Status: DRAFT, same as the rest of this file.** Decisions D-23 and D-30 (`docs/DECISIONS.md`); open question Q-14
+for Utsav (`docs/RISKS_AND_QUESTIONS.md`). Design and maths: `docs/V2_ARCHITECTURE.md`. Made-up example:
 `samples/packages/0000000001/V20261218-M3SH8VD2/` (tiny placeholder media, fictional house).
 
 ### 7.1 Rules
 
-- **Additive and optional.** `format_version` stays `"0.1"`. Every v2 field is optional and every v2 file is new. A
-  package with none of them is a plain v0.1 package and is checked exactly as before. Nothing in §1-§6 changes meaning.
-- **One flag says what is inside.** `manifest.json` gets an optional `capture_features` list with any of `"mesh"`,
-  `"video"`, `"scan_frame"`. A reader that only checks this list knows which extra files to expect. The validator fails
-  a package where the list and the contents disagree (a feature listed with nothing behind it, or v2 files or fields
-  that the list doesn't name).
+- **Additive at the file level (D-30).** Every v2 addition is a **new file**. The v0.1 files (`manifest.json`,
+  `floorplan.json`, ..., `photos/IMG_nnn.json`, `notes/NOTE_nnn.json`) stay exactly v0.1: same schema, **no new keys**,
+  `format_version` `"0.1"`. So a v0.1 reader that checks strictly (`additionalProperties: false`, like our own v0.1
+  validator) still accepts a v2 package: it sees extra files listed in `manifest.files` and nothing else. Proven by a
+  test that runs the v0.1-era validator (`tools/validator/compat/v0.1/`, a copy of the one on branch
+  `claude/site-capture-v1`) on the v2 sample. A package with no v2 file is a plain v0.1 package, checked as before.
+- **One file says what is inside: `capture_v2.json`.** `format: "site-capture-v2-additions"`,
+  `format_version: "0.2-draft"`, `project_number`, `visit_id`, `capture_features` (any of `"mesh"`, `"video"`,
+  `"scan_frame"`, never empty), and the photo/note v2 fields keyed by ID (§7.6). A reader that only reads this list
+  knows which extra files to expect. The validator fails a package where the list and the contents disagree (a feature
+  listed with nothing behind it, or v2 files or entries that the list doesn't name), and a package with v2 files but
+  no `capture_v2.json`.
 - **Files are listed like every other file** in `manifest.files` with `bytes` and `sha256`, uploaded before the
   manifest, never changed afterwards.
 - **Null needs a reason**, as everywhere: a v2 field that can be null is marked `"x-needs-reason": true` in its
-  schema (capture metadata, not a plan gen value) and needs an entry in that record's `null_reasons`. A null inside a
-  `position` uses a dotted key: `"position.z_ft"`, `"position.heading_deg"`.
+  schema (capture metadata, not a plan gen value) and needs an entry of at least 3 characters (not blank) in that
+  record's `null_reasons`. In a `capture_v2.json` entry a null inside `position` uses a dotted key:
+  `"position.z_ft"`, `"position.heading_deg"` (only there; never in a v0.1 file).
+- **Schemas** of the new files are in `contracts/package-schema/v2-additions/` (`capture_v2`, `scan_frames`, `mesh`,
+  `video`, `video_pose_row`); `contracts/package-schema/v0.1/` is byte-for-byte the v0.1 set.
 - **Units:** 3D transforms and mesh files are in **metres** (Apple's ARKit unit), and the field names say so
   (`transform_m`, `bounds_m`, `range_limit_m`). Positions meant for plan gen are in **decimal feet** in the building's
   plan coordinates (`x_ft`, `y_ft`, `z_ft`), like the rest of the package.
@@ -218,6 +227,7 @@ New ID prefixes: `MESH-` mesh scan · `VID-` video segment · `SF-` scan frame (
 
 ```
 <project number>/<visit id>/
+  capture_v2.json             capture_features + scan_pose/position of every photo and note (any feature)
   scan_frames.json            every AR session frame and how it is tied to a building        (feature scan_frame)
   meshes/MESH-1.json          one mesh scan: kind, frame, counts, coverage                    (feature mesh)
   meshes/MESH-1.usdz          the mesh for Apple Quick Look / 3D viewers (metres)
@@ -225,8 +235,8 @@ New ID prefixes: `MESH-` mesh scan · `VID-` video segment · `SF-` scan frame (
   video/VID-1.json            one video segment: real resolution and frame rate, frame count (feature video)
   video/VID-1.mov             the video (HEVC or H.264, QuickTime)
   video/VID-1.poses.jsonl     one camera pose per video frame (JSON Lines)
-  photos/IMG_nnn.json         + optional scan_pose and position                              (feature scan_frame)
-  notes/NOTE_nnn.json         + optional scan_pose and position                              (feature scan_frame)
+  photos/IMG_nnn.json         unchanged v0.1 (its scan_pose/position are in capture_v2.json)
+  notes/NOTE_nnn.json         unchanged v0.1 (its scan_pose/position are in capture_v2.json)
 ```
 
 Content types: `.ply` `application/x-ply`, `.mov` `video/quicktime`, `.jsonl` `application/x-ndjson`, `.usdz`
@@ -282,13 +292,17 @@ reason).
 The PLY is `binary_little_endian 1.0` (the app) or `ascii 1.0` (samples); header comments `units m` (required) and
 `frame SF-n` (if present, must match `scan_frame_id`). Vertices are float x, y, z in the scan frame; faces are
 triangles (`vertex_indices`); with classification each face also has a `uchar classification` (ARKit's
-`ARMeshClassification` raw value). A mesh is always the three files together.
+`ARMeshClassification` raw value; `has_classification` must match whether the faces have it). The body must hold
+exactly what the header says (one line per vertex and face with the right number of values for ascii; for
+binary_little_endian the bytes add up to the end of the file), and face indices name existing vertices. A mesh is
+always the three files together.
 
 ### 7.5 video/VID-n.json and its pose log
 
 `format_version`, `id`, `file` (`video/<id>.mov`), `pose_log` (`video/<id>.poses.jsonl`), `recorded_by`,
 `started_at`, `ended_at`, `room_id`, `checklist_item_ids`, `scan_frame_id` (or null + reason), `thermal_state_max`,
-`width_px`, `height_px`, `fps_nominal` (what the device **really** recorded), `frame_count`, `duration_s`, `codec`
+`width_px`, `height_px`, `fps_nominal` (what the device **really** recorded; the app writes the measured frame rate,
+frames written / duration, into `note`), `frame_count`, `duration_s`, `codec`
 (`hevc`, `h264`), `has_audio` (false in v2: voice notes carry speech), `requested` (`{width_px, height_px, fps}`, what
 the spec asked: 3840 x 2160 at 30), `intrinsics` (`{fx_px, fy_px, cx_px, cy_px}` at the video's resolution, or null +
 reason), `ended_because` (as meshes, plus `segment_limit`), `continues_video_id` (the segment this one continues after
@@ -310,27 +324,45 @@ scan frame (ARKit camera: x right, y up, looking along -z, in the sensor's lands
 `null_reason` (required then, and only then). The number of lines must equal `frame_count` within
 max(2 frames, 1%). No other fields (nothing personal can be added to a row).
 
-### 7.6 Photos and notes: scan_pose and position
+### 7.6 Photos and notes: scan_pose and position (in capture_v2.json)
 
-Two optional fields, always together (both present, each a value or null + reason). When `capture_features` has
-`scan_frame`, every photo and note has them.
+Not in the photo or note JSON (D-30): `capture_v2.json` has `photos` and `notes`, objects keyed by the photo / note ID
+(`"IMG_001"`, `"NOTE_001"`), each entry `{scan_pose, position, null_reasons}` with both fields always written (each a
+value or null + reason). When `capture_features` has `scan_frame`, every photo and note of the package has an entry;
+an entry for an ID the package doesn't have is an error.
+
+```
+"photos": {
+  "IMG_001": {"scan_pose": null, "position": null,
+              "null_reasons": {"scan_pose": "Taken with the plain camera, outside an AR session",
+                               "position": "Taken with the plain camera, outside an AR session"}},
+  "IMG_010": {"scan_pose": {"frame_id": "SF-1", "transform_m": [16 numbers]},
+              "position": {"building_id": "B-1", "x_ft": 9.3, "y_ft": 12.6, "z_ft": 4.6, "heading_deg": 90.0},
+              "null_reasons": {}}
+}
+```
 
 - `scan_pose`: `{frame_id, transform_m}`: camera-to-frame transform in that scan frame (metres). For a note: the iPad
-  when recording started.
+  when recording started. A photo or note taken during a RoomPlan room scan has its pose in that session's
+  `roomplan_session` frame.
 - `position`: `{building_id, x_ft, y_ft, z_ft, heading_deg}`: where the camera was in the building's plan
   coordinates; `z_ft` above the first floor's level; `heading_deg` the way the camera looked, counter-clockwise from x
   (null + `position.heading_deg` reason when it pointed nearly straight up or down). It is computed from `scan_pose`
   and the frame's `to_building`, and the validator recomputes it (within 0.1 ft and 1°). A frame with
   `to_building: null` gives `position: null` with a reason.
+- `null_reasons` keys: only `scan_pose`, `position`, `position.z_ft`, `position.heading_deg`.
 
-The v0.1 `pose` field (room scan frame `scan:R-n`) is kept unchanged for v0.1 readers.
+The v0.1 `pose` field of a photo (room scan frame `scan:R-n`) is kept unchanged for v0.1 readers.
 
 ### 7.7 What the validator checks (v2)
 
-`capture_features` matches the contents; every v2 file listed with the right size and SHA-256 (as all files); mesh =
-`.json` + `.usdz` + `.ply`, PLY header counts and `units m`; video record names its `.mov` and pose log; pose rows
+v0.1 files exactly v0.1 (no new keys: the v0.1 schemas refuse them); `capture_v2.json` present when anything v2 is,
+its `capture_features` matches the contents, its entries name real photos/notes and cover all of them with
+`scan_frame`; every v2 file listed with the right size and SHA-256 (as all files); mesh = `.json` + `.usdz` + `.ply`,
+PLY header counts and `units m`, PLY body matches the header, `has_classification` matches the PLY; video record names its `.mov` and pose log; pose rows
 well formed, index without gaps, time rising, count = `frame_count` within tolerance, nulls with reasons, rigid
 transforms; not more frames than `fps_nominal` allows; scan frames: unique, rooms exist and appear once, ties level and
 rigid, method rules, one reference frame per building; every `scan_frame_id`/`frame_id` exists; positions agree with
 pose and tie; checklist captures naming `MESH-`/`VID-` exist; same project and visit; no emails or phones in text.
-Tests: `tools/validator/test_v2_additions.py`.
+Tests: `tools/validator/test_v2_additions.py`, `tools/validator/test_review_c_attacks.py` (v0.1-era validator on the v2
+sample).

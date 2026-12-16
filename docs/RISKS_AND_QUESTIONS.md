@@ -35,7 +35,7 @@
 | Q-10 | Photo format: we use JPEG (quality 0.92) so psdraft reads it without extra libraries. OK? | Utsav |
 | Q-11 | `photo_required` with no photo possible: we add `photo_null_reason` to the answer (not in his 0.2-draft). OK, or another name? | Utsav |
 | Q-13 | Wall position: a wall seen from two rooms is placed on its centreline, a wall seen from one side on that face (the sample puts exterior walls on the outside face). Which does psdraft want: outside face, centreline, or stated per wall? | Utsav |
-| Q-14 | v2 adds optional fields and files under `format_version` "0.1" (`docs/PACKAGE_SCHEMA.md` §7, sample `V20261218-M3SH8VD2`). Does psdraft accept these additive fields under 0.1 (it ignores unknown keys and files), or do you want them under "0.2"? | Utsav |
+| Q-14 | v2 data is now only in new files (D-30): `capture_v2.json` (feature list, photo/note positions), `scan_frames.json`, `meshes/`, `video/`. Every v0.1 file stays exactly v0.1, so psdraft keeps loading v2 packages as they are (our v0.1 validator accepts the v2 sample `V20261218-M3SH8VD2`). Does psdraft want the v2 data (3D meshes, video with poses, photo positions in plan feet)? If yes, which files first, and is `capture_v2.json`'s `format_version` "0.2-draft" a good label? | Utsav |
 | Q-15 | Video without sound (D-26): OK, or do engineers need audio in the video? | Aakash |
 | Q-16 | Mesh export: we send USDZ + PLY (spec allows PLY or E57). Does psdraft or anyone downstream want E57, or a point cloud instead of a mesh? | Utsav |
 | Q-17 | Is the photo/note `position` (plan feet, height above the first floor, heading) what psdraft wants, or does it need the full 4x4 only? | Utsav |

@@ -6,7 +6,7 @@ it (`docs/DEVICE_TEST.md`, section "v2 device tests"). Every number marked "init
 tuned after the device test, not a measured fact.
 
 Read with: `docs/ARCHITECTURE.md` (v1 parts, unchanged), `docs/PACKAGE_SCHEMA.md` §7 (v2 package fields),
-`docs/V2_TEST_PLAN.md`, `docs/V2_IMPLEMENTATION_BRIEF.md` (who builds what, exact names), decisions D-23..D-29.
+`docs/V2_TEST_PLAN.md`, `docs/V2_IMPLEMENTATION_BRIEF.md` (who builds what, exact names), decisions D-23..D-30 (D-30: v2 data only in new files).
 
 | Task | What | Section |
 |---|---|---|
@@ -69,10 +69,12 @@ Terms used below, explained once:
 2. **Tie to the building.** Each AR session gets a scan frame `SF-n` in the visit's `ScanFrameRegistry`. It is tied to
    the building (same session as the RoomPlan reference session, relocalised with a saved world map, or two or more
    reference points) or left untied with a reason (§4). The registry is journaled (`setScanFrames`).
-3. **Photos and notes** taken while any AR session runs get `scan_pose` in that frame and `position` in the building
-   (computed by `FrameMath.position`), else null with a reason.
-4. **Seal and assemble.** The v1 assembler also writes `scan_frames.json`, the mesh and video records and their
-   files, and `capture_features` in the manifest (only the features actually present).
+3. **Photos and notes** taken while any AR session runs (a mesh scan, a video, or a RoomPlan room scan) get
+   `scan_pose` in that frame and `position` in the building (computed by `FrameMath.position`), else null with a
+   reason. They are journaled as `setV2Position` next to the photo/note (never inside it).
+4. **Seal and assemble.** The v1 assembler also writes `capture_v2.json` (`capture_features`, only the features
+   actually present, and the photo/note positions), `scan_frames.json`, the mesh and video records and their files.
+   Every v0.1 file stays exactly v0.1 (D-30).
 5. **Upload.** Files of 32 MiB or less: v1 signed PUT. Larger files: resumable session (§7). Video waits for Wi-Fi
    unless the engineer taps **Upload video on cellular**. Verify and finalize are the v1 calls.
 
@@ -173,11 +175,17 @@ Tried in this order. Each ends in a `to_building` record or null with a reason.
 4. **Not tied.** `to_building: null` with a reason such as "Could not relocalise in the crawl space and no reference
    point could be seen from the hatch". The capture is still in the package, with its own frame.
 
-The first floor's RoomPlan session is the building's **reference frame** (method `reference_frame`): its tie is the
-v1 origin transform (the plan merge's move so the origin corner is (0, 0) and the chosen wall runs along +x), with
-tz = −(floor height in that session) when RoomPlan reported a floor, else `vertical_tied: false`. Other RoomPlan
-sessions keep using their v1 `FloorAlignment` and are written as `two_point` frames (they already are tied in v1;
-v2 only writes the tie down).
+**RoomPlan sessions (as built, review C).** With the setting on, each RoomPlan session (`ScannedRoom.frame`,
+"session:<uuid>") is a `roomplan_session` frame, opened at scan start (`RoomPlanFrames.frame(forSession:)`; the
+session → `SF-n` map is kept in the journaled capture state). After every plan change (room saved, origin set or
+confirmed, session aligned) `RoomPlanFrames.sync` lists in each frame the plan's rooms scanned in its session, ties the
+building's **reference session** (method `reference_frame`) with the v1 origin transform (the plan merge's move so the
+origin corner is (0, 0) and the chosen wall runs along +x), and recomputes every photo/note position from its
+`scan_pose` and the current ties (so a moved origin never leaves a stale position). Photos and voice notes during a
+room scan get their pose in the session's frame. Kept simple: RoomPlan's floor height is not read, so the reference
+tie has `vertical_tied: false` (`z_ft` null with a reason); other RoomPlan sessions stay untied with the reason "Room
+scan session aligned on the plan only (2D), not tied in 3D" (their v1 2D alignment has no residual, point count or
+height to write). NEEDS DEVICE TEST (V-T08).
 
 ### 4.5 From a pose to a position
 
@@ -214,6 +222,9 @@ validator checks the stored position within 0.1 ft and 1°.
 7. **Stop and save**: the adapter writes `meshes/MESH-n.ply` with `PlyWriter` (binary little-endian, header comments
    `units m` and `frame SF-n`) and `meshes/MESH-n.usdz` with ModelIO (`MDLAsset` of one `MDLMesh` per anchor,
    exported as `.usdz`; NEEDS DEVICE TEST), both to `files/.tmp/` then renamed; then the journal gets `addMesh`.
+   USDZ units: the numbers are metres and the up axis is set to y, but neither `MDLAsset` nor `SCNScene` has a public
+   setting for USD's `metersPerUnit` (USD's default without it is centimetres), so whether a viewer shows true size is
+   NEEDS DEVICE TEST (open it in Quick Look and check a known length). The PLY states its units (`comment units m`).
 8. **Place in building** sheet (while the session is still running, so reference points can be tapped): shows
    "Placed: same place as SF-2" when relocalised, else **Use reference points** or **Skip (keep without position)**.
 9. Auto-stop and save on critical heat, low space, low battery, interruption or backgrounding (§6), with
@@ -237,7 +248,13 @@ next area.
 - **Writer.** `AVAssetWriter` (`.mov`), one HEVC video input with `expectsMediaDataInRealTime = true`, a pixel buffer
   adaptor, average bit rate 16 Mbit/s up to 1920 x 1440 and 40 Mbit/s for 4K (initial picks), no audio (D-26),
   `movieFragmentInterval` 2 s so a killed recording stays playable up to the last fragment (D-28, NEEDS DEVICE TEST).
-  Timestamps: `ARFrame.timestamp` minus the first frame's, at timescale 600.
+  Timestamps: `ARFrame.timestamp` minus the first **written** frame's, at timescale 600, so pose row 0 (`t_s` 0) is
+  the first frame in the file even when the first frame offered was dropped. If `AVAssetWriter` fails mid-recording
+  (status `failed`), the recorder stops and tells the engineer ("The iPad stopped writing the video..."); the file is
+  left for `VideoRecovery`. If the finished file's track size can't be read, the size is never replaced by the
+  requested one: the file is left for `VideoRecovery`, which treats it as unreadable (`recovered/`,
+  `CAPTURE_VIDEO_UNREADABLE`). The measured frame rate (frames written / duration) goes into the record's `note` (the
+  schema has no field for it).
 - **Pose log.** For every frame **actually appended** to the writer, one row goes to `PoseLogWriter`
   (`video/VID-n.poses.jsonl`): index, seconds since the first frame, tracking state and reason, camera transform (or
   null with a reason when tracking is not available). A frame the writer is not ready for is dropped together with its
@@ -254,8 +271,8 @@ NEEDS DEVICE TEST.** They sit in `VideoPolicyThresholds` / `MeshPolicyThresholds
 
 | Condition | Video | Mesh scan |
 |---|---|---|
-| Free space to start | ≥ 2.5 GB, else refuse (`STORAGE_LOW` message) | ≥ 1.5 GB, else refuse |
-| Free space while recording | Warn when under 5 minutes left at the assumed bit rate (`(free − 1.5 GB) / bitrate`); **stop and save** below 1.5 GB (`CAPTURE_SPACE_STOP`) | Stop and save below 1.2 GB |
+| Free space to start | Stop line + 5 minutes at the format's bit rate, at least 2.5 GB: **3.0 GB at 4K** (40 Mbit/s), 2.5 GB at 1920 x 1440 (16 Mbit/s); else refuse (`STORAGE_LOW` message) | ≥ 1.5 GB, else refuse |
+| Free space while recording | Warn when under 5 minutes left at the **chosen format's** bit rate (`(free − 1.5 GB) / bitrate`); **stop and save** below 1.5 GB (`CAPTURE_SPACE_STOP`) | Stop and save below 1.2 GB |
 | v1 rules still apply | Photos/notes warn at 1 GB, only notes and typed values at 300 MB (`docs/OFFLINE_AND_UPLOAD.md` §4) | same |
 | Thermal fair | Carry on | Carry on |
 | Thermal serious | Banner "iPad is getting hot"; refuse **new** recordings | Banner; refuse new scans |
@@ -266,10 +283,14 @@ NEEDS DEVICE TEST.** They sit in `VideoPolicyThresholds` / `MeshPolicyThresholds
 | App going to background / screen lock | Finish the segment inside a background task (`app_backgrounded`) | Stop and save |
 | App killed (crash, force-quit, battery dead) | On next launch `VideoRecovery`: count frames in the fragmented file (`AVAssetReader`), `PoseLog.reconcile` the rows (drop extra rows; add null rows "Pose not saved before the app stopped" for missing ones), record `app_killed_recovered`. Unreadable file → kept in `recovered/`, `CAPTURE_VIDEO_UNREADABLE`, never silently deleted | Mesh buffers are in memory only: a killed scan is lost; the screen says so up front ("Stop and save often; a crash loses the scan in progress") |
 
-Why these: 1.5 GB keeps room for the rest of the visit's photos (v1 warns at 1 GB). 2.5 GB to start leaves 1 GB
-above the stop line: at 16 Mbit/s (2 MB per second, 120 MB per minute) that is about 8 minutes of video, so the
-engineer is never stopped seconds after starting. A 10-minute segment is about 1.2 GB, well under the 4 GiB
-resumable limit. The real bit rate is NEEDS DEVICE TEST.
+Why these: 1.5 GB keeps room for the rest of the visit's photos (v1 warns at 1 GB). The policy uses the bit rate the
+recorder really writes for the chosen format (`VideoPolicy(format:)`, `VideoFormatChooser.bitrateBps`; review C found
+the screen assumed 16 Mbit/s while recording 4K at 40 Mbit/s, so "minutes left" was 2.5 times too optimistic). Without
+a format the policy assumes 40 Mbit/s (never optimistic). At 40 Mbit/s (5 MB per second, 300 MB per minute) 5 minutes
+are 1.5 GB, so 4K needs 3.0 GB to start: the engineer is not warned the moment recording starts. At 16 Mbit/s (2 MB per
+second, 120 MB per minute) 5 minutes are 0.6 GB, so the 2.5 GB floor applies (about 8 minutes before the stop line).
+Segment limit: 10 minutes is about 1.2 GB at 16 Mbit/s; at 4K the 2 GiB limit comes first (about 7 minutes). Both are
+well under the 4 GiB resumable limit. The real bit rate is NEEDS DEVICE TEST.
 
 ### 6.3 One AR session at a time
 
@@ -363,14 +384,25 @@ and "refused once the manifest exists" rules as `upload-urls`.
   (`UPLOAD_WAITING_FOR_WIFI`). The background `URLSession` task also sets `allowsExpensiveNetworkAccess = false` for
   video, so iOS enforces the rule too.
 - **Background.** A background `URLSession` can only upload from a file, so `BackgroundChunkTransport` copies each
-  16 MiB chunk to `upload/chunks/<n>.part`, uploads it, and deletes it after the 308/200. NEEDS DEVICE TEST.
+  16 MiB chunk to `upload/chunks/<upload id>-<offset>-<uuid>.part` (unique per attempt, so a late answer for an old
+  attempt never deletes a newer upload's chunk), uploads it, and deletes it after the answer. Storage's answer is read
+  by the same pure function as the foreground transport (`HTTPUploadTransport.chunkOutcome(status:rangeHeader:body:)`):
+  400 BadDigest / 412 = `UPLOAD_CHECKSUM_MISMATCH`, other errors `STORAGE_UNAVAILABLE`, only a request without an
+  answer is `UPLOAD_NETWORK`; a short read of the local file is `UPLOAD_FILE_MISSING`. NEEDS DEVICE TEST.
+- **Never re-send forever (review C).** When the final chunk fails in any way, a checksum is refused, the local file
+  reads short, or a session vanishes after the final chunk may have been sent, the queue compares the local file with
+  the manifest (size, SHA-256). Changed or missing: `PACKAGE_INVALID` (alert), never another multi-GB upload that can't
+  succeed.
+- **Setting off = v1 (D-29, review C).** With "3D scans and video" off, `UploadQueue(v2Enabled:)` uses no resumable
+  session and no Wi-Fi rule (`V2GatedNetwork` reports unmetered): every file goes by the v1 single signed PUT.
 
 ## 8. Package assembly
 
-`PackageAssembler` additionally writes, only when present: `scan_frames.json`, `meshes/MESH-n.{json,usdz,ply}`,
-`video/VID-n.{json,mov,poses.jsonl}`, `scan_pose`/`position` on every photo and note (when the visit used the
-shared frame), and `capture_features` (sorted as `mesh`, `video`, `scan_frame`, only those present). A visit with no
-v2 captures assembles byte-for-byte as in v1. The Swift package checker runs the same v2 rules as the Python validator
+`PackageAssembler` additionally writes, only when present and only as new files (D-30): `capture_v2.json`
+(`capture_features` sorted as `mesh`, `video`, `scan_frame`, only those present, and `scan_pose`/`position` of every
+photo and note when the visit used the shared frame), `scan_frames.json`, `meshes/MESH-n.{json,usdz,ply}`,
+`video/VID-n.{json,mov,poses.jsonl}`. The photo and note JSON and the manifest are exactly v0.1. A visit with no v2
+captures assembles byte-for-byte as in v1; a test runs the v0.1-era validator on an assembled v2 visit. The Swift package checker runs the same v2 rules as the Python validator
 (`docs/PACKAGE_SCHEMA.md` §7.7); a test assembles a v2 visit and runs the Python validator on it.
 
 ## 9. Logs and errors
