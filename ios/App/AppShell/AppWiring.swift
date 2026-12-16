@@ -69,11 +69,14 @@ final class LiveSystem {
                                                   accessToken: { await tokens.accessToken() })
             return (t, chunks)
         }
-        queue = UploadQueue(store: store, transport: transport, resumable: transport, network: network)
+        // With "3D scans and video" off, uploads behave exactly like v1: single signed PUTs, no Wi-Fi rule.
+        let v2On: @Sendable () -> Bool = { V2CaptureSetting.isEnabled }
+        queue = UploadQueue(store: store, transport: transport, resumable: transport,
+                            network: V2GatedNetwork(network, v2Enabled: v2On), v2Enabled: v2On)
         flowLog = AppFlowLog(log: appLog)
         coordinator = UploadCoordinator(store: store, queue: queue, transport: transport, log: flowLog)
         // v2: "video waits for Wi-Fi" in the visit list is read with the same network the queue uses.
-        coordinator.network = network
+        coordinator.network = V2GatedNetwork(network, v2Enabled: v2On)
         // Only the signed-in engineer's visits are uploaded under their session (security review AS-7).
         coordinator.signedInEngineerID = { (try? records.loadRecord())?.engineer.engineerID }
     }
