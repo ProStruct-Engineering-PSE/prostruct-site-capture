@@ -47,8 +47,10 @@ any network. Video (v2) waits for Wi-Fi by default.
 
 **Retries:** exponential backoff 5 s, 15 s, 45 s ... up to 30 min, with jitter, forever while the visit isn't
 uploaded. A signed URL expires after 15 min; an expired URL (403 `SignatureDoesNotMatch` / expired) gets a new one,
-it's not a failure. Session expired: queue pauses, "Sign in to upload". 4xx from our server that won't change on retry
-(e.g. schema invalid) stops the visit and alerts (see `docs/OBSERVABILITY.md`).
+it's not a failure. Session expired: queue pauses, "Sign in to upload", and resumes by itself when the engineer signs
+in again. VISIT_NOT_FOUND for a visit registered earlier (the server lost its record) registers the visit again once;
+a second one blocks and alerts. 4xx from our server that won't change on retry (e.g. schema invalid) stops the visit
+and alerts (see `docs/OBSERVABILITY.md`). One upload run per visit at a time: a second trigger waits for the first.
 
 ## 4. Low storage
 

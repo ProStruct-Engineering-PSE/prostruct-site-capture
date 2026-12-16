@@ -130,6 +130,9 @@ public final class VisitStore {
             }
             try writeSummary(for: draft, localFilesDeleted: false)
         } catch {
+            // Start failed (usually a full disk): leave nothing behind, so the list never shows a visit the engineer
+            // never saw start, and Start can be tried again. There was no visit here before (base.json was absent).
+            try? fs.remove(folder)
             throw logWriteFailure(error, visitID: draft.visitID, projectNumber: draft.project.projectNumber)
         }
         let s = VisitSession(store: self, folder: folder, draft: draft, lastSeq: 0, snapshotSeq: 0,

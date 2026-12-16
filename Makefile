@@ -1,9 +1,9 @@
 # Everything that runs on Linux. `make test` before every commit.
 SWIFT ?= swift
 
-.PHONY: test test-contracts test-validator test-swift test-server samples schemas
+.PHONY: test test-contracts test-validator test-tools test-swift test-server samples schemas
 
-test: test-contracts test-validator test-swift test-server
+test: test-contracts test-validator test-tools test-swift test-server
 
 test-contracts:
 	python3 tools/schema/build_schemas.py --check
@@ -15,6 +15,10 @@ test-contracts:
 test-validator:
 	python3 -m unittest discover -s tools/validator -p 'test_*.py'
 	for v in samples/packages/0000000001/*/; do python3 tools/validator/validate_package.py "$$v" --questions samples/site_questions_SAMPLE_v2.json || exit 1; done
+
+test-tools:
+	python3 -m unittest discover -s tools/accuracy -p 'test_*.py'
+	python3 tools/accuracy/compare.py samples/packages/0000000001/V20261218-K7Q2M9XA samples/accuracy/asbuilt_SAMPLE.csv > /dev/null
 
 test-swift:
 	cd ios/Packages/CaptureKit && $(SWIFT) test

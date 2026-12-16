@@ -19,8 +19,30 @@ public final class UploadCoordinator: UploadStatusSource, @unchecked Sendable {
     /// Set by the app: run the queue now (e.g. UploadScheduler.kick). Called after a visit is queued.
     public var onQueued: (@Sendable () -> Void)?
 
-    public init(store: VisitStore, queue: UploadQueue, transport: UploadTransport, log: FlowLog? = nil) {
+    private let notifications: NotificationCenter
+    private var signInObserver: NSObjectProtocol?
+
+    /// `notifications` is where `SessionKeeper` announces a sign-in (`.siteCaptureSignedIn`); uploads paused for
+    /// sign-in resume then.
+    public init(store: VisitStore, queue: UploadQueue, transport: UploadTransport, log: FlowLog? = nil,
+                notifications: NotificationCenter = .default) {
         self.store = store; self.queue = queue; self.transport = transport; self.log = log
+        self.notifications = notifications
+        signInObserver = notifications.addObserver(forName: .siteCaptureSignedIn, object: nil, queue: nil) { [weak self] _ in
+            guard let self else { return }
+            Task { await self.resumeAfterSignIn() }
+        }
+    }
+
+    deinit {
+        if let o = signInObserver { notifications.removeObserver(o) }
+    }
+
+    /// The engineer signed in again: un-pause every visit waiting with "Sign in to upload" and run the queue now
+    /// (through the app's scheduler when it is set, as after sealing; otherwise directly).
+    public func resumeAfterSignIn() async {
+        try? await queue.resumeAfterSignIn()
+        if let kick = onQueued { kick() } else { await runAll(ignoringBackoff: true) }
     }
 
     /// Wrap a session so sealing queues the upload.
