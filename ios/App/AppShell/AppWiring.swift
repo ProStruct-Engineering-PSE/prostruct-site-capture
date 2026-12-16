@@ -74,7 +74,7 @@ final class LiveSystem {
     }
 
     /// Call once at launch: crash reports, upload scheduling (network changes, retries), log shipping.
-    func start() {
+    @MainActor func start() {
         guard scheduler == nil else { return }
         crashReporter = CrashReporter(log: appLog)
         let coordinator = self.coordinator
