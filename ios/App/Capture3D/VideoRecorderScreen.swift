@@ -156,7 +156,10 @@ final class VideoFrameSink: NSObject, ARSessionDelegate, @unchecked Sendable {
     var onInterrupted: (() -> Void)?
     var onInterruptionEnded: (() -> Void)?
     var onRelocalised: ((Int) -> Void)?
+    /// The pose log could not be written (storage).
     var onWriteFailed: (() -> Void)?
+    /// AVAssetWriter failed mid-recording (review C): stop and tell the engineer.
+    var onEncoderFailed: (() -> Void)?
 
     func attach(to session: ARSession, watchRelocalisation: Bool) {
         queue.sync {
@@ -200,7 +203,17 @@ final class VideoFrameSink: NSObject, ARSessionDelegate, @unchecked Sendable {
             let seconds = relocalise.elapsedS
             DispatchQueue.main.async { self.onRelocalised?(seconds) }
         }
-        if let writer, let poseLog, !failed, writer.append(frame) {
+        var appended = false
+        if let writer, poseLog != nil, !failed {
+            switch writer.append(frame) {
+            case .appended: appended = true
+            case .dropped: break
+            case .failed:
+                failed = true
+                DispatchQueue.main.async { self.onEncoderFailed?() }
+            }
+        }
+        if appended, let writer, let poseLog {
             let row = ARVideoWriter.poseRow(index: writer.frameCount - 1, timeS: writer.lastFrameS, camera: frame.camera)
             do {
                 try poseLog.append(row)
@@ -248,7 +261,8 @@ final class VideoRecorderModel: ObservableObject {
     let monitor = CaptureConditionsMonitor()
     let supported = MeshScanAdapter.isSupported
     private let sink = VideoFrameSink()
-    private let policy = VideoPolicy()
+    /// Until a format is chosen: the highest bit rate (never optimistic). Then the chosen format's real bit rate.
+    private var policy = VideoPolicy()
 
     @Published var phase: Phase = .ready
     @Published var status = VideoLiveStatus()
@@ -278,6 +292,8 @@ final class VideoRecorderModel: ObservableObject {
         self.engineerID = engineerID
     }
 
+    static let encoderFailedMessage = "The iPad stopped writing the video, so recording stopped. Check the saved part, then try again."
+
     var canTakePhoto: Bool { phase != .recording && phase != .finishing && frameID != nil }
 
     func appear() {
@@ -296,6 +312,7 @@ final class VideoRecorderModel: ObservableObject {
         }
         option = choice
         arFormat = chosen
+        policy = VideoPolicy(format: choice)  // minutes left at the bit rate the recorder really writes (review C)
         formatLine = "Recording at \(VideoFormatChooser.describe(choice)) (this iPad's best with position tracking)"
         CaptureEvents.record(.captureArFormatChosen, ["width_px": "\(choice.widthPx)", "height_px": "\(choice.heightPx)",
                                                       "fps": "\(choice.fps)"])
@@ -306,6 +323,11 @@ final class VideoRecorderModel: ObservableObject {
         sink.onWriteFailed = { [weak self] in
             guard let self else { return }
             Task { await self.finishSegment(.storageLow, message: ErrorCode.captureSpaceStop.userMessage) }
+        }
+        sink.onEncoderFailed = { [weak self] in
+            guard let self, self.current != nil else { return }
+            CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "video_encoder"])
+            Task { await self.finishSegment(.interrupted, message: VideoRecorderModel.encoderFailedMessage) }
         }
         candidate = ScanFrames.relocalisationCandidate(writer: writer)
         startSession(map: candidate.flatMap { hub.loadWorldMap(frameID: $0) })
@@ -463,13 +485,14 @@ final class VideoRecorderModel: ObservableObject {
             let result = try await parts.writer.finish()
             try parts.poseLog.close()
             let recorded = VideoFormatOption(widthPx: result.width, heightPx: result.height, fps: option.fps)
+            let measuredNote = result.measuredFps.map { V2Records.measuredFpsNote($0) }
             let meta = try V2Records.videoMeta(
                 id: seg.id, engineerID: engineerID, startedAt: seg.startedAt, endedAt: CaptureClock.now(), roomID: nil,
                 checklistItemIDs: [], scanFrameID: frameID, scanFrameNullReason: frameID == nil ? "No scan frame was saved" : nil,
                 thermalMax: monitor.thermalMax, recorded: recorded, frameCount: result.frameCount,
                 durationS: result.durationS, codec: ARVideoWriter.codec, intrinsics: parts.intrinsics,
                 intrinsicsNullReason: parts.intrinsics == nil ? "ARKit gave no camera intrinsics for this video" : nil,
-                endedBecause: reason, continuesVideoID: seg.continues)
+                endedBecause: reason, continuesVideoID: seg.continues, note: measuredNote)
             try writer.apply(.addVideo(meta))
             VideoRecovery.end(videoID: seg.id, visitFolder: folder)
             lastSavedID = seg.id

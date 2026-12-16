@@ -1,4 +1,5 @@
 #if os(iOS)
+import Capture3D
 import CaptureModels
 import FloorPlan
 import Foundation
@@ -25,6 +26,14 @@ extension simd_float4x4 {
 enum PlanSender {
     static func send(_ plan: CapturePlanner.Plan, writer: VisitWriter) throws {
         for change in plan.changes { try writer.apply(change) }
+        try syncRoomPlanFrames(writer: writer)
+    }
+
+    /// v2 (V-03): after a room scan, an origin change or an alignment, the RoomPlan session frames follow the plan
+    /// (rooms, reference tie) and photo/note positions follow the ties. Sends nothing in a visit without RoomPlan
+    /// session frames (v1, or the setting off).
+    static func syncRoomPlanFrames(writer: VisitWriter) throws {
+        for change in try RoomPlanFrames.sync(in: writer.draft) { try writer.apply(change) }
     }
 
     static func send(_ changes: [VisitChange], writer: VisitWriter) throws {

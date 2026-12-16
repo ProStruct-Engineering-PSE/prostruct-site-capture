@@ -222,6 +222,10 @@ final class MeshScanAdapter: NSObject, ARSessionDelegate, @unchecked Sendable {
 
     /// The mesh as a USDZ file (one ModelIO mesh per chunk, positions in metres in the scan frame). ModelIO's own
     /// export first; SceneKit's writer if ModelIO can't write USDZ on this iOS version. NEEDS DEVICE TEST.
+    /// Units (review C): the numbers are metres and the up axis is set to y (ARKit). Neither ModelIO's MDLAsset nor
+    /// SceneKit's SCNScene has a public setting for USD's `metersPerUnit`, so whether a viewer reads the file as metres
+    /// (USD's default without it is centimetres) is NEEDS DEVICE TEST (open MESH-n.usdz in Quick Look on the Mac and
+    /// check a known length). The PLY (header `comment units m`) is the file with stated units.
     func exportUSDZ(_ chunks: [Capture3D.MeshBuffers], to url: URL) throws {
         try Self.exportUSDZ(chunks, to: url)
     }
@@ -229,6 +233,7 @@ final class MeshScanAdapter: NSObject, ARSessionDelegate, @unchecked Sendable {
     static func exportUSDZ(_ chunks: [Capture3D.MeshBuffers], to url: URL) throws {
         let allocator = MDLMeshBufferDataAllocator()
         let asset = MDLAsset(bufferAllocator: allocator)
+        asset.upAxis = SIMD3<Float>(0, 1, 0)  // ARKit frames are y up
         for c in chunks where !c.faces.isEmpty && !c.vertices.isEmpty {
             let vData = c.vertices.withUnsafeBufferPointer { Data(buffer: $0) }
             let iData = c.faces.withUnsafeBufferPointer { Data(buffer: $0) }

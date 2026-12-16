@@ -37,6 +37,18 @@ public struct ScanFrameRegistry: Equatable, Sendable {
         if !file.frames[i].roomIDs.contains(roomID) { file.frames[i].roomIDs.append(roomID) }
     }
 
+    /// Replace the rooms of a frame (RoomPlanFrames: from the capture state). A room already in another frame is
+    /// refused, as in `addRoom`.
+    public mutating func setRooms(_ roomIDs: [String], of frameID: String) throws {
+        let i = try index(frameID)
+        for r in roomIDs {
+            if let other = file.frames.first(where: { $0.id != frameID && $0.roomIDs.contains(r) }) {
+                throw RegistryError.roomInOtherFrame(r, other.id)
+            }
+        }
+        file.frames[i].roomIDs = roomIDs
+    }
+
     /// Store a tie. Refuses one that tilts or scales (ARKit frames are level), and a world_map tie whose source
     /// frame is unknown.
     public mutating func tie(_ frameID: String, _ tie: FrameTie) throws {

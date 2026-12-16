@@ -7,7 +7,8 @@ let GB: Int64 = 1_000_000_000
 
 /// One test per row of docs/V2_ARCHITECTURE.md §6.2 (video column).
 final class VideoPolicyTests: XCTestCase {
-    let p = VideoPolicy()
+    /// The usual format on an iPad without 4K tracking: 1920 x 1440 at 16 Mbit/s.
+    let p = VideoPolicy(format: VideoFormatOption(widthPx: 1920, heightPx: 1440, fps: 30))
     func c(free: Int64 = 20 * GB, thermal: ThermalLevel = .nominal, battery: Double? = 0.8, charging: Bool = false,
            active: Bool = true, interrupted: Bool = false, elapsed: Double = 0, bytes: Int64 = 0) -> CaptureConditions {
         CaptureConditions(freeBytes: free, thermal: thermal, batteryLevel: battery, charging: charging, appActive: active,
@@ -72,5 +73,22 @@ final class VideoPolicyTests: XCTestCase {
         var t = VideoPolicyThresholds()
         t.assumedBitrateBps = 40_000_000
         assertClose(VideoPolicy(thresholds: t).minutesLeft(freeBytes: 2_500_000_000), 200.0 / 60)
+    }
+
+    /// Review C: 4K is written at 40 Mbit/s, so minutes left and the start line follow that bit rate.
+    func testFourKUsesItsBitRate() {
+        let fourK = VideoPolicy(format: VideoFormatOption(widthPx: 3840, heightPx: 2160, fps: 30))
+        XCTAssertEqual(fourK.thresholds.assumedBitrateBps, 40_000_000)
+        // 1 GB above the stop line at 40 Mbit/s = 200 s.
+        assertClose(fourK.minutesLeft(freeBytes: 2_500_000_000), 200.0 / 60)
+        // Start needs the stop line + 5 minutes at 40 Mbit/s (1.5 GB) = 3.0 GB, so no space warning right at the start.
+        XCTAssertEqual(fourK.canStart(c(free: 2_999_999_999)), .storageLow)
+        XCTAssertNil(fourK.canStart(c(free: 3 * GB)))
+        XCTAssertEqual(fourK.evaluate(c(free: 3 * GB)), .carryOn)
+        XCTAssertEqual(fourK.evaluate(c(free: 2_900_000_000)), .warn([.spaceLow(minutesLeft: 4)]))
+        // 1920 x 1440: the 2.5 GB floor (1.5 GB + 5 min at 16 Mbit/s = 2.1 GB is below it).
+        XCTAssertEqual(p.thresholds.startMinFreeBytes, 2_500_000_000)
+        // Without a format the policy assumes the highest bit rate (never optimistic).
+        XCTAssertEqual(VideoPolicy().thresholds, fourK.thresholds)
     }
 }

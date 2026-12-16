@@ -12,10 +12,14 @@ import Foundation
 //
 // - AVAssetWriter, QuickTime (.mov), one HEVC video input, `expectsMediaDataInRealTime`, no audio (D-26).
 // - `movieFragmentInterval` 2 s: the file is readable up to the last fragment if the app is killed (D-28).
-// - Timestamps: ARFrame.timestamp minus the first frame's, timescale 600.
-// - `append` returns false when the frame was dropped (writer not ready, or a time that does not rise): the caller then
-//   writes no pose row, so pose rows = frames.
-// - Width and height reported by `finish()` are read back from the finished file, never assumed (never claim 4K).
+// - Timestamps: ARFrame.timestamp minus the first WRITTEN frame's, timescale 600, so pose row 0 (t_s 0) is the first
+//   frame in the file even when the very first frame offered was dropped (review C).
+// - `append` says `.dropped` when the frame was not written (writer not ready, or a time that does not rise): the
+//   caller then writes no pose row, so pose rows = frames. `.failed` = AVAssetWriter itself failed (status .failed):
+//   the caller stops recording and tells the engineer (review C).
+// - Width and height reported by `finish()` are read back from the finished file, never assumed (never claim 4K); if
+//   they can't be read, `finish()` throws and the file is left for VideoRecovery (never the requested size).
+// - `finish()` also reports the measured frame rate (frames written / duration) next to the nominal one.
 //
 // Not thread-safe: call `append` and `finish` from one serial queue (the video session's delegate queue).
 
@@ -35,6 +39,11 @@ final class ARVideoWriter {
     private(set) var lastFrameS: Double = 0
 
     struct WriterFailed: Error {}
+    /// The finished file's video size could not be read: never replaced by the requested size.
+    struct TrackSizeUnreadable: Error {}
+
+    enum AppendResult { case appended, dropped, failed }
+    private var sessionStarted = false
 
     init(url: URL, format: VideoFormatOption, bitrateBps: Int) throws {
         self.url = url
@@ -61,22 +70,30 @@ final class ARVideoWriter {
         guard writer.startWriting() else { throw writer.error ?? WriterFailed() }
     }
 
-    /// Append one camera frame. False = dropped (no pose row for it).
-    func append(_ frame: ARFrame) -> Bool {
-        guard writer.status == .writing else { return false }
-        if firstTimestamp == nil {
-            firstTimestamp = frame.timestamp
+    /// Append one camera frame. `.dropped` = not written (no pose row for it); `.failed` = the writer failed.
+    func append(_ frame: ARFrame) -> AppendResult {
+        guard writer.status == .writing else { return writer.status == .failed ? .failed : .dropped }
+        if !sessionStarted {
             writer.startSession(atSourceTime: .zero)
+            sessionStarted = true
         }
-        let seconds = frame.timestamp - (firstTimestamp ?? frame.timestamp)
+        // Until a frame is really written, the candidate first frame is this one (time 0).
+        let first = firstTimestamp ?? frame.timestamp
+        let seconds = frame.timestamp - first
         let time = CMTime(seconds: seconds, preferredTimescale: Self.timescale)
-        guard time > lastTime, input.isReadyForMoreMediaData else { return false }
-        guard adaptor.append(frame.capturedImage, withPresentationTime: time) else { return false }
+        guard time > lastTime, input.isReadyForMoreMediaData else { return .dropped }
+        guard adaptor.append(frame.capturedImage, withPresentationTime: time) else {
+            return writer.status == .failed ? .failed : .dropped
+        }
+        firstTimestamp = first
         lastTime = time
         lastFrameS = seconds
         frameCount += 1
-        return true
+        return .appended
     }
+
+    /// AVAssetWriter has failed (disk full, encoder error): nothing more can be written to this file.
+    var hasFailed: Bool { writer.status == .failed }
 
     /// Bytes on disk so far (for the segment limit).
     var bytesOnDisk: Int64 {
@@ -85,8 +102,9 @@ final class ARVideoWriter {
         return size.int64Value
     }
 
-    /// Close the file. Returns what was really written; width and height read back from the file.
-    func finish() async throws -> (frameCount: Int, durationS: Double, width: Int, height: Int) {
+    /// Close the file. Returns what was really written; width and height read back from the file; measured fps =
+    /// frames written / duration (nil for a single frame).
+    func finish() async throws -> (frameCount: Int, durationS: Double, width: Int, height: Int, measuredFps: Double?) {
         guard writer.status == .writing else { throw writer.error ?? WriterFailed() }
         if frameCount == 0 {
             writer.cancelWriting()
@@ -98,11 +116,11 @@ final class ARVideoWriter {
             w.finishWriting { cont.resume() }
         }
         guard w.status == .completed else { throw w.error ?? WriterFailed() }
-        let size = try await Self.trackSize(url)
+        guard let size = try await Self.trackSize(url), size.width > 0, size.height > 0 else { throw TrackSizeUnreadable() }
         let fps = format.fps > 0 ? format.fps : 30
         let duration = lastFrameS + 1 / fps
-        return (frameCount, (duration * 1000).rounded() / 1000, size?.width ?? format.widthPx,
-                size?.height ?? format.heightPx)
+        let measured = frameCount > 1 && lastFrameS > 0 ? Double(frameCount - 1) / lastFrameS : nil
+        return (frameCount, (duration * 1000).rounded() / 1000, size.width, size.height, measured)
     }
 
     /// The video track's pixel size as stored in the file.

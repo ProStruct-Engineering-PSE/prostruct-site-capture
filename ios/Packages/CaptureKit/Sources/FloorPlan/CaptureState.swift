@@ -78,16 +78,20 @@ public struct CaptureState: Codable, Equatable, Sendable {
     public var stubDecisions: [String: StubDecision]
     /// A5: walls whose side the engineer set (wall ID -> side). No merge changes these.
     public var engineerSides: [String: WallSide]
+    /// v2 (V-03): RoomPlan session frame ("session:<uuid>") -> its scan frame ID in scan_frames.json ("SF-n").
+    /// Managed by Capture3D's `RoomPlanFrames`; empty in a v1 visit.
+    public var roomPlanFrames: [String: String]
 
     public init() {
         version = Self.currentVersion; buildings = [:]; frameTransforms = [:]; rooms = [:]; pendingRooms = [:]
         roomBuildings = [:]; sources = ScanSourceMap(); tapeChecks = [:]
         openSpaceParts = [:]; separateRooms = []; gapDecisions = [:]; stubDecisions = [:]; engineerSides = [:]
+        roomPlanFrames = [:]
     }
 
     enum CodingKeys: String, CodingKey {
         case version, buildings, frameTransforms, rooms, pendingRooms, roomBuildings, sources, tapeChecks
-        case openSpaceParts, separateRooms, gapDecisions, stubDecisions, engineerSides
+        case openSpaceParts, separateRooms, gapDecisions, stubDecisions, engineerSides, roomPlanFrames
     }
 
     /// Fields added after the first device test are read with defaults, so a visit saved before keeps loading.
@@ -106,6 +110,7 @@ public struct CaptureState: Codable, Equatable, Sendable {
         gapDecisions = try c.decodeIfPresent([String: GapDecision].self, forKey: .gapDecisions) ?? [:]
         stubDecisions = try c.decodeIfPresent([String: StubDecision].self, forKey: .stubDecisions) ?? [:]
         engineerSides = try c.decodeIfPresent([String: WallSide].self, forKey: .engineerSides) ?? [:]
+        roomPlanFrames = try c.decodeIfPresent([String: String].self, forKey: .roomPlanFrames) ?? [:]
     }
 
     public enum StateError: Error, Equatable, Sendable {

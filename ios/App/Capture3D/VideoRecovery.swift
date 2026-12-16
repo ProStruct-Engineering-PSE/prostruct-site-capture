@@ -149,7 +149,9 @@ enum VideoRecovery {
         }
         // A cut-off file can end in a read error after its last whole fragment: the frames before it still count.
         guard frames > 0 || reader.status != .failed else { return nil }
-        let size = (try? await track.load(.naturalSize)) ?? .zero
+        // The size must come from the file: unreadable = an unreadable movie (never the requested size, review C).
+        guard let size = try? await track.load(.naturalSize), Int(abs(size.width)) > 0, Int(abs(size.height)) > 0
+        else { return nil }
         let fps = Double((try? await track.load(.nominalFrameRate)) ?? 0)
         return (frames, lastEnd.seconds.isFinite ? lastEnd.seconds : 0, Int(abs(size.width)), Int(abs(size.height)), fps)
     }

@@ -30,17 +30,34 @@ public struct CaptureConditions: Equatable, Sendable {
     var unpluggedBattery: Double? { charging ? nil : batteryLevel }
 }
 
+/// Defaults are for the highest bit rate the recorder writes (4K, 40 Mbit/s = 5 MB/s, 300 MB per minute), so a policy
+/// built without its format is never optimistic. `forFormat` sets the recorder's real bit rate for the chosen format
+/// (docs/V2_ARCHITECTURE.md §6.2). Initial picks, NEEDS DEVICE TEST (the real bit rate on site is unknown).
 public struct VideoPolicyThresholds: Equatable, Sendable {
-    public var startMinFreeBytes: Int64 = 2_500_000_000
+    /// Never start with less than this (whatever the bit rate).
+    public static let startFloorBytes: Int64 = 2_500_000_000
+    /// Stop line + 5 minutes at 40 Mbit/s (1.5 GB) = 3.0 GB.
+    public var startMinFreeBytes: Int64 = 3_000_000_000
     public var stopBelowFreeBytes: Int64 = 1_500_000_000
     public var warnMinutesLeft: Double = 5
-    public var assumedBitrateBps: Double = 16_000_000
+    public var assumedBitrateBps: Double = 40_000_000
     public var segmentMaxS: Double = 600
     public var segmentMaxBytes: Int64 = 2_147_483_648
     public var batteryWarn = 0.20
     public var batteryNoStart = 0.10
     public var batteryStop = 0.05
     public init() {}
+
+    /// For the format the recorder really writes: its bit rate (`VideoFormatChooser.bitrateBps`), and a start line
+    /// that leaves at least `warnMinutesLeft` of recording above the stop line (never below `startFloorBytes`), so the
+    /// engineer is not warned the moment recording starts. 1920 x 1440 (16 Mbit/s): 2.5 GB; 4K (40 Mbit/s): 3.0 GB.
+    public static func forFormat(_ o: VideoFormatOption) -> VideoPolicyThresholds {
+        var t = VideoPolicyThresholds()
+        t.assumedBitrateBps = Double(VideoFormatChooser.bitrateBps(for: o))
+        let warnBytes = Int64((t.warnMinutesLeft * 60 * t.assumedBitrateBps / 8).rounded(.up))
+        t.startMinFreeBytes = max(startFloorBytes, t.stopBelowFreeBytes + warnBytes)
+        return t
+    }
 }
 
 public struct MeshPolicyThresholds: Equatable, Sendable {
@@ -99,6 +116,8 @@ enum PolicyRules {
 public struct VideoPolicy: Sendable {
     public let thresholds: VideoPolicyThresholds
     public init(thresholds: VideoPolicyThresholds = .init()) { self.thresholds = thresholds }
+    /// The policy for the format the recorder writes (its real bit rate; review C).
+    public init(format: VideoFormatOption) { self.thresholds = .forFormat(format) }
 
     /// nil = OK to start; else STORAGE_LOW / CAPTURE_TOO_HOT / CAPTURE_BATTERY_STOP.
     public func canStart(_ c: CaptureConditions) -> ErrorCode? {
