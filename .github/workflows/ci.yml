@@ -11,7 +11,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: {python-version: "3.12"}
-      - run: make test-contracts test-validator
+      - run: make test-contracts test-validator test-tools
   swift-linux:
     runs-on: ubuntu-24.04
     # Amazon ECR public mirror of the official image (Docker Hub pulls were refused on GitHub runners).
