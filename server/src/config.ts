@@ -122,6 +122,21 @@ const isUrl = (u: string) => {
  * are never printed). In production (anything but NODE_ENV development/test) it is strict: real secrets, an
  * allow-list, https URLs, and every connection switched from its stand-in to the real one.
  */
+/**
+ * QUESTIONS_* settings, read once here for both loadConfig (the settings check) and the checklist provider
+ * (questionSourceFromEnv), so a stray space cannot make the two disagree.
+ */
+export function questionsSettings(env: NodeJS.ProcessEnv): { mode: string; urlTemplate: string; bearerToken: string; timeoutMs: number | undefined } {
+  const t = (k: string) => (env[k] ?? "").trim();
+  const timeout = Number(t("QUESTIONS_TIMEOUT_MS"));
+  return {
+    mode: t("QUESTIONS_SOURCE") || "sample",
+    urlTemplate: t("QUESTIONS_URL_TEMPLATE"),
+    bearerToken: t("QUESTIONS_BEARER_TOKEN"),
+    timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : undefined,
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const problems: string[] = [];
   const nodeEnv = (env.NODE_ENV ?? "").trim().toLowerCase() || "production";
@@ -226,9 +241,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const fableMode = mode("FABLE_MODE", ["standin", "bedrock"] as const, "standin");
-  const questionsMode = mode("QUESTIONS_SOURCE", ["sample", "http"] as const, "sample");
+  const qs = questionsSettings(env);
+  let questionsMode: QuestionsMode = "sample";
+  if (qs.mode === "sample" || qs.mode === "http") questionsMode = qs.mode;
+  else problems.push("QUESTIONS_SOURCE must be one of: sample, http");
   if (questionsMode === "http") {
-    const t = text("QUESTIONS_URL_TEMPLATE");
+    const t = qs.urlTemplate;
     if (!t) problems.push("QUESTIONS_URL_TEMPLATE is required when QUESTIONS_SOURCE=http");
     else if (!t.includes("{project_number}")) problems.push("QUESTIONS_URL_TEMPLATE must contain {project_number}");
     else if (!isUrl(t.replace("{project_number}", "0000000001"))) problems.push("QUESTIONS_URL_TEMPLATE must be an http(s) URL");

@@ -37,7 +37,8 @@ public struct LogEntry: Codable, Equatable, Sendable {
 }
 
 /// Removes what must never be logged (CLAUDE.md rule 6): denied field names at any depth, and email, phone, street
-/// address, GPS-coordinate and token patterns inside any text.
+/// address, GPS-coordinate and token patterns inside any text. Same rules as the server's scrubber
+/// (server/src/log.ts); both run the cases in shared/logging/scrub-cases.json, so change the two together.
 public enum LogScrubber {
     /// Name parts that mark a field as sensitive wherever they appear ("home_address", "gps_fix", "id_token").
     static let deniedParts: Set<String> = ["address", "gps", "lat", "lon", "lng", "latitude", "longitude",
@@ -50,7 +51,24 @@ public enum LogScrubber {
     static let deniedSubstrings = ["address", "token", "transcript", "email", "phone", "password", "secret",
                                    "latitude", "longitude", "apikey", "api_key", "filename", "file_name",
                                    "original_name", "signedurl", "signed_url"]
+    /// Safe counters that only the "token" substring would hit (Fable cost fields). Exact names only.
+    static let safeFields: Set<String> = ["input_tokens", "output_tokens", "cache_read_tokens", "max_tokens"]
     public static let maxStringLength = 4000
+
+    private static let camelLower = try! NSRegularExpression(pattern: "([a-z0-9])([A-Z])")
+    private static let camelAcronym = try! NSRegularExpression(pattern: "([A-Z]+)([A-Z][a-z])")
+
+    /// Name parts: "deviceLat" -> device, lat; "fileURL" -> file, url; "URLString" -> url, string;
+    /// "home_address" -> home, address. Same split as the server's nameParts.
+    static func nameParts(_ key: String) -> [String] {
+        var s = key
+        for re in [camelLower, camelAcronym] {
+            s = re.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: "$1_$2")
+        }
+        return s.lowercased()
+            .split(whereSeparator: { $0 == "_" || $0 == "-" || $0 == "." || $0 == " " })
+            .map(String.init)
+    }
 
     private static let patterns: [(NSRegularExpression, String)] = {
         func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p, options: [.caseInsensitive]) }
@@ -72,7 +90,7 @@ public enum LogScrubber {
             // Coordinate pairs like "37.0001, -122.0001".
             (re(#"-?\d{1,3}\.\d{3,}(?:\s*,\s*|\s+)-?\d{1,3}\.\d{3,}"#), "[gps]"),
             // Same phone pattern as the package validator.
-            (re(#"(?<![\w.])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w.])"#), "[phone]"),
+            (re(#"(?<![\w.])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?!\w|\.\d)"#), "[phone]"),
             // Street addresses: a house number, words, a street word.
             (re(#"\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){0,5}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|way|court|ct|place|pl|terrace|ter|circle|cir|highway|hwy|parkway|pkwy)\b\.?"#),
              "[address]"),
@@ -82,9 +100,11 @@ public enum LogScrubber {
     public static func isDenied(_ key: String) -> Bool {
         let k = key.lowercased()
         if LogPolicy.neverLogFields.contains(k) { return true }
-        let parts = k.split(whereSeparator: { $0 == "_" || $0 == "-" || $0 == "." || $0 == " " }).map(String.init)
+        let parts = nameParts(key)
         if parts.contains(where: deniedParts.contains) { return true }
-        return deniedSubstrings.contains { k.contains($0) }
+        if safeFields.contains(k) { return false }
+        let snake = parts.joined(separator: "_") // "originalName" -> "original_name"
+        return deniedSubstrings.contains { k.contains($0) || snake.contains($0) }
     }
 
     public static func scrub(_ text: String) -> String {

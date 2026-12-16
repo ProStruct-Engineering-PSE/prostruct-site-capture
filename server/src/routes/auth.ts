@@ -77,14 +77,15 @@ export function authRoutes(d: AuthDeps): Router {
       const deviceId = typeof body.device_id === "string" ? body.device_id.trim() : "";
       if (!code || code.length > 20) throw new AppError("BAD_REQUEST", "code");
       if (!deviceId || deviceId.length > 100) throw new AppError("BAD_REQUEST", "device_id");
-      if (!verifyIp.hit(`ip:${req.ip}`) || verifyEmail.blocked(`email:${email}`)) {
+      // The per-email attempt is counted (reserved) here, before Hub is called, so parallel guesses cannot all pass
+      // the check before any is counted. A correct code resets the count; a Hub outage gives the attempt back.
+      if (!verifyIp.hit(`ip:${req.ip}`) || !verifyEmail.hit(`email:${email}`)) {
         log("warn", "auth.denied", logCtx(res, { code: "AUTH_RATE_LIMITED" }), { step: "verify" });
         throw new AppError("AUTH_RATE_LIMITED");
       }
       const engineer = allowed(email);
       if (!engineer) {
-        // Same answer as a wrong code, counted the same way: the allow-list can't be probed. Hub is never called.
-        verifyEmail.hit(`email:${email}`);
+        // Same answer as a wrong code, counted the same way (above): the allow-list can't be probed. Hub is never called.
         log("warn", "auth.denied", logCtx(res, { code: "AUTH_CODE_INVALID" }), { step: "verify", reason: "not_on_allow_list" });
         throw new AppError("AUTH_CODE_INVALID");
       }
@@ -93,7 +94,7 @@ export function authRoutes(d: AuthDeps): Router {
       try {
         tokens = await d.hubAuth.verifyCode(email, code);
         if (!tokens) {
-          verifyEmail.hit(`email:${email}`); // only wrong codes count toward the per-email limit
+          // The attempt was already counted above and stays counted.
           log("warn", "auth.denied", logCtx(res, { code: "AUTH_CODE_INVALID" }), { step: "verify", reason: "wrong_code" });
           throw new AppError("AUTH_CODE_INVALID");
         }
@@ -105,6 +106,7 @@ export function authRoutes(d: AuthDeps): Router {
         tokens = { ...tokens, hubUserId: me.userId };
       } catch (e) {
         if (e instanceof HubUnavailableError) {
+          verifyEmail.release(`email:${email}`); // Hub did not judge the code: not a wrong guess
           log("error", "hub.unavailable", logCtx(res, { code: "HUB_UNAVAILABLE" }), { step: "otp_verify" });
           throw new AppError("HUB_UNAVAILABLE");
         }

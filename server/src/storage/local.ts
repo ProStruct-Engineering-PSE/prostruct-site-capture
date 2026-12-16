@@ -4,7 +4,7 @@
 // MD5 must equal Content-MD5 (400 BadDigest), and an existing object is never overwritten (412 PreconditionFailed).
 // So the app's real upload code runs against it unchanged.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
+import { createReadStream, createWriteStream, readdirSync, rmSync, statSync, type WriteStream } from "node:fs";
 import { access, constants, link, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -14,6 +14,8 @@ import { GENERATION_MATCH_HEADER, StorageUnavailableError, type ObjectInfo, type
 
 const OBJECT_NAME = /^[A-Za-z0-9_\-.]+(\/[A-Za-z0-9_\-.]+)*$/;
 export const LOCAL_BUCKET_ROUTE = "/v1/_local-bucket/o";
+/** A temp file not written to for this long belongs to no upload in progress (writes keep its time fresh). */
+export const STALE_TMP_MS = 60 * 60 * 1000;
 
 export class LocalFolderStorage implements StorageBackend {
   readonly standIn = "storage_bucket";
@@ -27,6 +29,30 @@ export class LocalFolderStorage implements StorageBackend {
   ) {
     this.root = resolve(root);
     this.tmpDir = join(this.root, ".tmp");
+    this.sweepStaleTemp();
+  }
+
+  /** Remove temp files left by uploads cut off before this fix or by a crash. Runs at start; never throws. */
+  sweepStaleTemp(now = Date.now()): number {
+    let removed = 0;
+    let names: string[];
+    try {
+      names = readdirSync(this.tmpDir);
+    } catch {
+      return 0;
+    }
+    for (const name of names) {
+      const full = join(this.tmpDir, name);
+      try {
+        if (now - statSync(full).mtimeMs >= STALE_TMP_MS) {
+          rmSync(full, { force: true });
+          removed++;
+        }
+      } catch {
+        // gone already or unreadable: skip
+      }
+    }
+    return removed;
   }
 
   private fsPath(objectName: string): string {
@@ -193,6 +219,44 @@ export class LocalFolderStorage implements StorageBackend {
     createReadStream(target).on("error", () => res.destroy()).pipe(res);
   }
 
+  /**
+   * Stream the request body into `out`. `onChunk` returning false stops writing (the rest is read and dropped).
+   * Resolves when the file is fully written; rejects when the client goes away before the body ends or on a disk error.
+   */
+  private receive(req: Request, out: WriteStream, onChunk: (c: Buffer) => boolean): Promise<void> {
+    return new Promise<void>((ok, fail) => {
+      let done = false;
+      let stopped = false;
+      const finish = (e?: unknown) => {
+        if (done) return;
+        done = true;
+        if (e) fail(e);
+        else ok();
+      };
+      req.on("data", (chunk: Buffer) => {
+        if (stopped) return;
+        if (!onChunk(chunk)) {
+          stopped = true;
+          req.unpipe(out);
+          out.end();
+          req.resume();
+        }
+      });
+      req.on("error", (e: unknown) => finish(e ?? new Error("request error")));
+      req.on("aborted", () => finish(new Error("aborted")));
+      req.on("close", () => {
+        if (!req.complete && !stopped) finish(new Error("aborted"));
+      });
+      out.on("error", (e: unknown) => finish(e));
+      out.on("finish", () => {
+        // pipe() ends `out` only when the body is complete; `stopped` means the caller chose to stop (too large).
+        if (stopped || req.complete || req.readableEnded) finish();
+        else finish(new Error("aborted"));
+      });
+      req.pipe(out);
+    });
+  }
+
   private async handlePut(req: Request, res: Response): Promise<void> {
     const objectName = String((req.params as Record<string, string>)[0] ?? "");
     let target: string;
@@ -226,24 +290,26 @@ export class LocalFolderStorage implements StorageBackend {
     const hash = createHash("md5");
     let size = 0;
     let tooLarge = false;
-    await new Promise<void>((ok, fail) => {
-      const out = createWriteStream(tmp, { flags: "wx" });
-      req.on("data", (chunk: Buffer) => {
+    const out = createWriteStream(tmp, { flags: "wx" });
+    try {
+      await this.receive(req, out, (chunk) => {
         size += chunk.length;
         if (size > this.maxBytes) {
           tooLarge = true;
-          req.unpipe(out);
-          out.end();
-          req.resume();
-          return;
+          return false;
         }
         hash.update(chunk);
+        return true;
       });
-      req.pipe(out);
-      out.on("finish", ok);
-      out.on("error", fail);
-      req.on("error", fail);
-    });
+    } catch {
+      // Cut off mid-body (lost signal) or a disk error: the temp file must not stay behind.
+      out.destroy();
+      await rm(tmp, { force: true });
+      if (!res.headersSent && !res.writableEnded && !req.destroyed) {
+        return void gcsError(res, 400, "IncompleteBody", "The request body was not received completely.");
+      }
+      return;
+    }
     if (tooLarge) {
       await rm(tmp, { force: true });
       return void gcsError(res, 400, "EntityTooLarge", "Your proposed upload is larger than the maximum object size specified in your Policy Document.");

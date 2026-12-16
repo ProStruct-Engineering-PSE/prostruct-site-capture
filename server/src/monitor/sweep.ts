@@ -14,6 +14,8 @@ export const NO_PROGRESS_MS = 6 * HOUR;
 export const VERIFIED_NOT_FINALIZED_MS = 1 * HOUR;
 export const FILE_FAILURE_LIMIT = 10;
 export const ON_DEVICE_MS = 48 * HOUR;
+/** Queue reports kept per engineer for visits the server has never seen (a real iPad holds a handful). */
+export const MAX_UNREGISTERED_QUEUE_PER_ENGINEER = 20;
 
 export interface StuckFinding {
   visit_id: string;
@@ -43,7 +45,7 @@ export class Monitor {
         } else if (idle >= NO_PROGRESS_MS) reasons.push("no_progress_6h");
         if (files.some((f) => f.failures >= FILE_FAILURE_LIMIT)) reasons.push("file_failed_10_times");
         const q = d.appQueue[v.visit_id];
-        if (q && now - new Date(q.first_reported_at).getTime() >= ON_DEVICE_MS) reasons.push("on_device_48h");
+        if (q && q.engineer_id === v.engineer_id && now - new Date(q.first_reported_at).getTime() >= ON_DEVICE_MS) reasons.push("on_device_48h");
         for (const r of reasons) if (!v.stuck.includes(r)) found.push({ visit_id: v.visit_id, project_number: v.project_number, reason: r });
         v.stuck = reasons;
       }
@@ -65,15 +67,30 @@ export class Monitor {
     return fresh;
   }
 
-  /** The app's queue report (log event upload.queue_status) for a visit. */
-  async noteQueueReport(visitId: string, projectNumber: string | null, engineerId: string, fields: Record<string, unknown>): Promise<void> {
+  /**
+   * The app's queue report (log event upload.queue_status) for a visit. Ignored (false) when the visit belongs to
+   * another engineer, when another engineer already reported that visit id, or when the engineer already has
+   * MAX_UNREGISTERED_QUEUE_PER_ENGINEER reports for visits the server has never seen (so made-up ids cannot fill
+   * the store or raise alerts without end).
+   */
+  async noteQueueReport(visitId: string, projectNumber: string | null, engineerId: string, fields: Record<string, unknown>): Promise<boolean> {
     const now = this.clock.now().toISOString();
-    await this.store.update((d) => {
-      if (d.visits[visitId]?.manifest_written_at) {
+    return this.store.update((d) => {
+      const visit = own(d.visits, visitId);
+      if (visit && visit.engineer_id !== engineerId) return false;
+      if (visit?.manifest_written_at) {
         delete d.appQueue[visitId];
-        return;
+        return true;
       }
-      const old = d.appQueue[visitId];
+      let old = own(d.appQueue, visitId);
+      if (old && old.engineer_id !== engineerId) {
+        if (!visit) return false; // someone else's report for an unknown id stays theirs
+        old = undefined; // the visit is the caller's: a stray report by someone else is replaced
+      }
+      if (!visit && !old) {
+        const mine = Object.values(d.appQueue).filter((q) => q.engineer_id === engineerId && !own(d.visits, q.visit_id)).length;
+        if (mine >= MAX_UNREGISTERED_QUEUE_PER_ENGINEER) return false;
+      }
       d.appQueue[visitId] = {
         visit_id: visitId,
         project_number: projectNumber ?? old?.project_number ?? null,
@@ -83,6 +100,7 @@ export class Monitor {
         stuck_flagged: old?.stuck_flagged ?? false,
         fields,
       };
+      return true;
     });
   }
 

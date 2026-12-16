@@ -1,0 +1,115 @@
+{
+  "_note": "Made-up values only. Both log scrubbers (server/src/log.ts and ios CaptureCore/AppLog.swift) must give exactly these results; their tests read this file.",
+  "denied_keys": [
+    "deviceLat",
+    "deviceLon",
+    "gpsFix",
+    "clientName",
+    "fileURL",
+    "URLString",
+    "home_address",
+    "access_token",
+    "idToken",
+    "refreshToken",
+    "emailAddress",
+    "phone_number",
+    "signedUrl",
+    "sig",
+    "originalName",
+    "file_name",
+    "transcript",
+    "apiKey",
+    "api_key",
+    "x-signature",
+    "lat",
+    "lng",
+    "streetName",
+    "password",
+    "secretValue",
+    "label",
+    "href",
+    "uri",
+    "authorization",
+    "cookie",
+    "otp",
+    "location",
+    "coords",
+    "hubtoken"
+  ],
+  "kept_keys": [
+    "input_tokens",
+    "output_tokens",
+    "cache_read_tokens",
+    "max_tokens",
+    "files_total",
+    "files_pending",
+    "count",
+    "state",
+    "phase",
+    "bytes",
+    "path",
+    "is_correction",
+    "expires_in_sec",
+    "attempt",
+    "latency_ms",
+    "platform",
+    "standin",
+    "reason",
+    "visit_count",
+    "duration_s"
+  ],
+  "text": [
+    {
+      "in": "PUT failed: https://storage.googleapis.com/bkt/0000000001/V1/photos/a.jpg?X-Goog-Signature=deadbeef01 refresh_token=abc123",
+      "out": "PUT failed: [url] refresh_token=[secret]"
+    },
+    {
+      "in": "retry gs://bucket/object and file:///var/x",
+      "out": "retry [url] and [url]"
+    },
+    {
+      "in": "api_key=sk-made-up-0001, sig=ffee; password=hunter2",
+      "out": "api_key=[secret], sig=[secret]; password=[secret]"
+    },
+    {
+      "in": "Authorization: Bearer abc.def.ghi",
+      "out": "Authorization: [token]"
+    },
+    {
+      "in": "jwt eyJhbGciOi.eyJzdWIiOi.c2ln here",
+      "out": "jwt [token] here"
+    },
+    {
+      "in": "mail pat@example.invalid now",
+      "out": "mail [email] now"
+    },
+    {
+      "in": "at 37.774912, -122.419416 indoors",
+      "out": "at [gps] indoors"
+    },
+    {
+      "in": "call (555) 010-0199 or +1 555 010 0199",
+      "out": "call [phone] or [phone]"
+    },
+    {
+      "in": "Owner reachable at 555-010-0123. Wall 12.5 long, ratio 1.2345 6789",
+      "out": "Owner reachable at [phone]. Wall 12.5 long, ratio 1.2345 6789"
+    },
+    {
+      "in": "visit 123 Example Street today",
+      "out": "visit [address] today"
+    },
+    {
+      "in": "opened Example_Residence_Permit_Set.pdf and IMG_001.jpg in photos/IMG_002.jpg",
+      "out": "opened [file] and IMG_001.jpg in photos/IMG_002.jpg"
+    },
+    {
+      "in": "upload of notes/NOTE_001.m4a took 3.25 s, 12 files, version 1.2.3",
+      "out": "upload of notes/NOTE_001.m4a took 3.25 s, 12 files, version 1.2.3"
+    },
+    {
+      "in": "V20261218-K7Q2M9XA project 0000000001 code UPLOAD_FILE_MISSING",
+      "out": "V20261218-K7Q2M9XA project 0000000001 code UPLOAD_FILE_MISSING"
+    }
+  ]
+}

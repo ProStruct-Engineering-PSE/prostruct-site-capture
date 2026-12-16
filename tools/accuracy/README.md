@@ -8,11 +8,13 @@ python3 tools/accuracy/compare.py <package folder> <as-built CSV>          # tab
 python3 tools/accuracy/compare.py <package folder> <as-built CSV> --json   # same, as JSON
 ```
 
-Exit code: `0` PASS, `1` FAIL, `2` the package or CSV could not be read. Python 3.10+, standard library only.
+Exit code: `0` PASS, `1` FAIL, `2` the package or CSV could not be read (missing file, bad JSON, a `floorplan.json`
+or `measurements.json` that is not a JSON object, a CSV in neither UTF-8 nor Windows-1252, a missing column). Python 3.10+, standard library only.
 
 ## The CSV
 
-One row per value to check. Lines starting with `#` are comments.
+One row per value to check. Lines starting with `#` are comments. The file is read as UTF-8 (the byte-order mark
+Excel adds is fine) and, if that fails, as Windows-1252 (what Excel on Windows saves as "CSV").
 
 ```
 element_id,field,expected,unit,note
@@ -25,9 +27,12 @@ M-1,length_ft,40' 0",ftin,tape check
 - `element_id`: an ID from `floorplan.json` (walls, openings, rooms, floors) or `measurements.json`.
 - `field`: `length` for a wall (worked out from its start and end points), otherwise the package field name.
   A field ending in `_in` is read as inches.
-- `unit`: `ft` (decimal feet), `in` (decimal inches; `48 1/4` works too) or `ftin` (feet-inches text such as
-  `12' 1 1/4"`).
+- `unit`: `ft` (decimal feet), `in` (decimal inches; `48 1/4` and `48-1/4` work too) or `ftin` (feet-inches text
+  such as `12' 1 1/4"` or `12' 1-1/4"`). After feet, the inches must be under 12: `12' 13"` is refused as a typo.
 - `note`: optional, copied into the report.
+- Each element+field is checked once. The same element+field listed again with the same value (also written another
+  way, `10 ft` and `120 in`) counts once and is listed under "Warnings". Listed again with a different value, it is
+  one row "conflicting expected values on lines ..." that counts as **not** within tolerance.
 
 ## The report
 
@@ -39,5 +44,5 @@ An element that is not in the package, a value that is null in the package (show
 expected value that cannot be read is listed and counts as **not** within tolerance.
 
 Example with made-up data: `samples/accuracy/asbuilt_SAMPLE.csv` against
-`samples/packages/0000000001/V20261218-K7Q2M9XA/` (20 of 21 within tolerance, PASS). Tests: `test_compare.py`
-(run by `make test-tools`, part of `make test`).
+`samples/packages/0000000001/V20261218-K7Q2M9XA/` (20 of 21 within tolerance, PASS). Tests: `test_compare.py` and
+`test_review_b_attacks.py` (run by `make test-tools`, part of `make test`).

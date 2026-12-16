@@ -15,8 +15,10 @@ One JSON object per line: `ts`, `level`, `event`, `visit_id`, `project_number`, 
 
 **Never logged:** secrets, tokens, sign-in codes, transcripts, photo bytes or file names from Hub, exact addresses, GPS,
 client names, phones, emails. Both the app and the server run a scrubber before writing: it drops fields named in a
-deny list (`address`, `gps`, `lat`, `lon`, `transcript`, `token`, `email`, `phone`, ...) and masks email/phone
-patterns in strings. Tests check the scrubber.
+deny list (`address`, `gps`, `lat`, `lon`, `transcript`, `token`, `email`, `phone`, `url`, ...; camelCase names are
+split, so `deviceLat` counts) and masks web addresses, `key=secret` text, drawing file names, tokens, email, phone,
+address and GPS patterns in strings. The two scrubbers have the same rules: both run the cases in
+`shared/logging/scrub-cases.json`.
 
 ## 3. App logs offline
 
@@ -51,7 +53,9 @@ All codes in `contracts/errors.json` with: `http` status, `user_message` (what t
 The server keeps a row per visit and per file (state, attempts, last error, timestamps). A sweep every 10 minutes
 flags a visit as **stuck** when: registered but no file progress for 6 hours; all files verified but not finalized
 for 1 hour; or the same file failed 10 times. The app also reports its queue (`upload.queue_status`) when online, so
-a visit that never reached the server but sits on an iPad for more than 48 hours is visible too.
+a visit that never reached the server but sits on an iPad for more than 48 hours is visible too. A queue report
+counts only from the engineer who owns the visit; for visits the server has never seen, at most 20 per engineer are
+kept.
 
 ## 7. Fable usage
 

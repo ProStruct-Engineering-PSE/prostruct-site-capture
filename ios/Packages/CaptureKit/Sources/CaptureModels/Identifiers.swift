@@ -22,17 +22,24 @@ public enum Identifiers {
         return newVisitID(date: date, using: &g)
     }
 
+    /// True when the pattern matches the whole string. A regular-expression `$` also matches just before a final
+    /// newline, so "0000000001\n" would pass `^[0-9]{10}$`; the match must also end at the very end of the string.
+    static func wholeMatch(_ s: String, _ pattern: String) -> Bool {
+        guard let r = s.range(of: pattern, options: .regularExpression) else { return false }
+        return r.lowerBound == s.startIndex && r.upperBound == s.endIndex
+    }
+
     public static func isVisitID(_ s: String) -> Bool {
-        s.range(of: #"^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"#, options: .regularExpression) != nil
+        wholeMatch(s, #"^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"#)
     }
 
     /// Hub's ten-digit project number.
     public static func isProjectNumber(_ s: String) -> Bool {
-        s.range(of: #"^[0-9]{10}$"#, options: .regularExpression) != nil
+        wholeMatch(s, #"^[0-9]{10}$"#)
     }
 
     public static func isEngineerID(_ s: String) -> Bool {
-        s.range(of: #"^ENG-[0-9A-Z]{4,}$"#, options: .regularExpression) != nil
+        wholeMatch(s, #"^ENG-[0-9A-Z]{4,}$"#)
     }
 
     /// `IMG_001`, `IMG_002`... (at least 3 digits).

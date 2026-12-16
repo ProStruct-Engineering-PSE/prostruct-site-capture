@@ -49,6 +49,15 @@ export class RateLimiter {
     for (const [key, list] of this.hits) if (!list.some((t) => t > now - this.windowMs)) this.hits.delete(key);
   }
 
+  /** Give back one hit counted by hit() (the newest), e.g. when the attempt could not be judged at all. */
+  release(k: string): void {
+    const key = this.key(k);
+    const list = this.hits.get(key);
+    if (!list || list.length === 0) return;
+    list.pop();
+    if (list.length === 0) this.hits.delete(key);
+  }
+
   reset(k: string): void {
     this.hits.delete(this.key(k));
   }

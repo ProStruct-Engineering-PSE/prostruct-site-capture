@@ -18,7 +18,7 @@ export function manifestSchemaErrors(manifest: unknown): string[] {
   return (validate.errors ?? []).map((e) => `${e.instancePath || "/"}: ${e.keyword}${e.keyword === "additionalProperties" ? ` (${String((e.params as { additionalProperty?: string }).additionalProperty)})` : ""}${e.keyword === "required" ? ` (${String((e.params as { missingProperty?: string }).missingProperty)})` : ""}`);
 }
 
-/** Relative path inside a package: same characters as the manifest schema, no "..", never manifest.json. */
+/** Relative path inside a package: same characters as the manifest schema, no "..", never manifest.json (any case). */
 const PATH_CHARS = /^[A-Za-z0-9_\-./]+$/;
 export const MAX_PATH_LENGTH = 300;
 /** Local disks cap one name at 255 bytes; GCS object names at 1024. 120 leaves room and fits every real file name. */
@@ -31,6 +31,11 @@ export function own<T>(record: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
+/** Two package paths that differ only by letter case are the same file on a case-insensitive disk: one key for both. */
+export function caseKey(path: string): string {
+  return path.toLowerCase();
+}
+
 export function packagePathProblem(path: unknown): string | null {
   if (typeof path !== "string" || !path) return "path must be a non-empty string";
   if (path.length > MAX_PATH_LENGTH) return "path too long";
@@ -40,6 +45,7 @@ export function packagePathProblem(path: unknown): string | null {
   const parts = path.split("/");
   if (parts.some((p) => p === "" || p === "." || p === "..")) return "path has an empty, '.' or '..' segment";
   if (parts.some((p) => p.length > MAX_SEGMENT_LENGTH)) return `path has a name longer than ${MAX_SEGMENT_LENGTH} characters`;
-  if (path === "manifest.json") return "manifest.json is written by the server, never uploaded";
+  // Any letter case: on a case-insensitive disk (macOS APFS) "MANIFEST.json" is the same file as manifest.json.
+  if (path.toLowerCase() === "manifest.json") return "manifest.json is written by the server, never uploaded";
   return null;
 }

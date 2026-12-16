@@ -78,6 +78,7 @@ Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23
 | B8 iOS CI and macOS minutes | done | Repo checked on 2026-12-16: **public** (visibility not changed), so macOS minutes are free and the iOS build keeps running on every push to `claude/**` plus manual trigger. If it is made private: remove the `push` trigger and the Intel runner in `.github/workflows/ios.yml` (comment there, RISKS R-09) and run it by hand at the end of each Part |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
 | B6 App security review | done (Linux tests); app wiring not compiled here | 10 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, App): Release https only (`TransportPolicy`), project numbers checked before they become folders (`remove("..")` deleted every visit), project cache per engineer, other engineers' visits hidden and not uploaded, package paths = server rule, scrubber masks URLs / secrets / drawing names, no redirects, no `file:` downloads, Release strips the ATS exception. Watch the macOS build |
+| Part B independent review fixes | done (branch `partb-fixes`, not pushed) | 11 reviewer findings fixed (`docs/SECURITY_REVIEW.md`, "Independent Part B review"): sign-in attempt reserved before Hub, `manifest.json` in any case and case-only path clashes refused, queue reports owner-checked and capped, server and app log scrubbers identical (shared cases `shared/logging/scrub-cases.json`, camelCase split), `compare.py` encodings/shapes/`1-1/4"`/duplicates, local bucket temp files cleaned, app ID checks refuse a trailing newline, one reader for `QUESTIONS_*` |
 | B7 Layout review (iPhone + iPad) | done, NEEDS DEVICE TEST | `docs/LAYOUT_REVIEW.md`: 11 small SwiftUI fixes (voice note out of the nav bar, button rows that stack on iPhone, 44 pt targets, Can't-check toggle no longer fires from a field tap); 9-step phone check for Talha |
 
 ## Stand-ins (release builds fail while any is active)
@@ -185,3 +186,5 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 - 2026-12-16: B6 app security review (10 fixes, `docs/SECURITY_REVIEW.md` App) and B7 layout review (11 fixes,
   `docs/LAYOUT_REVIEW.md`). Tests: Swift 363 (16 new), server 148, validator 51, accuracy 22.
+- 2026-12-16: Part B independent review: 11 findings fixed on `partb-fixes` with the reviewer's failing tests plus
+  new ones. Tests: Swift 383, server 161, validator 51, accuracy 31.
