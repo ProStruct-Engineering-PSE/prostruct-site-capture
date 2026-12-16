@@ -1,4 +1,4 @@
-BUILD STATUS: IN PROGRESS
+BUILD STATUS: WAITING FOR DEVICE TEST
 
 # Progress
 
@@ -9,7 +9,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | ID | Status | Note |
 |---|---|---|
 | L-01 Docs | done | |
-| L-02 Repo, CI | done | `Makefile`, `.github/workflows/ci.yml` (Linux), `ios.yml` (macOS build, PR + manual only). CI not yet run on GitHub |
+| L-02 Repo, CI | done | `Makefile`; `ci.yml` (Linux) and `ios.yml` (macOS: package tests, app build, Release-refusal check) green on GitHub |
 | L-03 CaptureModels | done | 25 Swift tests on Linux; models round-trip both samples and Utsav's answer sample |
 | L-04 Schemas | done | `contracts/package-schema/v0.1/` generated from `tools/schema/build_schemas.py` |
 | L-05 API contract, errors, log events, stand-ins | done | `contracts/api/openapi.yaml`, `errors.json`, `log-events.json`, `standins.json`; Swift generated; server skeleton (4 tests) |
@@ -54,7 +54,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | L-07 Integration | done on Linux; app not compiled | wiring to real APIs, `UploadCoordinator` (seal → package → queue → upload), `TokenProvider` (1 h token refresh), app delegate for background upload events, linking after seal, floors per building. Linux test: a sealed visit uploads through a fake server and the stored package passes the Python validator |
 | R-01 Review against requirements | done | every requirement met, partly met or device-only; remaining "partly": names inside free text can't be detected (R-10); "structures within 10 ft" is a checklist item, not a distance rule |
 | R-02 Break tests | done | 78 attack tests merged; all 28 real bugs fixed and their tests renamed `testFixed_` / `FIXED:` / `test_fixed_` (see session log) |
-| macOS build of the app | running | workflow `ios-build` now runs on pushes to claude/** while the repo is public; errors readable as annotations |
+| macOS build of the app | done | compiles on Apple Silicon and Intel runners (Xcode, generic iOS device, unsigned); Release build refused while stand-ins are active. Compiled, never run: everything on a device is NEEDS DEVICE TEST |
+| T-01..T-12 Device test | waiting | Talha, following `docs/DEVICE_TEST.md` |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -71,11 +72,25 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 
 ## Blockers
 
-- None for coding. The app has not been compiled yet (first macOS CI build running).
+- Waiting for Talha's device test (`docs/DEVICE_TEST.md`). No coding blocker.
+
+## Not built in v1 (by design or waiting on someone)
+
+- v2 items: 3D mesh scans, video with pose, shared scan frame (spec). Photos taken outside a room scan have no pose.
+- Real Hub sign-in and project list, Utsav's question export, Fable on Bedrock, the GCS bucket, alert emails, the
+  company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
+- Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off; `tools/accuracy/compare.py` not
+  written yet.
+- `lastCrashReportAt` in Settings is not filled yet (crash reports are logged as `app.crash_report`).
+- Package schema v0.1 stays DRAFT until Utsav loads a sample in psdraft.
 
 ## Next step
 
-All five build agents merged. Next: Agent F review (R-01, R-02), then the first macOS build of the app (needs an open PR) and its compile fixes, then the device-test hand-off.
+1. Talha runs `docs/DEVICE_TEST.md` on the iPhone 14 Pro Max and reports results per step.
+2. Lead fixes what fails, re-runs CI, then asks for a second device check.
+3. After Talha confirms v1: open the single v1 pull request for review, then start v2 on `claude/site-capture-v2`.
+4. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team), Utsav (Q-01, Q-04, Q-05, Q-06,
+   Q-10, Q-11, Q-13, test the samples with the validator), Talha (bucket per HANDOFF §4, Q-12).
 
 ## Notes for whoever continues
 
@@ -107,3 +122,7 @@ All five build agents merged. Next: Agent F review (R-01, R-02), then the first 
   Release never uses the demo server, local-network ATS for the dev server. Tests: Swift 273, server 115, validator 51.
 - 2026-12-15: Agent C merged. Lead integration L-07 (see table). PR #1 had been merged into main by Talha with the
   docs and foundation; main merged back into the branch. Tests: Swift 228, server 97, validator 26.
+- 2026-12-16: macOS build loop: fixed a SwiftUI multi-variable @State, main-actor start-up, an exhaustive switch,
+  a public initializer, CI flakiness (ECR image mirror, Apple Silicon + Intel runners, grep exit code). The app
+  compiles on both runners; Release refuses while stand-ins are active. Device-test guide written; dev server address
+  editable on the sign-in screen; local-network ATS. Status: WAITING FOR DEVICE TEST.
