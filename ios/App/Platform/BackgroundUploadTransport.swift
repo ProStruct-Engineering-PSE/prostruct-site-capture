@@ -18,6 +18,7 @@ final class BackgroundUploadTransport: NSObject, UploadTransport, URLSessionData
     static let sessionIdentifier = "com.prostructengineering.sitecapture.upload"
 
     private let api: HTTPUploadTransport
+    private let policy: TransportPolicy
     private var session: URLSession!
     private let lock = NSLock()
     private var waiting: [Int: CheckedContinuation<HTTPResponse, Error>] = [:]
@@ -29,8 +30,10 @@ final class BackgroundUploadTransport: NSObject, UploadTransport, URLSessionData
     /// Bytes sent so far, for the progress bar (`UploadQueue.reportProgress`).
     var onProgress: (@Sendable (_ visitID: String, _ path: String, _ sentBytes: Int64) -> Void)?
 
-    init(baseURL: URL, appVersion: String, accessToken: @escaping @Sendable () async -> String?) {
-        api = HTTPUploadTransport(baseURL: baseURL, appVersion: appVersion, accessToken: accessToken)
+    init(baseURL: URL, appVersion: String, policy: TransportPolicy,
+         accessToken: @escaping @Sendable () async -> String?) {
+        api = HTTPUploadTransport(baseURL: baseURL, appVersion: appVersion, policy: policy, accessToken: accessToken)
+        self.policy = policy
         super.init()
         let config = URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
         config.sessionSendsLaunchEvents = true
@@ -65,7 +68,8 @@ final class BackgroundUploadTransport: NSObject, UploadTransport, URLSessionData
     }
 
     func put(fileAt url: URL, to target: UploadURL, visitID: String) async throws -> PutOutcome {
-        guard let dest = URL(string: target.url) else { throw ServerError(code: .uploadUrlExpired) }
+        // Release: only https upload targets (security review AS-3).
+        guard let dest = URL(string: target.url), policy.allows(dest) else { throw ServerError(code: .uploadUrlExpired) }
         var request = URLRequest(url: dest)
         request.httpMethod = target.method
         for (k, v) in target.headers { request.setValue(v, forHTTPHeaderField: k) }  // exactly the signed headers

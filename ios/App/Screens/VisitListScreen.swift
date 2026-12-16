@@ -7,6 +7,7 @@ import VisitFlow
 struct VisitListScreen: View {
     @Bindable var app: AppModel
     @State private var rows: [VisitRow] = []
+    @State private var hidden = 0
     @State private var error: String?
     @State private var linking: VisitRow?
     @State private var correcting: VisitRow?
@@ -49,6 +50,7 @@ struct VisitListScreen: View {
                     }
                     .padding(.vertical, 4)
                 }
+                if hidden > 0 { Text(VisitList.hiddenText(hidden)).font(.footnote).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle("Visits on this iPad")
@@ -79,7 +81,11 @@ struct VisitListScreen: View {
     }
 
     private func reload() {
-        rows = VisitList.rows(listing: app.deps.listing, repository: app.deps.repository, source: app.deps.uploads)
+        // Only the signed-in engineer's visits (security review AS-7).
+        let me = app.signedIn?.engineer.engineerID
+        rows = VisitList.rows(listing: app.deps.listing, repository: app.deps.repository, source: app.deps.uploads,
+                              engineerID: me)
+        hidden = VisitList.hiddenCount(listing: app.deps.listing, repository: app.deps.repository, engineerID: me)
     }
 
     private func open(_ row: VisitRow) {

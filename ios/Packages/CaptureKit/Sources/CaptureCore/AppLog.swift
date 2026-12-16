@@ -43,16 +43,29 @@ public enum LogScrubber {
     static let deniedParts: Set<String> = ["address", "gps", "lat", "lon", "lng", "latitude", "longitude",
                                            "transcript", "token", "otp", "email", "phone", "password", "secret",
                                            "authorization", "client", "cookie", "credential", "credentials",
-                                           "street", "location", "coordinates", "coords"]
+                                           "street", "location", "coordinates", "coords",
+                                           // Signed URLs and client file names (B6 app review, AS-1).
+                                           "url", "uri", "href", "signature", "sig", "filename", "label"]
     /// Substrings that mark a field as sensitive even inside a longer word ("accesstoken", "emailaddress").
     static let deniedSubstrings = ["address", "token", "transcript", "email", "phone", "password", "secret",
-                                   "latitude", "longitude", "apikey", "api_key"]
+                                   "latitude", "longitude", "apikey", "api_key", "filename", "file_name",
+                                   "original_name", "signedurl", "signed_url"]
     public static let maxStringLength = 4000
 
     private static let patterns: [(NSRegularExpression, String)] = {
         func re(_ p: String) -> NSRegularExpression { try! NSRegularExpression(pattern: p, options: [.caseInsensitive]) }
         return [
-            // Bearer tokens and JWTs first, so their dots are not read as numbers.
+            // Any web address first (AS-1): signed upload and download URLs carry their signature in the query, and
+            // the path names the bucket. "[url]" is enough to debug with the event name and error code.
+            (re(#"\b(?:https?|gs|file)://[^\s"'<>]+"#), "[url]"),
+            // Secrets written as key=value outside a URL ("refresh_token=...", "sig=...").
+            (re(#"\b([A-Za-z_-]*(?:token|sig|signature|secret|password|credential|apikey|api_key)[A-Za-z_-]*)=[^\s&,;"']+"#),
+             "$1=[secret]"),
+            // File names of documents and images, which for Hub drawings often carry a client name or address
+            // ("Smith_Residence_Permit_Set.pdf"). Our own package names (IMG_001, NOTE_001) and folder paths stay.
+            (re(#"(?<![\w/.-])(?!(?:IMG|NOTE)_\d+\.)[^\s/\\]+\.(?:pdf|dwg|dxf|rvt|skp|docx?|xlsx?|zip|tiff?|png|jpe?g|heic)\b"#),
+             "[file]"),
+            // Bearer tokens and JWTs, so their dots are not read as numbers.
             (re(#"bearer\s+[A-Za-z0-9._~+/=-]+"#), "[token]"),
             (re(#"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)?"#), "[token]"),
             (re(#"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}"#), "[email]"),

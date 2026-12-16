@@ -24,7 +24,10 @@ final class AppModel {
         keeper = SessionKeeper(tokens: deps.tokens, records: deps.records, log: deps.log)
         cache = ProjectCache(root: deps.paths.projects)
         deviceID = AppDependencies.installID(at: deps.paths.deviceID)
+        // A sign-in for a server this build may not use (Release: plain http or the demo server) is dropped.
+        keeper.enforceServerPolicy(isDebugBuild: AppDependencies.isDebugBuild)
         let record = keeper.signedIn
+        if let r = record { cache.claim(forEngineer: r.engineer.engineerID) }
         signedIn = record
         serverChoice = record?.server ?? (AppDependencies.isDebugBuild && deps.liveServer == nil ? .demo
                                           : .live(baseURL: deps.defaultServerURL))
@@ -55,7 +58,11 @@ final class AppModel {
         SignInModel(api: api, server: serverChoice, keeper: keeper, deviceID: deviceID, log: deps.log)
     }
 
-    func refreshSignedIn() { signedIn = keeper.signedIn }
+    func refreshSignedIn() {
+        signedIn = keeper.signedIn
+        // Downloaded projects belong to the engineer who downloaded them (security review AS-6).
+        if let r = signedIn { cache.claim(forEngineer: r.engineer.engineerID) }
+    }
 
     func signOut() {
         try? keeper.signOut()

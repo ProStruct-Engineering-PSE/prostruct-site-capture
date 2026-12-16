@@ -94,6 +94,14 @@ public final class VisitStore {
         self.root = root; self.fs = fileSystem; self.log = log
     }
 
+    /// The engineer who recorded a visit (from base.json, which never changes after the visit starts), or nil.
+    public func engineerID(of visitID: String) -> String? {
+        guard Identifiers.isVisitID(visitID),
+              let d = try? fs.read(visitFolder(visitID).appendingPathComponent(VisitFiles.base)),
+              let draft = try? JSONDecoder().decode(VisitDraft.self, from: d) else { return nil }
+        return draft.engineer.engineerID
+    }
+
     public func visitFolder(_ visitID: String) -> URL { root.appendingPathComponent(visitID, isDirectory: true) }
 
     /// Start a new visit from a draft (usually fresh; a correction arrives already filled).

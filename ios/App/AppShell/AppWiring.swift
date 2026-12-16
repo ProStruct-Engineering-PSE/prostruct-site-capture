@@ -38,19 +38,22 @@ final class LiveSystem {
         let records = self.records
         let keychain = self.keychain
         let appVersion = DeviceInfo.current().appVersion
-        // The server the engineer signed in to (nil for the demo server: nothing is uploaded there).
+        let policy = AppDependencies.transportPolicy
+        // The server the engineer signed in to (nil for the demo server: nothing is uploaded there). Release builds
+        // never get a plain-http address here, even from a record a Debug build left behind (security review AS-8).
         let serverURL: @Sendable () -> URL? = {
-            guard let rec = try? records.loadRecord(), case .live(let s) = rec.server else { return nil }
-            return URL(string: s)
+            guard let rec = try? records.loadRecord() else { return nil }
+            return rec.server.baseURL(policy: policy, allowDemo: AppDependencies.isDebugBuild)
         }
         tokens = TokenProvider(tokens: keychain) { refreshToken in
             guard let url = serverURL() else { throw ServerError(code: .networkUnavailable) }
-            return try await HTTPServerAPI(baseURL: url, appVersion: appVersion, accessToken: { nil })
+            return try await HTTPServerAPI(baseURL: url, appVersion: appVersion, policy: policy, accessToken: { nil })
                 .refresh(refreshToken: refreshToken)
         }
         let tokens = self.tokens
         transport = ResolvingUploadTransport(serverURL: serverURL) { url in
-            let t = BackgroundUploadTransport(baseURL: url, appVersion: appVersion, accessToken: { await tokens.accessToken() })
+            let t = BackgroundUploadTransport(baseURL: url, appVersion: appVersion, policy: policy,
+                                              accessToken: { await tokens.accessToken() })
             // Uploads that finished while the app was closed (iOS relaunched it) are handed back to the queue.
             t.onRelaunchCompletion = { visitID, path, outcome in
                 Task { try? await LiveSystem.shared.queue.reconcile(visitID: visitID, path: path, outcome: outcome) }
@@ -60,6 +63,8 @@ final class LiveSystem {
         queue = UploadQueue(store: store, transport: transport)
         flowLog = AppFlowLog(log: appLog)
         coordinator = UploadCoordinator(store: store, queue: queue, transport: transport, log: flowLog)
+        // Only the signed-in engineer's visits are uploaded under their session (security review AS-7).
+        coordinator.signedInEngineerID = { (try? records.loadRecord())?.engineer.engineerID }
     }
 
     static func protectFolder(_ url: URL) {
@@ -86,11 +91,15 @@ final class LiveSystem {
 }
 
 extension AppDependencies {
+    /// Release: https only. Debug: plain http too, for the dev server on the local Wi-Fi (security review AS-3).
+    static var transportPolicy: TransportPolicy { TransportPolicy.forBuild(isDebug: isDebugBuild) }
+
     /// The real app: CaptureCore's visit store and upload queue, Agent E's checklist and review gate, Keychain tokens.
     static func live() -> AppDependencies {
         let sys = LiveSystem.shared
         let appVersion = DeviceInfo.current().appVersion
         let tokens = sys.tokens
+        let policy = transportPolicy
         let repo = LiveVisitStore(system: sys)
         return AppDependencies(
             paths: sys.paths,
@@ -98,12 +107,16 @@ extension AppDependencies {
             tokens: sys.keychain,
             records: sys.records,
             liveServer: { url in
-                HTTPServerAPI(baseURL: URL(string: url) ?? URL(string: "https://invalid.invalid/v1")!,
-                              appVersion: appVersion, accessToken: { await tokens.accessToken() })
+                // An address the build refuses (Release: plain http) becomes an address that never answers.
+                HTTPServerAPI(baseURL: policy.serverURL(url) ?? URL(string: "https://invalid.invalid/v1")!,
+                              appVersion: appVersion, policy: policy, accessToken: { await tokens.accessToken() })
             },
-            // Talha's Mac on the same Wi-Fi during the device test (server/README.md). Editable on the sign-in screen.
-            defaultServerURL: "http://192.168.1.10:8080/v1",
-            fetcher: URLSessionFileFetcher(),
+            // Debug: Talha's Mac on the same Wi-Fi during the device test (server/README.md), editable on the sign-in
+            // screen. Release: our server has no public https address yet (docs/DEPLOY.md), so Release has none that
+            // answers; Release builds are blocked while stand-ins are active anyway.
+            defaultServerURL: isDebugBuild ? "http://192.168.1.10:8080/v1" : "https://invalid.invalid/v1",
+            // Project files only from https (http too in Debug), never a file on the device (security review AS-9).
+            fetcher: PolicyCheckedFetcher(policy: policy, inner: URLSessionFileFetcher()),
             repository: repo, listing: repo,
             checklists: AgentEChecklists(),
             reviewGate: AgentEReviewGate(),

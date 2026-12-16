@@ -203,9 +203,10 @@ public actor UploadQueue {
     /// Run every queued visit that is due. Call at launch and when `nextWake` passes. When the network comes back,
     /// pass `ignoringBackoff: true` so waiting visits go now (signed-out and blocked visits still wait).
     @discardableResult
-    public func runAll(ignoringBackoff: Bool = false) async -> [UploadStatus] {
+    public func runAll(ignoringBackoff: Bool = false,
+                       including: @Sendable (String) -> Bool = { _ in true }) async -> [UploadStatus] {
         var out: [UploadStatus] = []
-        for id in queuedVisitIDs() { if let s = await run(visitID: id, ignoringBackoff: ignoringBackoff) { out.append(s) } }
+        for id in queuedVisitIDs() where including(id) { if let s = await run(visitID: id, ignoringBackoff: ignoringBackoff) { out.append(s) } }
         return out
     }
 

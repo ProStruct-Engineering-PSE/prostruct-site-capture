@@ -36,7 +36,11 @@ public protocol HTTPClient: Sendable {
 /// Foreground URLSession client (FoundationNetworking on Linux).
 public final class URLSessionHTTPClient: HTTPClient, @unchecked Sendable {
     private let session: URLSession
-    public init(session: URLSession = URLSession(configuration: .ephemeral)) { self.session = session }
+    /// The default session is ephemeral (no disk cache, no cookies) and refuses redirects (AS-4): a redirect answer
+    /// comes back to the caller as a 3xx status, which maps to an error.
+    public init(session: URLSession = URLSession(configuration: .ephemeral, delegate: NoRedirectDelegate(),
+                                                 delegateQueue: nil)) { self.session = session }
+    var sessionRefusesRedirects: Bool { session.delegate is NoRedirectDelegate }
 
     static func urlRequest(_ r: HTTPRequest) -> URLRequest {
         var u = URLRequest(url: r.url)
@@ -77,6 +81,7 @@ struct APIRequester: Sendable {
     let baseURL: URL
     let appVersion: String
     let client: HTTPClient
+    let policy: TransportPolicy
     let accessToken: @Sendable () async -> String?
 
     static let encoder: JSONEncoder = {
@@ -97,6 +102,8 @@ struct APIRequester: Sendable {
         var h = ["X-App-Version": appVersion, "Accept": "application/json"]
         if let v = visitID { h["X-Visit-Id"] = v }
         if body != nil { h["Content-Type"] = "application/json" }
+        // Release: never plain http, so neither the token nor the email goes over the air unencrypted (AS-3).
+        guard policy.allows(baseURL) else { throw ServerError(code: .networkUnavailable) }
         if authenticated {
             guard let t = await accessToken() else { throw ServerError(code: .authSessionExpired) }
             h["Authorization"] = "Bearer \(t)"
@@ -137,8 +144,9 @@ public final class HTTPServerAPI: ServerAPI, LogSender, @unchecked Sendable {
 
     /// `baseURL` ends in `/v1`. `accessToken` returns the current session token (nil = signed out).
     public init(baseURL: URL, appVersion: String, client: HTTPClient = URLSessionHTTPClient(),
-                accessToken: @escaping @Sendable () async -> String?) {
-        api = APIRequester(baseURL: baseURL, appVersion: appVersion, client: client, accessToken: accessToken)
+                policy: TransportPolicy = .release, accessToken: @escaping @Sendable () async -> String?) {
+        api = APIRequester(baseURL: baseURL, appVersion: appVersion, client: client, policy: policy,
+                           accessToken: accessToken)
     }
 
     private func body(_ o: [String: String]) -> Data { (try? APIRequester.encoder.encode(o)) ?? Data() }
@@ -197,8 +205,9 @@ public final class HTTPUploadTransport: UploadTransport, @unchecked Sendable {
     let api: APIRequester
 
     public init(baseURL: URL, appVersion: String, client: HTTPClient = URLSessionHTTPClient(),
-                accessToken: @escaping @Sendable () async -> String?) {
-        api = APIRequester(baseURL: baseURL, appVersion: appVersion, client: client, accessToken: accessToken)
+                policy: TransportPolicy = .release, accessToken: @escaping @Sendable () async -> String?) {
+        api = APIRequester(baseURL: baseURL, appVersion: appVersion, client: client, policy: policy,
+                           accessToken: accessToken)
     }
 
     public func registerVisit(_ request: RegisterVisitRequest) async throws -> RemoteVisitStatus {
@@ -218,7 +227,7 @@ public final class HTTPUploadTransport: UploadTransport, @unchecked Sendable {
     }
 
     public func put(fileAt url: URL, to target: UploadURL, visitID: String) async throws -> PutOutcome {
-        guard let dest = URL(string: target.url) else { throw ServerError(code: .uploadUrlExpired) }
+        guard let dest = URL(string: target.url), api.policy.allows(dest) else { throw ServerError(code: .uploadUrlExpired) }
         // Exactly the signed headers; nothing else goes to cloud storage (no token, no visit header).
         let req = HTTPRequest(method: target.method, url: dest, headers: target.headers)
         let resp: HTTPResponse
