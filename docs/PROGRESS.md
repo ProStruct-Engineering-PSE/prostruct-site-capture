@@ -4,6 +4,12 @@ BUILD STATUS: IN PROGRESS
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
 
+## v1 fixes ready for retest
+
+**v1 fixes ready for retest at commit `c1dcf52`** (branch `claude/site-capture-v1`): A1-A8 done, `make test` green,
+Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23`, Intel at `9186776`). Talha: follow
+`docs/DEVICE_TEST.md`, "Before every test round", then retest list R-1..R-7, then S-1..S-7.
+
 ## Status by task
 
 | ID | Status | Note |
