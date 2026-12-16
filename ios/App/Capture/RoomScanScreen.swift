@@ -14,6 +14,10 @@ import RoomPlan
 // (FloorPlanMerger) and send the wall/opening/room upserts. "Scan next room" keeps the same AR session, so the rooms
 // share one frame (RoomPlan multi-room). A room scanned after leaving this screen is in a new frame: it is kept
 // aside until aligned with two reference points (FloorAlignment).
+//
+// First device test fixes (logic in CaptureKit FloorPlan, tested on Linux): a hint to scan an open space once; rooms
+// that cover the same floor ask "same open space, or a redo?" (A2); gaps in a room outline and short low pieces that
+// may be furniture are answered here (A3); the automatic origin is confirmed against the building setup words (A4).
 
 /// The room scan screen. Agent C presents it for one building and floor.
 public struct RoomScanScreen: View {
@@ -39,6 +43,7 @@ public struct RoomScanScreen: View {
                     }
                 }
                 .sheet(isPresented: $model.showAlignment) { AlignmentSheet(model: model) }
+                .sheet(item: $model.gapToAnswer) { gap in GapAnswerSheet(model: model, gap: gap) }
         }
     }
 
@@ -75,7 +80,9 @@ public struct RoomScanScreen: View {
                     .buttonStyle(.borderedProminent)
                 Text("Scan connected rooms one after another without leaving this screen, so they line up.")
                     .font(.footnote).foregroundStyle(.secondary)
+                Text(RoomOverlap.scanHint).font(.footnote).foregroundStyle(.secondary)
             }
+            checks
             if !model.pendingRooms.isEmpty {
                 Section("Not on the plan yet") {
                     ForEach(model.pendingRooms, id: \.roomID) { r in Text("\(r.roomID) \(r.name): needs alignment") }
@@ -101,6 +108,59 @@ public struct RoomScanScreen: View {
             }
             if !model.warnings.isEmpty {
                 Section("Check") { ForEach(model.warnings, id: \.self) { Text($0).font(.footnote) } }
+            }
+        }
+    }
+
+    /// A2-A4: questions the engineer must answer about the scanned rooms and the origin.
+    @ViewBuilder private var checks: some View {
+        if !model.overlapQuestions.isEmpty {
+            Section("Same space?") {
+                ForEach(model.overlapQuestions) { q in
+                    Text(q.question).font(.footnote)
+                    Button("Same open space: one room (\(q.otherName) / \(q.roomName))") { model.answerOverlap(q, .openSpace) }
+                    Button("Redo of \(q.otherRoomID): replace it") { model.answerOverlap(q, .redo) }
+                    Button("Separate rooms") { model.answerOverlap(q, .separate) }
+                }
+            }
+        }
+        if !model.openGaps.isEmpty {
+            Section("Room outline not closed") {
+                Text("Never drawn in for you. Rescan, tape it, mark it as an open side, or give a reason.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                ForEach(model.openGaps) { g in
+                    Button("\(g.roomID): \(g.sizeText) \(g.whereText)") { model.gapToAnswer = g }.font(.footnote)
+                }
+            }
+        }
+        if !model.openFurniture.isEmpty {
+            Section("May be furniture") {
+                ForEach(model.openFurniture) { f in
+                    Text(f.question).font(.footnote)
+                    HStack {
+                        Button("Keep") { model.answerFurniture(f, .keep) }.buttonStyle(.bordered)
+                        Button("Remove", role: .destructive) { model.answerFurniture(f, .remove) }.buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+        if !model.originProblems.isEmpty {
+            Section("Origin check") {
+                ForEach(model.originProblems, id: \.self) { Text($0).font(.footnote) }
+                if let w = model.setupWords {
+                    Text("Building setup: \(w.origin); x \(w.xAxis); y \(w.yAxis)").font(.footnote)
+                }
+                if let w = model.plannedWords {
+                    Text("Planned before: \(w.origin); x \(w.xAxis)").font(.footnote).foregroundStyle(.secondary)
+                }
+                Text("Move the origin with the walls below if needed, then:").font(.footnote).foregroundStyle(.secondary)
+                Button("The origin on the plan is the building setup corner") { model.confirmOrigin(.matchesBuildingSetup) }
+                Menu("That corner isn't in the scan: use the one on the plan") {
+                    Button("x runs the same way as planned") { model.confirmOrigin(.differentCorner(xTurnDeg: 0)) }
+                    Button("x is turned 90 degrees left (counter-clockwise)") { model.confirmOrigin(.differentCorner(xTurnDeg: 90)) }
+                    Button("x runs the opposite way") { model.confirmOrigin(.differentCorner(xTurnDeg: 180)) }
+                    Button("x is turned 90 degrees right (clockwise)") { model.confirmOrigin(.differentCorner(xTurnDeg: 270)) }
+                }
             }
         }
     }
@@ -158,6 +218,8 @@ final class RoomScanModel: ObservableObject {
     @Published var warnings: [String] = []
     @Published var liveSummary = ""
     @Published var showAlignment = false
+    /// A3: the gap the engineer is answering (sheet).
+    @Published var gapToAnswer: RoomGap?
     @Published private(set) var hasScannedInThisSession = false
     @Published private(set) var revision = 0
 
@@ -307,6 +369,7 @@ final class RoomScanModel: ObservableObject {
         try send(plan)
         message = aligned ? "\(roomID) saved: \(RoomPlanAdapter.summary(room))."
             : "\(roomID) saved. It was scanned in a new session: align it to put it on the plan."
+        if let q = plan.overlaps.first { message = (message ?? "") + " " + q.question + " Answer it below." }
         messageIsError = false
         revision += 1
         Task { await exportFloorModel() }
@@ -345,6 +408,86 @@ final class RoomScanModel: ObservableObject {
         revision += 1
     }
 
+    // MARK: first device test checks (A2-A4); logic in FloorPlan
+
+    var overlapQuestions: [RoomOverlap.Question] {
+        _ = revision
+        return RoomOverlap.questions(in: state, buildingID: buildingID)
+    }
+    var openGaps: [RoomGap] {
+        _ = revision
+        let floorRooms = Set(writer.draft.floorplan.rooms.filter { $0.values.floorID == floor }.map(\.id))
+        return RoomGaps.all(in: writer.draft)
+            .filter { floorRooms.contains($0.gap.roomID) && !($0.decision?.resolves ?? false) }.map(\.gap)
+    }
+    var openFurniture: [PossibleFurniture] {
+        _ = revision
+        let s = state
+        return RoomGaps.possibleFurniture(in: s)
+            .filter { s.stubDecisions[$0.surfaceIdentifier] == nil && s.roomBuildings[$0.roomID] == buildingID }
+    }
+    var originProblems: [String] {
+        _ = revision
+        return OriginCheck.problems(in: writer.draft, buildingID: buildingID)
+    }
+    var setupWords: OriginWords? {
+        writer.draft.floorplan.buildings.first { $0.id == buildingID }.map { OriginWords($0.values) }
+    }
+    var plannedWords: OriginWords? { state.buildings[buildingID]?.plannedWords }
+
+    func answerOverlap(_ q: RoomOverlap.Question, _ decision: RoomOverlap.Decision) {
+        do {
+            try send(try CapturePlanner.resolveOverlap(roomID: q.roomID, otherRoomID: q.otherRoomID, decision: decision,
+                                                       in: writer.draft, engineerID: engineerID,
+                                                       recordedAt: CaptureClock.now()))
+            switch decision {
+            case .openSpace: message = "\(q.roomID) is now part of \(q.otherRoomID): one room."
+            case .redo: message = "\(q.otherRoomID) replaced by the new scan."
+            case .separate: message = "Kept as separate rooms."
+            }
+            messageIsError = false
+        } catch {
+            show(error: ErrorCode.storeWriteFailed.userMessage)
+        }
+    }
+
+    /// Returns an error message, or nil when saved.
+    func answerGap(_ gap: RoomGap, _ decision: GapDecision) -> String? {
+        do {
+            try send(try CapturePlanner.decideGap(decision, gapKey: gap.key, buildingID: buildingID, in: writer.draft,
+                                                  engineerID: engineerID, recordedAt: CaptureClock.now()))
+            return nil
+        } catch MergeError.badGapAnswer {
+            return "Type a length over 0, or a reason of at least 3 letters."
+        } catch {
+            return ErrorCode.storeWriteFailed.userMessage
+        }
+    }
+
+    func answerFurniture(_ f: PossibleFurniture, _ decision: StubDecision) {
+        do {
+            try send(try CapturePlanner.decideFurniture(decision, surfaceIdentifier: f.surfaceIdentifier,
+                                                        buildingID: buildingID, in: writer.draft,
+                                                        engineerID: engineerID, recordedAt: CaptureClock.now()))
+        } catch {
+            show(error: ErrorCode.storeWriteFailed.userMessage)
+        }
+    }
+
+    func confirmOrigin(_ c: OriginConfirmation) {
+        do {
+            try send(try CapturePlanner.confirmOrigin(c, buildingID: buildingID, in: writer.draft,
+                                                      engineerID: engineerID, recordedAt: CaptureClock.now()))
+            message = c == .matchesBuildingSetup ? "Origin confirmed: it is the building setup corner."
+                : "Origin saved in words on the building, with a note that it differs from the planned corner."
+            messageIsError = false
+        } catch MergeError.noBuildingSetup {
+            show(error: "Set up the building first (origin words), then confirm the origin.")
+        } catch {
+            show(error: ErrorCode.storeWriteFailed.userMessage)
+        }
+    }
+
     /// Move the origin to an end of a merged wall, +x along that wall. Every floor of the building follows.
     func setOrigin(wallID: String, end: WallEnd) {
         let state = self.state
@@ -361,7 +504,8 @@ final class RoomScanModel: ObservableObject {
             try send(try CapturePlanner.setOrigin(.points(origin: reference(o), xToward: reference(x)),
                                                   buildingID: buildingID, in: writer.draft, engineerID: engineerID,
                                                   recordedAt: CaptureClock.now()))
-            message = "Origin moved to the \(end.rawValue) of \(wallID). Every floor of the building now uses it."
+            message = "Origin moved to the \(end.rawValue) of \(wallID). Every floor of the building now uses it. "
+                + "Now say in Origin check whether this is the building setup corner."
             messageIsError = false
         } catch {
             show(error: "The origin couldn't be moved. \(error)")
@@ -422,6 +566,47 @@ final class RoomScanModel: ObservableObject {
     }
 
     private func show(error text: String) { message = text; messageIsError = true }
+}
+
+/// A3: answer one gap in a room outline. The missing wall is never drawn in.
+struct GapAnswerSheet: View {
+    @ObservedObject var model: RoomScanModel
+    let gap: RoomGap
+    @Environment(\.dismiss) private var dismiss
+    @State private var taped = ""
+    @State private var reason = "Furniture in the way"
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section { Text("\(gap.roomID): \(gap.sizeText) \(gap.whereText).").font(.footnote) }
+                Section {
+                    Button("I'll rescan this room") { answer(.rescan) }
+                    Button("Open side: there is no wall here") { answer(.openSide) }
+                }
+                Section("Taped length") {
+                    TextField("7' 0\"", text: $taped)
+                    Button("Save taped length") {
+                        if let ft = Units.parseFeet(taped), ft > 0 { answer(.taped(lengthFt: ft)) } else {
+                            error = "Type a length like 7' 1/2\"."
+                        }
+                    }
+                }
+                Section("Reason") {
+                    TextField("Why it can't be captured", text: $reason, axis: .vertical)
+                    Button("Save reason") { answer(.reason(reason)) }
+                }
+                if let error { Section { Text(error).foregroundStyle(.red) } }
+            }
+            .navigationTitle("Gap in the outline")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
+    }
+
+    private func answer(_ d: GapDecision) {
+        if let e = model.answerGap(gap, d) { error = e } else { dismiss() }
+    }
 }
 
 /// Pick two corners on the plan and the same two corners on the new scan.

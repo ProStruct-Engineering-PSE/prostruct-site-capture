@@ -56,6 +56,10 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | R-02 Break tests | done | 78 attack tests merged; all 28 real bugs fixed and their tests renamed `testFixed_` / `FIXED:` / `test_fixed_` (see session log) |
 | macOS build of the app | done | compiles on Apple Silicon and Intel runners (Xcode, generic iOS device, unsigned); Release build refused while stand-ins are active. Compiled, never run: everything on a device is NEEDS DEVICE TEST |
 | T-01..T-12 Device test | waiting | Talha, following `docs/DEVICE_TEST.md` |
+| Fix A2 (iPhone test 1) open space = two rooms | done, NEEDS DEVICE TEST | faces seen from the same side are one face (not shared, not interior); overlap question "same open space, or a redo?" (`RoomOverlap`, `CapturePlanner.resolveOverlap`); open space = one room record "Living room / Dining room"; hint on the scan screen |
+| Fix A3 (iPhone test 1) partly captured wall | done, NEEDS DEVICE TEST | outline gaps with where/how long (`RoomGaps`), engineer answers each (rescan / tape / open side / reason); "May be furniture. Keep or remove?" for short low pieces; RM-1 waits for both; gaps in the room note (automatic part) |
+| Fix A4 (iPhone test 1) origin vs building setup | done, NEEDS DEVICE TEST | automatic origin provisional; confirm on the Rooms screen; different corner written in words on the building with a note; `OriginCheck.problems` blocks sealing (via `ReviewModel`) |
+| Fix A5 (iPhone test 1) outdated wall notes | done | automatic wall note follows the side; engineer note and engineer side (`CapturePlanner.setWallSide`) kept |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -94,6 +98,11 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 
 ## Notes for whoever continues
 
+- Fixes A2-A5: `RoomScanScreen.swift` changed (not compiled on Linux; watch the macOS build). The app's step list
+  (`VisitViewModel.reviewOutcome`) uses the gate without the origin check; the review screen and sealing include it
+  (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
+  ready). In an open space, photos taken during the second scan keep that scan's room ID (no room record).
+
 - If `swift test` crashes with signal 11 right after a change to a CaptureModels struct, the incremental build is
   stale: `rm -rf ios/Packages/CaptureKit/.build` and run again.
 
@@ -126,3 +135,6 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
   a public initializer, CI flakiness (ECR image mirror, Apple Silicon + Intel runners, grep exit code). The app
   compiles on both runners; Release refuses while stand-ins are active. Device-test guide written; dev server address
   editable on the sign-in screen; local-network ATS. Status: WAITING FOR DEVICE TEST.
+- 2026-12-16: Agent B fixes from iPhone test 1 (A2 same-side walls and open spaces, A3 outline gaps and possible
+  furniture, A4 origin check, A5 wall notes); 11 new log events; no package format change. Tests: Swift 305, server
+  115, validator 51.

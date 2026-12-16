@@ -101,12 +101,12 @@ enum Outline {
     /// The part of the smaller floor that is also inside the other one (0...1). 0 when either has no area.
     static func overlapFraction(_ a: [Segment], _ b: [Segment], step: Double) -> Double {
         guard let ba = bounds(a), let bb = bounds(b) else { return 0 }
-        let areaA = area(a, step: step), areaB = area(b, step: step)
-        let smaller = min(areaA, areaB)
-        guard smaller > 0 else { return 0 }
         let box = (min: Vec2(max(ba.min.x, bb.min.x), max(ba.min.y, bb.min.y)),
                    max: Vec2(min(ba.max.x, bb.max.x), min(ba.max.y, bb.max.y)))
+        // Rooms apart from each other (the usual case) cost nothing more.
         guard box.min.x < box.max.x, box.min.y < box.max.y else { return 0 }
+        let smaller = min(area(a, step: step), area(b, step: step))
+        guard smaller > 0 else { return 0 }
         let both = Double(count(in: box, step: step) {
             PlanMath.isInside($0, walls: a) && PlanMath.isInside($0, walls: b)
         }) * step * step
