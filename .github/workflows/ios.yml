@@ -11,7 +11,13 @@ on:
   workflow_dispatch:
 jobs:
   build:
-    runs-on: macos-15
+    # Two Mac types, because GitHub often has no free Apple Silicon Mac ("not acquired by Runner"). Whichever runs
+    # gives the result; both are free while the repo is public.
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5

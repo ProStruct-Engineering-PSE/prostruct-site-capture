@@ -14,7 +14,8 @@ jobs:
       - run: make test-contracts test-validator
   swift-linux:
     runs-on: ubuntu-24.04
-    container: swift:6.0-noble
+    # Amazon ECR public mirror of the official image (Docker Hub pulls were refused on GitHub runners).
+    container: public.ecr.aws/docker/library/swift:6.0-noble
     steps:
       - uses: actions/checkout@v5
       # Some tests run the real Python validator on assembled packages; the Swift image has no Python.
