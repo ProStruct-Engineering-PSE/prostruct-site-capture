@@ -205,8 +205,13 @@ public actor UploadQueue {
     private let backoff: Backoff
     private let log: AppLog?
     /// v2: nil = every file uses the v1 single PUT.
-    private let resumable: ResumableTransport?
-    private let network: NetworkStatusSource
+    private let resumableTransport: ResumableTransport?
+    /// v2: the "3D scans and video" setting (D-29). Off = no resumable sessions and no Wi-Fi rule: every file goes by
+    /// the v1 single signed PUT, exactly like v1 (review C). Read on every run, so the setting applies at once.
+    private let v2Enabled: @Sendable () -> Bool
+    private let networkSource: NetworkStatusSource
+    private var resumable: ResumableTransport? { v2Enabled() ? resumableTransport : nil }
+    private var network: NetworkStatusSource { V2GatedNetwork(networkSource, v2Enabled: v2Enabled) }
     public static let batchSize = 50
     /// A URL this close to expiry is renewed before the PUT.
     public static let urlSafetyMargin: TimeInterval = 60
@@ -216,16 +221,19 @@ public actor UploadQueue {
 
     public init(visitsRoot: URL, transport: UploadTransport, fileSystem: FileSystem = RealFileSystem(),
                 clock: ClockSource = SystemClock(), random: RandomSource = SystemRandom(), backoff: Backoff = Backoff(),
-                log: AppLog? = nil, resumable: ResumableTransport? = nil, network: NetworkStatusSource = AlwaysUnmetered()) {
+                log: AppLog? = nil, resumable: ResumableTransport? = nil, network: NetworkStatusSource = AlwaysUnmetered(),
+                v2Enabled: @escaping @Sendable () -> Bool = { true }) {
         self.visitsRoot = visitsRoot; self.transport = transport; self.fs = fileSystem; self.clock = clock
-        self.random = random; self.backoff = backoff; self.log = log; self.resumable = resumable; self.network = network
+        self.random = random; self.backoff = backoff; self.log = log; self.resumableTransport = resumable
+        self.networkSource = network; self.v2Enabled = v2Enabled
     }
 
     public init(store: VisitStore, transport: UploadTransport, clock: ClockSource = SystemClock(),
                 random: RandomSource = SystemRandom(), backoff: Backoff = Backoff(),
-                resumable: ResumableTransport? = nil, network: NetworkStatusSource = AlwaysUnmetered()) {
+                resumable: ResumableTransport? = nil, network: NetworkStatusSource = AlwaysUnmetered(),
+                v2Enabled: @escaping @Sendable () -> Bool = { true }) {
         self.init(visitsRoot: store.root, transport: transport, fileSystem: store.fs, clock: clock, random: random,
-                  backoff: backoff, log: store.log, resumable: resumable, network: network)
+                  backoff: backoff, log: store.log, resumable: resumable, network: network, v2Enabled: v2Enabled)
     }
 
     private func folder(_ visitID: String) -> URL { visitsRoot.appendingPathComponent(visitID, isDirectory: true) }
@@ -487,9 +495,26 @@ public actor UploadQueue {
             log?.log(.uploadFileDone, visitID: vid, projectNumber: pn,
                      fields: ["path": .string(file.path), "already_there": .bool(false)])
         }
-        func sessionGone() throws {
+        /// Does the local file still match the manifest? If not, retrying can never work: PACKAGE_INVALID (alert).
+        /// Checked whenever storage may have refused the whole object: a checksum refusal, a short read, the final
+        /// chunk failing in any way (a background transport may only see "network"), or a session that vanished after
+        /// the final chunk (storage forgets a session after refusing its MD5). Never re-send a multi-GB file that can't
+        /// succeed.
+        func stopIfLocalFileChanged(uploadID: String?) async throws {
+            guard !FileDigests.matches(file: local, bytes: file.bytes, sha256: file.sha256, fileSystem: fs) else { return }
+            if let uploadID { try? await rt.cancelResumable(visitID: vid, uploadID: uploadID) }
+            log?.log(.uploadResumableCancelled, level: .error, visitID: vid, projectNumber: pn,
+                     code: .packageInvalid, fields: fieldsWith(["reason": .string("local_file_changed")]))
+            throw Stop(code: .packageInvalid)
+        }
+        func sessionGone() async throws {
             log?.log(.uploadResumableSessionExpired, level: .info, visitID: vid, projectNumber: pn,
                      code: .uploadSessionExpired, fields: fieldsWith(["reason": .string("gone")]))
+            // Storage forgets a session after refusing the finished object's MD5: if the final chunk may have been sent,
+            // compare the local file before starting again from 0 (mid-file, a gone session is just expired).
+            if let p = q.files[i].resumable, p.committedBytes + ResumablePolicy.chunkBytes >= file.bytes {
+                try await stopIfLocalFileChanged(uploadID: nil)
+            }
             q.files[i].resumable = nil
             try save(q, f)
         }
@@ -514,7 +539,7 @@ public actor UploadQueue {
                 // After a drop, a restart or a background resume: how far did storage get?
                 switch try await call({ try await rt.queryOffset(Self.session(p, file)) }) {
                 case .complete: try finished(); return
-                case .sessionGone: try sessionGone(); continue outer
+                case .sessionGone: try await sessionGone(); continue outer
                 case .committed(let n):
                     q.files[i].resumable?.committedBytes = n
                     try save(q, f)
@@ -540,16 +565,12 @@ public actor UploadQueue {
                     outcome = try await rt.putChunk(fileAt: local, range: start..<end, session: Self.session(p, file))
                 } catch {
                     let code = (error as? ServerError)?.code ?? .uploadNetwork
+                    if code == .uploadChecksumMismatch || code == .uploadFileMissing || end == file.bytes {
+                        // Storage refused the finished object (MD5), the local file is short, or the final chunk
+                        // failed: if the local copy no longer matches the manifest, retrying can never work.
+                        try await stopIfLocalFileChanged(uploadID: p.uploadID)
+                    }
                     if code == .uploadChecksumMismatch || code == .uploadFileMissing {
-                        // Storage refused the finished object (MD5) or the local file is short: if the local copy no
-                        // longer matches the manifest, retrying can never work (PACKAGE_INVALID, alert).
-                        let digest = try? FileDigests.of(file: local, fileSystem: fs)
-                        if digest?.sha256 != file.sha256 {
-                            try? await rt.cancelResumable(visitID: vid, uploadID: p.uploadID)
-                            log?.log(.uploadResumableCancelled, level: .error, visitID: vid, projectNumber: pn,
-                                     code: .packageInvalid, fields: fieldsWith(["reason": .string("local_file_changed")]))
-                            throw Stop(code: .packageInvalid)
-                        }
                         // Same bytes locally: the session is spoiled; start again next time.
                         q.files[i].resumable = nil
                         q.files[i].attempts += 1
@@ -564,7 +585,7 @@ public actor UploadQueue {
                 case .complete:
                     try finished(); return
                 case .sessionGone:
-                    try sessionGone(); continue outer
+                    try await sessionGone(); continue outer
                 case .committed(let n):
                     // The offset always comes from storage, even when it is lower than what was sent.
                     p.shortCommits = n < end ? p.shortCommits + 1 : 0
@@ -586,7 +607,7 @@ public actor UploadQueue {
             // Every byte committed but no 200 yet: ask storage once more.
             switch try await call({ try await rt.queryOffset(Self.session(p, file)) }) {
             case .complete: try finished(); return
-            case .sessionGone: try sessionGone(); continue outer
+            case .sessionGone: try await sessionGone(); continue outer
             case .committed: throw Stop(code: .storageUnavailable)
             }
         }

@@ -88,7 +88,8 @@ export function templatePath(url: string): string {
     .split("?")[0]
     .replace(/\/V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}(?=\/|$)/g, "/:visitId")
     .replace(/\/[0-9]{10}(?=\/|$)/g, "/:projectNumber")
-    .replace(/\/(_files|_local-bucket\/o)\/.*$/, "/$1/:token")
+    // Signed download/upload URLs and resumable session URLs carry a credential in the path: never logged.
+    .replace(/\/(_files|_local-bucket\/o|_local-bucket\/resumable)\/.*$/, "/$1/:token")
     .slice(0, 120);
 }
 

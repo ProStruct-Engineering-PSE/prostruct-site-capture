@@ -465,4 +465,24 @@ final class ResumableUploadTests: ResumableTestCase {
             XCTAssertEqual(($0 as? ServerError)?.code, .storageUnavailable)
         }
     }
+
+    /// Review C: the background chunk transport reads storage's answer with the same pure function (status, Range
+    /// header, body), so a refused MD5 or a 412 is never reported as a network drop.
+    func testSharedChunkOutcomeForTheBackgroundTransport() throws {
+        func outcome(_ status: Int, _ range: String? = nil, _ body: String = "") throws -> ChunkOutcome {
+            try HTTPUploadTransport.chunkOutcome(status: status, rangeHeader: range, body: Data(body.utf8))
+        }
+        XCTAssertEqual(try outcome(308, "bytes=0-99"), .committed(bytes: 100))
+        XCTAssertEqual(try outcome(308), .committed(bytes: 0))
+        XCTAssertEqual(try outcome(201), .complete)
+        XCTAssertEqual(try outcome(410), .sessionGone)
+        for (status, body) in [(400, "<Error><Code>BadDigest</Code></Error>"), (412, "")] {
+            XCTAssertThrowsError(try outcome(status, nil, body)) {
+                XCTAssertEqual(($0 as? ServerError)?.code, .uploadChecksumMismatch, "\(status)")
+            }
+        }
+        for status in [400, 403, 500, 503] {
+            XCTAssertThrowsError(try outcome(status)) { XCTAssertNotEqual(($0 as? ServerError)?.code, .uploadNetwork) }
+        }
+    }
 }

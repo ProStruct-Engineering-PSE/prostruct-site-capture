@@ -9,7 +9,7 @@ import { AppError } from "../errors.js";
 import { log, type LogContext } from "../log.js";
 import { StorageUnavailableError, type ResumableState, type StorageBackend } from "../storage/types.js";
 import type { FileRecord, Store, VisitRecord } from "../store.js";
-import { own, packagePathProblem } from "./manifest.js";
+import { caseKey, own, packagePathProblem } from "./manifest.js";
 
 const VISIT_ID = /^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
@@ -117,6 +117,9 @@ export class ResumableService {
     const rec = await this.store.update((d) => {
       const r = d.visits[visitId];
       if (r.manifest_written_at) throw new AppError("MANIFEST_EXISTS", "visit is finalized");
+      // Same rule as upload-urls: two paths that differ only by letter case are one file on a case-insensitive disk.
+      const clash = Object.keys(r.files).find((k) => k !== f.path && caseKey(k) === caseKey(f.path));
+      if (clash !== undefined) throw new AppError("BAD_REQUEST", `${f.path} differs only by letter case from a path already in this visit`);
       const old = own(r.files, f.path);
       const same = !!old && old.bytes === f.bytes && old.sha256 === f.sha256 && old.md5_base64 === f.md5_base64 && old.content_type === f.content_type;
       if (old && !same && old.state === "verified") throw new AppError("PACKAGE_INVALID", `${f.path} was verified with other content`);

@@ -25,6 +25,17 @@ public struct AlwaysUnmetered: NetworkStatusSource {
     public func current() -> NetworkKind { .unmetered }
 }
 
+/// The Wi-Fi rule only while the "3D scans and video" setting is on (D-29, review C): with it off the network always
+/// counts as unmetered, so nothing waits for Wi-Fi and the app uploads exactly like v1.
+public struct V2GatedNetwork: NetworkStatusSource {
+    public let inner: NetworkStatusSource
+    public let v2Enabled: @Sendable () -> Bool
+    public init(_ inner: NetworkStatusSource, v2Enabled: @escaping @Sendable () -> Bool) {
+        self.inner = inner; self.v2Enabled = v2Enabled
+    }
+    public func current() -> NetworkKind { v2Enabled() ? inner.current() : .unmetered }
+}
+
 public enum ResumablePolicy {
     /// Files above this go resumable (initial pick).
     public static let thresholdBytes: Int64 = 32 * 1024 * 1024
@@ -191,13 +202,19 @@ extension HTTPUploadTransport: ResumableTransport {
     /// 308 with "Range: bytes=0-N" → committed N+1 (no Range → 0); 200/201 → complete; 404/410 → session gone;
     /// 400 BadDigest → checksum mismatch (the finished object's MD5 differs); anything else → storage unavailable.
     public static func chunkOutcome(_ r: HTTPResponse) throws -> ChunkOutcome {
-        switch r.status {
-        case 308:
-            let range = r.headers.first { $0.key.lowercased() == "range" }?.value
-            return .committed(bytes: committedBytes(rangeHeader: range))
+        try chunkOutcome(status: r.status, rangeHeader: r.headers.first { $0.key.lowercased() == "range" }?.value,
+                         body: r.body)
+    }
+
+    /// The one reading of a storage answer to a chunk or offset query, shared by this foreground transport and the
+    /// app's background chunk transport, so both agree (review C): a refused MD5 is never mistaken for a network drop.
+    /// 412 (a precondition failed: the object is already there with other content) counts as a checksum mismatch.
+    public static func chunkOutcome(status: Int, rangeHeader: String?, body: Data) throws -> ChunkOutcome {
+        switch status {
+        case 308: return .committed(bytes: committedBytes(rangeHeader: rangeHeader))
         case 200, 201: return .complete
         case 404, 410: return .sessionGone
-        case 400 where String(decoding: r.body, as: UTF8.self).contains("BadDigest"):
+        case 400 where String(decoding: body.prefix(64 * 1024), as: UTF8.self).contains("BadDigest"):
             throw ServerError(code: .uploadChecksumMismatch)
         case 412: throw ServerError(code: .uploadChecksumMismatch)
         default: throw ServerError(code: .storageUnavailable)

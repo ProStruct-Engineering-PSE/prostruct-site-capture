@@ -18,6 +18,31 @@ final class DroppingWiFi: NetworkStatusSource, @unchecked Sendable {
 /// Video uploads only on Wi-Fi (unmetered) unless the engineer allows cellular for the visit; everything else goes on
 /// any network (docs/V2_ARCHITECTURE.md §7.4).
 final class WiFiRuleTests: ResumableTestCase {
+    /// Review C (D-29): with the "3D scans and video" setting off the app uploads exactly like v1: no resumable
+    /// session, no Wi-Fi rule, every file by the single signed PUT, even on cellular. Turned on again, the rules apply.
+    func testSettingOffUploadsLikeV1() async throws {
+        let net = FakeNetwork(.metered)
+        let flag = LockedFlag(false)
+        func q() -> UploadQueue {
+            UploadQueue(visitsRoot: root, transport: server, clock: clock, random: MidRandom(), resumable: storage,
+                        network: net, v2Enabled: { flag.value })
+        }
+        let pkg = try makePackage(bigBytes: 40 * MiB, extra: [("video/VID-2.mov", 3_000, "video/quicktime")])
+        try await q().enqueue(pkg)
+        let s = await q().run(visitID: visitID)
+        XCTAssertEqual(s?.phase, .uploaded)
+        XCTAssertEqual(storage.starts, [], "no resumable session with the setting off")
+        XCTAssertEqual(Set(server.putPaths), ["photos/IMG_001.jpg", "video/VID-1.poses.jsonl", "video/VID-1.mov", "video/VID-2.mov"])
+        XCTAssertEqual(s?.waitingForWiFiBytes, 0)
+        XCTAssertNil(s?.lastError)
+
+        // The same queue with the setting on: the rules come back (gate read on every run).
+        flag.value = true
+        XCTAssertEqual(V2GatedNetwork(net, v2Enabled: { flag.value }).current(), .metered)
+        flag.value = false
+        XCTAssertEqual(V2GatedNetwork(net, v2Enabled: { flag.value }).current(), .unmetered)
+    }
+
     func testVideoWaitsOthersGoThenCellularOverride() async throws {
         let log = AppLog(directory: root.appendingPathComponent("Logs"), clock: clock)
         let net = FakeNetwork(.metered)
@@ -87,5 +112,15 @@ final class WiFiRuleTests: ResumableTestCase {
         XCTAssertTrue(ResumablePolicy.isWiFiOnly(contentType: "Video/MP4"))
         XCTAssertFalse(ResumablePolicy.isWiFiOnly(contentType: "application/x-ndjson"))
         XCTAssertFalse(ResumablePolicy.isWiFiOnly(contentType: "model/vnd.usdz+zip"))
+    }
+}
+
+final class LockedFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var v: Bool
+    init(_ v: Bool) { self.v = v }
+    var value: Bool {
+        get { lock.lock(); defer { lock.unlock() }; return v }
+        set { lock.lock(); v = newValue; lock.unlock() }
     }
 }

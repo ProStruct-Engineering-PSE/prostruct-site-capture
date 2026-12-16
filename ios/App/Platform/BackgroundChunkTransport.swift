@@ -10,10 +10,14 @@ import Foundation
 //
 // - Our server's calls (start, status, cancel) and the "how far?" query go through CaptureCore's foreground
 //   `HTTPUploadTransport` (background sessions only run upload/download tasks).
-// - A background session can only upload from a file, so each chunk is copied to `<visit>/upload/chunks/<n>.part`,
-//   uploaded with `Content-Range: bytes a-b/total`, and deleted after the answer.
-// - The answer: 308 + `Range: bytes=0-N` → committed N+1 bytes; 308 without Range → 0; 200/201 → complete; 404/410 →
-//   session gone. The offset always comes from storage (UploadQueue).
+// - A background session can only upload from a file, so each chunk is copied to
+//   `<visit>/upload/chunks/<upload id>-<offset>-<uuid>.part` (a unique name per attempt, so a late answer for an old
+//   attempt never deletes a newer upload's chunk), uploaded with `Content-Range: bytes a-b/total`, and deleted after
+//   the answer. A short read of the local file is UPLOAD_FILE_MISSING, so the queue checks the file's digest.
+// - The answer is read by CaptureCore's `HTTPUploadTransport.chunkOutcome(status:rangeHeader:body:)`, the same pure
+//   function as the foreground transport (review C): 308 + Range → committed; 200/201 → complete; 404/410 → gone;
+//   400 BadDigest / 412 → UPLOAD_CHECKSUM_MISMATCH; other answers → STORAGE_UNAVAILABLE. Only a failed request
+//   (no answer) is UPLOAD_NETWORK. The offset always comes from storage (UploadQueue).
 // - Wi-Fi rule: the queue only sends a video chunk on Wi-Fi, or on cellular once the engineer allowed it. The request
 //   also sets `allowsExpensiveNetworkAccess = false` for a video chunk sent on Wi-Fi, so iOS holds it rather than
 //   switching it to cellular half-way. The session URL is a secret: never logged.
@@ -28,6 +32,8 @@ final class BackgroundChunkTransport: NSObject, ResumableTransport, URLSessionDa
     private var session: URLSession!
     private let lock = NSLock()
     private var waiting: [Int: CheckedContinuation<HTTPURLResponse, Error>] = [:]
+    /// Response bodies by task (storage's error XML, e.g. BadDigest), capped at 64 KB.
+    private var bodies: [Int: Data] = [:]
     private var systemCompletionHandler: (() -> Void)?
 
     /// `fallbackChunks`: where chunks go when the file is not inside a visit's package folder.
@@ -70,14 +76,9 @@ final class BackgroundChunkTransport: NSObject, ResumableTransport, URLSessionDa
         // Release: https storage only (security review AS-3). A refused URL is treated as a session to renew.
         guard policy.allows(resumable.sessionURL) else { return .sessionGone }
         guard !range.isEmpty else { throw ServerError(code: .uploadNetwork) }
-        let index = resumable.chunkBytes > 0 ? range.lowerBound / resumable.chunkBytes : 0
         let folder = Self.chunksFolder(for: url) ?? fallbackChunks
-        let part = folder.appendingPathComponent("\(index).part")
-        do {
-            try Self.copyChunk(of: url, range: range, to: part)
-        } catch {
-            throw ServerError(code: .storeWriteFailed)
-        }
+        let part = folder.appendingPathComponent(Self.partName(uploadID: resumable.uploadID, offset: range.lowerBound))
+        try Self.copyChunk(of: url, range: range, to: part)
         defer { try? FileManager.default.removeItem(at: part) }
 
         var request = URLRequest(url: resumable.sessionURL)
@@ -96,22 +97,17 @@ final class BackgroundChunkTransport: NSObject, ResumableTransport, URLSessionDa
             lock.unlock()
             task.resume()
         }
-        return try Self.outcome(status: response.statusCode, range: response.value(forHTTPHeaderField: "Range"))
+        lock.lock()
+        let body = bodies.removeValue(forKey: task.taskIdentifier) ?? Data()
+        lock.unlock()
+        return try HTTPUploadTransport.chunkOutcome(status: response.statusCode,
+                                                    rangeHeader: response.value(forHTTPHeaderField: "Range"), body: body)
     }
 
-    /// 308 + Range → committed bytes; 200/201 → complete; 404/410 → gone; anything else is a network failure.
-    static func outcome(status: Int, range: String?) throws -> ChunkOutcome {
-        switch status {
-        case 200, 201:
-            return .complete
-        case 308:
-            // Same reading as the foreground transport (tested on Linux): "bytes=0-N" → N+1, else 0.
-            return .committed(bytes: HTTPUploadTransport.committedBytes(rangeHeader: range))
-        case 404, 410:
-            return .sessionGone
-        default:
-            throw ServerError(code: .uploadNetwork)
-        }
+    /// A unique file name per attempt: upload ID (letters and digits only), offset and a random part.
+    static func partName(uploadID: String, offset: Int64) -> String {
+        let id = String(uploadID.unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) && $0.isASCII }.prefix(40))
+        return "\(id.isEmpty ? "upload" : id)-\(offset)-\(UUID().uuidString).part"
     }
 
     /// `<visit>/upload/chunks/` for a file inside `<visit>/package/...`, else nil.
@@ -126,14 +122,25 @@ final class BackgroundChunkTransport: NSObject, ResumableTransport, URLSessionDa
         return nil
     }
 
+    /// Reading the package file fails (missing, or shorter than the manifest says) → UPLOAD_FILE_MISSING, so the queue
+    /// compares the file with the manifest (PACKAGE_INVALID if it changed). Writing the copy fails → STORE_WRITE_FAILED.
     static func copyChunk(of file: URL, range: Range<Int64>, to part: URL) throws {
-        try FileManager.default.createDirectory(at: part.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let handle = try FileHandle(forReadingFrom: file)
-        defer { try? handle.close() }
-        try handle.seek(toOffset: UInt64(range.lowerBound))
-        let data = try handle.read(upToCount: range.count) ?? Data()
-        guard data.count == range.count else { throw CocoaError(.fileReadCorruptFile) }
-        try data.write(to: part, options: .atomic)
+        let data: Data
+        do {
+            let handle = try FileHandle(forReadingFrom: file)
+            defer { try? handle.close() }
+            try handle.seek(toOffset: UInt64(range.lowerBound))
+            data = try handle.read(upToCount: range.count) ?? Data()
+        } catch {
+            throw ServerError(code: .uploadFileMissing)
+        }
+        guard data.count == range.count else { throw ServerError(code: .uploadFileMissing) }
+        do {
+            try FileManager.default.createDirectory(at: part.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: part, options: .atomic)
+        } catch {
+            throw ServerError(code: .storeWriteFailed)
+        }
     }
 
     /// From the app delegate's `application(_:handleEventsForBackgroundURLSession:completionHandler:)`.
@@ -146,9 +153,18 @@ final class BackgroundChunkTransport: NSObject, ResumableTransport, URLSessionDa
 
     // MARK: URLSession delegate
 
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.lock()
+        var body = bodies[dataTask.taskIdentifier] ?? Data()
+        if body.count < 64 * 1024 { body.append(data.prefix(64 * 1024 - body.count)) }
+        bodies[dataTask.taskIdentifier] = body
+        lock.unlock()
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         lock.lock()
         let cont = waiting.removeValue(forKey: task.taskIdentifier)
+        if cont == nil { bodies[task.taskIdentifier] = nil }
         lock.unlock()
         if let http = task.response as? HTTPURLResponse, error == nil {
             cont?.resume(returning: http)

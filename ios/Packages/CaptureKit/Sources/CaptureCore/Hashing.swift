@@ -206,4 +206,17 @@ public struct FileDigests: Equatable, Sendable {
         }
         return FileDigests(bytes: count, sha256: Digest.hex(sha.finalize()), md5Base64: Digest.base64(md5.finalize()))
     }
+
+    /// Does the file still have these bytes? Size first (cheap), then SHA-256 only (half the work of `of(file:)`).
+    public static func matches(file url: URL, bytes: Int64, sha256: String, fileSystem: FileSystem) -> Bool {
+        var sha = SHA256Hasher()
+        var count: Int64 = 0
+        do {
+            try fileSystem.readChunks(url, chunkSize: 1 << 20) { chunk in
+                count += Int64(chunk.count)
+                if count <= bytes { sha.update(chunk) }
+            }
+        } catch { return false }
+        return count == bytes && Digest.hex(sha.finalize()) == sha256
+    }
 }
