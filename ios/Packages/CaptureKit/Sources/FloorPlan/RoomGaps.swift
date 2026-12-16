@@ -128,7 +128,7 @@ public enum RoomGaps {
     public static let toleranceFt = 1.0
 
     /// The gaps of one room's outline, from the plan's walls. `excluding`: walls left out of the outline (possible
-    /// furniture not answered yet, so a closed room with a stub in it shows only the furniture question).
+    /// furniture, so a closed room with a stub in it shows only the furniture question).
     public static func gaps(of room: Record<RoomValues>, walls: [String: Record<WallValues>],
                             excluding: Set<String> = []) -> [RoomGap] {
         let ids = room.values.wallIDs.filter { !excluding.contains($0) && walls[$0] != nil }
@@ -187,11 +187,12 @@ public enum RoomGaps {
         return out
     }
 
-    /// Walls made only of possible furniture not answered yet (left out of the outline until answered).
-    static func unansweredFurnitureWalls(_ state: CaptureState, stubDecisions: [String: StubDecision]) -> Set<String> {
-        let open = Set(possibleFurniture(in: state).map(\.surfaceIdentifier)).filter { stubDecisions[$0] == nil }
+    /// Walls made only of possible furniture pieces. They are left out of the outline: unanswered, the furniture
+    /// question comes first; kept, a short low piece standing in the room is not part of the room's loop.
+    static func furnitureWalls(_ state: CaptureState) -> Set<String> {
+        let stubs = Set(possibleFurniture(in: state).map(\.surfaceIdentifier))
         var out = Set<String>()
-        for (wid, idents) in state.sources.walls where !idents.isEmpty && idents.allSatisfy({ open.contains($0) }) {
+        for (wid, idents) in state.sources.walls where !idents.isEmpty && idents.allSatisfy({ stubs.contains($0) }) {
             out.insert(wid)
         }
         return out
@@ -201,7 +202,7 @@ public enum RoomGaps {
     public static func all(in draft: VisitDraft) -> [(gap: RoomGap, decision: GapDecision?)] {
         guard let state = try? CaptureState.load(from: draft) else { return [] }
         let walls = Dictionary(draft.floorplan.walls.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let skip = unansweredFurnitureWalls(state, stubDecisions: state.stubDecisions)
+        let skip = furnitureWalls(state)
         let scanned = scannedRoomIDs(state)
         return draft.floorplan.rooms.filter { scanned.contains($0.id) }.flatMap { r in
             gaps(of: r, walls: walls, excluding: skip).map { ($0, state.gapDecisions[$0.key]) }

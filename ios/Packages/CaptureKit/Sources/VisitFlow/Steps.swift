@@ -164,6 +164,7 @@ public enum VisitSteps {
             for r in fp.rooms where r.values.ceilingHeightFt == nil && r.evidence.nullReasons["ceiling_height_ft"] == nil {
                 missing.append("\(r.values.name): ceiling height")
             }
+            missing += FloorPlanChecks.roomsMissing(d) // A3: outline gaps, possible furniture, overlapping rooms
         case .structure:
             let s = d.structure
             if !(s.members.isEmpty && s.foundations.isEmpty && s.roofing.isEmpty) { started = true }
@@ -222,7 +223,7 @@ public enum AutoProgress {
             mark("BLD-3", tape.map(\.id))
         }
         if !fp.wallTypes.isEmpty { mark("WT-1", fp.wallTypes.map(\.id)) }
-        if !d.scannedRooms.isEmpty { mark("RM-1", d.scannedRooms) }
+        out += FloorPlanChecks.rm1Changes(d) // A3: RM-1 waits for room outline gaps (FloorPlanChecks.swift)
         if !fp.rooms.isEmpty, fp.rooms.allSatisfy({ $0.values.ceilingHeightFt != nil }) { mark("RM-2", fp.rooms.map(\.id)) }
         if !fp.buildings.isEmpty, fp.buildings.allSatisfy({ b in
             b.values.floorIDs.allSatisfy { f in fp.floors.contains { $0.id == f.rawValue } } }) {

@@ -480,10 +480,10 @@ public struct FloorPlanMerger: Sendable {
                                                    roomHeightFt: PlanMath.storeFeet(metres: h)))
             }
         }
-        // Walls made only of unanswered possible furniture stay out of the outline until answered.
-        let openStubs = Set(furniture.map(\.surfaceIdentifier)).filter { input.stubDecisions[$0] == nil }
+        // Walls made only of possible furniture stay out of the outline (RoomGaps.furnitureWalls).
+        let stubSurfaces = Set(furniture.map(\.surfaceIdentifier))
         let stubWalls = Set(clusterIdents.indices.filter { ci in
-            clusterIdents[ci].allSatisfy { openStubs.contains($0) } }.map { wallIDs[$0] })
+            clusterIdents[ci].allSatisfy { stubSurfaces.contains($0) } }.map { wallIDs[$0] })
         var roomRecords: [Record<RoomValues>] = []
         var gapsFound: [(String, Int, Int)] = []
         for (recordID, scans) in groups {
