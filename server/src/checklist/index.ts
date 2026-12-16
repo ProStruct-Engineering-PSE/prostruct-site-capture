@@ -8,7 +8,7 @@
 // credentials configured: no Fable items, fable.status "standin", logged as checklist.fable_standin).
 import { log, scrub } from "../log.js";
 import {
-  callFable, createBedrockFableClient, fableConfigFromEnv, fableCredentialsPresent, type FableClient, type FableConfig,
+  callFable, createBedrockFableClient, fableConfigFromEnv, type FableClient, type FableConfig,
   type FableInput,
 } from "./fable.js";
 import { fableOutputToItems, mergeChecklist } from "./merge.js";
@@ -31,6 +31,8 @@ export interface ChecklistProjectInfo {
 }
 
 export interface ChecklistProvider {
+  /** Stand-ins in use right now (fable_checklist, question_source), for /health and the production guard. */
+  standIns(): string[];
   build(projectNumber: string, jobType: JobType, project: ChecklistProjectInfo,
         ctx: { request_id: string }): Promise<ChecklistResponseBody>;
 }
@@ -49,10 +51,18 @@ export interface ChecklistProviderConfig {
 export function questionSourceFromEnv(env: NodeJS.ProcessEnv = process.env): QuestionSource {
   if (env.QUESTIONS_SOURCE === "http") {
     if (!env.QUESTIONS_URL_TEMPLATE) throw new Error("QUESTIONS_SOURCE=http needs QUESTIONS_URL_TEMPLATE");
-    return new HttpQuestionSource({ urlTemplate: env.QUESTIONS_URL_TEMPLATE });
+    const timeout = Number(env.QUESTIONS_TIMEOUT_MS);
+    return new HttpQuestionSource({
+      urlTemplate: env.QUESTIONS_URL_TEMPLATE,
+      bearerToken: env.QUESTIONS_BEARER_TOKEN || undefined,
+      timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : undefined,
+    });
   }
   return new SampleQuestionSource();
 }
+
+/** Fable is real only when FABLE_MODE=bedrock (an explicit switch; AWS keys on the host alone never turn it on). */
+export const fableEnabled = (env: NodeJS.ProcessEnv = process.env): boolean => (env.FABLE_MODE ?? "").trim() === "bedrock";
 
 export function createChecklistProvider(config: ChecklistProviderConfig = {}): ChecklistProvider {
   const env = config.env ?? process.env;
@@ -60,10 +70,13 @@ export function createChecklistProvider(config: ChecklistProviderConfig = {}): C
   const source = config.questionSource ?? questionSourceFromEnv(env);
   const client = config.fableClient !== undefined
     ? config.fableClient
-    : (fableCredentialsPresent(env) ? createBedrockFableClient(fableCfg) : null);
+    : (fableEnabled(env) ? createBedrockFableClient(fableCfg) : null);
   const file = config.standardList ?? loadStandardFile();
 
   return {
+    standIns() {
+      return [...(client === null ? ["fable_checklist"] : []), ...(source.standin ? ["question_source"] : [])];
+    },
     async build(projectNumber, jobType, project, ctx) {
       const lc = { request_id: ctx.request_id, project_number: projectNumber };
       const standard = standardItemsFor(file, jobType);

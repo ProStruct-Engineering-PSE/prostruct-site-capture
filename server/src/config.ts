@@ -48,6 +48,8 @@ export interface Config {
   hubMode: HubMode;
   hubBaseUrl: string;
   hubTimeoutMs: number;
+  /** Hosts Hub's project-file download URLs may point at (our server fetches them). */
+  hubFileHosts: string[];
   /** STAND-IN hub_auth only: the sign-in code every dev engineer uses. Printed to the dev console, never logged. */
   devSigninCode: string;
   storageMode: StorageMode;
@@ -261,6 +263,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     hubMode,
     hubBaseUrl,
     hubTimeoutMs: int("HUB_TIMEOUT_MS", 10_000, 100, 120_000),
+    hubFileHosts: (text("HUB_FILE_HOSTS") || "storage.googleapis.com").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     devSigninCode,
     storageMode,
     localBucketDir: resolve(text("LOCAL_BUCKET_DIR") || resolve(dataDir, "bucket")),
@@ -308,6 +311,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     hubMode: "standin",
     hubBaseUrl: "",
     hubTimeoutMs: 2000,
+    hubFileHosts: ["storage.googleapis.com"],
     devSigninCode: "246810",
     storageMode: "local",
     localBucketDir: "/nonexistent",

@@ -14,15 +14,38 @@ import { HubUnauthorizedError, HubUnavailableError } from "./types.js";
 
 export type FetchFn = typeof fetch;
 
+/** The only Hub endpoints this server may call (docs/HANDOFF.md section 3, H-1/H-2/H-4). Anything else is refused
+ *  before a request is made, so a coding mistake can't write to Hub. */
+const HUB_ENDPOINTS: readonly [string, RegExp][] = [
+  ["POST", /^\/v1\/cp\/otp\/send$/],
+  ["POST", /^\/v1\/cp\/otp\/verify$/],
+  ["GET", /^\/v1\/cp\/auth\/me$/],
+  ["POST", /^\/v1\/cp\/auth\/refresh$/],
+  ["GET", /^\/v1\/cp\/projects_v2$/],
+  ["GET", /^\/v1\/cp\/project\/[A-Za-z0-9_%-]+$/],
+  ["GET", /^\/v1\/cp\/all-files\/[A-Za-z0-9_%-]+$/],
+];
+export function hubEndpointAllowed(method: string, path: string): boolean {
+  return HUB_ENDPOINTS.some(([m, re]) => m === method && re.test(path));
+}
+
+/** Hosts Hub's project-file download URLs may point at (Hub signs GCS URLs). HUB_FILE_HOSTS overrides. */
+export const DEFAULT_HUB_FILE_HOSTS = ["storage.googleapis.com"];
+
 export class HubHttpClient implements HubClient, HubAuth {
   readonly standIn = null;
+  private readonly fileHosts: Set<string>;
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs: number,
     private readonly fetchFn: FetchFn = fetch,
-  ) {}
+    fileHosts: readonly string[] = DEFAULT_HUB_FILE_HOSTS,
+  ) {
+    this.fileHosts = new Set(fileHosts.map((h) => h.trim().toLowerCase()).filter(Boolean));
+  }
 
   private async call(method: "GET" | "POST", path: string, opts: { token?: string; body?: unknown } = {}): Promise<{ status: number; json: unknown }> {
+    if (!hubEndpointAllowed(method, path)) throw new Error(`Hub endpoint not allow-listed: ${method} ${routeOf(path)}`);
     let res: Response;
     try {
       res = await this.fetchFn(`${this.baseUrl}${path}`, {
@@ -125,9 +148,18 @@ export class HubHttpClient implements HubClient, HubAuth {
     const file = (await this.listFiles(t, projectId)).find((f) => f.id === fileId);
     if (!file) return null;
     if (typeof file.downloadUrl !== "string" || !file.downloadUrl) throw new HubUnavailableError("file has no download URL");
+    // Our server fetches this URL, so it must be https on an expected host (never an internal address).
+    let host = "";
+    try {
+      const u = new URL(file.downloadUrl);
+      if (u.protocol === "https:" && !u.username && !u.password) host = u.hostname.toLowerCase();
+    } catch {
+      host = "";
+    }
+    if (!host || !this.fileHosts.has(host)) throw new HubUnavailableError("file download URL not on HUB_FILE_HOSTS");
     let res: Response;
     try {
-      res = await this.fetchFn(file.downloadUrl, { method: "GET", signal: AbortSignal.timeout(this.timeoutMs * 6) });
+      res = await this.fetchFn(file.downloadUrl, { method: "GET", redirect: "error", signal: AbortSignal.timeout(this.timeoutMs * 6) });
     } catch (e) {
       throw new HubUnavailableError(`file download: ${(e as Error).name}`);
     }

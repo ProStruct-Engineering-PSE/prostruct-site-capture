@@ -79,7 +79,8 @@ export function fableConfigFromEnv(env: NodeJS.ProcessEnv = process.env): FableC
   };
 }
 
-/** Are AWS credentials configured in any way the SDK's credential chain picks up? If not, Fable is a stand-in. */
+/** Are AWS credentials configured in a way the SDK picks up from the environment? Used for a start-up hint and by
+ *  `npm run check:fable` only: FABLE_MODE=bedrock is what turns Fable on (an instance role needs no env var). */
 export function fableCredentialsPresent(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.FABLE_STANDIN === "1" || env.FABLE_STANDIN === "true") return false;
   return Boolean(

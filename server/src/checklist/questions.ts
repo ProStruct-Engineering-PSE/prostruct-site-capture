@@ -65,12 +65,18 @@ export interface HttpQuestionSourceConfig {
   /** e.g. "https://plangen.example/projects/{project_number}/site-questions". From env QUESTIONS_URL_TEMPLATE. */
   urlTemplate: string;
   timeoutMs?: number;
+  /** Sent as "Authorization: Bearer <token>" (QUESTIONS_BEARER_TOKEN). Never logged. */
+  bearerToken?: string;
   /** Extra request headers (e.g. auth), from config. Never logged. */
   headers?: Record<string, string>;
   fetchImpl?: typeof fetch;
+  /** Largest answer accepted (bytes). Default 2 MB; a question file is a few KB. */
+  maxBytes?: number;
 }
 
-/** The real source: one read-only GET. 404 = no questions for this project. */
+export const DEFAULT_QUESTIONS_MAX_BYTES = 2 * 1024 * 1024;
+
+/** The real source: one read-only GET, no redirects, size-capped. 404 = no questions for this project. */
 export class HttpQuestionSource implements QuestionSource {
   readonly name = "http";
   readonly standin = false;
@@ -83,12 +89,26 @@ export class HttpQuestionSource implements QuestionSource {
     const url = this.cfg.urlTemplate.replace("{project_number}", encodeURIComponent(projectNumber));
     const res = await (this.cfg.fetchImpl ?? fetch)(url, {
       method: "GET",
-      headers: { accept: "application/json", ...(this.cfg.headers ?? {}) },
+      redirect: "error",
+      headers: {
+        accept: "application/json",
+        ...(this.cfg.bearerToken ? { authorization: `Bearer ${this.cfg.bearerToken}` } : {}),
+        ...(this.cfg.headers ?? {}),
+      },
       signal: AbortSignal.timeout(this.cfg.timeoutMs ?? 15_000),
     });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`question source answered ${res.status}`);
-    return await res.json();
+    const max = this.cfg.maxBytes ?? DEFAULT_QUESTIONS_MAX_BYTES;
+    const declared = Number(res.headers.get("content-length"));
+    if (Number.isFinite(declared) && declared > max) throw new Error("question file too large");
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > max) throw new Error("question file too large");
+    try {
+      return JSON.parse(buf.toString("utf8"));
+    } catch {
+      throw new Error("question file is not JSON");
+    }
   }
 }
 
