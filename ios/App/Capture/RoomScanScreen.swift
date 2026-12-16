@@ -429,7 +429,10 @@ struct AlignmentSheet: View {
     @ObservedObject var model: RoomScanModel
     @Environment(\.dismiss) private var dismiss
     @State private var frame = ""
-    @State private var ref1 = "", ref2 = "", other1 = "", other2 = ""
+    @State private var ref1 = ""
+    @State private var ref2 = ""
+    @State private var other1 = ""
+    @State private var other2 = ""
     @State private var error: String?
 
     var body: some View {
