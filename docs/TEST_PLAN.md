@@ -97,3 +97,8 @@ LiDAR, microphone, Keychain, airplane mode and background upload still need the 
 note, room scan, starting a visit), `DeviceUploadTests.swift` (T-10/T-11 kills and full disk while saving upload state,
 server restarts and outages, duplicate runs) and `Tests/VisitFlowTests/DeviceFlowTests.swift` (T-04 cold start
 offline, expired sign-in with visits waiting, duplicate queue and finalize).
+
+## 5. v2
+
+v2 tests (mesh scans, video with pose, shared scan frame, resumable uploads) are planned in `docs/V2_TEST_PLAN.md`;
+Talha's v2 device steps are the section "v2 device tests" at the end of `docs/DEVICE_TEST.md` (V-T01..V-T14).

@@ -152,13 +152,15 @@ Tried in this order. Each ends in a `to_building` record or null with a reason.
    `ARWorldTrackingConfiguration` with scene reconstruction on that session), the capture simply uses the same `SF-n`.
    Nothing to compute. NEEDS DEVICE TEST (risk R-15): it is not proven that tracking holds through doorways and up a
    ladder.
-2. **Saved world map (method `world_map`).** At the end of every tied session the app saves ARKit's `ARWorldMap` (a
-   record of the visual features it saw) in the visit folder (`Visits/<visit>/files/worldmaps/SF-n.arworldmap`,
+2. **Saved world map (method `world_map`).** At the end of every session (tied or not) the app saves ARKit's
+   `ARWorldMap` (a record of the visual features it saw) in the visit folder (`Visits/<visit>/files/worldmaps/SF-n.arworldmap`,
    local only, never uploaded: it is not package data). A new session is started with that map
    (`initialWorldMap`). When ARKit reports it has relocalised (tracking state goes from "relocalizing" to "normal"),
    the new session's frame **is** the saved frame, so the tie is copied from it (`via_frame_id`). The app waits up to
    30 s (initial pick) for relocalisation, then falls back. Likely to work indoors near the saved area; unlikely in a
-   dark crawl space (risk R-12).
+   dark crawl space (risk R-12). The same mechanism lets the engineer place an **older, untied** scan later: **Place
+   in building** on its row starts a session with that scan's own map ("Finding where this scan was…"); once
+   relocalised, the live session is in the old scan's frame, so reference points tapped now tie that old frame.
 3. **Reference points (method `two_point`).** The v1 `FloorAlignment` method, extended with a height. The engineer
    taps, in the live AR view, two or more points that are also on the plan (for example two outside corners, or door
    thresholds), and for each picks the plan point and its height: "at floor level" (z = the floor's `level_ft`),
