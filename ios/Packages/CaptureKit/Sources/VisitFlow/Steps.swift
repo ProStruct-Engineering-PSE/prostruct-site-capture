@@ -1,4 +1,5 @@
 import CaptureModels
+import FloorPlan
 import Foundation
 
 // C-04 The visit flow: the field workflow as steps, and how complete each one is. Steps are a guide, not a lock:
@@ -164,6 +165,7 @@ public enum VisitSteps {
             for r in fp.rooms where r.values.ceilingHeightFt == nil && r.evidence.nullReasons["ceiling_height_ft"] == nil {
                 missing.append("\(r.values.name): ceiling height")
             }
+            missing += FloorPlanChecks.roomsMissing(d) // A3: outline gaps, possible furniture, overlapping rooms
         case .structure:
             let s = d.structure
             if !(s.members.isEmpty && s.foundations.isEmpty && s.roofing.isEmpty) { started = true }
@@ -233,7 +235,8 @@ public enum AutoProgress {
         rule("BLD-3", !fp.buildings.isEmpty && ItemEvidence.tapeCheckShortfall(d).isEmpty, tape.map(\.id))
         rule("WT-1", !fp.wallTypes.isEmpty && fp.wallTypes.allSatisfy { $0.values.thicknessIn != nil },
              fp.wallTypes.map(\.id))
-        rule("RM-1", !d.scannedRooms.isEmpty, d.scannedRooms)
+        // A3: RM-1 also waits for every room outline gap, possible furniture piece and room overlap.
+        rule("RM-1", !d.scannedRooms.isEmpty && RoomGaps.unresolved(in: d).isEmpty, d.scannedRooms)
         rule("RM-2", !fp.rooms.isEmpty && fp.rooms.allSatisfy { $0.values.ceilingHeightFt != nil }, fp.rooms.map(\.id))
         let floorsDone = !fp.buildings.isEmpty && fp.buildings.allSatisfy { b in
             b.values.floorIDs.allSatisfy { f in

@@ -92,7 +92,7 @@ public struct ReviewModel: Equatable, Sendable {
                                                          captureCount: d.progress[i.id]?.captures.count ?? 0))
         }
         sections = order.map { Section(title: $0, rows: bySection[$0] ?? []) }
-        outcome = gate.evaluate(d)
+        outcome = gate.evaluate(d).addingFloorPlanChecks(d) // A4: origin check (FloorPlanChecks.swift)
         isSealed = d.state == .sealed
     }
 
@@ -141,7 +141,7 @@ public struct ReviewModel: Equatable, Sendable {
     /// Seal: only when the gate allows it. After this the visit is read-only.
     public static func seal(_ writer: VisitWriter, gate: ReviewGating, now: Date, log: FlowLog = NoFlowLog()) throws {
         try AutoProgress.apply(writer)
-        let o = gate.evaluate(writer.draft)
+        let o = gate.evaluate(writer.draft).addingFloorPlanChecks(writer.draft) // A4: origin check
         var ctx = ["visit_id": writer.draft.visitID]
         if let pn = writer.draft.project.projectNumber { ctx["project_number"] = pn }
         guard o.canSeal else {

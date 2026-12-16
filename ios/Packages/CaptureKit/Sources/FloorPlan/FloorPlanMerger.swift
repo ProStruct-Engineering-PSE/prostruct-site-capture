@@ -11,6 +11,10 @@ import Foundation
 //
 // Positions are where RoomPlan put the wall surfaces. A wall seen from both sides is placed midway between its two
 // faces (about its centreline); a wall seen from one side stays on that face. NEEDS DEVICE TEST for accuracy (R-01).
+//
+// Sides (A2, first device test): each scanned face knows which side its room is on (the inside of the room's own wall
+// loop). Only faces seen from OPPOSITE sides make a shared, interior wall. Faces seen from the SAME side (two scans of
+// one open space) are the same face: they become one wall on that face, and its side follows the one-face rule.
 
 /// Which end of a wall.
 public enum WallEnd: String, Codable, Sendable { case start, end }
@@ -72,12 +76,24 @@ public struct MergeInput: Sendable {
     public var sources: ScanSourceMap
     public var engineerID: String
     public var recordedAt: String
+    /// A2: an open space in several scans. Scan room ID -> the room record it is folded into.
+    public var partOf: [String: String]
+    /// A3: the engineer's answers to gaps (for the room note).
+    public var gapDecisions: [String: GapDecision]
+    /// A3: keep/remove answers for possible furniture. A removed surface is left out of the merge.
+    public var stubDecisions: [String: StubDecision]
+    /// A5: walls whose side the engineer set. Never changed by the merge.
+    public var engineerSides: [String: WallSide]
     public init(buildingID: String, floor: FloorID, rooms: [ScannedRoom], referenceFrame: String,
                 frameTransforms: [String: Transform2D] = [:], origin: OriginChoice, existing: FloorplanFile,
-                sources: ScanSourceMap = ScanSourceMap(), engineerID: String, recordedAt: String) {
+                sources: ScanSourceMap = ScanSourceMap(), engineerID: String, recordedAt: String,
+                partOf: [String: String] = [:], gapDecisions: [String: GapDecision] = [:],
+                stubDecisions: [String: StubDecision] = [:], engineerSides: [String: WallSide] = [:]) {
         self.buildingID = buildingID; self.floor = floor; self.rooms = rooms; self.referenceFrame = referenceFrame
         self.frameTransforms = frameTransforms; self.origin = origin; self.existing = existing
         self.sources = sources; self.engineerID = engineerID; self.recordedAt = recordedAt
+        self.partOf = partOf; self.gapDecisions = gapDecisions; self.stubDecisions = stubDecisions
+        self.engineerSides = engineerSides
     }
 }
 
@@ -103,6 +119,14 @@ public enum MergeError: Error, Equatable, Sendable {
     case roomOnOtherFloor(roomID: String)
     case originWallNotFound(String)
     case originPointsTooClose
+    case wallNotFound(String)
+    case roomNotFound(String)
+    /// The building record (origin words) isn't set up yet.
+    case noBuildingSetup(String)
+    /// The x turn must be 0, 90, 180 or 270 degrees.
+    case badXTurn(Int)
+    /// A taped length must be more than 0 and a reason at least 3 letters.
+    case badGapAnswer
 }
 
 public struct MergeResult: Equatable, Sendable {
@@ -114,8 +138,10 @@ public struct MergeResult: Equatable, Sendable {
     /// The whole updated map; the app saves it.
     public var sources: ScanSourceMap
     public var warnings: [MergeWarning]
-    /// Walls seen from two rooms and joined into one.
+    /// Walls seen from two rooms (from opposite sides) and joined into one.
     public var sharedWallCount: Int
+    /// A2: walls whose face was seen by more than one scan from the same side (one open space scanned twice).
+    public var sameFaceWallCount: Int = 0
 
     /// The changes to send, in a safe order: walls, openings, rooms, then removals.
     public var changes: [VisitChange] {
@@ -157,7 +183,7 @@ public struct FloorPlanMerger: Sendable {
         return Transform2D.placing(origin: o, xToward: x)
     }
 
-    public func merge(_ input: MergeInput) throws -> MergeResult {
+    public func merge(_ input: MergeInput, sink: CaptureEventSink? = nil) throws -> MergeResult {
         guard !input.rooms.isEmpty else { throw MergeError.noRooms }
         if let r = input.rooms.first(where: { $0.floor != input.floor }) { throw MergeError.roomOnOtherFloor(roomID: r.roomID) }
         let toBuilding = try Self.originTransform(input.origin, rooms: input.rooms, referenceFrame: input.referenceFrame,
@@ -173,23 +199,35 @@ public struct FloorPlanMerger: Sendable {
             }
             placed.append((r, t.then(toBuilding)))
         }
+        let removedSurfaces = Set(input.stubDecisions.filter { $0.value == .remove }.keys)
         var pieces: [Piece] = []
+        var loops: [String: [Segment]] = [:]
         for (r, t) in placed {
-            for w in r.walls {
+            var segs: [(ScannedWall, Segment)] = []
+            for w in r.walls where !removedSurfaces.contains(w.identifier) {
                 let seg = Segment(t.apply(w.start), t.apply(w.end))
                 if seg.length < tolerances.minWallLengthM {
                     warnings.append(.wallTooShort(roomID: r.roomID, wallIdentifier: w.identifier)); continue
                 }
-                pieces.append(Piece(roomID: r.roomID, identifier: w.identifier, seg: seg, heightM: w.heightM))
+                segs.append((w, seg))
+            }
+            // Which side of each face is inside this scan's room (its own wall loop, gaps closed for the test).
+            let loop = Outline.closed(segs.map(\.1), tolerance: RoomOverlap.outlineToleranceM)
+            loops[r.roomID] = loop
+            for (i, (w, seg)) in segs.enumerated() {
+                pieces.append(Piece(roomID: r.roomID, recordID: input.partOf[r.roomID] ?? r.roomID,
+                                    identifier: w.identifier, seg: seg, heightM: w.heightM,
+                                    inward: Outline.inward(i, of: segs.map(\.1), closedLoop: loop, probe: 0.15)))
             }
         }
 
-        // 3. Join faces of shared walls (union-find over pieces from different rooms).
+        // 3. Join faces of one wall seen from different scans (union-find): from opposite sides they are the two faces
+        // of a shared wall, from the same side they are one face scanned twice.
         var parent = Array(pieces.indices)
         func find(_ i: Int) -> Int { var i = i; while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }; return i }
         for i in pieces.indices {
             for j in pieces.indices where j > i && pieces[i].roomID != pieces[j].roomID {
-                if sameWall(pieces[i].seg, pieces[j].seg) {
+                if sameWall(pieces[i].seg, pieces[j].seg, sameSide: pieces[i].inward.dot(pieces[j].inward) > 0) {
                     let a = find(i), b = find(j)
                     if a != b { parent[max(a, b)] = min(a, b) }
                 }
@@ -242,34 +280,60 @@ public struct FloorPlanMerger: Sendable {
 
         // 5b. Wall records.
         let existingByID = Dictionary(input.existing.walls.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var overlapCache: [String: Double] = [:]
+        func floorsOverlap(_ a: String, _ b: String) -> Bool {
+            // Rooms (records) covering the same floor: their scans overlap a lot.
+            let key = RoomOverlap.pairKey(a, b)
+            if let v = overlapCache[key] { return v >= RoomOverlap.askFraction }
+            var best = 0.0
+            for (ra, la) in loops where (input.partOf[ra] ?? ra) == a {
+                for (rb, lb) in loops where (input.partOf[rb] ?? rb) == b {
+                    best = max(best, Outline.overlapFraction(la, lb, step: RoomOverlap.sampleStepM))
+                }
+            }
+            overlapCache[key] = best
+            return best >= RoomOverlap.askFraction
+        }
         var walls: [Record<WallValues>] = []
+        var notesUpdated: [String] = []
         for (ci, c) in clusters.enumerated() {
             let id = wallIDs[ci]
             let start = feetPoint(c.segment.start), end = feetPoint(c.segment.end)
             let height = PlanMath.storeFeet(metres: c.heightM)
-            let shared = Set(c.pieces.map { pieces[$0].roomID }).count > 1
+            let shared = c.isShared
+            let engineerSide = input.engineerSides[id]
+            let scanSide = shared ? WallSide.interior
+                : sideOfSingleFaceWall(c, pieces: pieces, loops: loops, partOf: input.partOf, sameFloor: floorsOverlap)
+            let side = engineerSide ?? scanSide
+            // The automatic note follows the side; none when the engineer set the side.
+            let autoNote = engineerSide == nil && side == .exterior ? AutoNotes.exteriorFromScan : nil
             if var w = existingByID[id] {
                 w.values.start = start; w.values.end = end
                 if keepEngineerValue(w.evidence, "height_ft") == false { w.values.heightFt = height }
-                if shared { w.values.side = .interior }
+                w.values.side = side
+                if AutoNotes.isAutomaticWallNote(w.evidence.note) && w.evidence.note != autoNote {
+                    w.evidence.note = autoNote
+                    notesUpdated.append(id)
+                }
                 w.evidence.method = .scan
                 w.evidence.recordedBy = input.engineerID; w.evidence.recordedAt = input.recordedAt
                 EvidenceRules.reconcile(&w, defaults: Self.defaultWallReasons)
                 walls.append(w)
             } else {
-                let side = shared ? WallSide.interior : sideOfSingleFaceWall(c, pieces: pieces)
                 var w = Record(id: id,
                                values: WallValues(buildingID: input.buildingID, floorID: input.floor, start: start,
                                                   end: end, wallTypeID: nil, thicknessIn: nil, heightFt: height,
                                                   side: side),
                                evidence: Evidence(method: .scan, recordedBy: input.engineerID,
-                                                  recordedAt: input.recordedAt,
-                                                  note: shared ? nil : side == .exterior
-                                                    ? "Side from the scan: no scanned room on the other side. Check."
-                                                    : nil))
+                                                  recordedAt: input.recordedAt, note: autoNote))
                 EvidenceRules.reconcile(&w, defaults: Self.defaultWallReasons)
                 walls.append(w)
             }
+        }
+        for id in notesUpdated {
+            CaptureEvents.record(.captureWallNoteUpdated, [
+                "wall_id": id, "side": walls.first { $0.id == id }?.values.side.rawValue ?? "",
+            ], to: sink)
         }
         walls = WallTypes.apply(input.existing.wallTypes, to: walls)
 
@@ -387,35 +451,78 @@ public struct FloorPlanMerger: Sendable {
             openings.append(r)
         }
 
-        // 5c. Rooms.
+        // 5c. Rooms: one record per room; an open space's other scans are folded into its main room (A2).
         let roomByID = Dictionary(input.existing.rooms.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        var roomRecords: [Record<RoomValues>] = []
+        var groups: [(record: String, scans: [ScannedRoom])] = []
         for (r, _) in placed {
+            let rid = input.partOf[r.roomID] ?? r.roomID
+            if let g = groups.firstIndex(where: { $0.record == rid }) { groups[g].scans.append(r) } else {
+                groups.append((rid, [r]))
+            }
+        }
+        // The main room's own scan first, then its parts in ID order.
+        groups = groups.map { g in
+            (g.record, g.scans.sorted { a, b in
+                a.roomID == g.record ? true : b.roomID == g.record ? false : idOrder(a.roomID, b.roomID) })
+        }.sorted { idOrder($0.record, $1.record) }
+        let wallByID = Dictionary(walls.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let surfaceWall = Dictionary(sources.walls.flatMap { wid, idents in idents.map { ($0, wid) } },
+                                     uniquingKeysWith: { a, _ in a })
+        var furniture: [PossibleFurniture] = []
+        for (r, _) in placed {
+            let h = StubCheck.roomHeightM(r)
+            for w in StubCheck.pieces(in: r) where !removedSurfaces.contains(w.identifier) {
+                furniture.append(PossibleFurniture(surfaceIdentifier: w.identifier,
+                                                   roomID: input.partOf[r.roomID] ?? r.roomID,
+                                                   wallID: surfaceWall[w.identifier],
+                                                   lengthFt: PlanMath.storeFeet(metres: w.segment.length),
+                                                   heightFt: PlanMath.storeFeet(metres: w.heightM),
+                                                   roomHeightFt: PlanMath.storeFeet(metres: h)))
+            }
+        }
+        // Walls made only of possible furniture stay out of the outline (RoomGaps.furnitureWalls).
+        let stubSurfaces = Set(furniture.map(\.surfaceIdentifier))
+        let stubWalls = Set(clusterIdents.indices.filter { ci in
+            clusterIdents[ci].allSatisfy { stubSurfaces.contains($0) } }.map { wallIDs[$0] })
+        var roomRecords: [Record<RoomValues>] = []
+        var gapsFound: [(String, Int, Int)] = []
+        for (recordID, scans) in groups {
+            let r = scans[0]
             var ids: [String] = []
-            for (pi, p) in pieces.enumerated() where p.roomID == r.roomID {
+            for (pi, p) in pieces.enumerated() where p.recordID == recordID {
                 let id = wallIDs[clusterOf[pi]]
                 if !ids.contains(id) { ids.append(id) }
             }
-            let heights = r.walls.map(\.heightM).filter { $0 > 0 }
-            let ceilingM = r.ceilingHeightM ?? heights.max()
+            let heights = scans.flatMap(\.walls).map(\.heightM).filter { $0 > 0 }
+            let ceilingM = r.ceilingHeightM ?? scans.compactMap(\.ceilingHeightM).max() ?? heights.max()
             let ceiling = ceilingM.map { PlanMath.storeFeet(metres: $0) }
+            let name = RoomGaps.combinedName(scans.map(\.name))
             var rec: Record<RoomValues>
-            if var ex = roomByID[r.roomID] {
-                ex.values.name = r.name; ex.values.floorID = r.floor; ex.values.scanFile = r.scanFile
+            if var ex = roomByID[recordID] {
+                ex.values.name = name; ex.values.floorID = r.floor; ex.values.scanFile = r.scanFile
                 ex.values.wallIDs = ids
                 if !keepEngineerValue(ex.evidence, "ceiling_height_ft") { ex.values.ceilingHeightFt = ceiling }
                 ex.evidence.method = .scan
                 ex.evidence.recordedBy = input.engineerID; ex.evidence.recordedAt = input.recordedAt
                 rec = ex
             } else {
-                rec = Record(id: r.roomID,
-                             values: RoomValues(name: r.name, floorID: r.floor, scanFile: r.scanFile, wallIDs: ids,
+                rec = Record(id: recordID,
+                             values: RoomValues(name: name, floorID: r.floor, scanFile: r.scanFile, wallIDs: ids,
                                                 ceilingHeightFt: ceiling),
                              evidence: Evidence(method: .scan, recordedBy: input.engineerID,
                                                 recordedAt: input.recordedAt))
             }
             EvidenceRules.reconcile(&rec, defaults: ["ceiling_height_ft": "Ceiling height not found in the scan"])
             if rec.nullValueFields().count == RoomValues.valueFields.count { rec.evidence.method = nil }
+            // A3: gaps in the outline, open-space parts and possible furniture, in the note's automatic part (the
+            // engineer's own text before it is kept). Recomputed on every merge.
+            let gaps = RoomGaps.gaps(of: rec, walls: wallByID, excluding: stubWalls)
+            let sentences = RoomGaps.noteSentences(roomID: recordID, gaps: gaps, decisions: input.gapDecisions,
+                                                   furniture: furniture, stubDecisions: input.stubDecisions,
+                                                   parts: scans.map { ($0.roomID, $0.name) })
+            rec.evidence.note = AutoNotes.compose(engineer: rec.evidence.note, automatic: sentences)
+            let open = gaps.filter { !(input.gapDecisions[$0.key]?.resolves ?? false) }.count
+            if !gaps.isEmpty { gapsFound.append((recordID, gaps.count, open)) }
             roomRecords.append(rec)
         }
 
@@ -426,26 +533,52 @@ public struct FloorPlanMerger: Sendable {
             .map(\.id)
         for id in removedWalls { sources.walls[id] = nil }
         for id in removedOpenings { sources.openings[id] = nil }
+        // Room records of an open space's other scans: folded into the main room (A2).
+        let keptRooms = Set(roomRecords.map(\.id))
+        let removedRooms = input.existing.rooms.filter { r in
+            r.values.floorID == input.floor && input.partOf[r.id] != nil && !keptRooms.contains(r.id)
+        }.map(\.id)
 
         let result = MergeResult(walls: walls, openings: openings, rooms: roomRecords,
-                                 removedIDs: removedOpenings + removedWalls, sources: sources, warnings: warnings,
-                                 sharedWallCount: clusters.filter { c in
-                                     Set(c.pieces.map { pieces[$0].roomID }).count > 1 }.count)
+                                 removedIDs: removedRooms + removedOpenings + removedWalls, sources: sources,
+                                 warnings: warnings, sharedWallCount: clusters.filter(\.isShared).count,
+                                 sameFaceWallCount: clusters.filter { $0.hasSameFace }.count)
+        if result.sameFaceWallCount > 0 {
+            CaptureEvents.record(.captureWallSameFaceJoined, [
+                "floor_id": input.floor.rawValue, "walls": "\(result.sameFaceWallCount)",
+            ], to: sink)
+        }
+        for (roomID, count, open) in gapsFound {
+            CaptureEvents.record(.captureOutlineGapFound, [
+                "room_id": roomID, "gaps": "\(count)", "unresolved": "\(open)",
+            ], to: sink)
+        }
+        let openFurniture = furniture.filter { input.stubDecisions[$0.surfaceIdentifier] == nil }
+        for roomID in Set(openFurniture.map(\.roomID)).sorted(by: idOrder) {
+            CaptureEvents.record(.capturePossibleFurnitureFound, [
+                "room_id": roomID, "pieces": "\(openFurniture.filter { $0.roomID == roomID }.count)",
+            ], to: sink)
+        }
         CaptureEvents.record(.captureFloorplanMerged, [
             "floor_id": input.floor.rawValue, "rooms": "\(roomRecords.count)", "walls": "\(walls.count)",
             "openings": "\(openings.count)", "shared_walls": "\(result.sharedWallCount)",
             "removed": "\(result.removedIDs.count)", "warnings": "\(warnings.count)",
-        ])
+        ], to: sink)
         return result
     }
 
     // MARK: pieces
 
     struct Piece {
+        /// The scan it came from.
         var roomID: String
+        /// The room record it belongs to (an open space's main room for its other scans).
+        var recordID: String
         var identifier: String
         var seg: Segment
         var heightM: Double
+        /// Unit vector from the face into its room.
+        var inward: Vec2
     }
 
     struct OpeningPiece {
@@ -464,6 +597,14 @@ public struct FloorPlanMerger: Sendable {
         var pieces: [Int]
         var segment = Segment(.zero, .zero)
         var heightM = 0.0
+        /// Faces seen from the left (+) and from the right (-) of `segment`'s direction.
+        var sideCounts = (plus: 0, minus: 0)
+        /// Scans per side, to tell one face scanned twice.
+        var scansPerSide = (plus: 0, minus: 0)
+        /// Seen from both sides: a shared wall between two rooms, interior.
+        var isShared: Bool { sideCounts.plus > 0 && sideCounts.minus > 0 }
+        /// One side seen by more than one scan (an open space scanned twice).
+        var hasSameFace: Bool { scansPerSide.plus > 1 || scansPerSide.minus > 1 }
 
         mutating func fit(_ all: [Piece]) {
             let ps = pieces.map { all[$0] }
@@ -476,16 +617,22 @@ public struct FloorPlanMerger: Sendable {
             }
             dir = dir.normalized
             let n = dir.perpendicular
-            // Line offset: average per room (each room is one face), then across rooms: midway between faces.
-            var perRoom: [String: (sum: Double, len: Double)] = [:]
-            var order: [String] = []
+            // Line offset: each side is one face (average of the faces seen from that side, by length); with both
+            // sides seen, midway between the two faces (about the centreline).
+            var plus = (sum: 0.0, len: 0.0), minus = (sum: 0.0, len: 0.0)
+            var plusScans = Set<String>(), minusScans = Set<String>()
             for p in ps {
                 let off = n.dot(p.seg.midpoint)
-                if perRoom[p.roomID] == nil { order.append(p.roomID) }
-                let cur = perRoom[p.roomID] ?? (0, 0)
-                perRoom[p.roomID] = (cur.sum + off * p.seg.length, cur.len + p.seg.length)
+                if p.inward.dot(n) >= 0 {
+                    plus = (plus.sum + off * p.seg.length, plus.len + p.seg.length); plusScans.insert(p.roomID)
+                } else {
+                    minus = (minus.sum + off * p.seg.length, minus.len + p.seg.length); minusScans.insert(p.roomID)
+                }
             }
-            let offset = order.map { perRoom[$0]!.sum / perRoom[$0]!.len }.reduce(0, +) / Double(order.count)
+            let faces = [plus, minus].filter { $0.len > 0 }.map { $0.sum / $0.len }
+            let offset = faces.reduce(0, +) / Double(faces.count)
+            sideCounts = (plusScans.isEmpty ? 0 : 1, minusScans.isEmpty ? 0 : 1)
+            scansPerSide = (plusScans.count, minusScans.count)
             let ts = ps.flatMap { [dir.dot($0.seg.start), dir.dot($0.seg.end)] }
             let base = n * offset
             segment = Segment(base + dir * ts.min()!, base + dir * ts.max()!)
@@ -495,30 +642,40 @@ public struct FloorPlanMerger: Sendable {
 
     // MARK: geometry tests
 
-    /// Two faces are one wall when nearly parallel, close and overlapping along their length.
-    func sameWall(_ a: Segment, _ b: Segment) -> Bool {
+    /// Two faces are one wall when nearly parallel, close and overlapping along their length. Faces seen from the
+    /// same side (`sameSide`) are one face scanned twice: they join as soon as they overlap by `sameFaceMinOverlapM`
+    /// (two scans of an open space often cover different stretches of one wall). Rooms side by side along one outside
+    /// wall never overlap there: their faces stop a wall's thickness apart.
+    func sameWall(_ a: Segment, _ b: Segment, sameSide: Bool = false) -> Bool {
         guard PlanMath.lineAngleDegrees(a.vector, b.vector) <= tolerances.sharedWallMaxAngleDeg else { return false }
         let gap = max(a.lineDistance(b.midpoint), b.lineDistance(a.midpoint))
         guard gap <= tolerances.sharedWallMaxGapM else { return false }
-        return overlap(a, b) >= tolerances.sharedWallMinOverlapFraction * min(a.length, b.length) - 1e-9
+        var need = tolerances.sharedWallMinOverlapFraction * min(a.length, b.length)
+        if sameSide { need = min(need, Self.sameFaceMinOverlapM) }
+        return overlap(a, b) >= need - 1e-9
     }
+
+    /// Same-side faces overlapping by at least this much (about 1 ft) are one face.
+    static let sameFaceMinOverlapM = 0.3
 
     func overlap(_ a: Segment, _ b: Segment) -> Double {
         let t0 = a.along(b.start), t1 = a.along(b.end)
         return max(0, min(a.length, max(t0, t1)) - max(0, min(t0, t1)))
     }
 
-    /// A wall seen from one room: interior if another scanned room is right behind it, else exterior.
-    func sideOfSingleFaceWall(_ c: Cluster, pieces: [Piece]) -> WallSide {
+    /// A wall seen from one side only: interior if another scanned room is right behind it, else exterior. Rooms
+    /// that cover the same floor as this wall's room (one open space scanned twice, not decided yet) don't count:
+    /// they are on the same side, not behind it.
+    func sideOfSingleFaceWall(_ c: Cluster, pieces: [Piece], loops: [String: [Segment]], partOf: [String: String],
+                              sameFloor: (String, String) -> Bool) -> WallSide {
         let p = pieces[c.pieces[0]]
-        let own = pieces.filter { $0.roomID == p.roomID }.map(\.seg)
-        let n = c.segment.direction.perpendicular
         let m = c.segment.midpoint
-        let probe = 0.4
-        let a = m + n * probe, b = m - n * probe
-        let outward = PlanMath.isInside(a, walls: own) ? b : a
-        let otherRooms = Set(pieces.map(\.roomID)).subtracting([p.roomID])
-        for r in otherRooms where PlanMath.isInside(outward, walls: pieces.filter { $0.roomID == r }.map(\.seg)) {
+        let outward = m - p.inward * 0.4
+        let ownRecords = Set(c.pieces.map { pieces[$0].recordID })
+        for (scan, loop) in loops.sorted(by: { $0.key < $1.key }) {
+            let record = partOf[scan] ?? scan
+            guard !ownRecords.contains(record), PlanMath.isInside(outward, walls: loop) else { continue }
+            if ownRecords.contains(where: { sameFloor($0, record) }) { continue }
             return .interior
         }
         return .exterior
