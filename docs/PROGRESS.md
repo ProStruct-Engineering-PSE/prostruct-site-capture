@@ -1,4 +1,4 @@
-BUILD STATUS: WAITING FOR DEVICE TEST
+BUILD STATUS: IN PROGRESS
 
 # Progress
 
@@ -56,7 +56,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | R-02 Break tests | done | 78 attack tests merged; all 28 real bugs fixed and their tests renamed `testFixed_` / `FIXED:` / `test_fixed_` (see session log) |
 | macOS build of the app | done | compiles on Apple Silicon and Intel runners (Xcode, generic iOS device, unsigned); Release build refused while stand-ins are active. Compiled, never run: everything on a device is NEEDS DEVICE TEST |
 | B1 Accuracy script (A-1) | done | `tools/accuracy/compare.py` (+ 22 tests, `make test-tools`, CI); made-up `samples/accuracy/asbuilt_SAMPLE.csv`. Field use waits for 3 sites with as-builts |
-| B3 Device-mirror tests | done (Linux), device tests still needed | 17 `testDevice_*` tests: kills and full disk at each step of a photo, voice note, room scan, visit start, upload state save; server restarts/outage; expired sign-in; duplicate upload. Found and fixed 5 bugs (session log); 1 KNOWN BUG reported, not fixed (photo ID reuse after a crash, test skips while present) |
+| B3 Device-mirror tests | done (Linux), device tests still needed | 17 `testDevice_*` tests: kills and full disk at each step of a photo, voice note, room scan, visit start, upload state save; server restarts/outage; expired sign-in; duplicate upload. Found and fixed 6 bugs (session log), including photo/note ID reuse after a crash (fixed by the lead with A7) |
 | T-01..T-12 Device test | waiting | Talha, following `docs/DEVICE_TEST.md` |
 | Fix A2 (iPhone test 1) open space = two rooms | done, NEEDS DEVICE TEST | faces seen from the same side are one face (not shared, not interior); overlap question "same open space, or a redo?" (`RoomOverlap`, `CapturePlanner.resolveOverlap`); open space = one room record "Living room / Dining room"; hint on the scan screen |
 | Fix A3 (iPhone test 1) partly captured wall | done, NEEDS DEVICE TEST | outline gaps with where/how long (`RoomGaps`), engineer answers each (rescan / tape / open side / reason); "May be furniture. Keep or remove?" for short low pieces; RM-1 waits for both; gaps in the room note (automatic part) |
@@ -64,6 +64,11 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | Fix A5 (iPhone test 1) outdated wall notes | done | automatic wall note follows the side; engineer note and engineer side (`CapturePlanner.setWallSide`) kept |
 | B4 Real connections behind settings (server) | done (fakes only) | Hub relay + projects (endpoint allow-list, file host allow-list), GCS V4 PUT/GET + verify reads, Fable (`FABLE_MODE=bedrock`), question export over HTTP, SMTP alert emails. Stand-ins stay default. One check each: `npm run check:hub|gcs|fable|questions|email` (`docs/HANDOFF.md` §6). None run against a real service |
 | B5 Deployable server | done, image not built here | `server/Dockerfile` (multi-stage, non-root, prod deps), `.dockerignore`, `/health` + `/ready`, start-up lists every bad setting, `docs/DEPLOY.md`. No Docker daemon in this environment: the runtime layout was run locally instead. Nothing deployed |
+| Fix A1 (iPhone test 1) blank photo / silent note | done, NEEDS DEVICE TEST | `PhotoCheck` (pure, 11 tests) on a 64 px grey copy + EXIF, both photo paths: blank never saved, very dark = **Keep dark photo** / **Retake** (kept with a note during a scan). `VoiceNoteCheck`: duration from the file, rejected when far shorter than the hold or digital silence. Red mirroring bar on photo, voice note, room scan screens (`ScreenCaptureBanner`). Events `capture.photo_blank_rejected`, `photo_dark_warned`, `voice_note_rejected`, `screen_capture_warning_shown/cleared` |
+| Fix A6 (iPhone test 1) empty records completing items | done | `ItemEvidence`: rule items (ARR, BLD, WT-1, RM-1/2, FL-1, ST, UT) decided only by `AutoProgress`, both ways (reopen when a value is removed); value items (FN, FR, RF, LT, RM-3...) done only from a record with a real value in a field they ask for; BLD-3 shows "n of 2 measured"; hand **Mark done** refused for those. 10 tests |
+| Fix A7 (iPhone test 1) false crash recovery | done | merged floor model is a known file once its floor has a scanned room; recovered photos/notes never overwritten, next ID skips files on disk |
+| Fix A8 device test guide | done | `docs/DEVICE_TEST.md`: before-every-round rules, retest list R-1..R-7, open tests S-1..S-7, debug-only **TEST: Close all remaining with a reason** (`#if DEBUG`) |
+| B2 lastCrashReportAt | done, NEEDS DEVICE TEST | `CrashReportStamp` file written by the MetricKit reporter, shown in Settings |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
 
 ## Stand-ins (release builds fail while any is active)
@@ -83,7 +88,8 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 ## Blockers
 
-- Waiting for Talha's device test (`docs/DEVICE_TEST.md`). No coding blocker.
+- No coding blocker. Part A (device-test fixes) is code complete; Part B (B6 app half, B7 layouts) and Part C (v2 on
+  `claude/site-capture-v2`) in progress.
 
 ## Not built in v1 (by design or waiting on someone)
 
@@ -92,12 +98,6 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
 - Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. The A-1 script
   `tools/accuracy/compare.py` is written; it needs real as-built dimensions.
-- KNOWN BUG (lead): after a kill between "photo file renamed" and "journal line written", the next photo gets the
-  same ID (`CaptureMeta.nextPhotoID` looks only at the draft) and overwrites the recovered photo; the stale orphan
-  entry would then let "discard" delete the new photo. Same for voice notes. Fix idea: pick the next ID above any
-  file on disk too, or have `saveFile` refuse to overwrite a listed orphan. Test:
-  `DeviceCaptureCrashTests.testDevice_T11_retakeAfterCrashKeepsTheRecoveredPhoto` (skips while the bug is present).
-- `lastCrashReportAt` in Settings is not filled yet (crash reports are logged as `app.crash_report`).
 - Package schema v0.1 stays DRAFT until Utsav loads a sample in psdraft.
 
 ## Next step
@@ -113,8 +113,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 ## Notes for whoever continues
 
 - Fixes A2-A5: `RoomScanScreen.swift` changed (not compiled on Linux; watch the macOS build). The app's step list
-  (`VisitViewModel.reviewOutcome`) uses the gate without the origin check; the review screen and sealing include it
-  (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
+  (`VisitViewModel.reviewOutcome`) now also includes the origin check (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
   ready). In an open space, photos taken during the second scan keep that scan's room ID (no room record).
 
 - If `swift test` crashes with signal 11 right after a change to a CaptureModels struct, the incremental build is
@@ -162,3 +161,8 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-16: B4/B5/B6 (server): real connections ready behind settings with check scripts, Dockerfile + `/ready` +
   `docs/DEPLOY.md`, security review with 18 fixes (`docs/SECURITY_REVIEW.md`). Unknown emails now get
   AUTH_CODE_INVALID; Fable needs `FABLE_MODE=bedrock`. Tests: server 148, validator 51, contracts green.
+- 2026-12-16 (later): Lead: A1 (photo/voice checks, mirroring bar), A6 (`ItemEvidence`, AutoProgress both ways),
+  A7 (floor model known; orphan photos/notes protected, B3 known bug fixed), A8 guide + debug fast path, B2. Merged
+  the A2-A5, B1/B3 and B4-B6 agent branches. Swift 349, server 148, validator 51, tools 22. v2 branch created from
+  v1; v2 docs agent started.
+
