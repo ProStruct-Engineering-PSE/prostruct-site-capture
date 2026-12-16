@@ -472,8 +472,9 @@ paths:
         '400': {$ref: '#/components/responses/Error'}
         '403': {$ref: '#/components/responses/Error'}
         '404': {$ref: '#/components/responses/Error'}
-        '409': {description: 'MANIFEST_EXISTS, or PACKAGE_INVALID (path verified with other content)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '409': {description: 'MANIFEST_EXISTS', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '413': {description: UPLOAD_FILE_TOO_LARGE, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'PACKAGE_INVALID (path verified or stored with other content; HTTP status as in errors.json)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
         '503': {description: STORAGE_UNAVAILABLE, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /visits/{visitId}/resumable-uploads/{uploadId}:
     parameters:

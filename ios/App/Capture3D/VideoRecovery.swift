@@ -90,9 +90,8 @@ enum VideoRecovery {
         do {
             let rows = FileManager.default.fileExists(atPath: poses.path) ? try PoseLog.read(url: poses, fileSystem: fs).rows : []
             let fixed = PoseLog.reconcile(rows, frameCount: read.frameCount, fps: fps)
-            var data = Data()
-            for row in fixed { data.append(PoseLog.encodeLine(row)) }
-            try fs.writeAtomically(data, to: poses, tempDirectory: session.fileURL(".tmp"))
+            // Atomic replace (temp file in files/.tmp, fsync, rename): PoseLog.write.
+            try PoseLog.write(fixed, to: poses, fileSystem: fs)
 
             let attrs = try? FileManager.default.attributesOfItem(atPath: mov.path)
             let modified = (attrs?[.modificationDate] as? Date) ?? Date()
@@ -114,6 +113,9 @@ enum VideoRecovery {
                 intrinsicsNullReason: "Not saved before the app stopped", endedBecause: .appKilledRecovered,
                 continuesVideoID: continues)
             try session.apply(.addVideo(meta))
+            // The record now names both files: they are no longer orphans (VisitStore protects orphans from overwrites).
+            session.markOrphanAttached(PackageFormat.videoFile(id))
+            session.markOrphanAttached(PackageFormat.videoPoseLog(id))
             try? FileManager.default.removeItem(at: noteURL(visitFolder, id))
             CaptureEvents.record(.captureVideoRecovered, ["video_id": id, "frame_count": "\(read.frameCount)",
                                                           "pose_rows_before": "\(rows.count)"])

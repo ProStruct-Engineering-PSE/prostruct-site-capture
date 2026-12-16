@@ -72,6 +72,8 @@ final class LiveSystem {
         queue = UploadQueue(store: store, transport: transport, resumable: transport, network: network)
         flowLog = AppFlowLog(log: appLog)
         coordinator = UploadCoordinator(store: store, queue: queue, transport: transport, log: flowLog)
+        // v2: "video waits for Wi-Fi" in the visit list is read with the same network the queue uses.
+        coordinator.network = network
         // Only the signed-in engineer's visits are uploaded under their session (security review AS-7).
         coordinator.signedInEngineerID = { (try? records.loadRecord())?.engineer.engineerID }
     }
@@ -99,7 +101,7 @@ final class LiveSystem {
         // v2: capture events (FloorPlan/Capture3D code) go to the app log; videos waiting for Wi-Fi start when it comes
         // back; videos cut off by a crash are recovered (NEEDS DEVICE TEST).
         CaptureEvents.sink = CaptureLogSink(flow: flowLog)
-        network.onBecameUnmetered = { [weak s] in Task { @MainActor in s?.kick(ignoringBackoff: true) } }
+        network.onChanged = { [weak s] in Task { @MainActor in s?.kick(ignoringBackoff: true) } }
         network.start()
         let store = self.store
         Task.detached(priority: .utility) {
@@ -149,8 +151,8 @@ extension AppDependencies {
             device: DeviceInfo.current(),
             // v2: the engineer tapped "Upload video on cellular" and confirmed (logs upload.cellular_allowed).
             allowCellularVideo: { visitID in
-                try await sys.queue.allowCellularVideo(visitID: visitID)
-                await MainActor.run { sys.scheduler?.kick(ignoringBackoff: true) }
+                // Saves the choice (logs upload.cellular_allowed) and runs that visit's upload at once.
+                try await sys.coordinator.allowCellularVideo(visitID: visitID)
             })
     }
 }

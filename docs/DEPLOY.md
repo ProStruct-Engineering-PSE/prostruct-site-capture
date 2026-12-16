@@ -58,6 +58,7 @@ AWS keys if no role is used) in the host's secret store, never in git or in the 
 | Basics | `NODE_ENV=production`, `PUBLIC_BASE_URL` (https), `SESSION_SECRET` (32+ chars), `ENGINEERS_FILE` or `ENGINEERS_JSON` | `HOST`/`PORT` are already set in the image |
 | Proxy | `TRUST_PROXY` | `false` (default) or the number of proxies in front (1-9) |
 | Limits | `API_RATE_LIMIT_PER_MIN` (600), `MAX_FILE_BYTES` (1 GiB), `SIGNED_URL_TTL_SEC` (900, allowed 60-3600) | |
+| v2 resumable uploads | `MAX_RESUMABLE_FILE_BYTES` (4 GiB, largest file sent in chunks), `RESUMABLE_CHUNK_BYTES` (16 MiB; a multiple of 262144), `RESUMABLE_SESSION_TTL_SEC` (518400 = 6 days, allowed 3600-604800) | Files over 32 MiB (video, big meshes) use resumable sessions. Defaults are fine; start-up refuses a chunk size that is not a multiple of 256 KiB |
 | Hub | `HUB_AUTH_MODE=http`, `HUB_MODE=http`, `HUB_BASE_URL` (https), `HUB_FILE_HOSTS` | `docs/HANDOFF.md` §6.1 |
 | Storage | `STORAGE_MODE=gcs`, `CAPTURE_BUCKET`, `GCP_PROJECT_ID` | §6.2; credentials from the service account |
 | Fable | `FABLE_MODE=bedrock`, `FABLE_MODEL_ID`, `FABLE_AWS_REGION`, AWS credentials | §6.3 |

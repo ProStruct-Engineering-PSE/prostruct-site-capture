@@ -442,30 +442,29 @@ struct ReviewStepView: View {
 }
 
 /// v2 (Agent B, V-B8): "3D scans and video" (docs/V2_IMPLEMENTATION_BRIEF.md §5.1). Shown only with the setting
-/// "3D scans and video (v2 test)" on. Rows come from VisitFlow's `Scans3DStepModel`. NEEDS DEVICE TEST.
+/// "3D scans and video (v2 test)" on. Rows and words come from VisitFlow's `Scans3DStepModel`. NEEDS DEVICE TEST.
 struct Scans3DStepView: View {
     let vm: VisitViewModel
 
     var body: some View {
-        let model = Scans3DStepModel(draft: vm.draft)
-        if !Scans3DSupport.isSupported {
+        let model = Scans3DStepModel(draft: vm.draft, supported: Scans3DSupport.isSupported)
+        if !model.supported {
             Section {
-                Text(ErrorCode.captureNotSupported.userMessage).foregroundStyle(.secondary)
+                Text(Scans3DStepModel.unsupportedText).foregroundStyle(.secondary)
             }
-        } else {
-            Section("Mesh scans") {
-                ForEach(model.startButtons, id: \.self) { kind in MeshScanLauncher(vm: vm, kind: kind) }
-                ForEach(model.meshRows, id: \.id) { row in
-                    Scans3DRow(vm: vm, title: row.title, placement: row.placement, canPlace: row.canPlace,
-                               frameID: vm.draft.meshes.first { $0.id == row.id }?.scanFrameID)
-                }
+        }
+        Section(Scans3DStepModel.meshSectionTitle) {
+            ForEach(model.startButtons, id: \.self) { kind in MeshScanLauncher(vm: vm, kind: kind) }
+            ForEach(model.meshRows) { row in
+                Scans3DRow(vm: vm, title: row.title, detail: nil, placement: row.placement, canPlace: row.canPlace,
+                           frameID: row.scanFrameID)
             }
-            Section("Video") {
-                VideoRecorderLauncher(vm: vm)
-                ForEach(model.videoRows, id: \.id) { row in
-                    Scans3DRow(vm: vm, title: row.title, placement: row.placement, canPlace: row.canPlace,
-                               frameID: vm.draft.videos.first { $0.id == row.id }?.scanFrameID)
-                }
+        }
+        Section(Scans3DStepModel.videoSectionTitle) {
+            if model.supported { VideoRecorderLauncher(vm: vm) }
+            ForEach(model.videoRows) { row in
+                Scans3DRow(vm: vm, title: row.title, detail: row.part, placement: row.placement, canPlace: row.canPlace,
+                           frameID: row.scanFrameID)
             }
         }
     }
@@ -475,6 +474,7 @@ struct Scans3DStepView: View {
 struct Scans3DRow: View {
     let vm: VisitViewModel
     let title: String
+    let detail: String?
     let placement: String
     let canPlace: Bool
     let frameID: String?
@@ -482,8 +482,10 @@ struct Scans3DRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-            Text(placement).font(.caption).foregroundStyle(placement.hasPrefix("Not placed") ? Color.orange : Color.secondary)
-            if canPlace, let frameID, !vm.isSealed {
+            if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
+            Text(placement).font(.caption)
+                .foregroundStyle(placement == Scans3DStepModel.placedText ? Color.secondary : Color.orange)
+            if canPlace, let frameID, !vm.isSealed, Scans3DSupport.isSupported {
                 PlaceInBuildingLauncher(vm: vm, frameID: frameID)
             }
         }

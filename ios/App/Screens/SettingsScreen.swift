@@ -2,10 +2,10 @@ import CaptureModels
 import SwiftUI
 import VisitFlow
 
-/// v2: the setting "3D scans and video (v2 test)" (D-29), kept in UserDefaults under `v2CaptureEnabled`. On by default in
-/// Debug builds, off in Release (`V2Features.enabledByDefault`) until Talha's device test passes.
+/// v2: the setting "3D scans and video (v2 test)" (D-29), kept in UserDefaults under `V2Features.userDefaultsKey`. On by
+/// default in Debug builds, off in Release (`V2Features.enabledByDefault`) until Talha's device test passes.
 enum V2CaptureSetting {
-    static let key = "v2CaptureEnabled"
+    static let key = V2Features.userDefaultsKey
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? V2Features.enabledByDefault }
 }
 
@@ -18,7 +18,7 @@ struct SettingsScreen: View {
     var body: some View {
         let info = SettingsInfo(appVersion: AppDependencies.appVersion, appBuild: AppDependencies.appBuild,
                                 signedIn: app.signedIn, isDebugBuild: AppDependencies.isDebugBuild,
-                                diagnostics: app.deps.diagnostics)
+                                diagnostics: app.deps.diagnostics, v2CaptureEnabled: v2CaptureEnabled)
         NavigationStack {
             Form {
                 Section("This app") {
@@ -35,7 +35,7 @@ struct SettingsScreen: View {
                     Text("A stand-in is a placeholder for something we don't have yet. Release builds are blocked while any is active.")
                 }
                 Section {
-                    Toggle("3D scans and video (v2 test)", isOn: $v2CaptureEnabled)
+                    Toggle(V2Features.toggleTitle, isOn: $v2CaptureEnabled)
                 } footer: {
                     Text("Adds the step \"3D scans and video\" to visits: LiDAR mesh scans and video with position. Not tested on a device yet.")
                 }

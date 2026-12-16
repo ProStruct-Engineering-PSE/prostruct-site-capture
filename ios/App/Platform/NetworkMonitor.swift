@@ -18,8 +18,10 @@ final class NetworkMonitor: NetworkStatusSource, @unchecked Sendable {
     private var kind: NetworkKind = .none
     private var started = false
 
-    /// Called (on a background queue) each time the iPad moves onto an unmetered network, so waiting videos start.
-    var onBecameUnmetered: (@Sendable () -> Void)?
+    /// Called (on a background queue) each time the iPad moves onto a different working network (for example cellular
+    /// to Wi-Fi). The app then runs the queue with `ignoringBackoff: true`: a video waiting for Wi-Fi has no backoff
+    /// timer (UPLOAD_WAITING_FOR_WIFI), so only a network change starts it.
+    var onChanged: (@Sendable () -> Void)?
 
     init() {}
 
@@ -35,7 +37,7 @@ final class NetworkMonitor: NetworkStatusSource, @unchecked Sendable {
             let previous = self.kind
             self.kind = next
             self.lock.unlock()
-            if next == .unmetered && previous != .unmetered { self.onBecameUnmetered?() }
+            if next != .none && next != previous { self.onChanged?() }
         }
         monitor.start(queue: queue)
     }

@@ -5,6 +5,7 @@ import CoreImage
 import FloorPlan
 import Foundation
 import UIKit
+import VisitFlow
 #if canImport(ARKit)
 import ARKit
 #endif
@@ -13,58 +14,41 @@ import ARKit
 // ARKit). The decisions (policies, frame maths, records, PLY, pose log) are in CaptureKit's Capture3D module, tested
 // on Linux; these helpers only turn device values into plain values and back into words on screen.
 
-/// Words for each kind of mesh scan (docs/V2_IMPLEMENTATION_BRIEF.md §5.1 and §5.2: exact labels).
+/// Words for each kind of mesh scan (docs/V2_IMPLEMENTATION_BRIEF.md §5.1 and §5.2: exact labels). The strings are
+/// VisitFlow's (`Scans3DStepModel`), so the screens and the tested step model never disagree.
 enum MeshKindText {
     /// Button on the visit step: "Scan exterior".
-    static func button(_ kind: MeshKind) -> String {
-        switch kind {
-        case .exterior: return "Scan exterior"
-        case .attic: return "Scan attic"
-        case .crawlspace: return "Scan crawl space"
-        case .other: return "Scan other area"
-        }
-    }
+    static func button(_ kind: MeshKind) -> String { Scans3DStepModel.startButtonTitle(kind) }
 
     /// The area name in the screen title ("Mesh scan: Exterior") and in the record's label.
-    static func area(_ kind: MeshKind) -> String {
-        switch kind {
-        case .exterior: return "Exterior"
-        case .attic: return "Attic"
-        case .crawlspace: return "Crawl space"
-        case .other: return "Other area"
-        }
-    }
+    static func area(_ kind: MeshKind) -> String { Scans3DStepModel.kindLabel(kind) }
 
-    static func title(_ kind: MeshKind) -> String { "Mesh scan: \(area(kind))" }
+    static func title(_ kind: MeshKind) -> String { Scans3DStepModel.screenTitle(kind) }
 }
 
-/// IDs for meshes and videos: `MESH-n`, `VID-n`, never reused in a visit. A number is taken when the draft has it or
-/// any file of it is on disk (a discarded or recovered capture keeps its number), the B3 lesson from v1 photo IDs.
+/// IDs for meshes and videos: `MESH-n`, `VID-n`, never reused in a visit (CaptureKit's `V2Records`): a number is taken
+/// when the draft has it or any file of it is on disk (a discarded or recovered capture keeps its number).
 enum V2IDs {
     static func number(_ id: String, prefix: String) -> Int? {
         guard id.hasPrefix(prefix + "-") else { return nil }
         return Int(id.dropFirst(prefix.count + 1))
     }
 
-    static func next(prefix: String, used: [String], fileExists: (String) -> Bool) -> String {
-        var n = (used.compactMap { number($0, prefix: prefix) }.max() ?? 0) + 1
-        while fileExists("\(prefix)-\(n)") { n += 1 }
-        return "\(prefix)-\(n)"
+    private static func onDisk(_ writer: VisitWriter) -> (String) -> Bool {
+        { FileManager.default.fileExists(atPath: writer.fileURL($0).path) }
     }
 
     static func nextMeshID(_ writer: VisitWriter) -> String {
-        next(prefix: "MESH", used: writer.draft.meshes.map(\.id)) { id in
-            [PackageFormat.meshPLY(id), PackageFormat.meshUSDZ(id), PackageFormat.meshMeta(id)]
-                .contains { FileManager.default.fileExists(atPath: writer.fileURL($0).path) }
-        }
+        V2Records.nextMeshID(in: writer.draft, fileExists: onDisk(writer))
     }
 
+    /// A video moved to `recovered/` (unreadable after a crash) also keeps its number.
     static func nextVideoID(_ writer: VisitWriter) -> String {
-        let folder = V2Paths.visitFolder(writer)
-        return next(prefix: "VID", used: writer.draft.videos.map(\.id)) { id in
-            [writer.fileURL(PackageFormat.videoFile(id)), writer.fileURL(PackageFormat.videoPoseLog(id)),
-             V2Paths.recovered(folder).appendingPathComponent("\(id).mov")]
-                .contains { FileManager.default.fileExists(atPath: $0.path) }
+        let recovered = V2Paths.recovered(V2Paths.visitFolder(writer))
+        let packageFile = onDisk(writer)
+        return V2Records.nextVideoID(in: writer.draft) { path in
+            packageFile(path) || FileManager.default.fileExists(
+                atPath: recovered.appendingPathComponent((path as NSString).lastPathComponent).path)
         }
     }
 }
@@ -76,9 +60,12 @@ enum V2Paths {
         writer.fileURL("x").deletingLastPathComponent().deletingLastPathComponent()
     }
 
-    /// Saved ARKit world maps, one per scan frame (`SF-n.arworldmap`). Local only, never uploaded, not package data.
-    /// Kept outside `files/` so the package assembler and crash recovery never see them.
-    static func worldMaps(_ visitFolder: URL) -> URL { visitFolder.appendingPathComponent("worldmaps", isDirectory: true) }
+    /// Saved ARKit world maps, one per scan frame (`files/worldmaps/SF-n.arworldmap`). Local only, never uploaded:
+    /// CaptureKit's VisitStore never lists this folder as orphans and the package assembler only packages files that a
+    /// record names. Inside `files/` so "Free up space" deletes them with the visit's other capture files.
+    static func worldMaps(_ visitFolder: URL) -> URL {
+        visitFolder.appendingPathComponent("files", isDirectory: true).appendingPathComponent("worldmaps", isDirectory: true)
+    }
 
     /// Notes about a video that is being recorded (frame, format, start time), read by `VideoRecovery` after a crash.
     static func recording(_ visitFolder: URL) -> URL {
@@ -95,19 +82,16 @@ enum V2Paths {
 
 /// The visit's scan frames (`SF-n`), journaled through the writer as `VisitChange.setScanFrames`.
 enum ScanFrames {
-    static let notPlacedYetReason = "Not placed in the building yet"
-
     static func registry(_ draft: VisitDraft) -> ScanFrameRegistry {
         ScanFrameRegistry(file: draft.scanFrames, projectNumber: draft.project.projectNumber ?? "",
                           visitID: draft.visitID)
     }
 
-    /// A new frame for a live AR session. It starts "not placed" with a reason, so the package is valid even if the
-    /// engineer never places it; placing it later replaces the reason with the tie.
+    /// A new frame for a live AR session. It starts "not placed" with `ScanFrameRegistry.notPlacedReason`, so the
+    /// package is valid even if the engineer never places it; placing it later (`tie`) replaces the reason.
     static func open(label: String, writer: VisitWriter) throws -> String {
         var reg = registry(writer.draft)
         let id = reg.open(kind: .arSession, label: label, startedAt: CaptureClock.now())
-        try reg.markUntied(id, reason: notPlacedYetReason)
         try writer.apply(.setScanFrames(reg.file))
         return id
     }

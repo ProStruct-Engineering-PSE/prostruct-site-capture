@@ -72,10 +72,9 @@ final class VisitViewModel {
     }
 
     var reviewOutcome: ReviewOutcome { deps.reviewGate.evaluate(draft).addingFloorPlanChecks(draft) }
-    /// v2: the "3D scans and video" step only with the setting on (`VisitSteps.visible`); with it off, the v1 list.
+    /// v2: the "3D scans and video" step only with the setting on; with it off, the v1 list.
     var steps: [StepProgress] {
-        let shown = Set(VisitSteps.visible(v2Enabled: V2CaptureSetting.isEnabled))
-        return VisitSteps.progress(draft, review: reviewOutcome).filter { shown.contains($0.step) }
+        VisitSteps.progress(draft, review: reviewOutcome, v2Enabled: V2CaptureSetting.isEnabled)
     }
     var lastUsed: LastUsed { deps.lastUsed.load() }
 

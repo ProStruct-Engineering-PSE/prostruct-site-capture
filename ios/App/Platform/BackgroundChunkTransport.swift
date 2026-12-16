@@ -105,11 +105,8 @@ final class BackgroundChunkTransport: NSObject, ResumableTransport, URLSessionDa
         case 200, 201:
             return .complete
         case 308:
-            guard let range, let dash = range.lastIndex(of: "-"),
-                  let last = Int64(range[range.index(after: dash)...].trimmingCharacters(in: .whitespaces)) else {
-                return .committed(bytes: 0)
-            }
-            return .committed(bytes: last + 1)
+            // Same reading as the foreground transport (tested on Linux): "bytes=0-N" → N+1, else 0.
+            return .committed(bytes: HTTPUploadTransport.committedBytes(rangeHeader: range))
         case 404, 410:
             return .sessionGone
         default:

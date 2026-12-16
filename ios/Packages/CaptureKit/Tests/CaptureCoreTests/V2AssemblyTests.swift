@@ -157,6 +157,56 @@ final class V2AssemblyTests: XCTestCase {
         XCTAssertEqual(code, 0, out)
     }
 
+    /// Photos and notes taken before the visit's first scan frame were saved as plain v0.1 records (no scan_pose, no
+    /// position: the app only adds them once the visit has scan frames). When a frame is opened later, the package uses
+    /// the shared frame and docs/PACKAGE_SCHEMA.md §7.6 needs both fields on every photo and note: the assembler writes
+    /// them null with a reason, the Swift checker accepts the draft and the Python validator the package.
+    func testPhotosAndNotesBeforeTheFirstScanFrameGetNullWithReason() throws {
+        let s = try sampleSession(VisitStore(root: root))
+        let early = try XCTUnwrap(s.draft.photos.first)
+        let earlyNote = try XCTUnwrap(s.draft.notes.first)
+        XCTAssertNil(early.v2Position)
+        XCTAssertNil(earlyNote.v2Position)
+        XCTAssertNil(s.draft.scanFrames)
+
+        // The first AR session starts after them (made-up frame, never placed).
+        var reg = ScanFrameRegistry(file: s.draft.scanFrames, projectNumber: "0000000001", visitID: s.visitID)
+        let sf = reg.open(kind: .arSession, label: "Attic (after the first photos)", startedAt: "2026-12-18T17:40:00Z")
+        try s.apply(.setScanFrames(reg.file))
+        // A later photo in that frame: scan_pose kept, position null with the registry's reason (frame not placed).
+        var later = try XCTUnwrap(s.draft.photos.last)
+        XCTAssertNotEqual(later.id, early.id)
+        let (v2, reasons) = V2Records.position(pose: ScanPose(frameID: sf, transformM: FrameMath.identity), registry: reg,
+                                               noPoseReason: V2Records.noARSessionReason)
+        later.v2Position = v2
+        later.nullReasons.merge(reasons) { _, new in new }
+        try s.apply(.addPhoto(later))
+
+        XCTAssertEqual(PackageChecker.check(draft: s.draft, fileExists: s.hasFile), [])
+        let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: try endedAt(), timeZone: utc)
+        XCTAssertEqual(pkg.manifest.captureFeatures, [.scanFrame])
+        let (code, out) = try runValidator(pkg.directory)
+        XCTAssertEqual(code, 0, out)
+
+        let photo = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.photoMeta(early.id))))
+        XCTAssertEqual(photo.v2Position, V2Position(scanPose: nil, position: nil))
+        XCTAssertEqual(photo.nullReasons["scan_pose"], V2Package.noPositionRecordedReason)
+        XCTAssertEqual(photo.nullReasons["position"], V2Package.noPositionRecordedReason)
+        let note = try JSONDecoder().decode(NoteMeta.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.noteMeta(earlyNote.id))))
+        XCTAssertEqual(note.v2Position, V2Position(scanPose: nil, position: nil))
+        XCTAssertEqual(note.nullReasons["scan_pose"], V2Package.noPositionRecordedReason)
+        XCTAssertEqual(note.nullReasons["position"], V2Package.noPositionRecordedReason)
+        // Both keys are written as JSON null (not left out), as §7.6 asks.
+        let raw = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.noteMeta(earlyNote.id))))
+        guard case .object(let fields) = raw else { return XCTFail("note is not an object") }
+        XCTAssertEqual(fields["scan_pose"], .null)
+        XCTAssertEqual(fields["position"], .null)
+        let placed = try JSONDecoder().decode(PhotoMeta.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.photoMeta(later.id))))
+        XCTAssertEqual(placed.v2Position?.scanPose?.frameID, sf)
+        XCTAssertNil(placed.v2Position?.position)
+        XCTAssertNotNil(placed.nullReasons["position"])
+    }
+
     /// A visit without v2 captures assembles exactly as in v1: no v2 keys, no v2 files, same bytes for every file.
     func testV1VisitUnchanged() throws {
         let s = try sampleSession(VisitStore(root: root))

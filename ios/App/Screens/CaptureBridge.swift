@@ -123,7 +123,7 @@ struct VideoRecorderLauncher: View {
     @State private var showing = false
 
     var body: some View {
-        Button { showing = true } label: { Label("Record video", systemImage: "video") }
+        Button { showing = true } label: { Label(Scans3DStepModel.recordVideoButton, systemImage: "video") }
             .disabled(vm.isSealed)
             .fullScreenCover(isPresented: $showing, onDismiss: { vm.refresh() }) {
                 #if canImport(ARKit)
@@ -142,7 +142,7 @@ struct PlaceInBuildingLauncher: View {
     @State private var showing = false
 
     var body: some View {
-        Button("Place in building") { showing = true }
+        Button(Scans3DStepModel.placeButton) { showing = true }
             .buttonStyle(.bordered)
             .fullScreenCover(isPresented: $showing, onDismiss: { vm.refresh() }) {
                 #if canImport(ARKit)
