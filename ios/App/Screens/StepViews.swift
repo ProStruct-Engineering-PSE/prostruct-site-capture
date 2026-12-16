@@ -408,6 +408,18 @@ struct ReviewStepView: View {
                 }
             }
         }
+        #if DEBUG
+        // A8: test builds only. Not compiled into a Release build.
+        if !model.isSealed {
+            Section {
+                Button("TEST: Close all remaining with a reason", role: .destructive) {
+                    vm.run { try ReviewModel.debugCloseAllRemaining(writer: vm.writer) }.forEach { vm.errorMessage = $0 }
+                }
+            } footer: {
+                Text("Test builds only. Closes every open item with \"\(ReviewModel.debugCloseAllReason)\" so you can test seal and upload quickly.")
+            }
+        }
+        #endif
         if !model.isSealed {
             Section {
                 Button("Seal visit") { confirmSeal = true }

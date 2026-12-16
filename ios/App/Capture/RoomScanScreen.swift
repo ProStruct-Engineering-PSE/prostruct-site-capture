@@ -33,7 +33,10 @@ public struct RoomScanScreen: View {
 
     public var body: some View {
         NavigationStack {
-            content
+            VStack(spacing: 0) {
+                ScreenCaptureBanner(area: "room_scan").padding(.horizontal)
+                content
+            }
                 .navigationTitle("Rooms: \(model.floor.rawValue.capitalized) floor")
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
@@ -292,10 +295,16 @@ final class RoomScanModel: ObservableObject {
         Task {
             do {
                 let (jpeg, pose) = try await PhotoSaver.captureFromAR(session, roomID: roomID)
-                _ = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: nil,
-                                        gpsNullReason: "Not read during a room scan", writer: writer,
-                                        engineerID: engineerID, context: PhotoContext(roomID: roomID))
-                liveSummary = "Photo saved. " + liveSummary
+                // A1: a very dark frame is kept during a scan (no time to ask); a blank one is never saved.
+                let saved = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: nil,
+                                                gpsNullReason: "Not read during a room scan", writer: writer,
+                                                engineerID: engineerID, context: PhotoContext(roomID: roomID),
+                                                allowDark: true)
+                let (stats, exif) = PhotoJPEG.stats(jpeg)
+                let dark = PhotoCheck.evaluate(stats, exif: exif) == .dark
+                liveSummary = (dark ? "Photo \(saved.id) saved, very dark. " : "Photo saved. ") + liveSummary
+            } catch PhotoRejected.blank {
+                show(error: PhotoCheck.blankMessage)
             } catch {
                 show(error: "The photo during the scan couldn't be saved.")
             }

@@ -153,3 +153,23 @@ public struct ReviewModel: Equatable, Sendable {
         log.log(.visitSealed, ctx)
     }
 }
+
+#if DEBUG
+// A8: device-test fast path, so Talha can reach seal and upload without closing ~30 items by hand. DEBUG builds
+// only: this code does not exist in a Release build (and Release builds also refuse to build with stand-ins active).
+extension ReviewModel {
+    public static let debugCloseAllReason = "TEST BUILD: closed in bulk for a seal and upload test"
+
+    /// Close every item that is still missing (required or not) with `debugCloseAllReason`. Items already done or
+    /// closed are left alone. Returns how many were closed. Other blockers (origin check, record problems) remain.
+    @discardableResult
+    public static func debugCloseAllRemaining(writer: VisitWriter) throws -> Int {
+        var n = 0
+        for item in writer.draft.checklist where ItemState.of(item, in: writer.draft) == .missing {
+            try close(item.id, reason: debugCloseAllReason, writer: writer)
+            n += 1
+        }
+        return n
+    }
+}
+#endif

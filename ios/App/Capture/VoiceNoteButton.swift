@@ -32,7 +32,6 @@ final class VoiceNoteRecorder: ObservableObject {
     /// The button is held. Checked again after the permission prompt, so a quick tap never leaves the mic on.
     private var held = false
 
-    static let minimumSeconds = 0.5
 
     func begin() async {
         held = true
@@ -61,21 +60,51 @@ final class VoiceNoteRecorder: ObservableObject {
         }
     }
 
-    /// Stop and return the temp file and its length, or nil if too short.
+    /// Stop, then check the finished file (A1): its own length, not the recorder clock, and whether it holds any sound.
+    /// Returns the temp file and the file's length, or nil (with `status` saying why) when it must not be saved.
     func end() -> (URL, Double)? {
         held = false
         guard recording, let r = recorder, let url = tempURL else { return nil }
-        let duration = r.currentTime
+        let heldS = Date().timeIntervalSince(startedAt)
         r.stop()
         recording = false
         recorder = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        guard duration >= Self.minimumSeconds else {
+        let (fileS, peak) = Self.measure(url)
+        switch VoiceNoteCheck.evaluate(fileDurationS: fileS, heldS: heldS, peakDB: peak) {
+        case .ok(let d):
+            return (url, d)
+        case .rejected(let why):
             try? FileManager.default.removeItem(at: url)
-            status = "Too short: hold the button while you talk."
+            if why != .tooShort {
+                CaptureEvents.record(.captureVoiceNoteRejected, [
+                    "reason": why.code, "held_s": String(format: "%.1f", heldS),
+                    "file_s": fileS.map { String(format: "%.2f", $0) } ?? "",
+                    "screen_captured": "\(ScreenCapture.isCaptured)",
+                ])
+            }
+            status = why.message
             return nil
         }
-        return (url, duration)
+    }
+
+    /// Length of the audio file in seconds and its loudest sample in dB full scale (nil when unreadable).
+    nonisolated static func measure(_ url: URL) -> (Double?, Float?) {
+        guard let f = try? AVAudioFile(forReading: url) else { return (nil, nil) }
+        let rate = f.processingFormat.sampleRate
+        let frames = f.length
+        let duration = rate > 0 ? Double(frames) / rate : nil
+        guard let buf = AVAudioPCMBuffer(pcmFormat: f.processingFormat, frameCapacity: 16_384) else { return (duration, nil) }
+        var peak: Float = 0
+        while f.framePosition < frames {
+            do { try f.read(into: buf) } catch { return (duration, nil) }
+            if buf.frameLength == 0 { break }
+            guard let ch = buf.floatChannelData else { return (duration, nil) }
+            for c in 0..<Int(buf.format.channelCount) {
+                for i in 0..<Int(buf.frameLength) { peak = max(peak, abs(ch[c][i])) }
+            }
+        }
+        return (duration, peak > 0 ? 20 * log10(peak) : -160)
     }
 }
 
@@ -158,6 +187,7 @@ public struct VoiceNoteButton: View {
                 }
                 .accessibilityLabel("Voice note. Hold to record, release to save.")
                 .accessibilityIdentifier("voice-note")
+            ScreenCaptureBanner(area: "voice_note")
             if let s = recorder.status { Text(s).font(.footnote).foregroundStyle(.secondary) }
         }
     }

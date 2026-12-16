@@ -62,6 +62,33 @@ enum PhotoJPEG {
         }
     }
 
+    /// A1: brightness of a small grey copy (about 64 px) and the EXIF exposure, for `PhotoCheck`.
+    static func stats(_ data: Data) -> (ImageStats, PhotoExif?) {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil) else { return (ImageStats(luma: []), nil) }
+        var exif: PhotoExif?
+        if let props = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+           let e = props[kCGImagePropertyExifDictionary] as? [CFString: Any] {
+            let exposure = (e[kCGImagePropertyExifExposureTime] as? NSNumber)?.doubleValue
+            let iso = (e[kCGImagePropertyExifISOSpeedRatings] as? [NSNumber])?.first?.doubleValue
+            if exposure != nil || iso != nil { exif = PhotoExif(exposureS: exposure, iso: iso) }
+        }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: 64]
+        guard let thumb = CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary) else {
+            return (ImageStats(luma: []), exif)
+        }
+        let w = thumb.width, h = thumb.height
+        var pixels = [UInt8](repeating: 0, count: w * h)
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buf in
+            guard let ctx = CGContext(data: buf.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w,
+                                      space: CGColorSpaceCreateDeviceGray(),
+                                      bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.draw(thumb, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return (ImageStats(luma: drawn ? pixels : []), exif)
+    }
+
     static func encode(_ image: CIImage) -> Data? {
         guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CIContext().jpegRepresentation(
@@ -70,12 +97,27 @@ enum PhotoJPEG {
     }
 }
 
+/// A1: the photo was not saved: the camera gave no picture, or it is very dark and the engineer hasn't chosen to keep it.
+enum PhotoRejected: Error { case blank, dark }
+
 /// Saves a captured JPEG and its tags into the visit. Shared by both photo paths and the scan screen's photo button.
 @MainActor
 enum PhotoSaver {
+    /// Checks the picture first (`PhotoCheck`): a blank one is never saved; a very dark one only with `allowDark`.
     static func save(jpeg: Data, pose: CameraPose?, gps: GPSFix?, gpsNullReason: String?, writer: VisitWriter,
-                     engineerID: String, context: PhotoContext) throws -> PhotoMeta {
+                     engineerID: String, context: PhotoContext, allowDark: Bool = false) throws -> PhotoMeta {
         guard let (w, h) = PhotoJPEG.pixelSize(jpeg) else { throw CaptureMeta.Problem.badImageSize }
+        let (stats, exif) = PhotoJPEG.stats(jpeg)
+        let path = pose == nil ? "camera" : "scan"
+        switch PhotoCheck.evaluate(stats, exif: exif) {
+        case .blank:
+            CaptureEvents.record(.capturePhotoBlankRejected, ["path": path, "screen_captured": "\(ScreenCapture.isCaptured)"])
+            throw PhotoRejected.blank
+        case .dark where !allowDark:
+            CaptureEvents.record(.capturePhotoDarkWarned, ["path": path])
+            throw PhotoRejected.dark
+        default: break
+        }
         let id = CaptureMeta.nextPhotoID(in: writer.draft, fileExists: { FileManager.default.fileExists(atPath: writer.fileURL($0).path) })
         let meta = try CaptureMeta.photo(id: id, takenAt: CaptureClock.now(), takenBy: engineerID, roomID: context.roomID,
                                          checklistItemIDs: context.checklistItemIDs, elementIDs: context.elementIDs,
@@ -227,6 +269,8 @@ public struct PhotoCaptureView: View {
     @State private var message: String?
     @State private var cameraReady = false
     @State private var lastSaved: String?
+    /// A1: a very dark photo waiting for "Keep" or "Retake".
+    @State private var pendingDark: (jpeg: Data, pose: CameraPose?)?
 
     public init(writer: VisitWriter, engineerID: String, context: PhotoContext,
                 onSaved: @escaping (PhotoMeta) -> Void) {
@@ -249,8 +293,16 @@ public struct PhotoCaptureView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.opacity(0.9))
+            ScreenCaptureBanner(area: "photo")
             if let message { Text(message).font(.footnote).foregroundStyle(.red) }
             if let lastSaved { Text("Saved \(lastSaved)").font(.footnote) }
+            if pendingDark != nil {
+                Text(PhotoCheck.darkMessage).font(.footnote)
+                HStack {
+                    Button("Keep dark photo") { Task { await keepDark() } }.buttonStyle(.bordered)
+                    Button("Retake") { pendingDark = nil; message = nil }.buttonStyle(.bordered)
+                }
+            }
             Button { Task { await shoot() } } label: {
                 Label(busy ? "Saving…" : "Take photo", systemImage: "camera.circle.fill").font(.title2)
             }
@@ -279,18 +331,40 @@ public struct PhotoCaptureView: View {
             } else {
                 (jpeg, pose) = (try await camera.capture(), nil)
             }
-            let (gps, why) = location.fix()
-            let meta = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: gps, gpsNullReason: why, writer: writer,
-                                           engineerID: engineerID, context: context)
-            lastSaved = meta.id
+            try saveShot(jpeg: jpeg, pose: pose, allowDark: false)
+        } catch PhotoRejected.blank {
+            message = PhotoCheck.blankMessage
+        } catch PhotoRejected.dark {
             message = nil
-            onSaved(meta)
         } catch is CaptureMeta.Problem {
             message = "The photo couldn't be read. Try again."
         } catch CaptureFailure.noImage {
             message = "The camera didn't return a photo. Try again."
         } catch {
             CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "photo"])
+            message = ErrorCode.storeWriteFailed.userMessage
+        }
+    }
+
+    /// Save after the checks. A very dark photo is held in `pendingDark` until the engineer keeps it or retakes.
+    @MainActor private func saveShot(jpeg: Data, pose: CameraPose?, allowDark: Bool) throws {
+        let (gps, why) = location.fix()
+        do {
+            let meta = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: gps, gpsNullReason: why, writer: writer,
+                                           engineerID: engineerID, context: context, allowDark: allowDark)
+            pendingDark = nil
+            lastSaved = meta.id
+            message = nil
+            onSaved(meta)
+        } catch PhotoRejected.dark {
+            pendingDark = (jpeg, pose)
+            throw PhotoRejected.dark
+        }
+    }
+
+    @MainActor private func keepDark() async {
+        guard let p = pendingDark else { return }
+        do { try saveShot(jpeg: p.jpeg, pose: p.pose, allowDark: true) } catch {
             message = ErrorCode.storeWriteFailed.userMessage
         }
     }
