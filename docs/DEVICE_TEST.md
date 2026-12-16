@@ -43,32 +43,94 @@ time it runs on a real phone. Write down what you see at each step (OK / what we
    - You should see: the app opens with an **orange banner at the top** saying TEST BUILD / stand-ins active
      (T-01). That banner must be on every screen.
 
+## Before every test round (read this first)
+
+- **Quit anything that mirrors or records the phone's screen.** On the Mac: quit Xcode's device window / Device Hub
+  (click it, then **Cmd+Q**), QuickTime screen recording, iPhone Mirroring, AirPlay, any screen-sharing app. While
+  the screen is mirrored, iOS gives the app a **black camera and a silent microphone**. The app now shows a red bar
+  "Screen mirroring can block the camera and microphone. Stop it before capturing." on the photo, voice note and
+  room scan screens while that is happening. If you see it, stop the mirroring; the bar goes away by itself.
+  (Running the app from Xcode with the cable is fine; only mirroring/recording the screen is the problem.)
+- **Start a new visit for each test round** (Projects → 0000000001 → **Start visit**). Old visits keep old data.
+- **Order of steps**: Arrive → **Building setup** → Rooms → Wall types → the rest. Building setup comes before
+  Rooms: it says which outside corner is the origin and which way x runs.
+- **Open spaces**: scan an open living/dining area **once, as one room**. If two scans cover the same floor, the
+  app now asks "Same space?" (see R-2 below).
+
 ## C. Walk-through with the demo server (no server needed)
 
 9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Send me a code** → any 6 digits
    except 000000 → **Sign in** (T-02). Expect the home screen with your (made-up) name.
-10. **Projects**: three projects marked "(made up)" (T-03). Open **0000000001** → pick the job type → **Download for offline use**. Expect
-    "Ready offline".
-11. Turn on **Airplane mode**. Close the app fully (swipe it away), open it again. Expect: still signed in, the
-    project still opens, drawings open (T-04, T-05).
-12. Tap **Start visit** on 0000000001 (job type remodel). Walk the steps on the left:
-    - **Arrive**: allow location; take the street-front and address photos (T-06). Expect GPS recorded or a clear
-      "no fix" reason.
-    - **Rooms**: scan two rooms with RoomPlan, name each from the list (T-07). Expect walls, doors and windows on
-      the screen and both rooms in one plan.
-    - **Wall types**: measure one wall type at a door opening.
+10. **Projects**: three projects marked "(made up)" (T-03). Open **0000000001** → pick the job type → **Download for
+    offline use**. Expect "Ready offline".
+11. Tap **Start visit** on 0000000001 (job type remodel). Walk the steps on the left, in this order:
+    - **Arrive**: allow location; take the street-front and address photos (T-06).
+    - **Building setup**: **Add a building**, pick the origin corner and x direction, the north angle (or why not),
+      then each floor's level and depth.
+    - **Rooms**: **Start scan**, walk the room, **Done scanning ...**; for the next room pick it in **Room** and tap
+      **Scan next room** (T-07). Answer anything the app lists under "Same space?", "Room outline not closed",
+      "May be furniture" and "Origin check".
+    - **Wall types**: **Add a wall type**, measured at a door opening.
     - **Structure, Site, Utilities, Tape checks**: fill a few forms; use "can't check" with a reason for some.
-    - Take photos from a form (T-08) and record a **voice note** with the hold-to-talk button, still in airplane
-      mode (T-09). Expect a transcript, or "no transcript" with a reason.
-    - **Plan gen questions**: five questions. The "assumed" value must only appear AFTER you answer.
-    - **Review and seal**: it must refuse while required items are missing, until you add reasons.
-13. **Crash test** (T-11): in the middle of taking a photo, swipe the app away. Reopen: the visit is there, nothing
-    you saved is lost.
-14. With the demo server nothing is uploaded: the visit stays "Saved on iPad". That is expected.
+    - Photos from a form (T-08) and a **voice note** with the hold-to-talk button (T-09).
+    - **Plan gen questions**: the "assumed" value must only appear AFTER you answer.
+    - **Review and seal**: it must refuse while required items are missing.
+12. With the demo server nothing is uploaded: the visit stays "Saved on iPad". That is expected.
+
+## R. Short retest list for the fixes from the first test (do these first)
+
+Do these in a new visit, with nothing mirroring the screen, in about 20 minutes. Write OK or what happened.
+
+- **R-1 Black photo / silent note (A1).**
+  1. Start mirroring the phone on purpose (e.g. open Xcode's device window, or iPhone Mirroring on the Mac). Open
+     a photo screen: the red bar must appear. Tap **Take photo**: expect "The camera gave no picture ... It was not
+     saved. Retake it." and the checklist item stays open. Hold **Hold to talk** for 3 seconds: expect "The
+     microphone recorded nothing. The note was not saved."
+  2. Stop the mirroring: the red bar disappears. Take the photo and the note again: both save.
+  3. In a dark cupboard, take a photo: expect "This photo is very dark. Keep it, or add light and retake." with
+     **Keep dark photo** and **Retake**. Tap **Keep dark photo**: it saves.
+- **R-2 Open space (A2).** Scan an open living/dining area as "Living room", then scan the same area again as
+  "Dining room". Expect a "Same space?" section. Tap **Same open space: one room (Living room / Dining room)**:
+  one room, no double walls. Back-to-back rooms with a wall between them must still share that wall.
+- **R-3 Part of a wall missing (A3).** Scan a room where furniture blocks part of one side. Expect "Room outline
+  not closed" with about how long the gap is. Tap it and choose **I'll rescan this room**, **Open side: there is no
+  wall here**, a **Taped length**, or a **Reason** ("furniture in the way"). "Scan every room" (RM-1) must stay
+  open until every gap is answered. A short, low piece (a cabinet side) shows under "May be furniture": **Keep** or
+  **Remove**.
+- **R-4 Origin (A4).** After the first scan, the "Origin check" section shows what Building setup said. If the
+  corner on the plan is that corner, tap **The origin on the plan is the building setup corner**. If not, move the
+  origin with the walls listed under "Origin and x direction", or pick how x differs (e.g. **x runs the same way
+  as planned**). Sealing must refuse while this is not answered.
+- **R-5 Wall notes (A5).** Scan two rooms that share a wall. Open that wall: its side is interior and it must NOT
+  say "no scanned room on the other side".
+- **R-6 Tape checks (A6).** Tape checks: **Add a tape check** with "can't check" and a reason: "Two or more overall
+  tape dimensions" must stay open and show "Main house: 0 of 2 measured". Add one real length: "1 of 2 measured".
+  Add a second: done. Edit one back to "can't check": it goes back to open. Also: a foundation form with only the
+  type filled in must not complete the anchor bolt item. **Mark done** on an item with nothing recorded is refused
+  with a plain message.
+- **R-7 Reopen (A7).** Close the app fully after scanning a room, reopen, open the visit. Nothing is lost. (In the
+  Xcode console you should not see "store.recovered_after_crash" for a normal reopen.)
+
+## S. Tests not done yet (after the retest list)
+
+- **S-1 Offline from a cold start (T-04).** Download the project. Turn on **Airplane mode**. Close the app fully,
+  open it: still signed in, the project and drawings open, **Start visit** works, take a photo and a note.
+- **S-2 Kill mid-photo (T-11).** Tap **Take photo** and immediately swipe the app away. Reopen: the visit opens, every
+  earlier photo is there. The next photo gets a new number (a photo saved just before the kill is kept, never
+  overwritten).
+- **S-3 Seal quickly (fast path, test builds only).** In **Review and seal**, tap **TEST: Close all remaining with
+  a reason**. Every open item is closed with "TEST BUILD: closed in bulk ...". Answer the "Origin check" if still
+  listed, then **Seal visit** → **Seal**. This button does not exist in a Release build.
+- **S-4 Upload (T-10)**: section D below.
+- **S-5 Background upload**: step 16 below.
+- **S-6 Scan accuracy against a tape.** Pick 5 walls; tape each length and type them as tape checks (or write them
+  in a CSV, see `tools/accuracy/README.md`). Send the CSV and the package; we run
+  `python3 tools/accuracy/compare.py <package folder> <csv>` (target: within 1 inch, or 2% on long walls).
+- **S-7 iPad.** Repeat R-1, R-2, S-1 and S-3 on the iPad when it is available.
 
 ## D. Upload test with the dev server on your Mac (T-10)
 
-15. On the Mac, in a new Terminal window:
+13. On the Mac, in a new Terminal window:
     ```bash
     cd prostruct-site-capture/server && npm install && cp .env.example .env
     ```
@@ -81,18 +143,18 @@ time it runs on a real phone. Write down what you see at each step (OK / what we
     npm run dev
     ```
     Expect: "listening", the active stand-ins, and the dev sign-in code (default 123456).
-16. iPhone on the **same Wi-Fi**, airplane mode off. In the app: Settings → Sign out, then on the sign-in screen
+14. iPhone on the **same Wi-Fi**, airplane mode off. In the app: Settings → Sign out, then on the sign-in screen
     choose **Dev server** and type `http://<that address>:8080/v1`. Allow "find devices on your local network" when
     asked. Email `dev.engineer@example.invalid`, code `123456`.
-17. Start and seal a short visit on project 0000000001. Expect the visit list to show **Uploading %**, then
+15. Start and seal a short visit on project 0000000001 (use **TEST: Close all remaining with a reason**, S-3). Expect the visit list to show **Uploading %**, then
     **Uploaded**. On the Mac the package appears under `server/.data/bucket/0000000001/<visit id>/` with
     `manifest.json`. Check it:
     ```bash
     python3 tools/validator/validate_package.py server/.data/bucket/0000000001/<visit id> --questions samples/site_questions_SAMPLE_v2.json
     ```
-18. **Background upload**: seal another visit, then lock the phone straight away. Wait two minutes, unlock: has it
+16. **Background upload**: seal another visit, then lock the phone straight away. Wait two minutes, unlock: has it
     uploaded? (NEEDS DEVICE TEST, may need the app open briefly.)
-19. **Low battery** (T-12, optional now): let the phone die during a visit, charge, reopen: nothing lost.
+17. **Low battery** (T-12, optional now): let the phone die during a visit, charge, reopen: nothing lost.
 
 ## E. What to send back
 

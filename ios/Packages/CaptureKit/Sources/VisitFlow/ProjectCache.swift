@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import Foundation
 
@@ -48,6 +49,8 @@ public struct CachedProject: Codable, Equatable, Sendable {
 
 public struct CacheIndex: Codable, Equatable, Sendable {
     public var projects: [String: CachedProject] = [:]
+    /// The engineer whose downloads these are (AS-6). nil in caches written before the B6 review.
+    public var engineerID: String?
     public init() {}
 }
 
@@ -91,9 +94,35 @@ public final class ProjectCache {
     }
 
     public func index() -> CacheIndex {
-        guard let d = try? Data(contentsOf: indexURL), let i = try? JSONDecoder().decode(CacheIndex.self, from: d)
+        guard let d = try? Data(contentsOf: indexURL), var i = try? JSONDecoder().decode(CacheIndex.self, from: d)
         else { return CacheIndex() }
+        // Only real project numbers are folders (AS-5): an entry with any other key is ignored.
+        i.projects = i.projects.filter { Identifiers.isProjectNumber($0.key) }
         return i
+    }
+
+    /// A project number from the server or the cache index, checked before it becomes a folder name (AS-5): a number
+    /// like ".." would otherwise make `remove` or a download delete the whole app folder.
+    func checked(_ projectNumber: String) throws -> String {
+        guard Identifiers.isProjectNumber(projectNumber) else { throw ServerError(code: .hubProjectNotFound) }
+        return projectNumber
+    }
+
+    /// Called whenever an engineer is signed in (AS-6). Downloads belong to the engineer who made them: Hub decides
+    /// per engineer which projects (addresses, drawings) they may see. When someone else signs in on this device, the
+    /// earlier engineer's downloads are removed. Visits are never touched here. A cache from before this rule (no
+    /// owner yet) is adopted by the first engineer, so an app update in the field keeps the downloads.
+    public func claim(forEngineer engineerID: String) {
+        var i = index()
+        if i.engineerID == engineerID { return }
+        if i.engineerID != nil {
+            for name in (try? fm.contentsOfDirectory(atPath: root.path)) ?? [] where name != "index.json" {
+                try? fm.removeItem(at: root.appendingPathComponent(name))
+            }
+            i = CacheIndex()
+        }
+        i.engineerID = engineerID
+        try? writeIndex(i)
     }
 
     func writeIndex(_ i: CacheIndex) throws {
@@ -128,13 +157,15 @@ public final class ProjectCache {
     }
 
     public func fileURL(_ projectNumber: String, _ file: CachedFile) -> URL? {
-        guard let rel = file.relativePath else { return nil }
+        guard Identifiers.isProjectNumber(projectNumber), let rel = file.relativePath,
+              rel.hasPrefix("files/"), RelativePath.isValid(rel) else { return nil }
         let u = folder(projectNumber).appendingPathComponent(rel)
         return fm.fileExists(atPath: u.path) ? u : nil
     }
 
     /// Remove a downloaded project (its visits are not touched; they live in their own folders).
     public func remove(_ projectNumber: String) throws {
+        let projectNumber = try checked(projectNumber)
         var i = index()
         i.projects[projectNumber] = nil
         try writeIndex(i)
@@ -159,18 +190,20 @@ public final class ProjectCache {
     // MARK: writing a download (used by ProjectDownloader)
 
     func beginPartial(_ projectNumber: String) throws -> URL {
-        let p = partialFolder(projectNumber)
+        let p = partialFolder(try checked(projectNumber))
         if fm.fileExists(atPath: p.path) { try fm.removeItem(at: p) }
         try fm.createDirectory(at: p.appendingPathComponent("files"), withIntermediateDirectories: true)
         return p
     }
 
     func discardPartial(_ projectNumber: String) {
+        guard Identifiers.isProjectNumber(projectNumber) else { return }
         try? fm.removeItem(at: partialFolder(projectNumber))
     }
 
     /// Swap the finished partial folder in, then record it in the index (index last).
     func commitPartial(_ entry: CachedProject) throws {
+        _ = try checked(entry.projectNumber)
         let final = folder(entry.projectNumber), partial = partialFolder(entry.projectNumber)
         if fm.fileExists(atPath: final.path) { try fm.removeItem(at: final) }
         try fm.moveItem(at: partial, to: final)

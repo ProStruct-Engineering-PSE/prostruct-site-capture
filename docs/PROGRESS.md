@@ -4,6 +4,12 @@ BUILD STATUS: IN PROGRESS
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
 
+## v1 fixes ready for retest
+
+**v1 fixes ready for retest at commit `c1dcf52`** (branch `claude/site-capture-v1`): A1-A8 done, `make test` green,
+Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23`, Intel at `9186776`). Talha: follow
+`docs/DEVICE_TEST.md`, "Before every test round", then retest list R-1..R-7, then S-1..S-7.
+
 ## Status by task
 
 | ID | Status | Note |
@@ -56,7 +62,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | R-02 Break tests | done | 78 attack tests merged; all 28 real bugs fixed and their tests renamed `testFixed_` / `FIXED:` / `test_fixed_` (see session log) |
 | macOS build of the app | done | compiles on Apple Silicon and Intel runners (Xcode, generic iOS device, unsigned); Release build refused while stand-ins are active. Compiled, never run: everything on a device is NEEDS DEVICE TEST |
 | B1 Accuracy script (A-1) | done | `tools/accuracy/compare.py` (+ 22 tests, `make test-tools`, CI); made-up `samples/accuracy/asbuilt_SAMPLE.csv`. Field use waits for 3 sites with as-builts |
-| B3 Device-mirror tests | done (Linux), device tests still needed | 17 `testDevice_*` tests: kills and full disk at each step of a photo, voice note, room scan, visit start, upload state save; server restarts/outage; expired sign-in; duplicate upload. Found and fixed 5 bugs (session log); 1 KNOWN BUG reported, not fixed (photo ID reuse after a crash, test skips while present) |
+| B3 Device-mirror tests | done (Linux), device tests still needed | 17 `testDevice_*` tests: kills and full disk at each step of a photo, voice note, room scan, visit start, upload state save; server restarts/outage; expired sign-in; duplicate upload. Found and fixed 6 bugs (session log), including photo/note ID reuse after a crash (fixed by the lead with A7) |
 | T-01..T-12 Device test | waiting | Talha, following `docs/DEVICE_TEST.md` |
 | Fix A2 (iPhone test 1) open space = two rooms | done, NEEDS DEVICE TEST | faces seen from the same side are one face (not shared, not interior); overlap question "same open space, or a redo?" (`RoomOverlap`, `CapturePlanner.resolveOverlap`); open space = one room record "Living room / Dining room"; hint on the scan screen |
 | Fix A3 (iPhone test 1) partly captured wall | done, NEEDS DEVICE TEST | outline gaps with where/how long (`RoomGaps`), engineer answers each (rescan / tape / open side / reason); "May be furniture. Keep or remove?" for short low pieces; RM-1 waits for both; gaps in the room note (automatic part) |
@@ -64,11 +70,19 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | Fix A5 (iPhone test 1) outdated wall notes | done | automatic wall note follows the side; engineer note and engineer side (`CapturePlanner.setWallSide`) kept |
 | B4 Real connections behind settings (server) | done (fakes only) | Hub relay + projects (endpoint allow-list, file host allow-list), GCS V4 PUT/GET + verify reads, Fable (`FABLE_MODE=bedrock`), question export over HTTP, SMTP alert emails. Stand-ins stay default. One check each: `npm run check:hub|gcs|fable|questions|email` (`docs/HANDOFF.md` §6). None run against a real service |
 | B5 Deployable server | done, image not built here | `server/Dockerfile` (multi-stage, non-root, prod deps), `.dockerignore`, `/health` + `/ready`, start-up lists every bad setting, `docs/DEPLOY.md`. No Docker daemon in this environment: the runtime layout was run locally instead. Nothing deployed |
+| Fix A1 (iPhone test 1) blank photo / silent note | done, NEEDS DEVICE TEST | `PhotoCheck` (pure, 11 tests) on a 64 px grey copy + EXIF, both photo paths: blank never saved, very dark = **Keep dark photo** / **Retake** (kept with a note during a scan). `VoiceNoteCheck`: duration from the file, rejected when far shorter than the hold or digital silence. Red mirroring bar on photo, voice note, room scan screens (`ScreenCaptureBanner`). Events `capture.photo_blank_rejected`, `photo_dark_warned`, `voice_note_rejected`, `screen_capture_warning_shown/cleared` |
+| Fix A6 (iPhone test 1) empty records completing items | done | `ItemEvidence`: rule items (ARR, BLD, WT-1, RM-1/2, FL-1, ST, UT) decided only by `AutoProgress`, both ways (reopen when a value is removed); value items (FN, FR, RF, LT, RM-3...) done only from a record with a real value in a field they ask for; BLD-3 shows "n of 2 measured"; hand **Mark done** refused for those. 10 tests |
+| Fix A7 (iPhone test 1) false crash recovery | done | merged floor model is a known file once its floor has a scanned room; recovered photos/notes never overwritten, next ID skips files on disk |
+| Fix A8 device test guide | done | `docs/DEVICE_TEST.md`: before-every-round rules, retest list R-1..R-7, open tests S-1..S-7, debug-only **TEST: Close all remaining with a reason** (`#if DEBUG`) |
+| B2 lastCrashReportAt | done, NEEDS DEVICE TEST | `CrashReportStamp` file written by the MetricKit reporter, shown in Settings |
+| B8 iOS CI and macOS minutes | done | Repo checked on 2026-12-16: **public** (visibility not changed), so macOS minutes are free and the iOS build keeps running on every push to `claude/**` plus manual trigger. If it is made private: remove the `push` trigger and the Intel runner in `.github/workflows/ios.yml` (comment there, RISKS R-09) and run it by hand at the end of each Part |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
 | V-00 v2 docs-first (design) | done | `docs/V2_ARCHITECTURE.md`, `docs/V2_IMPLEMENTATION_BRIEF.md`, `docs/V2_TEST_PLAN.md`, "v2 device tests" in `docs/DEVICE_TEST.md`; package format v2 additions (optional, still `format_version` 0.1, D-23) in schemas, validator (+52 tests) and the made-up sample `V20261218-M3SH8VD2`; contracts: 25 log events, 11 error codes, resumable endpoints (openapi 0.2.0), `session_url` never logged. No app or server code yet |
 | V-A1..V-A10 v2 CaptureKit + server (Agent A) | not started | per `docs/V2_IMPLEMENTATION_BRIEF.md` §2-§3 |
 | V-B1..V-B8 v2 iOS app (Agent B) | not started | per `docs/V2_IMPLEMENTATION_BRIEF.md` §4-§5; everything NEEDS DEVICE TEST |
 | V-T01..V-T14 v2 device test | waiting | after V-B*; Talha, `docs/DEVICE_TEST.md` "v2 device tests" |
+| B6 App security review | done (Linux tests); app wiring not compiled here | 10 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, App): Release https only (`TransportPolicy`), project numbers checked before they become folders (`remove("..")` deleted every visit), project cache per engineer, other engineers' visits hidden and not uploaded, package paths = server rule, scrubber masks URLs / secrets / drawing names, no redirects, no `file:` downloads, Release strips the ATS exception. Watch the macOS build |
+| B7 Layout review (iPhone + iPad) | done, NEEDS DEVICE TEST | `docs/LAYOUT_REVIEW.md`: 11 small SwiftUI fixes (voice note out of the nav bar, button rows that stack on iPhone, 44 pt targets, Can't-check toggle no longer fires from a field tap); 9-step phone check for Talha |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -82,6 +96,7 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | `standard_checklist_approval` | Approved standard lists | Aakash + US engineer (Q-07) |
 | `apple_team` | Company Apple Developer team | Aakash |
 | `alert_email` | Alert emails (alerts are log lines now) | Talha: choose the mail service |
+| `server_address` | Production server address in Release builds (placeholder `https://invalid.invalid/v1`) | Aakash: hosting (Q-08) |
 
 Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and `npm run check:<name>`.
 
@@ -89,6 +104,8 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 - v1: waiting for Talha's device test (`docs/DEVICE_TEST.md`). No coding blocker.
 - v2: no blocker for the build agents. Open: Q-14 (Utsav: additive fields under 0.1 or 0.2?), Q-15..Q-17.
+- No coding blocker. Part A (device-test fixes) is code complete; Part B (B6 app half, B7 layouts) and Part C (v2 on
+  `claude/site-capture-v2`) in progress.
 
 ## Not built in v1 (by design or waiting on someone)
 
@@ -98,12 +115,6 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
 - Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. The A-1 script
   `tools/accuracy/compare.py` is written; it needs real as-built dimensions.
-- KNOWN BUG (lead): after a kill between "photo file renamed" and "journal line written", the next photo gets the
-  same ID (`CaptureMeta.nextPhotoID` looks only at the draft) and overwrites the recovered photo; the stale orphan
-  entry would then let "discard" delete the new photo. Same for voice notes. Fix idea: pick the next ID above any
-  file on disk too, or have `saveFile` refuse to overwrite a listed orphan. Test:
-  `DeviceCaptureCrashTests.testDevice_T11_retakeAfterCrashKeepsTheRecoveredPhoto` (skips while the bug is present).
-- `lastCrashReportAt` in Settings is not filled yet (crash reports are logged as `app.crash_report`).
 - Package schema v0.1 stays DRAFT until Utsav loads a sample in psdraft.
 
 ## Next step
@@ -121,9 +132,15 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 ## Notes for whoever continues
 
 - Fixes A2-A5: `RoomScanScreen.swift` changed (not compiled on Linux; watch the macOS build). The app's step list
-  (`VisitViewModel.reviewOutcome`) uses the gate without the origin check; the review screen and sealing include it
-  (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
-  ready). In an open space, photos taken during the second scan keep that scan's room ID (no room record).
+  (`VisitViewModel.reviewOutcome`) now also includes the origin check (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
+  ready).  Photos and notes of a folded or replaced scan move to the kept room.
+
+- B6 app / B7 (2026-12-16) changed these app files (not compiled on Linux): `AppShell/AppModel.swift`,
+  `AppShell/AppWiring.swift`, `AppShell/StandInBanner.swift`, `Platform/BackgroundUploadTransport.swift`,
+  `Screens/DeviceServices.swift`, `Screens/VisitListScreen.swift`, `Screens/VisitScreen.swift`, `Screens/FormKit.swift`,
+  `Screens/RecordForms.swift`, `Screens/ProjectListScreen.swift`, `Screens/StepViews.swift`,
+  `Capture/RoomScanScreen.swift`, `Capture/MeasurementFields.swift`, and `ios/project.yml` (Release post-build step).
+  Release's built-in server address is `https://invalid.invalid/v1` until the server has a public https address.
 
 - If `swift test` crashes with signal 11 right after a change to a CaptureModels struct, the incremental build is
   stale: `rm -rf ios/Packages/CaptureKit/.build` and run again.
@@ -174,3 +191,10 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   implementation brief (exact paths and signatures for Agents A and B), test plan, device steps V-T01..V-T14; package
   v2 additions kept under format 0.1 (D-23..D-29), validator v2 rules + 52 tests, v2 sample; contracts (events, codes,
   resumable endpoints). v0.1 samples byte-identical. Tests: Swift 347, server 148, validator 103, contracts green.
+- 2026-12-16 (later): Lead: A1 (photo/voice checks, mirroring bar), A6 (`ItemEvidence`, AutoProgress both ways),
+  A7 (floor model known; orphan photos/notes protected, B3 known bug fixed), A8 guide + debug fast path, B2. Merged
+  the A2-A5, B1/B3 and B4-B6 agent branches. Swift 349, server 148, validator 51, tools 22. v2 branch created from
+  v1; v2 docs agent started.
+
+- 2026-12-16: B6 app security review (10 fixes, `docs/SECURITY_REVIEW.md` App) and B7 layout review (11 fixes,
+  `docs/LAYOUT_REVIEW.md`). Tests: Swift 363 (16 new), server 148, validator 51, accuracy 22.

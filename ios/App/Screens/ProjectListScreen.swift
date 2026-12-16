@@ -22,12 +22,18 @@ struct ProjectListScreen: View {
                                 Text("Project \(row.projectNumber)").font(.headline)
                                 Text(row.address)
                                 Text(row.scopeSummary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                HStack {
-                                    Text(row.jobType?.label ?? "Job type not set").font(.caption)
-                                    Spacer()
-                                    Label(row.offline.label, systemImage: row.offline.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(row.offline.isReady ? Color.green : Color.secondary)
+                                // B7: the offline status ("Download failed: ...") can be long: under the job type
+                                // when the two don't fit on one line.
+                                ViewThatFits(in: .horizontal) {
+                                    HStack {
+                                        Text(row.jobType?.label ?? "Job type not set").font(.caption)
+                                        Spacer()
+                                        offlineLabel(row)
+                                    }
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(row.jobType?.label ?? "Job type not set").font(.caption)
+                                        offlineLabel(row)
+                                    }
                                 }
                             }
                         }
@@ -49,6 +55,12 @@ struct ProjectListScreen: View {
             .task { await reload() }
             .sheet(isPresented: $showAddressStart) { StartFromAddressSheet(app: app) }
         }
+    }
+
+    private func offlineLabel(_ row: ProjectRow) -> some View {
+        Label(row.offline.label, systemImage: row.offline.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(row.offline.isReady ? Color.green : Color.secondary)
     }
 
     private func reload() async {

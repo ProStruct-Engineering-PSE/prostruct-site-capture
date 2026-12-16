@@ -13,6 +13,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
     case standardChecklistApproval = "standard_checklist_approval"
     case appleTeam = "apple_team"
     case alertEmail = "alert_email"
+    case serverAddress = "server_address"
 
     public var replaces: String {
         switch self {
@@ -24,6 +25,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .standardChecklistApproval: return "Approved standard checklists (Q-07)"
         case .appleTeam: return "Company Apple Developer team (signing, TestFlight)"
         case .alertEmail: return "Alert emails to Talha (alerts are log lines for now)"
+        case .serverAddress: return "The production server address built into Release (placeholder https://invalid.invalid/v1 until hosting is decided, Q-08)"
         }
     }
 
@@ -37,6 +39,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .standardChecklistApproval: return "Aakash + a US engineer"
         case .appleTeam: return "Aakash"
         case .alertEmail: return "Talha (choose the mail service)"
+        case .serverAddress: return "Aakash (hosting)"
         }
     }
 
@@ -50,6 +53,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .standardChecklistApproval: return true
         case .appleTeam: return true
         case .alertEmail: return true
+        case .serverAddress: return true
         }
     }
 

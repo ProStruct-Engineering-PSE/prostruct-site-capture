@@ -86,12 +86,14 @@ public enum PackageAssembler {
             try fs.createDirectory(staging)
             var written: [String] = []
             func put(_ data: Data, _ path: String) throws {
+                try RelativePath.validate(path)
                 let url = staging.appendingPathComponent(path)
                 try fs.createDirectory(url.deletingLastPathComponent())
                 try fs.writeAndSync(data, to: url)
                 written.append(path)
             }
             func copy(_ path: String) throws {
+                try RelativePath.validate(path)
                 guard session.hasFile(path) else { throw AssembleError.fileMissing(path) }
                 let url = staging.appendingPathComponent(path)
                 try fs.createDirectory(url.deletingLastPathComponent())
