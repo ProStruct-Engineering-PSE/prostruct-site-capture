@@ -14,6 +14,7 @@ struct AppDependencies {
         var demoFiles: URL { root.appendingPathComponent("DemoServer", isDirectory: true) }
         var engineerRecord: URL { root.appendingPathComponent("engineer.json") }
         var lastUsed: URL { root.appendingPathComponent("last_used.json") }
+        var lastCrashReport: URL { root.appendingPathComponent("Logs/last_crash_report.txt") }
         var deviceID: URL { root.appendingPathComponent("install_id.txt") }
     }
 

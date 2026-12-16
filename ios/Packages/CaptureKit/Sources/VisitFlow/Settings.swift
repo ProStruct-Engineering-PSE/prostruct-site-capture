@@ -70,3 +70,26 @@ public enum StandInBannerText {
         return "\(lead) (\(rows.map(\.name).joined(separator: ", ")))"
     }
 }
+
+/// B2: when the last crash report arrived, kept in a small file so Settings can show it after a relaunch. MetricKit
+/// delivers a crash report at a later launch; the time stored is when the crash diagnostics were collected (the
+/// payload's end time), or when the report arrived if that is missing. Not package data.
+public final class CrashReportStamp {
+    public let url: URL
+    public init(url: URL) { self.url = url }
+
+    /// The last crash report time (ISO 8601 UTC), or nil if none was ever recorded.
+    public var lastAt: String? {
+        guard let d = try? Data(contentsOf: url), let s = String(data: d, encoding: .utf8)?
+            .trimmingCharacters(in: .whitespacesAndNewlines), Timestamps.date(s) != nil else { return nil }
+        return s
+    }
+
+    /// Remember a crash report. An older time never replaces a newer one.
+    public func record(_ date: Date) {
+        let s = Timestamps.string(date)
+        if let old = lastAt.flatMap(Timestamps.date), old >= date { return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? Data(s.utf8).write(to: url, options: .atomic)
+    }
+}

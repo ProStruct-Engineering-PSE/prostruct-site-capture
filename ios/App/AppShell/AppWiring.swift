@@ -76,7 +76,7 @@ final class LiveSystem {
     /// Call once at launch: crash reports, upload scheduling (network changes, retries), log shipping.
     @MainActor func start() {
         guard scheduler == nil else { return }
-        crashReporter = CrashReporter(log: appLog)
+        crashReporter = CrashReporter(log: appLog, stamp: CrashReportStamp(url: paths.lastCrashReport))
         let coordinator = self.coordinator
         let s = UploadScheduler(queue: queue, run: { ignoring in await coordinator.runAll(ignoringBackoff: ignoring) })
         coordinator.onQueued = { [weak s] in Task { @MainActor in s?.kick(ignoringBackoff: true) } }
@@ -111,7 +111,7 @@ extension AppDependencies {
             uploads: sys.coordinator,
             corrections: repo,
             location: CoreLocationProvider(),
-            diagnostics: LiveDiagnostics(log: sys.appLog),
+            diagnostics: LiveDiagnostics(log: sys.appLog, stamp: CrashReportStamp(url: sys.paths.lastCrashReport)),
             lastUsed: FileLastUsedStore(url: sys.paths.lastUsed),
             device: DeviceInfo.current())
     }
@@ -227,8 +227,10 @@ final class AppFlowLog: FlowLog {
 
 final class LiveDiagnostics: DiagnosticsSource {
     let log: AppLog
-    init(log: AppLog) { self.log = log }
+    let stamp: CrashReportStamp
+    init(log: AppLog, stamp: CrashReportStamp) { self.log = log; self.stamp = stamp }
     var bufferedLogLines: Int { log.pendingEntries().count }
     var droppedLogLines: Int { Int(log.droppedCount) }
-    var lastCrashReportAt: String? { nil }
+    /// B2: from the crash reporter's stamp file (MetricKit, NEEDS DEVICE TEST).
+    var lastCrashReportAt: String? { stamp.lastAt }
 }

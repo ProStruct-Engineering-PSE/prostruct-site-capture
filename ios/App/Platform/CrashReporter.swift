@@ -3,6 +3,7 @@ import CaptureCore
 import CaptureModels
 import Foundation
 import MetricKit
+import VisitFlow
 
 // NEEDS DEVICE TEST: MetricKit delivers diagnostics only on a device, at a later launch (up to a day later). Only
 // compiled on macOS CI.
@@ -12,9 +13,11 @@ import MetricKit
 
 final class CrashReporter: NSObject, MXMetricManagerSubscriber {
     private let log: AppLog
+    private let stamp: CrashReportStamp
 
-    init(log: AppLog) {
+    init(log: AppLog, stamp: CrashReportStamp) {
         self.log = log
+        self.stamp = stamp
         super.init()
         MXMetricManager.shared.add(self)
     }
@@ -23,6 +26,7 @@ final class CrashReporter: NSObject, MXMetricManagerSubscriber {
 
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
         for payload in payloads {
+            if !(payload.crashDiagnostics ?? []).isEmpty { stamp.record(payload.timeStampEnd) }
             for crash in payload.crashDiagnostics ?? [] {
                 var fields: [String: JSONValue] = [
                     "app_build": .string(crash.metaData.applicationBuildVersion),
