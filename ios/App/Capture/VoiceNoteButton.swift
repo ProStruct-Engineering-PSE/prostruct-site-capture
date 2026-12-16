@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVFoundation
+import Capture3D
 import CaptureModels
 import FloorPlan
 import Speech
@@ -11,6 +12,8 @@ import SwiftUI
 // transcript null ("Transcription did not finish"), then transcribe the saved file ON DEVICE only
 // (requiresOnDeviceRecognition) and save the note again with the text, or null + the reason. The transcript is
 // package data only: it is never logged (capture.transcript_failed carries the note ID and a reason code).
+// v2 (V-B1): `scan_pose` is the iPad's pose from ARSessionHub when recording started, with `position` through the
+// frame's tie (both null with a reason in a visit with scan frames when no AR session ran). NEEDS DEVICE TEST.
 
 /// What the note is about. Agent C passes it in.
 public struct NoteContext: Equatable, Sendable {
@@ -164,6 +167,8 @@ public struct VoiceNoteButton: View {
     private let onSaved: (NoteMeta) -> Void
     @StateObject private var recorder = VoiceNoteRecorder()
     @GestureState private var pressing = false
+    /// v2: the iPad's pose when recording started (ARSessionHub), and whether one was asked for.
+    @State private var startPose: ScanPose?
 
     public init(writer: VisitWriter, engineerID: String, context: NoteContext, onSaved: @escaping (NoteMeta) -> Void) {
         self.writer = writer; self.engineerID = engineerID; self.context = context; self.onSaved = onSaved
@@ -183,7 +188,10 @@ public struct VoiceNoteButton: View {
                         .updating($pressing) { _, state, _ in state = true }
                 )
                 .onChange(of: pressing) { _, isDown in
-                    if isDown { Task { await recorder.begin() } } else { stopAndSave() }
+                    if isDown {
+                        startPose = ARSessionHub.shared.currentPose()   // v2: scan_pose at record start
+                        Task { await recorder.begin() }
+                    } else { stopAndSave() }
                 }
                 .accessibilityLabel("Voice note. Hold to record, release to save.")
                 .accessibilityIdentifier("voice-note")
@@ -199,11 +207,20 @@ public struct VoiceNoteButton: View {
         let locale = Locale.current
         let localeID = locale.identifier.replacingOccurrences(of: "_", with: "-")
         let recordedAt = CaptureClock.now()
+        // v2: scan_pose + position (or both null with the reason in a visit with scan frames; nil = v0.1 note).
+        let inRoomScan = ActiveScan.shared.arSession != nil
+        let v2 = ScanFrames.v2Position(pose: startPose, draft: writer.draft,
+                                       reason: inRoomScan ? ScanFrames.roomScanReason : V2Records.noARSessionReason)
         func meta(_ transcript: String?, _ reason: String?) throws -> NoteMeta {
-            try CaptureMeta.note(id: id, recordedAt: recordedAt, recordedBy: engineerID, durationS: duration,
-                                 roomID: context.roomID, photoID: context.photoID,
-                                 checklistItemID: context.checklistItemID, transcript: transcript,
-                                 transcriptNullReason: reason, locale: localeID)
+            var m = try CaptureMeta.note(id: id, recordedAt: recordedAt, recordedBy: engineerID, durationS: duration,
+                                         roomID: context.roomID, photoID: context.photoID,
+                                         checklistItemID: context.checklistItemID, transcript: transcript,
+                                         transcriptNullReason: reason, locale: localeID)
+            if let v2 {
+                m.v2Position = v2.0
+                m.nullReasons.merge(v2.1) { _, new in new }
+            }
+            return m
         }
         do {
             // Audio file first (atomic move), then the note. Saved before transcribing, so a crash keeps the audio.

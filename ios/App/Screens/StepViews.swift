@@ -440,3 +440,52 @@ struct ReviewStepView: View {
         }
     }
 }
+
+/// v2 (Agent B, V-B8): "3D scans and video" (docs/V2_IMPLEMENTATION_BRIEF.md §5.1). Shown only with the setting
+/// "3D scans and video (v2 test)" on. Rows come from VisitFlow's `Scans3DStepModel`. NEEDS DEVICE TEST.
+struct Scans3DStepView: View {
+    let vm: VisitViewModel
+
+    var body: some View {
+        let model = Scans3DStepModel(draft: vm.draft)
+        if !Scans3DSupport.isSupported {
+            Section {
+                Text(ErrorCode.captureNotSupported.userMessage).foregroundStyle(.secondary)
+            }
+        } else {
+            Section("Mesh scans") {
+                ForEach(model.startButtons, id: \.self) { kind in MeshScanLauncher(vm: vm, kind: kind) }
+                ForEach(model.meshRows, id: \.id) { row in
+                    Scans3DRow(vm: vm, title: row.title, placement: row.placement, canPlace: row.canPlace,
+                               frameID: vm.draft.meshes.first { $0.id == row.id }?.scanFrameID)
+                }
+            }
+            Section("Video") {
+                VideoRecorderLauncher(vm: vm)
+                ForEach(model.videoRows, id: \.id) { row in
+                    Scans3DRow(vm: vm, title: row.title, placement: row.placement, canPlace: row.canPlace,
+                               frameID: vm.draft.videos.first { $0.id == row.id }?.scanFrameID)
+                }
+            }
+        }
+    }
+}
+
+/// One saved mesh scan or video: "MESH-1 · Exterior · 6 min", its placement, and "Place in building" when not placed.
+struct Scans3DRow: View {
+    let vm: VisitViewModel
+    let title: String
+    let placement: String
+    let canPlace: Bool
+    let frameID: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+            Text(placement).font(.caption).foregroundStyle(placement.hasPrefix("Not placed") ? Color.orange : Color.secondary)
+            if canPlace, let frameID, !vm.isSealed {
+                PlaceInBuildingLauncher(vm: vm, frameID: frameID)
+            }
+        }
+    }
+}
