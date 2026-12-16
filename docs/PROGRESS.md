@@ -1,4 +1,4 @@
-BUILD STATUS: IN PROGRESS
+BUILD STATUS: WAITING FOR DEVICE TEST
 
 # Progress
 
@@ -9,6 +9,9 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 **v1 fixes ready for retest at commit `c1dcf52`** (branch `claude/site-capture-v1`): A1-A8 done, `make test` green,
 Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23`, Intel at `9186776`). Talha: follow
 `docs/DEVICE_TEST.md`, "Before every test round", then retest list R-1..R-7, then S-1..S-7.
+
+Later on the same day: an independent review of Part A and of Part B tried to break them; every finding was fixed
+(`2b01920`, `8cb62f1`). **Retest the latest commit of the branch**, not `c1dcf52`.
 
 ## Status by task
 
@@ -99,12 +102,16 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 ## Blockers
 
-- No coding blocker. Part A (device-test fixes) is code complete; Part B (B6 app half, B7 layouts) and Part C (v2 on
-  `claude/site-capture-v2`) in progress.
+- Waiting for Talha's retest (`docs/DEVICE_TEST.md`). No coding blocker. Parts A and B done and reviewed. v2 is
+  on its own branch `claude/site-capture-v2` (see its PROGRESS.md).
 
 ## Not built in v1 (by design or waiting on someone)
 
-- v2 items: 3D mesh scans, video with pose, shared scan frame (spec). Photos taken outside a room scan have no pose.
+- v2 items (3D mesh scans, video with pose, shared scan frame, resumable uploads) are built on
+  `claude/site-capture-v2`, not here. Photos taken outside a room scan have no pose in v1.
+- Known limits from the Part A review, not fixed: a gap at a missing corner is shown as the straight distance between
+  the loose wall ends; files recovered after a crash are kept and protected but not yet shown on any screen (attach
+  or discard needs a screen).
 - Real Hub sign-in and project list, Utsav's question export, Fable on Bedrock, the GCS bucket, alert emails, the
   company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
 - Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. The A-1 script
@@ -115,7 +122,8 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 1. Talha runs `docs/DEVICE_TEST.md` on the iPhone 14 Pro Max and reports results per step.
 2. Lead fixes what fails, re-runs CI, then asks for a second device check.
-3. After Talha confirms v1: open the single v1 pull request for review, then start v2 on `claude/site-capture-v2`.
+3. After Talha confirms v1: open the single v1 pull request for review. v2 is already on `claude/site-capture-v2`;
+   merge v1 fixes into it as they land.
 4. When credentials exist: Talha / Aakash run the checks in `docs/HANDOFF.md` §6; the lead flips each stand-in in
    `contracts/standins.json` after its check passes. Hosting decision (Aakash), then `docs/DEPLOY.md`.
 5. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team), Utsav (Q-01, Q-04, Q-05, Q-06,
@@ -188,3 +196,9 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   `docs/LAYOUT_REVIEW.md`). Tests: Swift 363 (16 new), server 148, validator 51, accuracy 22.
 - 2026-12-16: Part B independent review: 11 findings fixed on `partb-fixes` with the reviewer's failing tests plus
   new ones. Tests: Swift 383, server 161, validator 51, accuracy 31.
+- 2026-12-16 (evening): Independent reviews of Part A (12 failing tests: job-type extras, pre-filled defaults, stale
+  origin words, floor model of pending rooms, repeated recovery logs, flat black AR frames...) and Part B (11
+  findings: parallel code guessing, case-insensitive manifest name, /logs ownership, scrubber parity, compare.py
+  encodings/feet-inches/duplicates, temp files, ID newline) all fixed. App B6/B7 merged; stand-in `server_address`.
+  Tests: Swift 383, server 161, validator 51, tools 31. Status back to WAITING FOR DEVICE TEST.
+
