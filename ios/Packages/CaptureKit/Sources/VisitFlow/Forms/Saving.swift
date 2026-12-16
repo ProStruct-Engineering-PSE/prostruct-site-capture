@@ -31,7 +31,11 @@ public struct FormSaver {
     public func save<F: RecordForm>(_ form: F, itemIDs: [String] = []) throws -> SaveOutcome {
         let id = form.original?.id ?? form.newID(in: writer.draft)
         let built = try form.build(id: id, stamp: stamp)
-        if let o = form.original, Self.sameContent(o, built) { return .unchanged(id: id) }
+        if let o = form.original, Self.sameContent(o, built) {
+            // Nothing to write, but the engineer confirmed this record for these items (e.g. a scanned door): link it.
+            if !itemIDs.isEmpty { try markDone(itemIDs, capture: id) }
+            return .unchanged(id: id)
+        }
         try writer.apply(F.change(built))
         // A wall type is measured once and applies to every wall of that type: carry a new thickness to its walls.
         if let wallType = built as? Record<WallTypeValues> {

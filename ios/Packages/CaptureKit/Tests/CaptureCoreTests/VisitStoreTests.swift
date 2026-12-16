@@ -169,10 +169,10 @@ final class VisitStoreTests: XCTestCase {
         XCTAssertEqual(r.orphanFiles, [])
         XCTAssertFalse(r.recovery.repairedAnything)
         XCTAssertFalse(events(log).contains(.storeRecoveredAfterCrash), "a normal reopen is not a crash")
-        // A floor model with no scanned room on that floor is still an orphan (really recovered).
-        try r.saveFile(Data([1]), at: PackageFormat.floorPlanModel(.second))
+        // A photo file that no change names is still an orphan (really recovered).
+        try r.saveFile(Data([1]), at: "photos/IMG_009.jpg")
         let again = try VisitStore(root: root, log: log).open(visitID: s.visitID)
-        XCTAssertEqual(again.orphanFiles, [PackageFormat.floorPlanModel(.second)])
+        XCTAssertEqual(again.orphanFiles, ["photos/IMG_009.jpg"])
     }
 
     // B3 known bug: after a crash between saving a photo file and journaling it, the next photo got the same ID and

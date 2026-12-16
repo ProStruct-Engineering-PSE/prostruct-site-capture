@@ -5,14 +5,18 @@
 
 The package folder is one visit (`<project number>/<visit id>/`) holding floorplan.json and measurements.json
 (see docs/PACKAGE_SCHEMA.md). The CSV has a header row with at least `element_id,field,expected,unit`; `note` is
-optional. Lines starting with `#` are comments.
+optional. Lines starting with `#` are comments. The CSV is read as UTF-8 (a byte-order mark is fine) and, if that
+fails, as Windows-1252 (what Excel on Windows saves).
 
     element_id  W-3, O-2, R-1, M-1, first (a floor id) ...
     field       `length` for a wall (computed from its start and end points), otherwise a package field name such
                 as width_ft, height_ft, ceiling_height_ft, length_ft (a field ending in _in is read as inches)
     expected    the tape / as-built value
-    unit        ft (decimal feet), in (decimal inches) or ftin (feet-inches text, e.g. 12' 1 1/4").
-                `12 1/4` style fractions also work with ft and in.
+    unit        ft (decimal feet), in (decimal inches) or ftin (feet-inches text, e.g. 12' 1 1/4" or 12' 1-1/4").
+                `12 1/4` and `12-1/4` style fractions also work with ft and in. After feet, inches must be under 12.
+
+The same element+field listed twice with the same expected value counts once (with a warning). Listed twice with
+different expected values it is reported as a conflict and counts as NOT within tolerance.
 
 Each row is "within tolerance" when |package - expected| <= max(1 in, 2% of the expected length) (spec A-1).
 A row whose element is not in the package, whose package value is null, or whose expected value cannot be read is
@@ -50,16 +54,19 @@ class InputError(Exception):
 # Reading lengths
 
 _NUM = r"\d+(?:\.\d+)?"
-_FRACTION = re.compile(rf"^\s*(?:(?P<whole>{_NUM})\s*)?(?:(?P<num>\d+)\s*/\s*(?P<den>\d+))?\s*$")
+# A whole number and a fraction may be joined by spaces or a dash: `12 1/4`, `12-1/4` (how US tapes and plans
+# write it). The dash form needs a fraction after it.
+_FRACTION = re.compile(
+    rf"^\s*(?:(?P<whole>{_NUM})(?:\s*-\s*(?=\d+\s*/)|\s*))?(?:(?P<num>\d+)\s*/\s*(?P<den>\d+))?\s*$")
 _FTIN = re.compile(
     rf"^\s*(?:(?P<feet>{_NUM})\s*(?:'|ft|feet|\u2032))?"          # 12'  or 12 ft
     rf"\s*-?\s*"                                                    # optional dash: 12'-1"
-    rf"(?:(?P<inches>(?:{_NUM}\s+)?(?:\d+\s*/\s*\d+)|{_NUM})\s*(?:\"|in|inches|\u2033|'')?)?\s*$"
+    rf"(?:(?P<inches>(?:{_NUM}(?:\s+|\s*-\s*))?(?:\d+\s*/\s*\d+)|{_NUM})\s*(?:\"|in|inches|\u2033|'')?)?\s*$"
 )
 
 
 def _number_with_fraction(text: str) -> float:
-    """'12', '12.5', '12 1/4', '1/4' -> float. Raises ValueError."""
+    """'12', '12.5', '12 1/4', '12-1/4', '1/4' -> float. Raises ValueError."""
     m = _FRACTION.match(text)
     if not m or (m.group("whole") is None and m.group("num") is None):
         raise ValueError(f"not a number: {text!r}")
@@ -73,7 +80,9 @@ def _number_with_fraction(text: str) -> float:
 
 
 def parse_feet_inches(text: str) -> float:
-    """Feet-inches text such as `12' 1 1/4"`, `12'-1"`, `12'`, `3 1/2"` -> decimal feet. Raises ValueError."""
+    """Feet-inches text such as `12' 1 1/4"`, `12' 1-1/4"`, `12'-1"`, `12'`, `3 1/2"` -> decimal feet.
+
+    After a feet part the inches must be under 12 (`12' 13"` is a typo, not 13' 1"). Raises ValueError."""
     t = text.strip()
     if not t or ("'" not in t and '"' not in t and "\u2032" not in t and "\u2033" not in t
                  and "ft" not in t and "in" not in t):
@@ -83,6 +92,8 @@ def parse_feet_inches(text: str) -> float:
         raise ValueError(f"not feet-inches text: {text!r}")
     feet = float(m.group("feet")) if m.group("feet") is not None else 0.0
     inches = _number_with_fraction(m.group("inches")) if m.group("inches") is not None else 0.0
+    if m.group("feet") is not None and inches >= 12.0:
+        raise ValueError(f"inches must be under 12 after feet: {text!r}")
     return feet + inches / 12.0
 
 
@@ -130,8 +141,15 @@ def load_package(folder: pathlib.Path) -> dict[str, dict]:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as e:
             raise InputError(f"{name}: cannot read JSON ({e})") from e
+        if not isinstance(data, dict):
+            raise InputError(f"{name}: expected a JSON object at the top, found {type(data).__name__}")
         for key in lists:
-            for rec in data.get(key) or []:
+            items = data.get(key)
+            if items is None:
+                continue
+            if not isinstance(items, list):
+                raise InputError(f"{name}: {key!r} should be a list, found {type(items).__name__}")
+            for rec in items:
                 if isinstance(rec, dict) and isinstance(rec.get("id"), str):
                     elements.setdefault(rec["id"], rec)
     return elements
@@ -201,20 +219,68 @@ def read_csv(text: str) -> list[tuple[int, dict[str, str]]]:
     if not lines:
         raise InputError("CSV has no header row")
     reader = csv.DictReader(io.StringIO("\n".join(ln for _, ln in lines)))
-    header = [h.strip() for h in (reader.fieldnames or [])]
+    try:
+        header = [h.strip() for h in (reader.fieldnames or [])]
+    except csv.Error as e:
+        raise InputError(f"CSV cannot be read: {e}") from e
     missing = [c for c in ("element_id", "field", "expected", "unit") if c not in header]
     if missing:
         raise InputError(f"CSV header lacks column(s): {', '.join(missing)}")
     out = []
-    for (line_no, _), row in zip(lines[1:], reader):
-        out.append((line_no, {(k or "").strip(): (v or "").strip() for k, v in row.items() if k is not None}))
+    try:
+        for (line_no, _), row in zip(lines[1:], reader):
+            out.append((line_no, {(k or "").strip(): (v or "").strip() for k, v in row.items() if k is not None}))
+    except csv.Error as e:
+        raise InputError(f"CSV cannot be read: {e}") from e
     return out
 
 
-def compare(elements: dict[str, dict], csv_rows: list[tuple[int, dict[str, str]]]) -> list[Row]:
+def dedupe(csv_rows: list[tuple[int, dict[str, str]]]) -> tuple[list[tuple[int, dict[str, str]]], list[str], dict[tuple[str, str], list[int]]]:
+    """Each element+field is checked once.
+
+    The same element+field listed again with the same expected value (a copy-paste) is dropped with a warning, so
+    it does not count twice. Listed again with a different expected value, it is a conflict: (rows kept, warnings,
+    {(element, field): line numbers}) and compare() reports the conflict as one row that is NOT within tolerance.
+    """
+    def key_value(r: dict[str, str]):
+        try:
+            return round(parse_expected(r.get("expected", ""), r.get("unit", "")), 9)
+        except ValueError:
+            return ("raw", r.get("expected", "").strip(), r.get("unit", "").strip().lower())
+
+    first: dict[tuple[str, str], tuple[int, object]] = {}
+    kept: list[tuple[int, dict[str, str]]] = []
+    warnings: list[str] = []
+    conflicts: dict[tuple[str, str], list[int]] = {}
+    for line_no, r in csv_rows:
+        key = (r.get("element_id", "").strip(), r.get("field", "").strip())
+        value = key_value(r)
+        if key not in first:
+            first[key] = (line_no, value)
+            kept.append((line_no, r))
+            continue
+        first_line, first_value = first[key]
+        if value == first_value:
+            warnings.append(f"line {line_no}: {key[0]} {key[1]} repeats line {first_line}; counted once")
+        else:
+            conflicts.setdefault(key, [first_line]).append(line_no)
+            warnings.append(f"line {line_no}: {key[0]} {key[1]} has a different expected value than line "
+                            f"{first_line}; reported as a conflict, not compared")
+    return kept, warnings, conflicts
+
+
+def compare(elements: dict[str, dict], csv_rows: list[tuple[int, dict[str, str]]],
+            conflicts: dict[tuple[str, str], list[int]] | None = None) -> list[Row]:
     results = []
+    conflicts = conflicts or {}
     for line_no, r in csv_rows:
         eid, field, note = r.get("element_id", ""), r.get("field", ""), r.get("note", "")
+        lines = conflicts.get((eid.strip(), field.strip()))
+        if lines:
+            pkg, _ = package_value(elements, eid, field)
+            problem = "conflicting expected values on lines " + ", ".join(str(n) for n in lines)
+            results.append(Row(line_no, eid, field, pkg, None, None, None, False, problem, note))
+            continue
         problem = None
         try:
             expected = parse_expected(r.get("expected", ""), r.get("unit", ""))
@@ -231,7 +297,7 @@ def compare(elements: dict[str, dict], csv_rows: list[tuple[int, dict[str, str]]
     return results
 
 
-def summarize(rows: list[Row], threshold: float = PASS_PERCENT) -> dict:
+def summarize(rows: list[Row], threshold: float = PASS_PERCENT, warnings: list[str] | None = None) -> dict:
     compared = [r for r in rows if r.difference_in is not None]
     errors = [abs(r.difference_in) for r in compared]
     within = sum(1 for r in rows if r.within)
@@ -246,6 +312,7 @@ def summarize(rows: list[Row], threshold: float = PASS_PERCENT) -> dict:
         "max_abs_error_in": round(max(errors), 3) if errors else None,
         "threshold_percent": threshold,
         "result": "PASS" if rows and percent + EPS >= threshold else "FAIL",
+        "warnings": list(warnings or []),
     }
 
 
@@ -284,16 +351,32 @@ def render_table(rows: list[Row], summary: dict) -> str:
         f"Mean absolute error: {mean}  max absolute error: {mx}",
         f'Result: {s["result"]} (needs {s["threshold_percent"]:g}% within tolerance)',
     ]
+    if s.get("warnings"):
+        out += ["", "Warnings:"] + [f"  {w}" for w in s["warnings"]]
     return "\n".join(out)
 
 
 def run(package: pathlib.Path, csv_path: pathlib.Path, threshold: float = PASS_PERCENT) -> tuple[list[Row], dict]:
     try:
-        text = csv_path.read_text(encoding="utf-8-sig")
+        raw = csv_path.read_bytes()
     except OSError as e:
         raise InputError(f"cannot read CSV: {e}") from e
-    rows = compare(load_package(package), read_csv(text))
-    return rows, summarize(rows, threshold)
+    text = decode_csv(raw)
+    kept, warnings, conflicts = dedupe(read_csv(text))
+    rows = compare(load_package(package), kept, conflicts)
+    return rows, summarize(rows, threshold, warnings)
+
+
+def decode_csv(raw: bytes) -> str:
+    """UTF-8 (with or without the byte-order mark Excel adds), else Windows-1252 (Excel on Windows "CSV")."""
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        pass
+    try:
+        return raw.decode("cp1252")
+    except UnicodeDecodeError as e:
+        raise InputError(f"CSV is neither UTF-8 nor Windows-1252 text ({e})") from e
 
 
 def main(argv: list[str] | None = None) -> int:

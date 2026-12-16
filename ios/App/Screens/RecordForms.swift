@@ -1,4 +1,5 @@
 import CaptureModels
+import FloorPlan
 import SwiftUI
 import VisitFlow
 
@@ -189,6 +190,8 @@ struct WallFormView: View {
     @State var form: WallForm
     @State private var problems: [String] = []
     @State private var notConfirmedReason = WallForm.notConfirmedReason
+    /// A5: the side (exterior/interior) as the engineer sets it. Kept by later scan merges.
+    @State private var side: WallSide?
 
     private var bearingChoice: Binding<Int> {
         Binding(get: {
@@ -218,6 +221,28 @@ struct WallFormView: View {
                     }
                     TextField(form.removalKind == .planSheet ? "Sheet and keynote, e.g. A2.1 keynote 3" : "The scope sentence",
                               text: $form.removalRef, axis: .vertical)
+                }
+            }
+            if let id = form.original?.id {
+                Section {
+                    Picker("Side", selection: Binding(get: { side ?? form.original?.values.side ?? .exterior },
+                                                      set: { newSide in
+                        side = newSide
+                        let errors = vm.run {
+                            for c in try CapturePlanner.setWallSide(newSide, wallID: id, in: vm.writer.draft,
+                                                                    engineerID: vm.engineerID,
+                                                                    recordedAt: Timestamps.string(Date())) {
+                                try vm.writer.apply(c)
+                            }
+                        }
+                        if let e = errors.first { vm.errorMessage = e }
+                    })) {
+                        Text("Exterior").tag(WallSide.exterior)
+                        Text("Interior").tag(WallSide.interior)
+                    }
+                    .pickerStyle(.segmented)
+                } header: { Text("Side") } footer: {
+                    Text("Set by the scan. Change it if the scan got it wrong; later scans keep your choice.")
                 }
             }
             Section("Bearing (carries load from above)") {

@@ -199,15 +199,16 @@ public struct RealFileSystem: FileSystem {
 /// Same rule as the server's `packagePathProblem` (server/src/visits/manifest.ts), so the app never stores a file the
 /// server would refuse (B6 app review, AS-2): only A-Z a-z 0-9 _ - . and /, at most 300 characters, names at most
 /// 120, no empty, "." or ".." names, never manifest.json (written by the server), never inside a .tmp folder.
+/// Both checks ignore letter case: on a case-insensitive disk (APFS) "MANIFEST.json" is manifest.json.
 public enum RelativePath {
     public static let maxLength = 300
     public static let maxNameLength = 120
 
     public static func isValid(_ path: String) -> Bool {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-        return !path.isEmpty && path.utf8.count <= maxLength && path != "manifest.json"
+        return !path.isEmpty && path.utf8.count <= maxLength && path.lowercased() != "manifest.json"
             && path.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "_-./".unicodeScalars.contains($0)) }
-            && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." && $0.utf8.count <= maxNameLength && $0 != ".tmp" }
+            && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." && $0.utf8.count <= maxNameLength && $0.lowercased() != ".tmp" }
     }
 
     public static func validate(_ path: String) throws {

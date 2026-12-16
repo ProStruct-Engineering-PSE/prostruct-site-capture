@@ -79,7 +79,7 @@ final class VoiceNoteRecorder: ObservableObject {
             return (url, d)
         case .rejected(let why):
             try? FileManager.default.removeItem(at: url)
-            if why != .tooShort {
+            do {
                 CaptureEvents.record(.captureVoiceNoteRejected, [
                     "reason": why.code, "held_s": String(format: "%.1f", heldS),
                     "file_s": fileS.map { String(format: "%.2f", $0) } ?? "",
@@ -228,7 +228,7 @@ public struct VoiceNoteButton: View {
             let first = try meta(nil, "Transcription did not finish")
             try writer.apply(.addNote(first))
             onSaved(first)
-            recorder.status = "Saved \(id). Transcribing on the iPad…"
+            recorder.status = "Saved \(id). Transcribing on this device…"
         } catch {
             CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "voice_note"])
             recorder.status = ErrorCode.storeWriteFailed.userMessage

@@ -146,12 +146,14 @@ class CompareTests(unittest.TestCase):
         self.assertFalse(rows[0].within or rows[1].within)
 
     def test_threshold_95_percent(self):
-        lines = ["element_id,field,expected,unit"] + [f"W-1,length,10,ft" for _ in range(19)] + ["W-1,length,9,ft"]
-        _, summary = self.run_rows("\n".join(lines) + "\n", walls=[wall("W-1", 0, 0, 10, 0)])
+        # Distinct walls: the same element+field twice now counts once.
+        walls = [wall(f"W-{i}", 0, 0, 10, 0) for i in range(1, 22)]
+        lines = ["element_id,field,expected,unit"] + [f"W-{i},length,10,ft" for i in range(1, 20)] + ["W-20,length,9,ft"]
+        _, summary = self.run_rows("\n".join(lines) + "\n", walls=walls)
         self.assertEqual(summary["percent_within"], 95.0)
         self.assertEqual(summary["result"], "PASS")
-        lines.append("W-1,length,9,ft")
-        _, summary = self.run_rows("\n".join(lines) + "\n", walls=[wall("W-1", 0, 0, 10, 0)])
+        lines.append("W-21,length,9,ft")
+        _, summary = self.run_rows("\n".join(lines) + "\n", walls=walls)
         self.assertEqual(summary["result"], "FAIL")
         self.assertEqual(summary["max_abs_error_in"], 12.0)
 
@@ -175,6 +177,37 @@ class CompareTests(unittest.TestCase):
         with self.assertRaises(compare.InputError):
             compare.run(self.dir / "nope", bad_header)
         (pkg / "measurements.json").unlink()
+        good = self.dir / "good.csv"
+        good.write_text("element_id,field,expected,unit\n")
+        with self.assertRaises(compare.InputError):
+            compare.run(pkg, good)
+
+    def test_conflicting_duplicate_rows_are_a_conflict_not_compared(self):
+        rows, summary = self.run_rows("element_id,field,expected,unit\nW-1,length,10,ft\nW-1,length,11,ft\n"
+                                      "W-1,length,10,ft\n", walls=[wall("W-1", 0, 0, 10, 0)])
+        self.assertEqual(len(rows), 1)
+        self.assertFalse(rows[0].within)
+        self.assertIn("conflicting expected values on lines 2, 3", rows[0].problem)
+        self.assertEqual(summary["compared"], 0)
+        self.assertEqual(len(summary["warnings"]), 2)
+
+    def test_same_value_written_two_ways_is_a_duplicate(self):
+        rows, summary = self.run_rows("element_id,field,expected,unit\nW-1,length,10,ft\nW-1,length,120,in\n",
+                                      walls=[wall("W-1", 0, 0, 10, 0)])
+        self.assertEqual(len(rows), 1)
+        self.assertTrue(rows[0].within)
+        self.assertIn("counted once", summary["warnings"][0])
+
+    def test_csv_neither_utf8_nor_cp1252_is_input_error(self):
+        pkg = make_package(self.dir / "pkg", walls=[wall("W-1", 0, 0, 10, 0)])
+        bad = self.dir / "bad.csv"
+        bad.write_bytes(b"element_id,field,expected,unit,note\nW-1,length,10,ft,\x81\n")
+        with self.assertRaises(compare.InputError):
+            compare.run(pkg, bad)
+
+    def test_package_list_that_is_not_a_list_is_input_error(self):
+        pkg = make_package(self.dir / "pkg")
+        (pkg / "floorplan.json").write_text(json.dumps({"walls": 5}))
         good = self.dir / "good.csv"
         good.write_text("element_id,field,expected,unit\n")
         with self.assertRaises(compare.InputError):

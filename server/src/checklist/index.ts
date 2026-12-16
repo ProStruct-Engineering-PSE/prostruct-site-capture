@@ -6,6 +6,7 @@
 //
 // STAND-INS: question_source (SampleQuestionSource unless QUESTIONS_SOURCE=http) and fable_checklist (no AWS
 // credentials configured: no Fable items, fable.status "standin", logged as checklist.fable_standin).
+import { questionsSettings } from "../config.js";
 import { log, scrub } from "../log.js";
 import {
   callFable, createBedrockFableClient, fableConfigFromEnv, type FableClient, type FableConfig,
@@ -49,13 +50,13 @@ export interface ChecklistProviderConfig {
 }
 
 export function questionSourceFromEnv(env: NodeJS.ProcessEnv = process.env): QuestionSource {
-  if (env.QUESTIONS_SOURCE === "http") {
-    if (!env.QUESTIONS_URL_TEMPLATE) throw new Error("QUESTIONS_SOURCE=http needs QUESTIONS_URL_TEMPLATE");
-    const timeout = Number(env.QUESTIONS_TIMEOUT_MS);
+  const qs = questionsSettings(env); // same reading as loadConfig
+  if (qs.mode === "http") {
+    if (!qs.urlTemplate) throw new Error("QUESTIONS_SOURCE=http needs QUESTIONS_URL_TEMPLATE");
     return new HttpQuestionSource({
-      urlTemplate: env.QUESTIONS_URL_TEMPLATE,
-      bearerToken: env.QUESTIONS_BEARER_TOKEN || undefined,
-      timeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : undefined,
+      urlTemplate: qs.urlTemplate,
+      bearerToken: qs.bearerToken || undefined,
+      timeoutMs: qs.timeoutMs,
     });
   }
   return new SampleQuestionSource();

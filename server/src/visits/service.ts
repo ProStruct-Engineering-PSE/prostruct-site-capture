@@ -8,7 +8,7 @@ import { log, type LogContext } from "../log.js";
 import type { Alerts } from "../monitor/alerts.js";
 import { StorageUnavailableError, type StorageBackend } from "../storage/types.js";
 import type { FileRecord, Store, VisitRecord } from "../store.js";
-import { MAX_PATH_LENGTH, manifestSchemaErrors, own, packagePathProblem } from "./manifest.js";
+import { MAX_PATH_LENGTH, caseKey, manifestSchemaErrors, own, packagePathProblem } from "./manifest.js";
 
 const VISIT_ID = /^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$/;
 const PROJECT_NUMBER = /^[0-9]{10}$/;
@@ -167,8 +167,8 @@ export class VisitService {
       const problem = packagePathProblem(o.path);
       if (problem) throw new AppError("BAD_REQUEST", `files[${i}]: ${problem}`);
       const path = o.path as string;
-      if (seen.has(path)) throw new AppError("BAD_REQUEST", `files[${i}]: duplicate path`);
-      seen.add(path);
+      if (seen.has(caseKey(path))) throw new AppError("BAD_REQUEST", `files[${i}]: duplicate path (paths that differ only by letter case count as the same)`);
+      seen.add(caseKey(path));
       if (typeof o.bytes !== "number" || !Number.isInteger(o.bytes) || o.bytes < 0) throw new AppError("BAD_REQUEST", `files[${i}]: bytes`);
       if (o.bytes > this.config.maxFileBytes) throw new AppError("UPLOAD_FILE_TOO_LARGE");
       if (typeof o.sha256 !== "string" || !SHA256.test(o.sha256)) throw new AppError("BAD_REQUEST", `files[${i}]: sha256`);
@@ -184,6 +184,13 @@ export class VisitService {
     await this.store.update((d) => {
       const rec = d.visits[visitId];
       if (rec.manifest_written_at) throw new AppError("MANIFEST_EXISTS", "visit is finalized");
+      const byCase = new Map(Object.keys(rec.files).map((k) => [caseKey(k), k]));
+      for (const f of parsed) {
+        const other = byCase.get(caseKey(f.path));
+        if (other !== undefined && other !== f.path) {
+          throw new AppError("BAD_REQUEST", `${f.path} differs only by letter case from a path already in this visit`);
+        }
+      }
       for (const f of parsed) {
         const old = own(rec.files, f.path);
         const same = old && old.bytes === f.bytes && old.sha256 === f.sha256 && old.md5_base64 === f.md5_base64 && old.content_type === f.content_type;

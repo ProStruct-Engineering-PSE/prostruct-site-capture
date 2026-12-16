@@ -270,6 +270,19 @@ public enum AutoProgress {
             let us = d.site.utilities.filter { $0.values.kind == kind && $0.values.wallID != nil }
             rule(kind.checklistItemID, !us.isEmpty, us.flatMap { [$0.id] + $0.evidence.photos })
         }
+        rule("RF-2", fp.floors.contains { $0.values.roofSlopeInPerFt != nil },
+             fp.floors.filter { $0.values.roofSlopeInPerFt != nil }.map(\.id))
+        let bearing = fp.walls.filter { $0.values.bearing != nil }
+        rule("FR-4", !bearing.isEmpty, bearing.map(\.id))
+        // Photo items that no rule covers (e.g. job-type extras like ADU-3): a tagged photo completes them.
+        for item in d.checklist where item.how == .photo && !ItemEvidence.isRuled(item.id) && item.source != .planGen {
+            let p = photos(tagged: item.id)
+            guard !p.isEmpty, (d.progress[item.id]?.status ?? .notDone) == .notDone else { continue }
+            var prog = d.progress[item.id] ?? ItemProgress()
+            for c in p where !prog.captures.contains(c) { prog.captures.append(c) }
+            prog.status = .done; prog.reason = nil
+            out.append(.setItemProgress(itemID: item.id, progress: prog))
+        }
         // Value items follow their linked records.
         for item in d.checklist where ItemEvidence.isValueItem(item) {
             guard var p = d.progress[item.id], !p.captures.isEmpty else { continue }

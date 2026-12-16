@@ -100,6 +100,7 @@ Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23
 | V-B8 Wiring | written, not compiled, NEEDS DEVICE TEST | step "3D scans and video", Settings toggle **3D scans and video (v2 test)** (`v2CaptureEnabled`), **Upload video on cellular** + dialog, `AppWiring` (resumable + network into `UploadQueue`, VideoRecovery at launch, capture events now reach the app log), project links `Capture3D`. Needs Agent A's CaptureKit v2 API to compile |
 | V-T01..V-T14 v2 device test | waiting | after V-B*; Talha, `docs/DEVICE_TEST.md` "v2 device tests" |
 | B6 App security review | done (Linux tests); app wiring not compiled here | 10 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, App): Release https only (`TransportPolicy`), project numbers checked before they become folders (`remove("..")` deleted every visit), project cache per engineer, other engineers' visits hidden and not uploaded, package paths = server rule, scrubber masks URLs / secrets / drawing names, no redirects, no `file:` downloads, Release strips the ATS exception. Watch the macOS build |
+| Part B independent review fixes | done (branch `partb-fixes`, not pushed) | 11 reviewer findings fixed (`docs/SECURITY_REVIEW.md`, "Independent Part B review"): sign-in attempt reserved before Hub, `manifest.json` in any case and case-only path clashes refused, queue reports owner-checked and capped, server and app log scrubbers identical (shared cases `shared/logging/scrub-cases.json`, camelCase split), `compare.py` encodings/shapes/`1-1/4"`/duplicates, local bucket temp files cleaned, app ID checks refuse a trailing newline, one reader for `QUESTIONS_*` |
 | B7 Layout review (iPhone + iPad) | done, NEEDS DEVICE TEST | `docs/LAYOUT_REVIEW.md`: 11 small SwiftUI fixes (voice note out of the nav bar, button rows that stack on iPhone, 44 pt targets, Can't-check toggle no longer fires from a field tap); 9-step phone check for Talha |
 
 ## Stand-ins (release builds fail while any is active)
@@ -224,3 +225,5 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-16: v2 Agent B (branch `v2-agent-b`): V-B1..V-B8 app code in `ios/App/Capture3D/` and `ios/App/Platform/`
   plus the step, settings, visit-list and wiring edits. Written against the brief's CaptureKit signatures before Agent
   A's interface commit landed; not compiled anywhere yet (macOS CI after the merge). Everything NEEDS DEVICE TEST.
+- 2026-12-16: Part B independent review: 11 findings fixed on `partb-fixes` with the reviewer's failing tests plus
+  new ones. Tests: Swift 383, server 161, validator 51, accuracy 31.

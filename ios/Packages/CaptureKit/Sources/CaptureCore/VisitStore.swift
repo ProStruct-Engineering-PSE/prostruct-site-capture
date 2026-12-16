@@ -71,11 +71,13 @@ public struct RecoveryReport: Equatable, Sendable {
     public var tempFilesDeleted: Int = 0
     /// Files in files/ that no change names (package-relative paths). Kept; the engineer attaches or discards them.
     public var orphanFiles: [String] = []
+    /// Orphans not reported at an earlier launch (only these count as a new recovery; A7 review).
+    public var newOrphanFiles: [String] = []
     /// snapshot.json could not be read; the draft was rebuilt from base.json and the whole journal.
     public var snapshotUnreadable: Bool = false
 
     public var repairedAnything: Bool {
-        truncatedBytes > 0 || tempFilesDeleted > 0 || !orphanFiles.isEmpty || snapshotUnreadable
+        truncatedBytes > 0 || tempFilesDeleted > 0 || !newOrphanFiles.isEmpty || snapshotUnreadable
     }
 }
 
@@ -293,7 +295,14 @@ public final class VisitStore {
         report.orphanFiles = onDisk.filter {
             !$0.hasPrefix(VisitFiles.tmp + "/") && !$0.hasPrefix(VisitFiles.worldMaps + "/") && !referenced.contains($0)
         }
-        for path in report.orphanFiles {
+        // An orphan already reported at an earlier launch is not a new recovery (nothing new happened).
+        let reportedURL = folder.appendingPathComponent(VisitFiles.orphansReported)
+        let reported = (try? fs.read(reportedURL)).flatMap { try? JSONDecoder().decode([String].self, from: $0) } ?? []
+        report.newOrphanFiles = report.orphanFiles.filter { !reported.contains($0) }
+        if Set(reported) != Set(report.orphanFiles), let data = try? JSONEncoder().encode(report.orphanFiles.sorted()) {
+            try? fs.writeAtomically(data, to: reportedURL, tempDirectory: folder.appendingPathComponent(VisitFiles.tmp))
+        }
+        for path in report.newOrphanFiles {
             log?.log(.storeOrphanFile, level: .warn, visitID: visitID, projectNumber: pn,
                      fields: ["path": .string(path)])
         }
@@ -503,6 +512,8 @@ enum VisitFiles {
     static let summary = "summary.json"
     static let files = "files"
     static let tmp = ".tmp"
+    /// Orphan files already reported at an earlier launch (visit folder, not package data).
+    static let orphansReported = "orphans_reported.json"
     static let recovered = "recovered"
     static let package = "package"
     static let upload = "upload"
@@ -525,10 +536,11 @@ enum VisitFiles {
         for f in d.floorplan.floors {
             if let id = FloorID(rawValue: f.id) { s.insert(PackageFormat.floorPlanModel(id)) }
         }
-        // A7: the merged floor model is saved as soon as a room of that floor is scanned, before the floor record
-        // exists. It is a known file once that floor has a scanned room (PackageAssembler includes it too).
-        for r in d.floorplan.rooms where d.scannedRooms.contains(r.id) {
-            s.insert(PackageFormat.floorPlanModel(r.values.floorID))
+        // A7: the merged floor model is saved as soon as a room is scanned, before the floor record exists, and also
+        // for a room still waiting for alignment (no room record yet). It is evidence the app rewrites after each
+        // scan, so once any room is scanned every floor model is a known file (PackageAssembler includes it too).
+        if !d.scannedRooms.isEmpty {
+            for f in FloorID.allCases { s.insert(PackageFormat.floorPlanModel(f)) }
         }
         // v2 captures.
         for m in d.meshes { s.insert(m.usdzFile); s.insert(m.plyFile) }
