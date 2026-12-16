@@ -1,4 +1,4 @@
-BUILD STATUS: IN PROGRESS
+BUILD STATUS: WAITING FOR DEVICE TEST
 
 # Progress
 
@@ -9,6 +9,9 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 **v1 fixes ready for retest at commit `c1dcf52`** (branch `claude/site-capture-v1`): A1-A8 done, `make test` green,
 Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23`, Intel at `9186776`). Talha: follow
 `docs/DEVICE_TEST.md`, "Before every test round", then retest list R-1..R-7, then S-1..S-7.
+
+Later on the same day: an independent review of Part A and of Part B tried to break them; every finding was fixed
+(`2b01920`, `8cb62f1`). **Retest the latest commit of the branch**, not `c1dcf52`.
 
 ## Status by task
 
@@ -121,34 +124,34 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 ## Blockers
 
-- v1: waiting for Talha's device test (`docs/DEVICE_TEST.md`). No coding blocker.
-- v2: no blocker for the build agents. Open: Q-14 (Utsav: v2 data is now only in new files (D-30); does psdraft want
-  it?), Q-15..Q-17.
-- No coding blocker. Part A (device-test fixes) is code complete; Part B (B6 app half, B7 layouts) and Part C (v2 on
-  `claude/site-capture-v2`) in progress.
+- v1: waiting for Talha's retest (`docs/DEVICE_TEST.md`). No coding blocker.
+- v2: built, integrated, independently reviewed and fixed; the app compiles on macOS CI. Waiting for Talha's v2
+  device tests (`docs/DEVICE_TEST.md`, "v2 device tests", V-T01..V-T14). Open: Q-14 (Utsav: v2 data is only in new
+  files (D-30); does psdraft want it?), Q-15..Q-17.
 
-## Not built in v1 (by design or waiting on someone)
+## Not built (by design or waiting on someone)
 
-- v2 items (3D mesh scans, video with pose, shared scan frame, resumable uploads): designed and specified (V-00),
-  not built yet. In v1, photos taken outside a room scan have no pose.
+- Known limits from the Part A review, not fixed: a gap at a missing corner is shown as the straight distance between
+  the loose wall ends; files recovered after a crash are kept and protected but not yet shown on any screen (attach
+  or discard needs a screen).
+- v2 limits: RoomPlan reference-session ties have no height (`z_ft` null with a reason); other RoomPlan sessions stay
+  untied with a reason unless placed by hand; USDZ unit metadata can't be set through ModelIO/SceneKit (NEEDS DEVICE
+  TEST); sealing copies each video into the package folder, so a 2 GB video needs about 2 GB extra free space.
 - Real Hub sign-in and project list, Utsav's question export, Fable on Bedrock, the GCS bucket, alert emails, the
-  company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
-- Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. The A-1 script
-  `tools/accuracy/compare.py` is written; it needs real as-built dimensions.
+  company Apple team, the production server address: all STAND-INs (table above). Nothing deployed.
+- Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. `tools/accuracy/compare.py` is ready.
 - Package schema v0.1 stays DRAFT until Utsav loads a sample in psdraft.
 
 ## Next step
 
-1. Talha runs `docs/DEVICE_TEST.md` on the iPhone 14 Pro Max and reports results per step.
-2. Lead fixes what fails, re-runs CI, then asks for a second device check.
-3. After Talha confirms v1: open the single v1 pull request for review. v2: built and integrated on
-   `claude/site-capture-v2` (V-A*, V-B*, V-INT; the app compiles on macOS CI); next Talha runs V-T01..V-T14.
-   Ask Utsav Q-14 (v2 data only in new files, D-30: does psdraft want it?) with the v2 sample before the first v2
-   field visit.
-4. When credentials exist: Talha / Aakash run the checks in `docs/HANDOFF.md` §6; the lead flips each stand-in in
+1. Talha retests v1 (`claude/site-capture-v1`, `docs/DEVICE_TEST.md` R-1..R-7, S-1..S-7).
+2. Talha runs the v2 device tests on this branch (V-T01..V-T14), with "3D scans and video" turned on in Settings.
+3. Lead fixes what fails; v1 fixes are merged into v2 as they land. After Talha confirms v1: open the v1 pull request.
+4. Utsav: Q-14 with the v2 sample (`samples/packages/0000000001/V20261218-M3SH8VD2`) before the first v2 field visit.
+5. When credentials exist: Talha / Aakash run the checks in `docs/HANDOFF.md` §6; the lead flips each stand-in in
    `contracts/standins.json` after its check passes. Hosting decision (Aakash), then `docs/DEPLOY.md`.
-5. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team), Utsav (Q-01, Q-04, Q-05, Q-06,
-   Q-10, Q-11, Q-13, test the samples with the validator), Talha (bucket per HANDOFF §4, Q-12).
+6. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team, Q-15), Utsav (Q-01, Q-04..Q-06,
+   Q-10, Q-11, Q-13, Q-14, Q-16, Q-17, test the samples with the validator), Talha (bucket per HANDOFF §4, Q-12).
 
 ## Notes for whoever continues
 
@@ -238,3 +241,12 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   checks, upload fixes (background transport reads storage answers like the foreground one, no endless re-send of a
   changed file, unique chunk names, setting off = v1 upload), two server log/path fixes, video policy at the real
   bit rate, video writer fixes, RoomPlan sessions as scan frames. Tests: Swift 479, server 170, validator 119. CI at `01c38b2`: Linux "ci" run 49917262339 green; macOS "ios-build" run 49917262260 green on both runners (app compiles). Everything on a device NEEDS DEVICE TEST.
+- 2026-12-16 (evening): Independent reviews of Part A (12 failing tests: job-type extras, pre-filled defaults, stale
+  origin words, floor model of pending rooms, repeated recovery logs, flat black AR frames...) and Part B (11
+  findings: parallel code guessing, case-insensitive manifest name, /logs ownership, scrubber parity, compare.py
+  encodings/feet-inches/duplicates, temp files, ID newline) all fixed. App B6/B7 merged; stand-in `server_address`.
+  Tests: Swift 383, server 161, validator 51, tools 31. Status back to WAITING FOR DEVICE TEST.
+- 2026-12-16 (night): v2 review C fixes merged (D-30: v2 data only in new files; a checked-in copy of the v0.1
+  validator accepts the v2 sample); lead wired the upload queue to the "3D scans and video" setting (off = v1
+  uploads) and merged the latest v1. Status: WAITING FOR DEVICE TEST.
+
