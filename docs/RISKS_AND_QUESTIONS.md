@@ -16,6 +16,8 @@
 | C-10 | Utsav's sample `visit_id` is `VISIT-001`; ours is `V<yyyymmdd>-<8 chars>`. | Ours; sample is made up. | Utsav OK |
 | C-11 | Utsav's sample project number `0000000001`; Hub projects use ten-digit IDs. Same shape. | - | - |
 | C-12 | Spec photos "12 MP+". ARKit high-resolution frames on some devices may be lower. | Record actual `width_px`/`height_px`. | NEEDS DEVICE TEST |
+| C-13 | Spec video "4K, 30 fps". ARKit's video formats on a given iPad may be lower (and 4K with tracking may be heavier or unsupported). | Prefer a 4K 30 fps ARKit format when the device lists one, else the largest at 30 fps; record the real `width_px`, `height_px`, `fps_nominal`; the spec's ask goes in `requested`. Never claim 4K. | NEEDS DEVICE TEST |
+| C-14 | Spec: exterior walk "with a LiDAR scan running" for setbacks. LiDAR reaches about 5 m. | Exterior mesh is evidence of walls, roofline and ground near the house; property lines stay taped (`site.json`). | - |
 
 ## Open questions
 
@@ -33,6 +35,10 @@
 | Q-10 | Photo format: we use JPEG (quality 0.92) so psdraft reads it without extra libraries. OK? | Utsav |
 | Q-11 | `photo_required` with no photo possible: we add `photo_null_reason` to the answer (not in his 0.2-draft). OK, or another name? | Utsav |
 | Q-13 | Wall position: a wall seen from two rooms is placed on its centreline, a wall seen from one side on that face (the sample puts exterior walls on the outside face). Which does psdraft want: outside face, centreline, or stated per wall? | Utsav |
+| Q-14 | v2 adds optional fields and files under `format_version` "0.1" (`docs/PACKAGE_SCHEMA.md` §7, sample `V20261218-M3SH8VD2`). Does psdraft accept these additive fields under 0.1 (it ignores unknown keys and files), or do you want them under "0.2"? | Utsav |
+| Q-15 | Video without sound (D-26): OK, or do engineers need audio in the video? | Aakash |
+| Q-16 | Mesh export: we send USDZ + PLY (spec allows PLY or E57). Does psdraft or anyone downstream want E57, or a point cloud instead of a mesh? | Utsav |
+| Q-17 | Is the photo/note `position` (plan feet, height above the first floor, heading) what psdraft wants, or does it need the full 4x4 only? | Utsav |
 | Q-12 | The repo was made public to attach it. It holds company code (no secrets). Switch back to private once the Claude app is installed? | Talha |
 
 ## Risks
@@ -50,3 +56,7 @@
 | R-10 | Hub scope text sent to Fable may contain a client's name; we mask emails and phones but can't reliably remove names. | Privacy | Data stays in our AWS account (Bedrock); ask Aakash if scope text may be sent |
 | R-11 | Only the Visits/ and Logs/ folders get file protection; the app-wide data-protection entitlement is not set (may not be allowed on a free Apple ID team). | Cached project files less protected | Add the entitlement once the company Apple team exists (`apple_team`) |
 | R-09 | macOS CI minutes on a private GitHub repo are billed at a higher rate than Linux. | Cost | While the repo is public the iOS build runs on every push to claude/** (free). If it goes private: remove the `push` trigger in `ios.yml` and the Intel runner from the matrix |
+| R-12 | ARKit relocalisation with a saved world map may fail outdoors, in attics and crawl spaces (dark, few features). | Mesh/video/photos not placed in the building | Fallback: two reference points; else `to_building` null + reason. NEEDS DEVICE TEST |
+| R-13 | Scene reconstruction and 4K video heat the iPad; iOS may throttle or stop the camera. | Short or broken captures | Thermal policy (`docs/V2_ARCHITECTURE.md` §6): warn at serious, stop and save at critical; one heavy capture at a time. NEEDS DEVICE TEST |
+| R-14 | Video files are large (about 1 GB per 10 minutes at an assumed 12-16 Mbit/s); cellular data cost and storage. | Slow uploads, full iPad | Wi-Fi only by default; segments; storage policy with stop at 1.5 GB free. Bitrate NEEDS DEVICE TEST |
+| R-15 | Running the RoomPlan session and a mesh session in one continuous ARKit session (same frame) is not proven. | More frames need ties | World map or two-point fallback. NEEDS DEVICE TEST |

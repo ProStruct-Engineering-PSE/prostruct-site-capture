@@ -1,0 +1,49 @@
+{
+  "format_version": "0.1",
+  "id": "IMG_020",
+  "file": "photos/IMG_020.jpg",
+  "taken_at": "2026-12-18T17:33:00Z",
+  "taken_by": "ENG-0007",
+  "room_id": null,
+  "checklist_item_ids": [
+    "FN-3",
+    "PG-stage1:Q4"
+  ],
+  "element_ids": [],
+  "wall_id": null,
+  "gps": {
+    "lat": 37.0001,
+    "lon": -122.0001,
+    "accuracy_m": 6.0
+  },
+  "pose": null,
+  "width_px": 1,
+  "height_px": 1,
+  "null_reasons": {
+    "pose": "Taken outside a room scan (shared scan frame is v2)",
+    "position": "Frame SF-5 (crawl space) is not tied to the building"
+  },
+  "carried_from_visit": null,
+  "scan_pose": {
+    "frame_id": "SF-5",
+    "transform_m": [
+      -0.939693,
+      0,
+      0.34202,
+      0,
+      0,
+      1,
+      0,
+      0,
+      -0.34202,
+      0,
+      -0.939693,
+      0,
+      0.5,
+      -0.3,
+      -1,
+      1
+    ]
+  },
+  "position": null
+}

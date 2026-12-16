@@ -143,6 +143,73 @@
         "null"
       ],
       "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "scan_pose": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "frame_id",
+        "transform_m"
+      ],
+      "properties": {
+        "frame_id": {
+          "type": "string",
+          "pattern": "^SF-[0-9]+$"
+        },
+        "transform_m": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 16,
+          "maxItems": 16
+        }
+      },
+      "x-needs-reason": true
+    },
+    "position": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "building_id",
+        "x_ft",
+        "y_ft",
+        "z_ft",
+        "heading_deg"
+      ],
+      "properties": {
+        "building_id": {
+          "type": "string",
+          "pattern": "^B-[0-9A-Za-z]+$"
+        },
+        "x_ft": {
+          "type": "number"
+        },
+        "y_ft": {
+          "type": "number"
+        },
+        "z_ft": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "heading_deg": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "exclusiveMaximum": 360
+        }
+      },
+      "x-needs-reason": true
     }
   }
 }

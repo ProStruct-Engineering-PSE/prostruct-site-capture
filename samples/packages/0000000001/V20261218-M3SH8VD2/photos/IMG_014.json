@@ -1,0 +1,72 @@
+{
+  "format_version": "0.1",
+  "id": "IMG_014",
+  "file": "photos/IMG_014.jpg",
+  "taken_at": "2026-12-18T17:20:00Z",
+  "taken_by": "ENG-0007",
+  "room_id": "R-1",
+  "checklist_item_ids": [
+    "FR-1",
+    "PG-stage1:Q1"
+  ],
+  "element_ids": [],
+  "wall_id": null,
+  "gps": {
+    "lat": 37.0001,
+    "lon": -122.0001,
+    "accuracy_m": 6.0
+  },
+  "pose": {
+    "frame": "scan:R-1",
+    "transform": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1.2,
+      1.5,
+      -0.8,
+      1
+    ]
+  },
+  "width_px": 1,
+  "height_px": 1,
+  "null_reasons": {},
+  "carried_from_visit": null,
+  "scan_pose": {
+    "frame_id": "SF-1",
+    "transform_m": [
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      1.2,
+      1.5,
+      -0.8,
+      1
+    ]
+  },
+  "position": {
+    "building_id": "B-1",
+    "x_ft": 7.22,
+    "y_ft": 18.7,
+    "z_ft": 4.59,
+    "heading_deg": 180.0
+  }
+}

@@ -8,12 +8,16 @@ Package 1: a fictional two-storey remodel (remove the kitchen/living wall), proj
 sample questions (samples/site_questions_SAMPLE_v2.json) so the validator can check every question is closed.
 Package 2: a correction of package 1 that rechecks the north footing; everything else is carried over with its
 original who and when.
+Package 3 (v2 additions, optional fields, still format 0.1): the same made-up house captured with the v2 app on the
+same day: mesh scans (exterior, attic, crawl space), two video segments with pose logs (the first cut short by a phone
+call), scan_frames.json tying each AR session to the building, and photo/note positions (or null with a reason).
 
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.
 """
 import copy
 import hashlib
 import json
+import math
 import pathlib
 import shutil
 import sys
@@ -25,6 +29,7 @@ QUESTIONS = json.loads((ROOT / "samples" / "site_questions_SAMPLE_v2.json").read
 PROJECT = "0000000001"
 VISIT_1 = "V20261218-K7Q2M9XA"
 VISIT_2 = "V20261222-P3R8T2WC"
+VISIT_3 = "V20261218-M3SH8VD2"
 ENG = "ENG-0007"
 FV = "0.1"
 # A valid 1x1 grey JPEG (placeholder photo).
@@ -424,8 +429,212 @@ def build_visit_2(v1):
     return data, photos, notes, manifest
 
 
+# ---------------------------------------------------------------- package 3: v2 additions (MADE-UP)
+
+def num(x):
+    """Round to 6 places; whole numbers as ints (so the JSON stays short and stable)."""
+    v = round(x, 6)
+    return int(v) if v == int(v) else v
+
+
+def tie_matrix(theta_deg, tx, ty, tz):
+    """AR session frame (metres, y up) to building frame (metres, plan x/y, z up): plan point (X, -Z) turned by theta
+    counter-clockwise, then shifted; z = Y + tz. Column-major (docs/V2_ARCHITECTURE.md §4)."""
+    c, s = math.cos(math.radians(theta_deg)), math.sin(math.radians(theta_deg))
+    return [num(c), num(s), 0, 0, 0, 0, 1, 0, num(s), num(-c), 0, 0, num(tx), num(ty), num(tz), 1]
+
+
+def camera_pose(x, y, z, yaw_deg=0.0, pitch_deg=0.0):
+    """Camera-to-frame transform: turned yaw about the frame's y (up), then pitched about the camera's x."""
+    cy, sy = math.cos(math.radians(yaw_deg)), math.sin(math.radians(yaw_deg))
+    cp, sp = math.cos(math.radians(pitch_deg)), math.sin(math.radians(pitch_deg))
+    # R = Ry(yaw) * Rx(pitch); columns of R.
+    c0 = (cy, 0, -sy)
+    c1 = (sy * sp, cp, cy * sp)
+    c2 = (sy * cp, -sp, cy * cp)
+    return [num(c0[0]), num(c0[1]), num(c0[2]), 0, num(c1[0]), num(c1[1]), num(c1[2]), 0,
+            num(c2[0]), num(c2[1]), num(c2[2]), 0, num(x), num(y), num(z), 1]
+
+
+def position_of(tie, pose, building="B-1", vertical_tied=True):
+    """Position record and its null reasons (same maths as the validator's expected_position)."""
+    def apply(m, p, w):
+        return [m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + w * m[12 + r] for r in range(3)]
+    x, y, z = apply(tie, (pose[12], pose[13], pose[14]), 1)
+    fx, fy, _ = apply(tie, (-pose[8], -pose[9], -pose[10]), 0)
+    reasons = {}
+    heading = None
+    if math.hypot(fx, fy) >= 0.2:
+        heading = round(math.degrees(math.atan2(fy, fx)) % 360, 1)
+    else:
+        reasons["position.heading_deg"] = "The iPad was pointing straight down"
+    zf = round(z / 0.3048, 2) if vertical_tied else None
+    if zf is None:
+        reasons["position.z_ft"] = "Height not tied for this scan frame"
+    return {"building_id": building, "x_ft": round(x / 0.3048, 2), "y_ft": round(y / 0.3048, 2), "z_ft": zf,
+            "heading_deg": heading}, reasons
+
+
+PLY_TETRA = """ply
+format ascii 1.0
+comment MADE-UP sample mesh (a tetrahedron), not a real capture
+comment units m
+comment frame {frame}
+element vertex 4
+property float x
+property float y
+property float z
+element face 4
+property list uchar int vertex_indices
+end_header
+0 0 0
+1 0 0
+0 1 0
+0 0 1
+3 0 2 1
+3 0 1 3
+3 0 3 2
+3 1 2 3
+"""
+NO_AR = "Taken with the plain camera, outside an AR session"
+
+
+def pose_rows(count, step_m, null_at=None, limited_at=None):
+    rows = []
+    for i in range(count):
+        row = {"i": i, "t_s": round(i / 30, 4), "tracking": "normal", "transform_m": camera_pose(step_m * i, 0, 0)}
+        if i == limited_at:
+            row.update({"tracking": "limited", "tracking_reason": "excessive_motion"})
+        if i == null_at:
+            row.update({"tracking": "not_available", "tracking_reason": None, "transform_m": None,
+                        "null_reason": "Tracking lost (camera covered)"})
+        rows.append(row)
+    return "".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows).encode()
+
+
+def build_visit_3(v1):
+    data, photos, notes, manifest = copy.deepcopy(v1)
+    v = VISIT_3
+    for obj in data.values():
+        obj["visit_id"] = v
+    second_level_m = 8.92 * 0.3048
+    ties = {"SF-1": tie_matrix(90, 3.0, 4.5, -0.1), "SF-2": tie_matrix(90, 2.8, 4.6, round(second_level_m - 0.1, 3)),
+            "SF-3": tie_matrix(180, 6.0, -2.0, 0.7)}
+    ties["SF-4"] = ties["SF-2"]
+
+    def tie(method, matrix, residual=None, points=None, via=None):
+        return {"building_id": "B-1", "method": method, "transform_m": matrix, "vertical_tied": True,
+                "residual_in": residual, "reference_point_count": points, "via_frame_id": via}
+
+    frames = [
+        {"id": "SF-1", "label": "First floor room scans (RoomPlan)", "kind": "roomplan_session",
+         "started_at": t("17:06"), "room_ids": ["R-1", "R-2"],
+         "to_building": tie("reference_frame", ties["SF-1"]), "null_reasons": {},
+         "note": "The building origin was set in this session; height from the scanned floor"},
+        {"id": "SF-2", "label": "Second floor room scans (RoomPlan)", "kind": "roomplan_session",
+         "started_at": t("17:38"), "room_ids": ["R-3"],
+         "to_building": tie("two_point", ties["SF-2"], 0.6, 2), "null_reasons": {},
+         "note": "Two outside corners located on both floors"},
+        {"id": "SF-3", "label": "Exterior walk (mesh and video)", "kind": "ar_session", "started_at": t("17:50"),
+         "room_ids": [], "to_building": tie("two_point", ties["SF-3"], 0.9, 3), "null_reasons": {},
+         "note": "Three outside corners tapped at the top of the foundation"},
+        {"id": "SF-4", "label": "Attic", "kind": "ar_session", "started_at": t("17:45"), "room_ids": [],
+         "to_building": tie("world_map", ties["SF-4"], via="SF-2"), "null_reasons": {},
+         "note": "Relocalised with the saved second-floor world map"},
+        {"id": "SF-5", "label": "Crawl space", "kind": "ar_session", "started_at": t("17:31"), "room_ids": [],
+         "to_building": None,
+         "null_reasons": {"to_building": "Could not relocalise in the crawl space and no reference point could be "
+                                         "seen from the hatch"}, "note": None},
+    ]
+    data["scan_frames.json"] = {"_note": "MADE-UP sample: a fictional house; every transform here is invented.",
+                                **header(v), "frames": frames}
+    extra = {}
+
+    def mesh(mid, kind, label, frame, at, end, items, coverage, ended, thermal, nr=None, bounds=None):
+        extra[f"meshes/{mid}.usdz"] = PLACEHOLDER
+        extra[f"meshes/{mid}.ply"] = PLY_TETRA.format(frame=frame).encode()
+        extra[f"meshes/{mid}.json"] = dumps({
+            "_note": "PLACEHOLDER: made-up sample; the .usdz and .ply files are not real captures.",
+            "format_version": FV, "id": mid, "kind": kind, "label": label,
+            "usdz_file": f"meshes/{mid}.usdz", "ply_file": f"meshes/{mid}.ply", "recorded_by": ENG,
+            "started_at": t(at), "ended_at": t(end), "room_id": None, "checklist_item_ids": items,
+            "scan_frame_id": frame, "thermal_state_max": thermal, "vertex_count": 4, "face_count": 4,
+            "has_classification": False, "bounds_m": bounds or {"min": [0, 0, 0], "max": [1, 1, 1]},
+            "coverage": coverage, "range_limit_m": 5.0, "ended_because": ended, "null_reasons": nr or {},
+            "note": None, "carried_from_visit": None}).encode()
+
+    mesh("MESH-1", "exterior", "Exterior walk, all four sides", "SF-3", "17:50", "17:56", ["ST-1", "ST-4"],
+         {"cell_size_m": 0.5, "cells_covered": 412, "holes": 3}, "stopped", "fair",
+         bounds={"min": [-2.0, -0.8, -14.0], "max": [15.0, 6.5, 2.0]})
+    mesh("MESH-2", "attic", "Attic over the bedroom", "SF-4", "17:45", "17:48", ["FR-2"],
+         {"cell_size_m": 0.5, "cells_covered": 96, "holes": 7}, "thermal", "critical")
+    mesh("MESH-3", "crawlspace", "Crawl space from the hatch", "SF-5", "17:31", "17:33", ["FN-2"], None,
+         "stopped", "nominal", nr={"coverage": "Coverage grid not built: tracking was limited for most of the scan"})
+
+    def video(vid, frames_n, duration, at, end, ended, cont, intrinsics, nr, rows):
+        extra[f"video/{vid}.mov"] = PLACEHOLDER
+        extra[f"video/{vid}.poses.jsonl"] = rows
+        extra[f"video/{vid}.json"] = dumps({
+            "_note": "PLACEHOLDER: made-up sample; the .mov file is not a real video.",
+            "format_version": FV, "id": vid, "file": f"video/{vid}.mov", "pose_log": f"video/{vid}.poses.jsonl",
+            "recorded_by": ENG, "started_at": t(at), "ended_at": t(end), "room_id": None,
+            "checklist_item_ids": ["ST-4"], "scan_frame_id": "SF-3", "thermal_state_max": "fair",
+            "width_px": 1920, "height_px": 1440, "fps_nominal": 30, "frame_count": frames_n, "duration_s": duration,
+            "codec": "hevc", "has_audio": False, "requested": {"width_px": 3840, "height_px": 2160, "fps": 30},
+            "intrinsics": intrinsics, "ended_because": ended, "continues_video_id": cont, "null_reasons": nr,
+            "note": None, "carried_from_visit": None}).encode()
+
+    video("VID-1", 12, 0.4, "17:52", "17:53", "interrupted", None,
+          {"fx_px": 1450.0, "fy_px": 1450.0, "cx_px": 960.0, "cy_px": 720.0}, {},
+          pose_rows(12, 0.1, null_at=8, limited_at=5))
+    video("VID-2", 10, 0.334, "17:54", "17:55", "stopped", "VID-1", None,
+          {"intrinsics": "Placeholder: shows a null value with its reason"}, pose_rows(10, 0.1))
+
+    room_frame = {"R-1": "SF-1", "R-2": "SF-1", "R-3": "SF-2"}
+    exterior = {"IMG_030": camera_pose(1.0, 0.2, -3.0, yaw_deg=30), "IMG_031": camera_pose(4.0, 0.1, -6.0, yaw_deg=90),
+                "IMG_032": camera_pose(-1.0, 0.0, -9.0, yaw_deg=200)}
+    crawl = {"IMG_019", "IMG_020", "IMG_021"}
+    for pid, ph in photos.items():
+        nr = ph["null_reasons"]
+        if ph["room_id"] in room_frame:
+            frame = room_frame[ph["room_id"]]
+            pose = ph["pose"]["transform"]
+        elif pid in exterior:
+            frame, pose = "SF-3", exterior[pid]
+        elif pid in crawl:
+            frame, pose = "SF-5", camera_pose(0.5, -0.3, -1.0, yaw_deg=10 * int(pid[-2:]))
+        else:
+            ph["scan_pose"], ph["position"] = None, None
+            nr.update({"scan_pose": NO_AR, "position": NO_AR})
+            continue
+        ph["scan_pose"] = {"frame_id": frame, "transform_m": pose}
+        if frame in ties:
+            ph["position"], reasons = position_of(ties[frame], pose)
+            nr.update(reasons)
+        else:
+            ph["position"] = None
+            nr["position"] = "Frame SF-5 (crawl space) is not tied to the building"
+    n1 = notes["NOTE_001"]
+    pose = camera_pose(1.0, 1.2, -1.5, yaw_deg=0, pitch_deg=-90)
+    n1["scan_pose"] = {"frame_id": "SF-1", "transform_m": pose}
+    n1["position"], reasons = position_of(ties["SF-1"], pose)
+    n1["null_reasons"].update(reasons)
+    n2 = notes["NOTE_002"]
+    n2["scan_pose"], n2["position"] = None, None
+    n2["null_reasons"].update({"scan_pose": "Recorded with no AR session running",
+                               "position": "Recorded with no AR session running"})
+    caps = {"ST-4": ["MESH-1", "VID-1", "VID-2"], "FR-2": ["MESH-2"], "FN-2": ["MESH-3"]}
+    for it in data["checklist.json"]["items"]:
+        it["captures"] = it["captures"] + caps.get(it["id"], [])
+    manifest.update({"visit_id": v, "capture_features": ["mesh", "video", "scan_frame"],
+                     "device": {"model": "iPad Pro (sample)", "os_version": "18.0", "app_version": "0.2.0",
+                                "app_build": "1"}})
+    return data, photos, notes, manifest, extra
+
+
 CONTENT_TYPES = {".json": "application/json", ".jpg": "image/jpeg", ".m4a": "audio/mp4",
-                 ".usdz": "model/vnd.usdz+zip"}
+                 ".usdz": "model/vnd.usdz+zip", ".ply": "application/x-ply", ".mov": "video/quicktime",
+                 ".jsonl": "application/x-ndjson"}
 
 
 def dumps(obj):
@@ -434,8 +643,8 @@ def dumps(obj):
 
 def render(pkg, rooms):
     """Return {relative path: bytes} for a whole package, manifest included."""
-    data, photos, notes, manifest = pkg
-    files = {}
+    data, photos, notes, manifest = pkg[:4]
+    files = dict(pkg[4]) if len(pkg) > 4 else {}  # v2 media and records, already as bytes
     for name, obj in data.items():
         files[name] = dumps(obj).encode()
     for pid, meta in photos.items():
@@ -462,8 +671,8 @@ def render(pkg, rooms):
                    "content_type": CONTENT_TYPES[pathlib.Path(p).suffix]} for p, b in sorted(files.items())]
     order = ["format", "format_version", "project_number", "visit_id", "replaces", "date", "started_at", "ended_at",
              "visited_by", "job_type", "address", "gps", "null_reasons", "device", "checklist_summary",
-             "standins_active", "hub_project_link", "files"]
-    files["manifest.json"] = dumps({k: m[k] for k in order}).encode()
+             "standins_active", "hub_project_link", "files", "capture_features"]
+    files["manifest.json"] = dumps({k: m[k] for k in order if k in m}).encode()
     return files
 
 
@@ -471,7 +680,8 @@ def main():
     check = "--check" in sys.argv
     v1 = build_visit_1()
     rooms = ["R-1", "R-2", "R-3"]
-    packages = {VISIT_1: render(v1, rooms), VISIT_2: render(build_visit_2(v1), rooms)}
+    packages = {VISIT_1: render(v1, rooms), VISIT_2: render(build_visit_2(v1), rooms),
+                VISIT_3: render(build_visit_3(v1), rooms)}
     base = OUT / PROJECT
     if check:
         bad = []

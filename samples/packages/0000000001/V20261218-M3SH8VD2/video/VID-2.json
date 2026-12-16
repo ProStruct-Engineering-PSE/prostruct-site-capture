@@ -1,0 +1,36 @@
+{
+  "_note": "PLACEHOLDER: made-up sample; the .mov file is not a real video.",
+  "format_version": "0.1",
+  "id": "VID-2",
+  "file": "video/VID-2.mov",
+  "pose_log": "video/VID-2.poses.jsonl",
+  "recorded_by": "ENG-0007",
+  "started_at": "2026-12-18T17:54:00Z",
+  "ended_at": "2026-12-18T17:55:00Z",
+  "room_id": null,
+  "checklist_item_ids": [
+    "ST-4"
+  ],
+  "scan_frame_id": "SF-3",
+  "thermal_state_max": "fair",
+  "width_px": 1920,
+  "height_px": 1440,
+  "fps_nominal": 30,
+  "frame_count": 10,
+  "duration_s": 0.334,
+  "codec": "hevc",
+  "has_audio": false,
+  "requested": {
+    "width_px": 3840,
+    "height_px": 2160,
+    "fps": 30
+  },
+  "intrinsics": null,
+  "ended_because": "stopped",
+  "continues_video_id": "VID-1",
+  "null_reasons": {
+    "intrinsics": "Placeholder: shows a null value with its reason"
+  },
+  "note": null,
+  "carried_from_visit": null
+}

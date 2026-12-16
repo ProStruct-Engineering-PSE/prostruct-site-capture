@@ -1,0 +1,213 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v0.1/video.json",
+  "title": "video/VID-n.json",
+  "description": "One video segment written from ARKit frames, with a pose log (one row per frame). width_px, height_px and fps_nominal are what the device really recorded; requested is what the spec asked for (it may be higher). Optional v2 addition. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "id",
+    "file",
+    "pose_log",
+    "recorded_by",
+    "started_at",
+    "ended_at",
+    "room_id",
+    "checklist_item_ids",
+    "scan_frame_id",
+    "thermal_state_max",
+    "null_reasons",
+    "note",
+    "carried_from_visit",
+    "width_px",
+    "height_px",
+    "fps_nominal",
+    "frame_count",
+    "duration_s",
+    "codec",
+    "has_audio",
+    "requested",
+    "intrinsics",
+    "ended_because",
+    "continues_video_id"
+  ],
+  "properties": {
+    "_note": {
+      "type": "string"
+    },
+    "format_version": {
+      "const": "0.1"
+    },
+    "recorded_by": {
+      "type": "string",
+      "pattern": "^ENG-[0-9A-Z]{4,}$"
+    },
+    "started_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "ended_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+    },
+    "room_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^R-[0-9A-Za-z]+$"
+    },
+    "checklist_item_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "scan_frame_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^SF-[0-9]+$",
+      "x-needs-reason": true
+    },
+    "thermal_state_max": {
+      "enum": [
+        "nominal",
+        "fair",
+        "serious",
+        "critical"
+      ]
+    },
+    "null_reasons": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 3
+      }
+    },
+    "note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "carried_from_visit": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^VID-[0-9]+$"
+    },
+    "file": {
+      "type": "string",
+      "pattern": "^video/VID-[0-9]+\\.mov$"
+    },
+    "pose_log": {
+      "type": "string",
+      "pattern": "^video/VID-[0-9]+\\.poses\\.jsonl$"
+    },
+    "width_px": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "height_px": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "fps_nominal": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 240
+    },
+    "frame_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "duration_s": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "codec": {
+      "enum": [
+        "hevc",
+        "h264"
+      ]
+    },
+    "has_audio": {
+      "type": "boolean"
+    },
+    "requested": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "width_px",
+        "height_px",
+        "fps"
+      ],
+      "properties": {
+        "width_px": {
+          "type": "integer"
+        },
+        "height_px": {
+          "type": "integer"
+        },
+        "fps": {
+          "type": "number"
+        }
+      }
+    },
+    "intrinsics": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "fx_px",
+        "fy_px",
+        "cx_px",
+        "cy_px"
+      ],
+      "properties": {
+        "fx_px": {
+          "type": "number"
+        },
+        "fy_px": {
+          "type": "number"
+        },
+        "cx_px": {
+          "type": "number"
+        },
+        "cy_px": {
+          "type": "number"
+        }
+      },
+      "x-needs-reason": true
+    },
+    "ended_because": {
+      "enum": [
+        "stopped",
+        "interrupted",
+        "app_backgrounded",
+        "thermal",
+        "storage_low",
+        "battery_low",
+        "segment_limit",
+        "app_killed_recovered"
+      ]
+    },
+    "continues_video_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^VID-[0-9]+$"
+    }
+  }
+}

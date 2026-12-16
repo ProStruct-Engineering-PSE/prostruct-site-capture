@@ -1,0 +1,558 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20261218-M3SH8VD2",
+  "job_type": "remodel",
+  "standard_list_version": "0.1-draft",
+  "question_set_id": "QS-0000000001-001",
+  "fable": {
+    "status": "standin",
+    "schema_version": null
+  },
+  "items": [
+    {
+      "id": "ARR-1",
+      "source": "standard",
+      "section": "Arrive",
+      "title": "Street-front photo",
+      "how": "photo",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "IMG_001"
+      ]
+    },
+    {
+      "id": "ARR-2",
+      "source": "standard",
+      "section": "Arrive",
+      "title": "Address number photo",
+      "how": "photo",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "IMG_002"
+      ]
+    },
+    {
+      "id": "ARR-3",
+      "source": "standard",
+      "section": "Arrive",
+      "title": "GPS, date, time",
+      "how": "auto",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": []
+    },
+    {
+      "id": "BLD-1",
+      "source": "standard",
+      "section": "Building",
+      "title": "Origin, x and y directions per building",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "B-1"
+      ]
+    },
+    {
+      "id": "BLD-2",
+      "source": "standard",
+      "section": "Building",
+      "title": "North angle per building",
+      "how": "form",
+      "required": false,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "B-1"
+      ]
+    },
+    {
+      "id": "BLD-3",
+      "source": "standard",
+      "section": "Building",
+      "title": "Two or more overall tape dimensions",
+      "how": "measurement",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "M-1",
+        "M-2"
+      ]
+    },
+    {
+      "id": "WT-1",
+      "source": "standard",
+      "section": "Wall types",
+      "title": "Each wall type measured at an opening",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "WT-1",
+        "WT-2"
+      ]
+    },
+    {
+      "id": "RM-1",
+      "source": "standard",
+      "section": "Rooms",
+      "title": "Scan every room in the work area",
+      "how": "scan",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "R-1",
+        "R-2",
+        "R-3"
+      ]
+    },
+    {
+      "id": "RM-2",
+      "source": "standard",
+      "section": "Rooms",
+      "title": "Ceiling height per room",
+      "how": "scan",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "R-1",
+        "R-2",
+        "R-3"
+      ]
+    },
+    {
+      "id": "RM-3",
+      "source": "standard",
+      "section": "Rooms",
+      "title": "Doors and windows",
+      "how": "scan",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "O-1",
+        "O-2",
+        "O-3",
+        "O-4"
+      ]
+    },
+    {
+      "id": "FL-1",
+      "source": "standard",
+      "section": "Floors",
+      "title": "Floor level and floor depth",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "first",
+        "second"
+      ]
+    },
+    {
+      "id": "FR-1",
+      "source": "standard",
+      "section": "Framing",
+      "title": "Floor joists at the work area",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "J-1"
+      ]
+    },
+    {
+      "id": "FR-2",
+      "source": "standard",
+      "section": "Framing",
+      "title": "Ceiling joists and rafters",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "CJ-1",
+        "RF-1",
+        "MESH-2"
+      ]
+    },
+    {
+      "id": "FR-3",
+      "source": "standard",
+      "section": "Framing",
+      "title": "Beams, headers and posts in the load path",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "H-1",
+        "P-1"
+      ]
+    },
+    {
+      "id": "FR-4",
+      "source": "standard",
+      "section": "Framing",
+      "title": "Bearing walls confirmed on site",
+      "how": "form",
+      "required": false,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "W-5"
+      ]
+    },
+    {
+      "id": "FN-1",
+      "source": "standard",
+      "section": "Foundation",
+      "title": "Foundation type, footing, stem wall",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "F-1",
+        "F-2"
+      ]
+    },
+    {
+      "id": "FN-2",
+      "source": "standard",
+      "section": "Foundation",
+      "title": "Crawl space height, sill plate",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "F-1",
+        "MESH-3"
+      ]
+    },
+    {
+      "id": "FN-3",
+      "source": "standard",
+      "section": "Foundation",
+      "title": "Anchor bolts",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "F-1",
+        "F-2"
+      ]
+    },
+    {
+      "id": "LT-1",
+      "source": "standard",
+      "section": "Lateral",
+      "title": "Wall sheathing where visible",
+      "how": "form",
+      "required": false,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "SH-1"
+      ]
+    },
+    {
+      "id": "LT-2",
+      "source": "standard",
+      "section": "Lateral",
+      "title": "Hold-downs and straps where visible",
+      "how": "form",
+      "required": false,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "HW-1"
+      ]
+    },
+    {
+      "id": "RF-1",
+      "source": "standard",
+      "section": "Roof",
+      "title": "Roofing material, layers, sheathing",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "RC-1"
+      ]
+    },
+    {
+      "id": "RF-2",
+      "source": "standard",
+      "section": "Roof",
+      "title": "Roof slope",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "second"
+      ]
+    },
+    {
+      "id": "RF-3",
+      "source": "standard",
+      "section": "Roof",
+      "title": "Chimney",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "CH-1"
+      ]
+    },
+    {
+      "id": "ST-1",
+      "source": "standard",
+      "section": "Site",
+      "title": "Ground slope near the building",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "GS-1"
+      ]
+    },
+    {
+      "id": "ST-2",
+      "source": "standard",
+      "section": "Site",
+      "title": "Distance to each property line",
+      "how": "measurement",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "PL-1",
+        "PL-2",
+        "PL-3",
+        "PL-4"
+      ]
+    },
+    {
+      "id": "ST-3",
+      "source": "standard",
+      "section": "Site",
+      "title": "Structures within about 10 ft",
+      "how": "measurement",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "NS-1"
+      ]
+    },
+    {
+      "id": "ST-4",
+      "source": "standard",
+      "section": "Site",
+      "title": "Yard photos and note",
+      "how": "photo",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "IMG_030",
+        "MESH-1",
+        "VID-1",
+        "VID-2"
+      ]
+    },
+    {
+      "id": "UT-1",
+      "source": "standard",
+      "section": "Utilities",
+      "title": "Electrical panel",
+      "how": "photo",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "U-1"
+      ]
+    },
+    {
+      "id": "UT-2",
+      "source": "standard",
+      "section": "Utilities",
+      "title": "Water heater",
+      "how": "photo",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "U-2"
+      ]
+    },
+    {
+      "id": "UT-3",
+      "source": "standard",
+      "section": "Utilities",
+      "title": "Gas meter",
+      "how": "photo",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "U-3"
+      ]
+    },
+    {
+      "id": "DM-1",
+      "source": "standard",
+      "section": "Damage",
+      "title": "Cracks, rot, settlement, water damage",
+      "how": "photo",
+      "required": false,
+      "status": "not_done",
+      "reason": null,
+      "captures": []
+    },
+    {
+      "id": "WA-1",
+      "source": "standard",
+      "section": "Work area",
+      "title": "Planned work area photos",
+      "how": "photo",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "IMG_011",
+        "IMG_022"
+      ]
+    },
+    {
+      "id": "REM-1",
+      "source": "standard",
+      "section": "Remodel",
+      "title": "Walls to be removed, with source",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "W-5"
+      ]
+    },
+    {
+      "id": "REM-2",
+      "source": "standard",
+      "section": "Remodel",
+      "title": "Framing above each wall to be removed",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "J-1"
+      ]
+    },
+    {
+      "id": "REM-3",
+      "source": "standard",
+      "section": "Remodel",
+      "title": "Headers over openings to be widened",
+      "how": "form",
+      "required": true,
+      "status": "closed_with_reason",
+      "reason": "No openings are widened in the scope",
+      "captures": []
+    },
+    {
+      "id": "PG-stage1:Q1",
+      "source": "plan_gen",
+      "section": "Plan gen questions",
+      "title": "What are the actual size, spacing and span of the existing second floor joists over the kitchen?",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "J-1",
+        "IMG_014",
+        "IMG_015"
+      ]
+    },
+    {
+      "id": "PG-stage1:Q2",
+      "source": "plan_gen",
+      "section": "Plan gen questions",
+      "title": "What are the width and depth of the existing footing under the north exterior wall?",
+      "how": "form",
+      "required": true,
+      "status": "closed_with_reason",
+      "reason": "Footing is below grade and could not be dug out during the visit",
+      "captures": [
+        "F-1",
+        "IMG_021"
+      ]
+    },
+    {
+      "id": "PG-stage1:Q3",
+      "source": "plan_gen",
+      "section": "Plan gen questions",
+      "title": "Which way do the ceiling joists run above the wall between the kitchen and the living room?",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "J-1",
+        "W-5",
+        "IMG_022"
+      ]
+    },
+    {
+      "id": "PG-stage1:Q4",
+      "source": "plan_gen",
+      "section": "Plan gen questions",
+      "title": "What is the spacing of the existing anchor bolts along the garage side wall?",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "F-2",
+        "IMG_020"
+      ]
+    },
+    {
+      "id": "PG-stage1:Q5",
+      "source": "plan_gen",
+      "section": "Plan gen questions",
+      "title": "Is the existing roof covering clay or concrete tile?",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "RC-1",
+        "IMG_023"
+      ]
+    }
+  ]
+}

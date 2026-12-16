@@ -188,3 +188,149 @@ utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note.
  "recorded_by": "ENG-0007", "recorded_at": "2026-12-01T17:20:00Z",
  "null_reasons": {"species_grade": "No grade stamp visible"}, "note": null}
 ```
+
+## 7. v2 additions (optional)
+
+**Status: DRAFT, same as the rest of this file.** Decision D-23 (`docs/DECISIONS.md`); open question Q-14 for Utsav
+(`docs/RISKS_AND_QUESTIONS.md`). Design and maths: `docs/V2_ARCHITECTURE.md`. Made-up example:
+`samples/packages/0000000001/V20261218-M3SH8VD2/` (tiny placeholder media, fictional house).
+
+### 7.1 Rules
+
+- **Additive and optional.** `format_version` stays `"0.1"`. Every v2 field is optional and every v2 file is new. A
+  package with none of them is a plain v0.1 package and is checked exactly as before. Nothing in §1-§6 changes meaning.
+- **One flag says what is inside.** `manifest.json` gets an optional `capture_features` list with any of `"mesh"`,
+  `"video"`, `"scan_frame"`. A reader that only checks this list knows which extra files to expect. The validator fails
+  a package where the list and the contents disagree (a feature listed with nothing behind it, or v2 files or fields
+  that the list doesn't name).
+- **Files are listed like every other file** in `manifest.files` with `bytes` and `sha256`, uploaded before the
+  manifest, never changed afterwards.
+- **Null needs a reason**, as everywhere: a v2 field that can be null is marked `"x-needs-reason": true` in its
+  schema (capture metadata, not a plan gen value) and needs an entry in that record's `null_reasons`. A null inside a
+  `position` uses a dotted key: `"position.z_ft"`, `"position.heading_deg"`.
+- **Units:** 3D transforms and mesh files are in **metres** (Apple's ARKit unit), and the field names say so
+  (`transform_m`, `bounds_m`, `range_limit_m`). Positions meant for plan gen are in **decimal feet** in the building's
+  plan coordinates (`x_ft`, `y_ft`, `z_ft`), like the rest of the package.
+- **Evidence only.** Meshes and video are evidence for the engineer and for 3D tools. Values plan gen uses stay in the
+  JSON files of §4 (for example property lines stay **taped**: LiDAR reaches about 5 m).
+
+New ID prefixes: `MESH-` mesh scan · `VID-` video segment · `SF-` scan frame (one AR session's coordinate frame).
+
+```
+<project number>/<visit id>/
+  scan_frames.json            every AR session frame and how it is tied to a building        (feature scan_frame)
+  meshes/MESH-1.json          one mesh scan: kind, frame, counts, coverage                    (feature mesh)
+  meshes/MESH-1.usdz          the mesh for Apple Quick Look / 3D viewers (metres)
+  meshes/MESH-1.ply           the same mesh as PLY (metres; header says "comment units m")
+  video/VID-1.json            one video segment: real resolution and frame rate, frame count (feature video)
+  video/VID-1.mov             the video (HEVC or H.264, QuickTime)
+  video/VID-1.poses.jsonl     one camera pose per video frame (JSON Lines)
+  photos/IMG_nnn.json         + optional scan_pose and position                              (feature scan_frame)
+  notes/NOTE_nnn.json         + optional scan_pose and position                              (feature scan_frame)
+```
+
+Content types: `.ply` `application/x-ply`, `.mov` `video/quicktime`, `.jsonl` `application/x-ndjson`, `.usdz`
+`model/vnd.usdz+zip`, `.json` `application/json`.
+
+### 7.2 Frames (plain English)
+
+Every AR session (a RoomPlan room scan session, a mesh scan, a video) measures positions from wherever the iPad was
+when that session started. That is the session's **scan frame** (`SF-n`). Each building has one **building frame**:
+the plan's origin, x and y axes (§2), z up, z = 0 at the first floor's level (`level_ft` 0). `scan_frames.json` says,
+for each scan frame, how to turn its positions into the building frame (`to_building`), or `null` with a reason.
+ARKit frames are level (they use gravity), so the turn is only about the vertical: the transform is a turn plus a
+shift, never a tilt or a scale. The validator checks that.
+
+### 7.3 scan_frames.json
+
+Header `format_version`, `project_number`, `visit_id`, optional `_note`, then `frames[]`:
+
+| Field | Meaning |
+|---|---|
+| `id` | `SF-1`, `SF-2`... |
+| `label` | Words, e.g. "Exterior walk (mesh and video)" |
+| `kind` | `roomplan_session` or `ar_session` |
+| `started_at` | ISO 8601 UTC |
+| `room_ids` | Rooms whose RoomPlan scan was made in this frame (a room is in at most one frame) |
+| `to_building` | `null` + `null_reasons.to_building`, or `{building_id, method, transform_m, vertical_tied, residual_in, reference_point_count, via_frame_id}` |
+| `null_reasons`, `note` | As in §3 |
+
+`to_building.method`:
+
+- `reference_frame`: the RoomPlan session the building's origin was chosen in (v1 plan merge). At most one per
+  building. `via_frame_id` and `reference_point_count` null.
+- `two_point`: tied by two or more reference points found in both frames (the v1 `FloorAlignment` method, extended
+  with a height). Needs `residual_in` (worst misfit, inches) and `reference_point_count` (≥ 2).
+- `world_map`: the session relocalised with a saved ARKit world map of frame `via_frame_id`, so it shares that frame;
+  `transform_m` and `vertical_tied` must equal those of `via_frame_id`.
+
+`transform_m`: 16 numbers, a 4x4 matrix in column order (column-major), metres, session frame to building frame.
+`vertical_tied`: false when only the plan position is known (then positions from this frame have `z_ft` null with a
+reason).
+
+### 7.4 meshes/MESH-n.json
+
+`format_version`, `id`, `kind` (`exterior`, `attic`, `crawlspace`, `other`), `label`, `usdz_file`
+(`meshes/<id>.usdz`), `ply_file` (`meshes/<id>.ply`), `recorded_by`, `started_at`, `ended_at`, `room_id` (or null),
+`checklist_item_ids`, `scan_frame_id` (or null + reason), `thermal_state_max` (`nominal`, `fair`, `serious`,
+`critical`: the hottest the iPad got), `vertex_count`, `face_count` (must match the PLY header), `has_classification`
+(faces carry ARKit's wall/floor/ceiling labels), `bounds_m` (`{min: [x,y,z], max: [x,y,z]}` in its scan frame),
+`coverage` (`{cell_size_m, cells_covered, holes}` or null + reason), `range_limit_m` (the guidance distance used, 5.0),
+`ended_because` (`stopped`, `interrupted`, `app_backgrounded`, `thermal`, `storage_low`, `battery_low`,
+`app_killed_recovered`), `null_reasons`, `note`, `carried_from_visit`.
+
+The PLY is `binary_little_endian 1.0` (the app) or `ascii 1.0` (samples); header comments `units m` (required) and
+`frame SF-n` (if present, must match `scan_frame_id`). Vertices are float x, y, z in the scan frame; faces are
+triangles (`vertex_indices`); with classification each face also has a `uchar classification` (ARKit's
+`ARMeshClassification` raw value). A mesh is always the three files together.
+
+### 7.5 video/VID-n.json and its pose log
+
+`format_version`, `id`, `file` (`video/<id>.mov`), `pose_log` (`video/<id>.poses.jsonl`), `recorded_by`,
+`started_at`, `ended_at`, `room_id`, `checklist_item_ids`, `scan_frame_id` (or null + reason), `thermal_state_max`,
+`width_px`, `height_px`, `fps_nominal` (what the device **really** recorded), `frame_count`, `duration_s`, `codec`
+(`hevc`, `h264`), `has_audio` (false in v2: voice notes carry speech), `requested` (`{width_px, height_px, fps}`, what
+the spec asked: 3840 x 2160 at 30), `intrinsics` (`{fx_px, fy_px, cx_px, cy_px}` at the video's resolution, or null +
+reason), `ended_because` (as meshes, plus `segment_limit`), `continues_video_id` (the segment this one continues after
+an interruption or the segment limit, else null), `null_reasons`, `note`, `carried_from_visit`.
+
+**Never 4K by claim:** `width_px`/`height_px` are read from the written file. The spec's 4K is in `requested`.
+
+Pose log: JSON Lines, one object per line, **one line per video frame, in order**:
+
+```
+{"i":0,"t_s":0.0,"tracking":"normal","transform_m":[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]}
+{"i":8,"t_s":0.2667,"tracking":"not_available","tracking_reason":null,"transform_m":null,"null_reason":"Tracking lost (camera covered)"}
+```
+
+`i` frame index from 0, no gaps · `t_s` seconds since the first frame, always rising · `tracking` `normal`,
+`limited`, `not_available` · `tracking_reason` optional (`initializing`, `relocalizing`, `excessive_motion`,
+`insufficient_features`, `unknown` or null) · `transform_m` camera-to-frame 4x4 column-major in metres in the video's
+scan frame (ARKit camera: x right, y up, looking along -z, in the sensor's landscape orientation), or null with
+`null_reason` (required then, and only then). The number of lines must equal `frame_count` within
+max(2 frames, 1%). No other fields (nothing personal can be added to a row).
+
+### 7.6 Photos and notes: scan_pose and position
+
+Two optional fields, always together (both present, each a value or null + reason). When `capture_features` has
+`scan_frame`, every photo and note has them.
+
+- `scan_pose`: `{frame_id, transform_m}`: camera-to-frame transform in that scan frame (metres). For a note: the iPad
+  when recording started.
+- `position`: `{building_id, x_ft, y_ft, z_ft, heading_deg}`: where the camera was in the building's plan
+  coordinates; `z_ft` above the first floor's level; `heading_deg` the way the camera looked, counter-clockwise from x
+  (null + `position.heading_deg` reason when it pointed nearly straight up or down). It is computed from `scan_pose`
+  and the frame's `to_building`, and the validator recomputes it (within 0.1 ft and 1°). A frame with
+  `to_building: null` gives `position: null` with a reason.
+
+The v0.1 `pose` field (room scan frame `scan:R-n`) is kept unchanged for v0.1 readers.
+
+### 7.7 What the validator checks (v2)
+
+`capture_features` matches the contents; every v2 file listed with the right size and SHA-256 (as all files); mesh =
+`.json` + `.usdz` + `.ply`, PLY header counts and `units m`; video record names its `.mov` and pose log; pose rows
+well formed, index without gaps, time rising, count = `frame_count` within tolerance, nulls with reasons, rigid
+transforms; not more frames than `fps_nominal` allows; scan frames: unique, rooms exist and appear once, ties level and
+rigid, method rules, one reference frame per building; every `scan_frame_id`/`frame_id` exists; positions agree with
+pose and tie; checklist captures naming `MESH-`/`VID-` exist; same project and visit; no emails or phones in text.
+Tests: `tools/validator/test_v2_additions.py`.

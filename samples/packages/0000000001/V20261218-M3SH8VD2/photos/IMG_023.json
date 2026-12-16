@@ -1,0 +1,30 @@
+{
+  "format_version": "0.1",
+  "id": "IMG_023",
+  "file": "photos/IMG_023.jpg",
+  "taken_at": "2026-12-18T17:46:00Z",
+  "taken_by": "ENG-0007",
+  "room_id": null,
+  "checklist_item_ids": [
+    "RF-1",
+    "PG-stage1:Q5"
+  ],
+  "element_ids": [],
+  "wall_id": null,
+  "gps": {
+    "lat": 37.0001,
+    "lon": -122.0001,
+    "accuracy_m": 6.0
+  },
+  "pose": null,
+  "width_px": 1,
+  "height_px": 1,
+  "null_reasons": {
+    "pose": "Taken outside a room scan (shared scan frame is v2)",
+    "scan_pose": "Taken with the plain camera, outside an AR session",
+    "position": "Taken with the plain camera, outside an AR session"
+  },
+  "carried_from_visit": null,
+  "scan_pose": null,
+  "position": null
+}
