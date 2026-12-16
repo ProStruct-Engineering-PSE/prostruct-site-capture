@@ -6,6 +6,9 @@ info:
     Contract between the iPad app and our server. Lead-owned: agents implement it, only the lead changes it.
     Every request carries `X-Visit-Id` when it concerns a visit and `X-App-Version`. Errors use the shape
     `Error` with codes from contracts/errors.json. All times ISO 8601 UTC. Hub is used read-only.
+    Signed-in endpoints are rate limited per engineer (429 RATE_LIMITED, retry auto); sign-in endpoints per email
+    and address (429 AUTH_RATE_LIMITED). Unknown emails get AUTH_CODE_INVALID like a wrong code. Responses carry
+    Cache-Control no-store.
 servers:
   - url: https://site-capture.example/v1
 security:
@@ -28,6 +31,20 @@ components:
       required: true
       schema: {type: string, pattern: '^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$'}
   schemas:
+    Ready:
+      type: object
+      required: [ready, version, checks, storage_mode, standins_active]
+      properties:
+        ready: {type: boolean}
+        version: {type: string}
+        checks:
+          type: object
+          required: [config, storage]
+          properties:
+            config: {type: string, enum: [ok]}
+            storage: {type: string, enum: [ok, unavailable]}
+        storage_mode: {type: string, enum: [local, gcs]}
+        standins_active: {type: array, items: {type: string}}
     Error:
       type: object
       required: [error]
@@ -416,6 +433,7 @@ paths:
                   rejected_invalid: {type: integer}
   /health:
     get:
+      summary: Liveness (also served at /health without the /v1 prefix, for the host's probe)
       security: []
       responses:
         '200':
@@ -429,3 +447,14 @@ paths:
                   ok: {type: boolean}
                   version: {type: string}
                   standins_active: {type: array, items: {type: string}}
+  /ready:
+    get:
+      summary: Readiness (also served at /ready without the /v1 prefix). Settings loaded, storage reachable, stand-ins
+      description: >
+        Storage is checked with the adapter's cheap check (GCS: list at most one object), cached for 10 seconds.
+        503 when storage can't be reached. No internal error text. Active stand-ins are reported, not failed on
+        (production refuses to start with any).
+      security: []
+      responses:
+        '200': {description: Ready, content: {application/json: {schema: {$ref: '#/components/schemas/Ready'}}}}
+        '503': {description: Not ready (storage unavailable), content: {application/json: {schema: {$ref: '#/components/schemas/Ready'}}}}
