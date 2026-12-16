@@ -29,6 +29,13 @@
       "alert_after": null,
       "user_message": "Too many tries. Wait a minute and try again."
     },
+    "RATE_LIMITED": {
+      "http": 429,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "The server is busy. This will retry by itself in a minute."
+    },
     "HUB_UNAVAILABLE": {
       "http": 503,
       "retry": "auto",
