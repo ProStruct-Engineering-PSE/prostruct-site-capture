@@ -13,6 +13,14 @@ struct SignInScreen: View {
     @State private var email = ""
     @State private var code = ""
 
+    /// The dev server address, editable in test builds (the default is only a placeholder).
+    private var devServerURL: Binding<String> {
+        Binding(get: {
+            if case .live(let url) = app.serverChoice { return url }
+            return app.deps.defaultServerURL
+        }, set: { app.serverChoice = .live(baseURL: $0.trimmingCharacters(in: .whitespaces)) })
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -25,11 +33,18 @@ struct SignInScreen: View {
                     Section("Server (test builds only)") {
                         Picker("Server", selection: $app.serverChoice) {
                             Text("Demo server (STAND-IN, made up)").tag(ServerChoice.demo)
-                            Text("Dev server").tag(ServerChoice.live(baseURL: app.deps.defaultServerURL))
+                            Text("Dev server").tag(ServerChoice.live(baseURL: devServerURL.wrappedValue))
                         }
                         .disabled(app.deps.liveServer == nil)
                         if app.isDemoServer {
                             Text("Demo: any email works. Any 6-digit code works except 000000.").font(.caption)
+                        } else {
+                            // The dev server runs on Talha's Mac: type its address (server/README.md).
+                            TextField("http://<your Mac's IP>:8080/v1", text: devServerURL)
+                                .keyboardType(.URL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                            Text("The Mac and this phone must be on the same Wi-Fi.").font(.caption)
                         }
                     }
                 }
