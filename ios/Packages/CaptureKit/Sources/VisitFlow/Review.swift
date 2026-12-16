@@ -63,6 +63,9 @@ public struct ReviewModel: Equatable, Sendable {
         public var state: ItemState
         public var captureCount: Int
         public var id: String { item.id }
+        public init(item: ChecklistEntry, state: ItemState, captureCount: Int) {
+            self.item = item; self.state = state; self.captureCount = captureCount
+        }
         /// Ready-made reasons for this item.
         public var reasonPresets: [String] {
             var r = ["No access", "Covered by finishes, can't see", "Owner did not allow"]

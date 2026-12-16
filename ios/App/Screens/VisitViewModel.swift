@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import Foundation
 import Observation
@@ -100,11 +101,14 @@ final class VisitViewModel {
             case .visitSealed: return "This visit is sealed and can't change. Start a correction instead."
             case .badProjectNumber: return "Project numbers have 10 digits."
             case .removalNeedsSource: return "A wall to be removed needs the scope text or plan sheet that says so."
+            case .endBeforeStart: return "The end time is before the start time. Check the iPad's date and time."
             }
         }
         if let e = error as? VisitStartError { return e.message }
         if let e = error as? Correction.Failure { return e.message }
         if let e = error as? ReviewModel.Blocked { return e.message }
+        if let e = error as? StoreError { return e.code.userMessage.isEmpty ? "Couldn't open this visit." : e.code.userMessage }
+        if let e = error as? AssembleError { return e.code.userMessage.isEmpty ? "This visit can't be sent." : e.code.userMessage }
         if let e = error as? ServerError {
             let m = e.code.userMessage
             return m.isEmpty ? "Something went wrong." : m
