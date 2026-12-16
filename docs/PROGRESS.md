@@ -237,4 +237,4 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   new `capture_v2.json`; the v0.1-era validator now accepts the v2 sample (it refused it with 52 errors). Plus PLY body
   checks, upload fixes (background transport reads storage answers like the foreground one, no endless re-send of a
   changed file, unique chunk names, setting off = v1 upload), two server log/path fixes, video policy at the real
-  bit rate, video writer fixes, RoomPlan sessions as scan frames. Tests: Swift 479, server 170, validator 119. App changes wait for the macOS build.
+  bit rate, video writer fixes, RoomPlan sessions as scan frames. Tests: Swift 479, server 170, validator 119. CI at `01c38b2`: Linux "ci" run 49917262339 green; macOS "ios-build" run 49917262260 green on both runners (app compiles). Everything on a device NEEDS DEVICE TEST.
