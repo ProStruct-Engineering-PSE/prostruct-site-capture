@@ -8,7 +8,7 @@ import { log, type LogContext } from "../log.js";
 import type { Alerts } from "../monitor/alerts.js";
 import { StorageUnavailableError, type StorageBackend } from "../storage/types.js";
 import type { FileRecord, Store, VisitRecord } from "../store.js";
-import { manifestSchemaErrors, packagePathProblem } from "./manifest.js";
+import { MAX_PATH_LENGTH, manifestSchemaErrors, own, packagePathProblem } from "./manifest.js";
 
 const VISIT_ID = /^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$/;
 const PROJECT_NUMBER = /^[0-9]{10}$/;
@@ -185,7 +185,7 @@ export class VisitService {
       const rec = d.visits[visitId];
       if (rec.manifest_written_at) throw new AppError("MANIFEST_EXISTS", "visit is finalized");
       for (const f of parsed) {
-        const old = rec.files[f.path];
+        const old = own(rec.files, f.path);
         const same = old && old.bytes === f.bytes && old.sha256 === f.sha256 && old.md5_base64 === f.md5_base64 && old.content_type === f.content_type;
         if (old && !same && old.state === "verified") throw new AppError("PACKAGE_INVALID", `${f.path} was verified with other content`);
         if (old && same) {
@@ -212,13 +212,13 @@ export class VisitService {
   async verify(engineer: EngineerEntry, visitId: string, body: Record<string, unknown>): Promise<{ files: FileStatusBody[] }> {
     const v = await this.owned(visitId, engineer);
     const paths = body.paths;
-    if (!Array.isArray(paths) || paths.length === 0 || paths.length > 1000 || paths.some((p) => typeof p !== "string")) {
-      throw new AppError("BAD_REQUEST", "paths must be a non-empty array of strings (at most 1000)");
+    if (!Array.isArray(paths) || paths.length === 0 || paths.length > 1000 || paths.some((p) => typeof p !== "string" || p.length > MAX_PATH_LENGTH)) {
+      throw new AppError("BAD_REQUEST", `paths must be a non-empty array of strings (at most 1000, each at most ${MAX_PATH_LENGTH} characters)`);
     }
     const prefix = objectPrefix(v);
     const checks: { path: string; result: "verified" | "UPLOAD_FILE_MISSING" | "UPLOAD_CHECKSUM_MISMATCH" | "unregistered" }[] = [];
     for (const path of new Set(paths as string[])) {
-      const rec = v.files[path];
+      const rec = own(v.files, path);
       if (!rec || packagePathProblem(path)) {
         checks.push({ path, result: "unregistered" });
         continue;
@@ -233,7 +233,7 @@ export class VisitService {
       const rec = d.visits[visitId];
       const res: FileStatusBody[] = [];
       for (const c of checks) {
-        const f = rec.files[c.path];
+        const f = c.result === "unregistered" ? undefined : own(rec.files, c.path);
         if (!f) {
           res.push({ path: c.path, state: "failed", error_code: "UPLOAD_FILE_MISSING", attempts: 0 });
           continue;
@@ -255,8 +255,11 @@ export class VisitService {
       return res;
     });
     const ok = out.filter((f) => f.state === "verified").length;
-    const failed = out.filter((f) => f.state !== "verified");
+    const unregistered = new Set(checks.filter((c) => c.result === "unregistered").map((c) => c.path));
+    const failed = out.filter((f) => f.state !== "verified" && !unregistered.has(f.path));
     if (ok) log("info", "upload.file_verified", this.ctx(v, engineer), { count: ok });
+    // Paths never registered for this visit: one summary line (their names are the caller's input, not ours).
+    if (unregistered.size) log("warn", "upload.verify_failed", this.ctx(v, engineer, { code: "UPLOAD_FILE_MISSING" }), { unregistered: unregistered.size });
     for (const f of failed) {
       log("warn", "upload.verify_failed", this.ctx(v, engineer, { code: f.error_code }), { path: f.path, attempts: f.attempts });
       if (f.error_code) await this.alerts.recordError(f.error_code, v.visit_id, v.project_number);
@@ -299,7 +302,7 @@ export class VisitService {
     for (const f of listed) {
       if (seen.has(f.path)) problems.push(`/files: duplicate path ${f.path}`);
       seen.add(f.path);
-      const rec = v.files[f.path];
+      const rec = own(v.files, f.path);
       if (!rec) {
         problems.push(`/files: ${f.path} was never registered for upload`);
         continue;
@@ -320,7 +323,7 @@ export class VisitService {
     if (problems.length) return this.invalid(engineer, v, problems);
     for (const f of listed) {
       const o = byPath.get(f.path);
-      const rec = v.files[f.path];
+      const rec = own(v.files, f.path)!;
       if (!o) {
         await this.markFailed(visitId, f.path, "UPLOAD_FILE_MISSING");
         throw new AppError("UPLOAD_FILE_MISSING", `${f.path} is gone from storage`);
@@ -349,7 +352,8 @@ export class VisitService {
 
   private async markFailed(visitId: string, path: string, code: string): Promise<void> {
     await this.store.update((d) => {
-      const f = d.visits[visitId]?.files[path];
+      const files = d.visits[visitId]?.files;
+      const f = files ? own(files, path) : undefined;
       if (!f) return;
       f.state = "failed";
       f.error_code = code;

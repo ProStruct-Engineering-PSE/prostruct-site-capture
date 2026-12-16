@@ -8,6 +8,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
     case authNotAllowed = "AUTH_NOT_ALLOWED"
     case authSessionExpired = "AUTH_SESSION_EXPIRED"
     case authRateLimited = "AUTH_RATE_LIMITED"
+    case rateLimited = "RATE_LIMITED"
     case hubUnavailable = "HUB_UNAVAILABLE"
     case hubProjectNotFound = "HUB_PROJECT_NOT_FOUND"
     case hubFileUnavailable = "HUB_FILE_UNAVAILABLE"
@@ -50,6 +51,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .authNotAllowed: return "This email isn't set up for site visits. Ask Talha to add you."
         case .authSessionExpired: return "Sign in again to upload. Your visits are safe on this iPad."
         case .authRateLimited: return "Too many tries. Wait a minute and try again."
+        case .rateLimited: return "The server is busy. This will retry by itself in a minute."
         case .hubUnavailable: return "Design Hub isn't answering. Try again later."
         case .hubProjectNotFound: return "This project isn't in Design Hub for your account."
         case .hubFileUnavailable: return "This drawing couldn't be downloaded. You can still start the visit."
@@ -90,6 +92,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .authNotAllowed: return .never
         case .authSessionExpired: return .user
         case .authRateLimited: return .auto
+        case .rateLimited: return .auto
         case .hubUnavailable: return .auto
         case .hubProjectNotFound: return .never
         case .hubFileUnavailable: return .user
@@ -130,6 +133,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .authNotAllowed: return .none
         case .authSessionExpired: return .none
         case .authRateLimited: return .none
+        case .rateLimited: return .none
         case .hubUnavailable: return .talha
         case .hubProjectNotFound: return .none
         case .hubFileUnavailable: return .none
@@ -171,6 +175,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .authNotAllowed: return 403
         case .authSessionExpired: return 401
         case .authRateLimited: return 429
+        case .rateLimited: return 429
         case .hubUnavailable: return 503
         case .hubProjectNotFound: return 404
         case .hubFileUnavailable: return 502

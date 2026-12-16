@@ -40,6 +40,7 @@
     "hub.project_read",
     "hub.projects_listed",
     "hub.unavailable",
+    "monitor.alert_failed",
     "monitor.alert_sent",
     "monitor.alert_suppressed",
     "monitor.visit_stuck",

@@ -15,6 +15,21 @@ export interface EngineerEntry {
 
 export type HubMode = "standin" | "http";
 export type StorageMode = "local" | "gcs";
+export type AlertMode = "log" | "smtp";
+export type FableMode = "standin" | "bedrock";
+export type QuestionsMode = "sample" | "http";
+
+export interface SmtpConfig {
+  host: string;
+  port: number;
+  /** true = TLS from the first byte (port 465). false = STARTTLS, which is then required (port 587). */
+  secure: boolean;
+  user: string;
+  /** Never logged, never printed. */
+  password: string;
+  from: string;
+  to: string[];
+}
 
 export interface Config {
   nodeEnv: string;
@@ -33,6 +48,8 @@ export interface Config {
   hubMode: HubMode;
   hubBaseUrl: string;
   hubTimeoutMs: number;
+  /** Hosts Hub's project-file download URLs may point at (our server fetches them). */
+  hubFileHosts: string[];
   /** STAND-IN hub_auth only: the sign-in code every dev engineer uses. Printed to the dev console, never logged. */
   devSigninCode: string;
   storageMode: StorageMode;
@@ -42,6 +59,25 @@ export interface Config {
   dataDir: string;
   maxFileBytes: number;
   sweepIntervalMs: number;
+  /** Express "trust proxy": false (default: use the socket address) or the number of proxy hops in front of us. */
+  trustProxy: false | number;
+  /** Requests per minute per signed-in engineer on the /v1 API (uploads go straight to storage and don't count). */
+  apiRateLimitPerMin: number;
+  /** STAND-IN alert_email when "log". */
+  alertMode: AlertMode;
+  smtp: SmtpConfig | null;
+  /** STAND-IN fable_checklist when "standin". The provider reads the FABLE_* details itself (checklist/fable.ts). */
+  fableMode: FableMode;
+  /** STAND-IN question_source when "sample". */
+  questionsMode: QuestionsMode;
+}
+
+/** Start-up refused: every problem found, each naming the setting (never its value). */
+export class ConfigError extends Error {
+  constructor(readonly problems: string[]) {
+    super(`settings problem${problems.length === 1 ? "" : "s"}:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
+    this.name = "ConfigError";
+  }
 }
 
 const ENGINEER_ID = /^ENG-[0-9A-Z]{4,}$/;
@@ -60,85 +96,191 @@ export function parseEngineers(raw: string): EngineerEntry[] {
   });
 }
 
-function int(env: NodeJS.ProcessEnv, key: string, dflt: number): number {
-  const v = env[key];
-  if (v === undefined || v === "") return dflt;
-  const n = Number(v);
-  if (!Number.isFinite(n) || n < 0) throw new Error(`${key} must be a non-negative number`);
-  return n;
-}
-
-function mode<T extends string>(env: NodeJS.ProcessEnv, key: string, allowed: readonly T[], dflt: T): T {
-  const v = (env[key] ?? "").trim() || dflt;
-  if (!allowed.includes(v as T)) throw new Error(`${key} must be one of ${allowed.join(", ")}`);
-  return v as T;
-}
-
 /** The dev allow-list used when none is configured: one made-up engineer (the sample package's engineer). */
 export const DEV_ENGINEERS: EngineerEntry[] = [
   { email: "dev.engineer@example.invalid", engineer_id: "ENG-0007", name: "Sample Engineer (fictional)" },
 ];
 
+const isHttps = (u: string) => {
+  try {
+    return new URL(u).protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+const isUrl = (u: string) => {
+  try {
+    const p = new URL(u).protocol;
+    return p === "https:" || p === "http:";
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Reads every setting and checks it. Throws ConfigError listing ALL problems at once (each names the setting; values
+ * are never printed). In production (anything but NODE_ENV development/test) it is strict: real secrets, an
+ * allow-list, https URLs, and every connection switched from its stand-in to the real one.
+ */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const problems: string[] = [];
   const nodeEnv = (env.NODE_ENV ?? "").trim().toLowerCase() || "production";
   const production = isProduction(env);
   const serverDir = resolve(repoRoot, "server");
-  const host = env.HOST || "127.0.0.1";
-  const port = int(env, "PORT", 8080);
 
-  let sessionSecret: Buffer;
+  const int = (key: string, dflt: number, min = 0, max = Number.MAX_SAFE_INTEGER): number => {
+    const v = env[key];
+    if (v === undefined || v.trim() === "") return dflt;
+    const n = Number(v);
+    if (!Number.isFinite(n) || !Number.isInteger(n) || n < min || n > max) {
+      problems.push(`${key} must be a whole number from ${min} to ${max}`);
+      return dflt;
+    }
+    return n;
+  };
+  const mode = <T extends string>(key: string, allowed: readonly T[], dflt: T): T => {
+    const v = (env[key] ?? "").trim() || dflt;
+    if (!allowed.includes(v as T)) {
+      problems.push(`${key} must be one of: ${allowed.join(", ")}`);
+      return dflt;
+    }
+    return v as T;
+  };
+  const text = (key: string) => (env[key] ?? "").trim();
+
+  const host = text("HOST") || "127.0.0.1";
+  const port = int("PORT", 8080, 0, 65535);
+
+  let sessionSecret: Buffer = randomBytes(32); // dev: sessions end when the server restarts; refresh tokens still work
   if (env.SESSION_SECRET) {
-    if (env.SESSION_SECRET.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
-    sessionSecret = Buffer.from(env.SESSION_SECRET, "utf8");
+    if (env.SESSION_SECRET.length < 32) problems.push("SESSION_SECRET must be at least 32 characters");
+    else sessionSecret = Buffer.from(env.SESSION_SECRET, "utf8");
   } else if (production) {
-    throw new Error("SESSION_SECRET is required in production");
-  } else {
-    sessionSecret = randomBytes(32); // dev: sessions end when the server restarts; refresh tokens still work
+    problems.push("SESSION_SECRET is required in production (32+ random characters, from the secret store)");
   }
 
-  let engineers: EngineerEntry[];
-  if (env.ENGINEERS_FILE) engineers = parseEngineers(readFileSync(env.ENGINEERS_FILE, "utf8"));
-  else if (env.ENGINEERS_JSON) engineers = parseEngineers(env.ENGINEERS_JSON);
-  else if (production) throw new Error("ENGINEERS_FILE or ENGINEERS_JSON is required in production");
-  else engineers = DEV_ENGINEERS;
+  let engineers: EngineerEntry[] = DEV_ENGINEERS;
+  try {
+    if (env.ENGINEERS_FILE) engineers = parseEngineers(readFileSync(env.ENGINEERS_FILE, "utf8"));
+    else if (env.ENGINEERS_JSON) engineers = parseEngineers(env.ENGINEERS_JSON);
+    else if (production) problems.push("ENGINEERS_FILE or ENGINEERS_JSON is required in production (the engineer allow-list)");
+  } catch (e) {
+    const which = env.ENGINEERS_FILE ? "ENGINEERS_FILE" : "ENGINEERS_JSON";
+    // parseEngineers' own messages name the entry index and field, never an email. A JSON syntax error message quotes
+    // part of the input (it could hold an email), so only its kind is reported.
+    problems.push(e instanceof SyntaxError ? `${which} is not valid JSON` : `${which} is not a valid allow-list: ${(e as Error).message}`);
+  }
 
-  const hubAuthMode = mode(env, "HUB_AUTH_MODE", ["standin", "http"] as const, "standin");
-  const hubMode = mode(env, "HUB_MODE", ["standin", "http"] as const, "standin");
-  const hubBaseUrl = (env.HUB_BASE_URL ?? "").replace(/\/+$/, "");
-  if ((hubAuthMode === "http" || hubMode === "http") && !hubBaseUrl) throw new Error("HUB_BASE_URL is required");
+  const hubAuthMode = mode("HUB_AUTH_MODE", ["standin", "http"] as const, "standin");
+  const hubMode = mode("HUB_MODE", ["standin", "http"] as const, "standin");
+  const hubBaseUrl = text("HUB_BASE_URL").replace(/\/+$/, "");
+  if (hubAuthMode === "http" || hubMode === "http") {
+    if (!hubBaseUrl) problems.push("HUB_BASE_URL is required when HUB_AUTH_MODE or HUB_MODE is http");
+    else if (!isUrl(hubBaseUrl)) problems.push("HUB_BASE_URL must be an http(s) URL");
+    else if (production && !isHttps(hubBaseUrl)) problems.push("HUB_BASE_URL must be https in production");
+  }
 
-  const storageMode = mode(env, "STORAGE_MODE", ["local", "gcs"] as const, "local");
-  const gcsBucket = env.CAPTURE_BUCKET ?? "";
-  if (storageMode === "gcs" && !gcsBucket) throw new Error("CAPTURE_BUCKET is required when STORAGE_MODE=gcs");
+  const storageMode = mode("STORAGE_MODE", ["local", "gcs"] as const, "local");
+  const gcsBucket = text("CAPTURE_BUCKET");
+  if (storageMode === "gcs") {
+    if (!gcsBucket) problems.push("CAPTURE_BUCKET is required when STORAGE_MODE=gcs");
+    else if (!/^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$/.test(gcsBucket)) problems.push("CAPTURE_BUCKET is not a valid bucket name");
+  }
 
   const devSigninCode = env.DEV_SIGNIN_CODE || String(randomInt(100000, 1000000));
-  if (!/^[0-9]{6}$/.test(devSigninCode)) throw new Error("DEV_SIGNIN_CODE must be 6 digits");
+  if (!/^[0-9]{6}$/.test(devSigninCode)) problems.push("DEV_SIGNIN_CODE must be 6 digits");
 
-  const dataDir = resolve(env.DATA_DIR || resolve(serverDir, ".data"));
-  return {
+  const publicBaseUrl = (text("PUBLIC_BASE_URL") || `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`).replace(/\/+$/, "");
+  if (!isUrl(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an http(s) URL");
+  else if (production && !text("PUBLIC_BASE_URL")) problems.push("PUBLIC_BASE_URL is required in production (the https address the app uses)");
+  else if (production && !isHttps(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be https in production");
+
+  let trustProxy: false | number = false;
+  const tp = text("TRUST_PROXY").toLowerCase();
+  if (tp && tp !== "false" && tp !== "0") {
+    if (/^[1-9]$/.test(tp)) trustProxy = Number(tp);
+    else problems.push("TRUST_PROXY must be false or the number of proxy hops in front of the server (1-9)");
+  }
+
+  const alertMode = mode("ALERT_MODE", ["log", "smtp"] as const, "log");
+  let smtp: SmtpConfig | null = null;
+  if (alertMode === "smtp") {
+    const missing = ["SMTP_HOST", "ALERT_EMAIL_FROM", "ALERT_EMAIL_TO"].filter((k) => !text(k));
+    for (const k of missing) problems.push(`${k} is required when ALERT_MODE=smtp`);
+    const secure = (text("SMTP_SECURE") || "false").toLowerCase();
+    if (secure !== "true" && secure !== "false") problems.push("SMTP_SECURE must be true or false");
+    if (!!text("SMTP_USER") !== !!env.SMTP_PASSWORD) problems.push("SMTP_USER and SMTP_PASSWORD must be set together");
+    const to = text("ALERT_EMAIL_TO").split(",").map((x) => x.trim()).filter(Boolean);
+    if (to.some((x) => !/^[^\s@]+@[^\s@]+$/.test(x)) || (text("ALERT_EMAIL_FROM") && !/^[^\s@]+@[^\s@]+$/.test(text("ALERT_EMAIL_FROM")))) {
+      problems.push("ALERT_EMAIL_TO / ALERT_EMAIL_FROM must be email addresses (comma-separated for several recipients)");
+    }
+    smtp = {
+      host: text("SMTP_HOST"),
+      port: int("SMTP_PORT", secure === "true" ? 465 : 587, 1, 65535),
+      secure: secure === "true",
+      user: text("SMTP_USER"),
+      password: env.SMTP_PASSWORD ?? "",
+      from: text("ALERT_EMAIL_FROM"),
+      to,
+    };
+  }
+
+  const fableMode = mode("FABLE_MODE", ["standin", "bedrock"] as const, "standin");
+  const questionsMode = mode("QUESTIONS_SOURCE", ["sample", "http"] as const, "sample");
+  if (questionsMode === "http") {
+    const t = text("QUESTIONS_URL_TEMPLATE");
+    if (!t) problems.push("QUESTIONS_URL_TEMPLATE is required when QUESTIONS_SOURCE=http");
+    else if (!t.includes("{project_number}")) problems.push("QUESTIONS_URL_TEMPLATE must contain {project_number}");
+    else if (!isUrl(t.replace("{project_number}", "0000000001"))) problems.push("QUESTIONS_URL_TEMPLATE must be an http(s) URL");
+    else if (production && !isHttps(t.replace("{project_number}", "0000000001"))) problems.push("QUESTIONS_URL_TEMPLATE must be https in production");
+  }
+
+  if (production) {
+    // Every connection must be the real one (contracts/standins.json; docs/HANDOFF.md section 6).
+    if (hubAuthMode !== "http") problems.push("HUB_AUTH_MODE is standin (STAND-IN hub_auth): set HUB_AUTH_MODE=http and HUB_BASE_URL");
+    if (hubMode !== "http") problems.push("HUB_MODE is standin (STAND-IN hub_projects): set HUB_MODE=http and HUB_BASE_URL");
+    if (storageMode !== "gcs") problems.push("STORAGE_MODE is local (STAND-IN storage_bucket): set STORAGE_MODE=gcs and CAPTURE_BUCKET");
+    if (questionsMode !== "http") problems.push("QUESTIONS_SOURCE is sample (STAND-IN question_source): set QUESTIONS_SOURCE=http and QUESTIONS_URL_TEMPLATE");
+    if (fableMode !== "bedrock") problems.push("FABLE_MODE is standin (STAND-IN fable_checklist): set FABLE_MODE=bedrock, FABLE_MODEL_ID, FABLE_AWS_REGION and AWS credentials");
+    if (alertMode !== "smtp") problems.push("ALERT_MODE is log (STAND-IN alert_email): set ALERT_MODE=smtp and the SMTP_* / ALERT_EMAIL_* settings");
+    if (env.DEV_SIGNIN_CODE) problems.push("DEV_SIGNIN_CODE must not be set in production");
+  }
+
+  const dataDir = resolve(text("DATA_DIR") || resolve(serverDir, ".data"));
+  const config: Config = {
     nodeEnv,
     version: readServerVersion(serverDir),
     host,
     port,
-    publicBaseUrl: (env.PUBLIC_BASE_URL || `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`).replace(/\/+$/, ""),
+    publicBaseUrl,
     sessionSecret,
-    accessTtlSec: int(env, "ACCESS_TTL_SEC", 3600),
-    refreshTtlSec: int(env, "REFRESH_TTL_SEC", 30 * 24 * 3600),
-    signedUrlTtlSec: int(env, "SIGNED_URL_TTL_SEC", 15 * 60),
+    accessTtlSec: int("ACCESS_TTL_SEC", 3600, 60, 24 * 3600),
+    refreshTtlSec: int("REFRESH_TTL_SEC", 30 * 24 * 3600, 3600, 90 * 24 * 3600),
+    // GCS allows up to 7 days; our upload and download URLs are short-lived by design (15 min default).
+    signedUrlTtlSec: int("SIGNED_URL_TTL_SEC", 15 * 60, 60, 3600),
     engineers,
     hubAuthMode,
     hubMode,
     hubBaseUrl,
-    hubTimeoutMs: int(env, "HUB_TIMEOUT_MS", 10_000),
+    hubTimeoutMs: int("HUB_TIMEOUT_MS", 10_000, 100, 120_000),
+    hubFileHosts: (text("HUB_FILE_HOSTS") || "storage.googleapis.com").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean),
     devSigninCode,
     storageMode,
-    localBucketDir: resolve(env.LOCAL_BUCKET_DIR || resolve(dataDir, "bucket")),
+    localBucketDir: resolve(text("LOCAL_BUCKET_DIR") || resolve(dataDir, "bucket")),
     gcsBucket,
-    gcpProjectId: env.GCP_PROJECT_ID ?? "",
+    gcpProjectId: text("GCP_PROJECT_ID"),
     dataDir,
-    maxFileBytes: int(env, "MAX_FILE_BYTES", 1024 * 1024 * 1024),
-    sweepIntervalMs: int(env, "SWEEP_INTERVAL_MS", 10 * 60_000),
+    maxFileBytes: int("MAX_FILE_BYTES", 1024 * 1024 * 1024, 1, 5 * 1024 * 1024 * 1024),
+    sweepIntervalMs: int("SWEEP_INTERVAL_MS", 10 * 60_000, 1000),
+    trustProxy,
+    apiRateLimitPerMin: int("API_RATE_LIMIT_PER_MIN", 600, 1, 100_000),
+    alertMode,
+    smtp,
+    fableMode,
+    questionsMode,
   };
+  if (problems.length) throw new ConfigError(problems);
+  return config;
 }
 
 function readServerVersion(serverDir: string): string {
@@ -169,6 +311,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     hubMode: "standin",
     hubBaseUrl: "",
     hubTimeoutMs: 2000,
+    hubFileHosts: ["storage.googleapis.com"],
     devSigninCode: "246810",
     storageMode: "local",
     localBucketDir: "/nonexistent",
@@ -177,6 +320,12 @@ export function testConfig(over: Partial<Config> = {}): Config {
     dataDir: "/nonexistent",
     maxFileBytes: 50 * 1024 * 1024,
     sweepIntervalMs: 600_000,
+    trustProxy: false,
+    apiRateLimitPerMin: 10_000,
+    alertMode: "log",
+    smtp: null,
+    fableMode: "standin",
+    questionsMode: "sample",
     ...over,
   };
 }

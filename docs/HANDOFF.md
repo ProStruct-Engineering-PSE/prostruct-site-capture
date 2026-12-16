@@ -59,3 +59,109 @@ quote prices.
 | Apple Developer team (TestFlight, signing) | Aakash | free personal team for device runs |
 | Approval of standard checklists | Aakash + a US engineer | DRAFT lists |
 | Server hosting decision (where it runs) | Aakash | runs locally / dev VM |
+
+## 6. Turning on the real connections
+
+Every connection below is ready in code and tested against fakes, but has **never run against the real service**.
+The stand-in stays the default: nothing changes until the setting is switched. Production refuses to start while any
+connection is still a stand-in (and while `contracts/standins.json` marks any as active: the lead flips those after
+each check passes).
+
+For each one: put the settings in `server/.env` (on a Mac) or the host's secret store, then run its **one check**
+from `server/`. Each check refuses to run without its settings (exit 2), prints `PASSED` or `FAILED` with a plain
+reason, and never prints secrets, tokens, names or addresses. Inside the server image use
+`node dist/scripts/check-<name>.js` instead of `npm run check:<name>`.
+
+### 6.1 Hub sign-in relay and project list (H-1, H-2): Aakash / Hub owner
+
+| Setting | Value |
+|---|---|
+| `HUB_AUTH_MODE` | `http` (sign-in through Hub's email code) |
+| `HUB_MODE` | `http` (project list, project, files from Hub) |
+| `HUB_BASE_URL` | Hub backend base URL, https (without `/v1/cp`) |
+| `HUB_TIMEOUT_MS` | optional, default `10000` |
+| `HUB_FILE_HOSTS` | optional, default `storage.googleapis.com`: hosts Hub's file download URLs may use |
+| `ENGINEERS_FILE` / `ENGINEERS_JSON` | the real allow-list (Hub is only ever called for these emails) |
+| `CHECK_HUB_ACCESS_TOKEN` | check only, optional: a Hub access token from one manual engineer sign-in |
+
+- Stand-in now: no Hub call. Allow-listed emails sign in with the dev code; four made-up projects.
+- Calls made, and only these (the client refuses anything else): `POST /v1/cp/otp/send`, `POST /v1/cp/otp/verify`,
+  `GET /v1/cp/auth/me`, `POST /v1/cp/auth/refresh`, `GET /v1/cp/projects_v2`, `GET /v1/cp/project/:id`,
+  `GET /v1/cp/all-files/:id`.
+- Check: `npm run check:hub`. Read-only: calls `auth/me` without a token (Hub must refuse it). With
+  `CHECK_HUB_ACCESS_TOKEN` it also calls `auth/me` and `projects_v2` and prints only counts. It never calls
+  `otp/send`, because that sends an email.
+
+### 6.2 Package bucket on Google Cloud Storage: Talha (after §4)
+
+| Setting | Value |
+|---|---|
+| `STORAGE_MODE` | `gcs` |
+| `CAPTURE_BUCKET` | `prostruct-site-capture-dev` (later `-prod`) |
+| `GCP_PROJECT_ID` | the Google Cloud project ID |
+| credentials | Application Default Credentials of service account `site-capture-server` (§4). On a Mac: `gcloud auth application-default login --impersonate-service-account=site-capture-server@<project>.iam.gserviceaccount.com`. Never a key file in the repo |
+
+- Stand-in now: the folder `server/.data/bucket/`; the server signs its own upload URLs and enforces the same rules
+  (Content-MD5, generation-match 0, 15 minutes).
+- Real: V4 signed PUT URLs that sign `content-md5`, `content-type`, `host` and `x-goog-if-generation-match: 0`
+  (an object can't be overwritten), V4 signed GET URLs, and server reads for verify/finalize (object size and MD5,
+  listing, `manifest.json` written with generation-match 0).
+- Check: `npm run check:gcs`. Lists at most one object (what `/ready` does), signs a PUT URL **without using it**,
+  signs a GET URL for an object that doesn't exist and expects 404. Writes nothing.
+
+### 6.3 Fable on AWS Bedrock (Q-09): Aakash
+
+| Setting | Value |
+|---|---|
+| `FABLE_MODE` | `bedrock` (AWS credentials alone no longer turn it on) |
+| `FABLE_MODEL_ID` | the Bedrock model ID for Claude Fable 5.2 (`bedrock-runtime`, e.g. the `us.anthropic.` profile plancheck uses) |
+| `FABLE_AWS_REGION` | e.g. `us-east-2` (plancheck's default) |
+| AWS credentials | an IAM role on the host (preferred), or `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`, or `AWS_PROFILE`. Needs `bedrock:InvokeModel` on that model only |
+| optional | `FABLE_EFFORT` (`medium`), `FABLE_MAX_TOKENS`, `FABLE_TIMEOUT_MS`, `FABLE_PRICE_INPUT_PER_MTOK`, `FABLE_PRICE_OUTPUT_PER_MTOK`, `FABLE_PRICE_CACHE_READ_PER_MTOK` (from the AWS Bedrock price page; we don't fill prices in) |
+
+- Stand-in now: no extra checklist items; the checklist says `fable.status: "standin"`.
+- Check: `npm run check:fable`. Makes **one billed Bedrock call** with a made-up project through the server's own
+  code, then checks the answer against our schema (this also confirms Bedrock accepts our JSON schema, still
+  unconfirmed). Prints model, tokens, result and cost if prices are set. Not read-only: it's a model call, nothing
+  is stored.
+
+### 6.4 Utsav's site question export (Q-01): Utsav
+
+| Setting | Value |
+|---|---|
+| `QUESTIONS_SOURCE` | `http` |
+| `QUESTIONS_URL_TEMPLATE` | https URL containing `{project_number}`, answering `site_questions.json` in format `site-questions` 0.2-draft (404 = no questions for that project) |
+| `QUESTIONS_BEARER_TOKEN` | optional, sent as `Authorization: Bearer ...` |
+| `QUESTIONS_TIMEOUT_MS` | optional, default `15000` |
+
+- Stand-in now: Utsav's sample file for project `0000000001`, nothing for other projects.
+- Real: one GET per checklist build. No redirects, at most 2 MB, other format versions refused (never guessed).
+- Check: `npm run check:questions -- <project number>`. One GET for that project, then the same format check the
+  server runs. Read-only.
+
+### 6.5 Alert emails: Talha (choose the mail service)
+
+Any mail service that offers SMTP works (Google Workspace, Microsoft 365, Amazon SES, Postmark, SendGrid, ...). We
+don't pick one or quote prices.
+
+| Setting | Value |
+|---|---|
+| `ALERT_MODE` | `smtp` |
+| `SMTP_HOST` | the provider's SMTP host |
+| `SMTP_PORT` | `587` (STARTTLS, default) or `465` with `SMTP_SECURE=true` |
+| `SMTP_SECURE` | `false` (default: STARTTLS is then **required**) or `true` |
+| `SMTP_USER`, `SMTP_PASSWORD` | the SMTP sign-in (set both or neither) |
+| `ALERT_EMAIL_FROM` | sender address the provider allows |
+| `ALERT_EMAIL_TO` | Talha's address; several comma-separated |
+
+- Stand-in now: each alert is a `monitor.alert_sent` log line.
+- Real: one plain-text email per alert (same dedupe and hourly digest as now). The email holds ids and codes only:
+  visit ID, project number, error code, reason. If sending fails, the alert is logged as `monitor.alert_failed`
+  with the same fields.
+- Check: `npm run check:email`. Connects, starts TLS, signs in and hangs up. **Sends no email.**
+
+### 6.6 After all checks pass
+
+1. Lead marks the stand-ins inactive in `contracts/standins.json` (lead-owned), regenerates the Swift file and
+   runs `make test`.
+2. Deploy per `docs/DEPLOY.md`; `/ready` must answer 200.

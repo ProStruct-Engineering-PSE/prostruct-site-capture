@@ -25,6 +25,9 @@ export const SEND_PER_IP = { limit: 20, windowMs: 15 * MINUTE };
 export const VERIFY_PER_EMAIL = { limit: 10, windowMs: 15 * MINUTE };
 export const VERIFY_PER_IP = { limit: 30, windowMs: 15 * MINUTE };
 
+/** Sign-in bodies are tiny; anything bigger is refused before parsing (these routes need no session). */
+export const AUTH_BODY_LIMIT = "16kb";
+
 const normEmail = (v: unknown): string => {
   if (typeof v !== "string" || v.length > 254) throw new AppError("BAD_REQUEST", "email");
   const e = v.trim().toLowerCase();
@@ -39,9 +42,11 @@ export function authRoutes(d: AuthDeps): Router {
   const verifyEmail = new RateLimiter(d.clock, VERIFY_PER_EMAIL.limit, VERIFY_PER_EMAIL.windowMs);
   const verifyIp = new RateLimiter(d.clock, VERIFY_PER_IP.limit, VERIFY_PER_IP.windowMs);
   const allowed = (email: string) => d.config.engineers.find((e) => e.email === email);
+  const body = express.json({ limit: AUTH_BODY_LIMIT });
 
   r.post(
     "/auth/code/send",
+    body,
     ah(async (req, res) => {
       const email = normEmail(obj(req.body, "body").email);
       if (!sendIp.hit(`ip:${req.ip}`) || !sendEmail.hit(`email:${email}`)) {
@@ -50,13 +55,12 @@ export function authRoutes(d: AuthDeps): Router {
       }
       const engineer = allowed(email);
       if (engineer) {
-        try {
-          await d.hubAuth.sendCode(email);
-        } catch (e) {
-          if (!(e instanceof HubUnavailableError)) throw e;
-          // Still 202: the answer must not depend on whether the email is allow-listed.
-          log("error", "hub.unavailable", logCtx(res, { code: "HUB_UNAVAILABLE" }), { step: "otp_send" });
-        }
+        // Not awaited: the answer (always 202) and its timing must not depend on whether the email is allow-listed.
+        const lc = logCtx(res);
+        void d.hubAuth.sendCode(email).catch((e: unknown) => {
+          if (e instanceof HubUnavailableError) log("error", "hub.unavailable", { ...lc, code: "HUB_UNAVAILABLE" }, { step: "otp_send" });
+          else log("error", "server.error", { ...lc, code: "SERVER_ERROR" }, { where: "otp_send", error: (e as Error)?.name ?? "Error" });
+        });
       }
       log("info", "auth.code_sent", logCtx(res), { allow_listed: !!engineer, ...(engineer ? { engineer_id: engineer.engineer_id } : {}) });
       res.status(202).json({});
@@ -65,6 +69,7 @@ export function authRoutes(d: AuthDeps): Router {
 
   r.post(
     "/auth/code/verify",
+    body,
     ah(async (req, res) => {
       const body = obj(req.body, "body");
       const email = normEmail(body.email);
@@ -78,8 +83,10 @@ export function authRoutes(d: AuthDeps): Router {
       }
       const engineer = allowed(email);
       if (!engineer) {
-        log("warn", "auth.denied", logCtx(res, { code: "AUTH_NOT_ALLOWED" }), { step: "verify", reason: "not_on_allow_list" });
-        throw new AppError("AUTH_NOT_ALLOWED");
+        // Same answer as a wrong code, counted the same way: the allow-list can't be probed. Hub is never called.
+        verifyEmail.hit(`email:${email}`);
+        log("warn", "auth.denied", logCtx(res, { code: "AUTH_CODE_INVALID" }), { step: "verify", reason: "not_on_allow_list" });
+        throw new AppError("AUTH_CODE_INVALID");
       }
       ctxOf(res).engineer = engineer;
       let tokens;
@@ -113,6 +120,7 @@ export function authRoutes(d: AuthDeps): Router {
 
   r.post(
     "/auth/refresh",
+    body,
     ah(async (req, res) => {
       const token = obj(req.body, "body").refresh_token;
       if (typeof token !== "string" || !token || token.length > 200) throw new AppError("BAD_REQUEST", "refresh_token");

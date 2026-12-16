@@ -217,7 +217,7 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
     if (u.startsWith("https://storage.example.invalid/f1")) return new Response("PDF", { headers: { "content-type": "application/pdf", "content-length": "3" } });
     return new Response("no", { status: 404 });
   }) as typeof fetch;
-  const c: HubClient = new HubHttpClient("https://hub.example.invalid", 1000, fake);
+  const c: HubClient = new HubHttpClient("https://hub.example.invalid", 1000, fake, ["storage.example.invalid"]);
   const t = { accessToken: "HUBTOKEN", refreshToken: "R", hubUserId: "1" };
   assert.equal((await c.listProjects(t))[0].projectId, "1234567890");
   assert.equal((await c.getProject(t, "1234567890"))!.projectType, "Garage Conversion");

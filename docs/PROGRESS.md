@@ -62,6 +62,9 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | Fix A3 (iPhone test 1) partly captured wall | done, NEEDS DEVICE TEST | outline gaps with where/how long (`RoomGaps`), engineer answers each (rescan / tape / open side / reason); "May be furniture. Keep or remove?" for short low pieces; RM-1 waits for both; gaps in the room note (automatic part) |
 | Fix A4 (iPhone test 1) origin vs building setup | done, NEEDS DEVICE TEST | automatic origin provisional; confirm on the Rooms screen; different corner written in words on the building with a note; `OriginCheck.problems` blocks sealing (via `ReviewModel`) |
 | Fix A5 (iPhone test 1) outdated wall notes | done | automatic wall note follows the side; engineer note and engineer side (`CapturePlanner.setWallSide`) kept |
+| B4 Real connections behind settings (server) | done (fakes only) | Hub relay + projects (endpoint allow-list, file host allow-list), GCS V4 PUT/GET + verify reads, Fable (`FABLE_MODE=bedrock`), question export over HTTP, SMTP alert emails. Stand-ins stay default. One check each: `npm run check:hub|gcs|fable|questions|email` (`docs/HANDOFF.md` §6). None run against a real service |
+| B5 Deployable server | done, image not built here | `server/Dockerfile` (multi-stage, non-root, prod deps), `.dockerignore`, `/health` + `/ready`, start-up lists every bad setting, `docs/DEPLOY.md`. No Docker daemon in this environment: the runtime layout was run locally instead. Nothing deployed |
+| B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -75,6 +78,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | `standard_checklist_approval` | Approved standard lists | Aakash + US engineer (Q-07) |
 | `apple_team` | Company Apple Developer team | Aakash |
 | `alert_email` | Alert emails (alerts are log lines now) | Talha: choose the mail service |
+
+Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and `npm run check:<name>`.
 
 ## Blockers
 
@@ -100,7 +105,9 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 1. Talha runs `docs/DEVICE_TEST.md` on the iPhone 14 Pro Max and reports results per step.
 2. Lead fixes what fails, re-runs CI, then asks for a second device check.
 3. After Talha confirms v1: open the single v1 pull request for review, then start v2 on `claude/site-capture-v2`.
-4. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team), Utsav (Q-01, Q-04, Q-05, Q-06,
+4. When credentials exist: Talha / Aakash run the checks in `docs/HANDOFF.md` §6; the lead flips each stand-in in
+   `contracts/standins.json` after its check passes. Hosting decision (Aakash), then `docs/DEPLOY.md`.
+5. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team), Utsav (Q-01, Q-04, Q-05, Q-06,
    Q-10, Q-11, Q-13, test the samples with the validator), Talha (bucket per HANDOFF §4, Q-12).
 
 ## Notes for whoever continues
@@ -152,3 +159,6 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
   twice (now one run per visit); nothing resumed uploads after signing in again (now `SessionKeeper` posts
   `.siteCaptureSignedIn` and `UploadCoordinator` resumes). Tests: Swift 290 (1 skipped: known bug), server 115,
   validator 51, accuracy 22.
+- 2026-12-16: B4/B5/B6 (server): real connections ready behind settings with check scripts, Dockerfile + `/ready` +
+  `docs/DEPLOY.md`, security review with 18 fixes (`docs/SECURITY_REVIEW.md`). Unknown emails now get
+  AUTH_CODE_INVALID; Fable needs `FABLE_MODE=bedrock`. Tests: server 148, validator 51, contracts green.

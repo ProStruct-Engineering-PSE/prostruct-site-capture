@@ -11,18 +11,25 @@
     "start": "node --env-file-if-exists=.env dist/src/index.js",
     "dev": "NODE_ENV=development tsx --env-file-if-exists=.env src/index.ts",
     "test": "tsc -p tsconfig.json --noEmit && node --import tsx --test test/*.test.ts",
-    "check-release": "python3 ../tools/contracts/check_standins.py --release"
+    "check-release": "python3 ../tools/contracts/check_standins.py --release",
+    "check:hub": "tsx --env-file-if-exists=.env scripts/check-hub.ts",
+    "check:gcs": "tsx --env-file-if-exists=.env scripts/check-gcs.ts",
+    "check:fable": "tsx --env-file-if-exists=.env scripts/check-fable.ts",
+    "check:questions": "tsx --env-file-if-exists=.env scripts/check-questions.ts",
+    "check:email": "tsx --env-file-if-exists=.env scripts/check-email.ts"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.3.1",
     "@anthropic-ai/sdk": "^1.21.0",
     "@google-cloud/storage": "^9.1.0",
     "ajv": "^8.20.0",
-    "express": "^4.21.2"
+    "express": "^4.21.2",
+    "nodemailer": "10.6.2"
   },
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/node": "^22.10.0",
+    "@types/nodemailer": "8.0.2",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   }

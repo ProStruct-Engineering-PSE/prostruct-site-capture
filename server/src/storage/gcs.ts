@@ -2,15 +2,51 @@
 // bucket object and offline V4 signing with a throwaway key, never the network.
 // Pattern copied (not called) from Hub: src/controllers/pm/fileControllersQueue.ts:491 (V4 "write" URL, 15 min).
 import type { Bucket } from "@google-cloud/storage";
-import { GENERATION_MATCH_HEADER, StorageUnavailableError, type ObjectInfo, type SignedPut, type StorageBackend } from "./types.js";
+import {
+  GENERATION_MATCH_HEADER, StorageUnavailableError, objectNameProblem, type ObjectInfo, type SignedGet, type SignedPut,
+  type StorageBackend,
+} from "./types.js";
 
 const code = (e: unknown) => (e as { code?: unknown })?.code;
 
+/** The prefix /ready lists (at most one object). Needs only storage.objects.list, which Object Viewer has. */
+export const READY_PREFIX = "_ready-check/";
+
+function checkName(objectName: string): void {
+  if (objectNameProblem(objectName)) throw new Error("bad object name");
+}
+
+/**
+ * The parts of @google-cloud/storage's Bucket we use. Injected: the real Bucket in production, a fake in tests.
+ * Signing runs inside the SDK (a service-account key, or IAM signBlob with Application Default Credentials).
+ */
+export type GcsBucket = Pick<Bucket, "file" | "getFiles">;
+
 export class GcsStorage implements StorageBackend {
   readonly standIn = null;
-  constructor(private readonly bucket: Bucket) {}
+  constructor(private readonly bucket: GcsBucket) {}
+
+  async signGet(objectName: string, expiresAt: Date): Promise<SignedGet> {
+    checkName(objectName);
+    let url: string;
+    try {
+      [url] = await this.bucket.file(objectName).getSignedUrl({ version: "v4", action: "read", expires: expiresAt });
+    } catch (e) {
+      throw new StorageUnavailableError(`sign: ${(e as Error).name}`);
+    }
+    return { url, expires_at: expiresAt.toISOString() };
+  }
+
+  async check(): Promise<void> {
+    try {
+      await this.bucket.getFiles({ prefix: READY_PREFIX, maxResults: 1, autoPaginate: false });
+    } catch (e) {
+      throw new StorageUnavailableError(`check: ${(e as Error).name}${typeof code(e) === "number" ? ` HTTP ${code(e)}` : ""}`);
+    }
+  }
 
   async signPut(objectName: string, file: { contentType: string; md5Base64: string }, expiresAt: Date): Promise<SignedPut> {
+    checkName(objectName);
     // contentType and contentMd5 become signed headers (content-type, content-md5) in V4; the generation-match
     // header is a signed extension header, so a client can't drop it and overwrite an object.
     let url: string;
@@ -34,6 +70,7 @@ export class GcsStorage implements StorageBackend {
   }
 
   async stat(objectName: string): Promise<ObjectInfo | null> {
+    checkName(objectName);
     try {
       const [m] = await this.bucket.file(objectName).getMetadata();
       return { name: objectName, bytes: Number(m.size ?? 0), md5_base64: typeof m.md5Hash === "string" ? m.md5Hash : null };
@@ -57,6 +94,7 @@ export class GcsStorage implements StorageBackend {
   }
 
   async createIfAbsent(objectName: string, body: Buffer, contentType: string): Promise<"created" | "exists"> {
+    checkName(objectName);
     try {
       await this.bucket.file(objectName).save(body, {
         contentType,
@@ -72,6 +110,7 @@ export class GcsStorage implements StorageBackend {
   }
 
   async read(objectName: string): Promise<Buffer | null> {
+    checkName(objectName);
     try {
       const [buf] = await this.bucket.file(objectName).download();
       return buf;

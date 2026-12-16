@@ -8,6 +8,7 @@ import { HOUR, type Clock } from "../clock.js";
 import { log } from "../log.js";
 import type { Store } from "../store.js";
 import type { Alerts } from "./alerts.js";
+import { own } from "../visits/manifest.js";
 
 export const NO_PROGRESS_MS = 6 * HOUR;
 export const VERIFIED_NOT_FINALIZED_MS = 1 * HOUR;
@@ -89,7 +90,7 @@ export class Monitor {
   async noteAppFileFailure(visitId: string, engineerId: string, path: string): Promise<void> {
     await this.store.update((d) => {
       const v = d.visits[visitId];
-      const f = v?.engineer_id === engineerId ? v.files[path] : undefined;
+      const f = v?.engineer_id === engineerId ? own(v.files, path) : undefined;
       if (!f || f.state === "verified") return;
       f.failures += 1;
       f.updated_at = this.clock.now().toISOString();

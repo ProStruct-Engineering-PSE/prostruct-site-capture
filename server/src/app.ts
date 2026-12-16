@@ -7,6 +7,10 @@ import { errorCodes } from "./contracts.js";
 import type { ChecklistProvider } from "./checklistProvider.js";
 import { contextMiddleware, errorHandler } from "./http.js";
 import { HubTokenVault, SessionService } from "./auth/sessions.js";
+import { RateLimiter } from "./auth/ratelimit.js";
+import { MINUTE } from "./clock.js";
+import { ctxOf, ah } from "./http.js";
+import { readiness } from "./ready.js";
 import { AppError } from "./errors.js";
 import { HubUnavailableError } from "./hub/types.js";
 import type { HubAuth, HubClient } from "./hub/types.js";
@@ -80,22 +84,48 @@ export function createApp(deps: AppDeps): CreatedApp {
 
   const app = express();
   app.disable("x-powered-by");
-  app.set("trust proxy", "loopback");
+  // Off by default: req.ip is the socket address, so a client can't pick its own rate-limit bucket with
+  // X-Forwarded-For. Behind a load balancer set TRUST_PROXY to the number of proxy hops (docs/DEPLOY.md).
+  app.set("trust proxy", config.trustProxy);
   app.use(contextMiddleware());
+  app.use((_req, res, next) => {
+    // Responses carry tokens and signed URLs: never cached by a proxy or the device; never content-sniffed.
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    next();
+  });
+
+  // Probes for the host (no session, no body): liveness and readiness. Also under /v1 for the app and the contract.
+  const ready = readiness({ storage: deps.storage, clock, standInsActive, config });
+  for (const base of ["", "/v1"]) {
+    app.get(`${base}/health`, (_req, res) => {
+      res.json({ ok: true, version: config.version, standins_active: standInsActive() });
+    });
+    app.get(
+      `${base}/ready`,
+      ah(async (_req, res) => {
+        const r = await ready();
+        res.status(r.ready ? 200 : 503).json(r);
+      }),
+    );
+  }
 
   // Routes that carry their own signature (no session), mounted before the JSON parser so PUT bodies stay raw.
   if (deps.storage.routes) app.use(deps.storage.routes());
   app.use(downloadRoute(projectDeps));
 
-  app.use(express.json({ limit: "5mb" }));
-
-  app.get("/v1/health", (_req, res) => {
-    res.json({ ok: true, version: config.version, standins_active: standInsActive() });
-  });
+  // Sign-in routes parse their own small bodies (16 KB).
   app.use("/v1", authRoutes({ config, clock, hubAuth: deps.hubAuth, sessions, vault, standInsActive }));
 
+  // Everything else: session first, then the per-engineer rate limit, and only then is the body parsed.
+  const apiLimit = new RateLimiter(clock, config.apiRateLimitPerMin, MINUTE);
   const authed = express.Router();
   authed.use(requireSession(sessions));
+  authed.use((_req, res, next) => {
+    if (!apiLimit.hit(`eng:${ctxOf(res).engineer!.engineer_id}`)) return next(new AppError("RATE_LIMITED", "per-engineer API limit"));
+    next();
+  });
+  authed.use(express.json({ limit: "5mb" }));
   authed.use(projectRoutes(projectDeps));
   authed.use(visitRoutes(visits));
   authed.use(logRoutes(monitor));

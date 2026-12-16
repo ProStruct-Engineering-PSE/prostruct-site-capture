@@ -2,42 +2,67 @@
 import { resolve } from "node:path";
 import { createApp } from "./app.js";
 import { createChecklistProvider } from "./checklist/index.js";
-import { unwiredChecklistProvider, type ChecklistProvider } from "./checklistProvider.js";
+import { fableCredentialsPresent } from "./checklist/fable.js";
+import type { ChecklistProvider } from "./checklistProvider.js";
 import { systemClock } from "./clock.js";
-import { loadConfig } from "./config.js";
+import { ConfigError, loadConfig, type Config } from "./config.js";
 import { HubHttpClient } from "./hub/http.js";
 import { StandInHub, StandInHubAuth } from "./hub/standin.js";
 import type { HubAuth, HubClient } from "./hub/types.js";
 import { log } from "./log.js";
-import { LogAlertSink } from "./monitor/alerts.js";
-import { assertNoRuntimeStandInsInProduction, assertNoStandInsInProduction } from "./standins.js";
+import { LogAlertSink, type AlertSink } from "./monitor/alerts.js";
+import { EmailAlertSink, smtpTransport } from "./monitor/email.js";
+import { activeStandIns, isProduction } from "./standins.js";
 import { GcsStorage } from "./storage/gcs.js";
 import { LocalFolderStorage } from "./storage/local.js";
 import type { StorageBackend } from "./storage/types.js";
 import { JsonFileStore } from "./store.js";
 
-async function main(): Promise<void> {
-  const config = loadConfig();
-  assertNoStandInsInProduction();
+/** Settings, then (in production) the contract's stand-in list. Every problem is reported in one plain message. */
+function loadOrExplain(): Config {
+  const problems: string[] = [];
+  let config: Config | null = null;
+  try {
+    config = loadConfig();
+  } catch (e) {
+    if (e instanceof ConfigError) problems.push(...e.problems);
+    else problems.push((e as Error).message);
+  }
+  if (isProduction() && activeStandIns().length) {
+    problems.push(`contracts/standins.json still marks stand-ins active: ${activeStandIns().join(", ")} (the lead switches them off once the real ones are confirmed)`);
+  }
+  if (problems.length || !config) {
+    throw new Error(`the server cannot start (${isProduction() ? "production" : "development"} mode). Fix these settings:\n${problems.map((p) => `  - ${p}`).join("\n")}\nSee docs/DEPLOY.md and docs/HANDOFF.md section 6.`);
+  }
+  return config;
+}
 
-  const hubHttp = config.hubMode === "http" || config.hubAuthMode === "http" ? new HubHttpClient(config.hubBaseUrl, config.hubTimeoutMs) : null;
-  const hubAuth: HubAuth = config.hubAuthMode === "http" ? hubHttp! : new StandInHubAuth(config.devSigninCode, config.engineers);
-  const hub: HubClient = config.hubMode === "http" ? hubHttp! : new StandInHub();
-
-  let storage: StorageBackend;
+export async function buildStorage(config: Config): Promise<StorageBackend> {
   if (config.storageMode === "gcs") {
     const { Storage } = await import("@google-cloud/storage");
-    // Credentials: Application Default Credentials (service account site-capture-server, docs/HANDOFF.md §4).
-    storage = new GcsStorage(new Storage(config.gcpProjectId ? { projectId: config.gcpProjectId } : {}).bucket(config.gcsBucket));
-  } else {
-    storage = new LocalFolderStorage(config.localBucketDir, config.publicBaseUrl, config.sessionSecret, systemClock, config.maxFileBytes);
+    // Credentials: Application Default Credentials (service account site-capture-server, docs/HANDOFF.md section 4).
+    return new GcsStorage(new Storage(config.gcpProjectId ? { projectId: config.gcpProjectId } : {}).bucket(config.gcsBucket));
   }
+  return new LocalFolderStorage(config.localBucketDir, config.publicBaseUrl, config.sessionSecret, systemClock, config.maxFileBytes);
+}
 
-  // Agent E's provider: standard list + plan gen questions (stand-in source unless QUESTIONS_SOURCE=http) + Fable
-  // (stand-in unless AWS credentials are present). Reads its settings from the environment.
+export function buildAlertSink(config: Config): AlertSink {
+  return config.alertMode === "smtp" && config.smtp ? new EmailAlertSink(smtpTransport(config.smtp), config.smtp.from, config.smtp.to) : new LogAlertSink();
+}
+
+async function main(): Promise<void> {
+  const config = loadOrExplain();
+
+  const hubHttp = config.hubMode === "http" || config.hubAuthMode === "http" ? new HubHttpClient(config.hubBaseUrl, config.hubTimeoutMs, fetch, config.hubFileHosts) : null;
+  const hubAuth: HubAuth = config.hubAuthMode === "http" ? hubHttp! : new StandInHubAuth(config.devSigninCode, config.engineers);
+  const hub: HubClient = config.hubMode === "http" ? hubHttp! : new StandInHub();
+  const storage = await buildStorage(config);
+
+  // Standard list + plan gen questions (stand-in source unless QUESTIONS_SOURCE=http) + Fable (stand-in unless
+  // FABLE_MODE=bedrock). Reads its FABLE_* / QUESTIONS_* details from the environment.
   const checklist: ChecklistProvider = createChecklistProvider({ env: process.env });
 
-  const alertSink = new LogAlertSink();
+  const alertSink = buildAlertSink(config);
   const created = createApp({
     config,
     clock: systemClock,
@@ -48,12 +73,17 @@ async function main(): Promise<void> {
     checklist,
     alertSink,
   });
-  assertNoRuntimeStandInsInProduction([...created.runtimeStandIns(), alertSink.standIn]);
+  // Belt and braces: loadConfig already refuses stand-in settings in production; this checks the parts actually built.
+  const runtime = [...created.runtimeStandIns(), alertSink.standIn].filter((x): x is string => !!x);
+  if (isProduction() && runtime.length) throw new Error(`refusing to start in production: this server is configured with stand-ins: ${runtime.join(", ")}`);
 
   const server = created.app.listen(config.port, config.host, () => {
     log("info", "server.started", {}, { host: config.host, port: config.port, version: config.version, env: config.nodeEnv });
     for (const s of created.standInsActive()) log("warn", "server.standin_active", {}, { standin: s });
-    log("warn", "server.standin_active", {}, { standin: alertSink.standIn, listed_in_contract: false });
+    if (alertSink.standIn && !created.standInsActive().includes(alertSink.standIn)) log("warn", "server.standin_active", {}, { standin: alertSink.standIn });
+    if (config.fableMode === "bedrock" && !fableCredentialsPresent(process.env)) {
+      process.stderr.write("  NOTE: FABLE_MODE=bedrock but no AWS credentials in the environment; an instance or task role must provide them\n");
+    }
     if (hubAuth.standIn) {
       // Dev console only (stderr, not the structured log). Never printed in production (stand-ins refuse to start there).
       process.stderr.write(
@@ -62,7 +92,6 @@ async function main(): Promise<void> {
           `  app server URL: ${config.publicBaseUrl}/v1\n\n`,
       );
     }
-    if (checklist === unwiredChecklistProvider) process.stderr.write("  NOTE: checklist provider not wired yet; GET /projects/{n}/checklist answers SERVER_ERROR\n\n");
   });
 
   const sweep = setInterval(() => {
@@ -78,7 +107,10 @@ async function main(): Promise<void> {
   process.on("SIGTERM", stop);
 }
 
-main().catch((e: Error) => {
-  process.stderr.write(`server failed to start: ${e.message}\n`);
-  process.exit(1);
-});
+// Only when run as the entry point (tests import buildStorage / buildAlertSink).
+if (process.argv[1] && /index\.(ts|js)$/.test(process.argv[1])) {
+  main().catch((e: Error) => {
+    process.stderr.write(`server failed to start: ${e.message}\n`);
+    process.exit(1);
+  });
+}

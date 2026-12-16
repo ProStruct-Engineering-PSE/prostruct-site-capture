@@ -43,6 +43,7 @@ public enum LogEvent: String, CaseIterable, Codable, Sendable {
     case hubProjectRead = "hub.project_read"
     case hubProjectsListed = "hub.projects_listed"
     case hubUnavailable = "hub.unavailable"
+    case monitorAlertFailed = "monitor.alert_failed"
     case monitorAlertSent = "monitor.alert_sent"
     case monitorAlertSuppressed = "monitor.alert_suppressed"
     case monitorVisitStuck = "monitor.visit_stuck"
