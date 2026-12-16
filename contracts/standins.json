@@ -48,6 +48,12 @@
       "replaces": "Alert emails to Talha (alerts are log lines for now)",
       "provider": "Talha (choose the mail service)",
       "active": true
+    },
+    {
+      "name": "server_address",
+      "replaces": "The production server address built into Release (placeholder https://invalid.invalid/v1 until hosting is decided, Q-08)",
+      "provider": "Aakash (hosting)",
+      "active": true
     }
   ]
 }

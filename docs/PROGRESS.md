@@ -92,6 +92,7 @@ Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23
 | `standard_checklist_approval` | Approved standard lists | Aakash + US engineer (Q-07) |
 | `apple_team` | Company Apple Developer team | Aakash |
 | `alert_email` | Alert emails (alerts are log lines now) | Talha: choose the mail service |
+| `server_address` | Production server address in Release builds (placeholder `https://invalid.invalid/v1`) | Aakash: hosting (Q-08) |
 
 Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and `npm run check:<name>`.
 
