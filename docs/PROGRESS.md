@@ -75,6 +75,7 @@ Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23
 | Fix A7 (iPhone test 1) false crash recovery | done | merged floor model is a known file once its floor has a scanned room; recovered photos/notes never overwritten, next ID skips files on disk |
 | Fix A8 device test guide | done | `docs/DEVICE_TEST.md`: before-every-round rules, retest list R-1..R-7, open tests S-1..S-7, debug-only **TEST: Close all remaining with a reason** (`#if DEBUG`) |
 | B2 lastCrashReportAt | done, NEEDS DEVICE TEST | `CrashReportStamp` file written by the MetricKit reporter, shown in Settings |
+| B8 iOS CI and macOS minutes | done | Repo checked on 2026-12-16: **public** (visibility not changed), so macOS minutes are free and the iOS build keeps running on every push to `claude/**` plus manual trigger. If it is made private: remove the `push` trigger and the Intel runner in `.github/workflows/ios.yml` (comment there, RISKS R-09) and run it by hand at the end of each Part |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
 
 ## Stand-ins (release builds fail while any is active)
