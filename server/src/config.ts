@@ -58,6 +58,12 @@ export interface Config {
   gcpProjectId: string;
   dataDir: string;
   maxFileBytes: number;
+  /** v2: largest file accepted through a resumable session (UPLOAD_FILE_TOO_LARGE above). */
+  maxResumableFileBytes: number;
+  /** v2: chunk size told to the app; a multiple of 256 KiB (GCS rule). */
+  resumableChunkBytes: number;
+  /** v2: how long we call a resumable session live (GCS forgets one after a week; we say 6 days). */
+  resumableSessionTtlSec: number;
   sweepIntervalMs: number;
   /** Express "trust proxy": false (default: use the socket address) or the number of proxy hops in front of us. */
   trustProxy: false | number;
@@ -246,6 +252,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (env.DEV_SIGNIN_CODE) problems.push("DEV_SIGNIN_CODE must not be set in production");
   }
 
+  const resumableChunkBytes = int("RESUMABLE_CHUNK_BYTES", 16 * 1024 * 1024, 262_144, 1024 * 1024 * 1024);
+  if (resumableChunkBytes % 262_144 !== 0) problems.push("RESUMABLE_CHUNK_BYTES must be a multiple of 262144 (256 KiB)");
+
   const dataDir = resolve(text("DATA_DIR") || resolve(serverDir, ".data"));
   const config: Config = {
     nodeEnv,
@@ -271,6 +280,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     gcpProjectId: text("GCP_PROJECT_ID"),
     dataDir,
     maxFileBytes: int("MAX_FILE_BYTES", 1024 * 1024 * 1024, 1, 5 * 1024 * 1024 * 1024),
+    maxResumableFileBytes: int("MAX_RESUMABLE_FILE_BYTES", 4 * 1024 ** 3, 1, 5 * 1024 ** 4),
+    resumableChunkBytes,
+    resumableSessionTtlSec: int("RESUMABLE_SESSION_TTL_SEC", 6 * 24 * 3600, 3600, 7 * 24 * 3600),
     sweepIntervalMs: int("SWEEP_INTERVAL_MS", 10 * 60_000, 1000),
     trustProxy,
     apiRateLimitPerMin: int("API_RATE_LIMIT_PER_MIN", 600, 1, 100_000),
@@ -319,6 +331,9 @@ export function testConfig(over: Partial<Config> = {}): Config {
     gcpProjectId: "",
     dataDir: "/nonexistent",
     maxFileBytes: 50 * 1024 * 1024,
+    maxResumableFileBytes: 4 * 1024 ** 3,
+    resumableChunkBytes: 16 * 1024 * 1024,
+    resumableSessionTtlSec: 6 * 24 * 3600,
     sweepIntervalMs: 600_000,
     trustProxy: false,
     apiRateLimitPerMin: 10_000,
