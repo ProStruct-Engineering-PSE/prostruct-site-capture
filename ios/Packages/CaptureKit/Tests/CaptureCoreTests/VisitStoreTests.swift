@@ -149,6 +149,43 @@ final class VisitStoreTests: XCTestCase {
         XCTAssertEqual(r.recovery.tempFilesDeleted, 1)
     }
 
+    // A7: the merged floor model (floorplan_first.usdz) is saved as soon as a room of that floor is scanned, before
+    // any floor record exists. It was listed as an orphan on every reopen, so a normal reopen logged
+    // store.recovered_after_crash.
+    func testFloorModelOfAScannedFloorIsNotAnOrphanOnANormalReopen() throws {
+        let log = AppLog(directory: root.appendingPathComponent("Logs"))
+        let s = try VisitStore(root: root, log: log).create(try emptySampleDraft())
+        try s.saveFile(Data([1, 2, 3]), at: PackageFormat.roomScan("R-1"))
+        try s.saveFile(Data([4, 5, 6]), at: PackageFormat.roomScanData("R-1"))
+        try s.apply(.addRoomScan(roomID: "R-1"))
+        try s.apply(.upsertRoom(Record(id: "R-1", values: RoomValues(name: "Kitchen", floorID: .first,
+                                                                      scanFile: PackageFormat.roomScan("R-1"),
+                                                                      wallIDs: [], ceilingHeightFt: 8.1),
+                                       evidence: Evidence(method: .scan, recordedBy: "ENG-0007",
+                                                          recordedAt: "2026-12-18T17:10:00Z"))))
+        try s.saveFile(Data([7, 8, 9]), at: PackageFormat.floorPlanModel(.first))
+        XCTAssertTrue(s.draft.floorplan.floors.isEmpty, "no floor record yet")
+        let r = try VisitStore(root: root, log: log).open(visitID: s.visitID)
+        XCTAssertEqual(r.orphanFiles, [])
+        XCTAssertFalse(r.recovery.repairedAnything)
+        XCTAssertFalse(events(log).contains(.storeRecoveredAfterCrash), "a normal reopen is not a crash")
+        // A floor model with no scanned room on that floor is still an orphan (really recovered).
+        try r.saveFile(Data([1]), at: PackageFormat.floorPlanModel(.second))
+        let again = try VisitStore(root: root, log: log).open(visitID: s.visitID)
+        XCTAssertEqual(again.orphanFiles, [PackageFormat.floorPlanModel(.second)])
+    }
+
+    // B3 known bug: after a crash between saving a photo file and journaling it, the next photo got the same ID and
+    // overwrote the recovered photo. Saving over a listed orphan is refused, and the next ID skips files on disk.
+    func testSavingOverARecoveredOrphanIsRefused() throws {
+        let s = try VisitStore(root: root).create(try emptySampleDraft())
+        try s.saveFile(Data([1, 2, 3]), at: "photos/IMG_001.jpg")
+        let r = try VisitStore(root: root).open(visitID: s.visitID)
+        XCTAssertEqual(r.orphanFiles, ["photos/IMG_001.jpg"])
+        XCTAssertThrowsError(try r.saveFile(Data([9]), at: "photos/IMG_001.jpg"))
+        XCTAssertEqual(try Data(contentsOf: r.fileURL("photos/IMG_001.jpg")), Data([1, 2, 3]))
+    }
+
     func testFileSavedButChangeNotJournaledIsListedAsOrphanNeverDeleted() throws {
         let log = AppLog(directory: root.appendingPathComponent("Logs"))
         let s = try VisitStore(root: root, log: log).create(try emptySampleDraft())

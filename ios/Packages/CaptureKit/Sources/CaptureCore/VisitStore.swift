@@ -389,6 +389,7 @@ public final class VisitSession: VisitWriter {
     public func saveFile(_ data: Data, at relativePath: String) throws {
         try RelativePath.validate(relativePath)
         lock.lock(); defer { lock.unlock() }
+        try refuseOverwritingOrphan(relativePath)
         let dest = fileURL(relativePath)
         do {
             try fs.createDirectory(dest.deletingLastPathComponent())
@@ -403,6 +404,7 @@ public final class VisitSession: VisitWriter {
     public func importFile(from url: URL, to relativePath: String) throws {
         try RelativePath.validate(relativePath)
         lock.lock(); defer { lock.unlock() }
+        try refuseOverwritingOrphan(relativePath)
         let dest = fileURL(relativePath)
         let tmpDir = filesRoot.appendingPathComponent(VisitFiles.tmp)
         let tmp = tmpDir.appendingPathComponent("\(UUID().uuidString).part")
@@ -415,6 +417,15 @@ public final class VisitSession: VisitWriter {
             try? fs.remove(tmp)
             throw store.logWriteFailure(error, visitID: draft.visitID, projectNumber: draft.project.projectNumber)
         }
+    }
+
+    /// A photo or voice note kept after a crash (an orphan) is never overwritten: the next one must take a new ID
+    /// (`CaptureMeta.nextPhotoID(in:fileExists:)`). Room scans and floor models are not protected: a redo of a room
+    /// replaces its scan at the same path, which is the engineer's intent. Call with the lock held.
+    private func refuseOverwritingOrphan(_ relativePath: String) throws {
+        guard recovery.orphanFiles.contains(relativePath),
+              relativePath.hasPrefix("photos/") || relativePath.hasPrefix("notes/") else { return }
+        throw OrphanFileProtected(path: relativePath)
     }
 
     /// The engineer chose to discard a recovered file. The only way an orphan is deleted.
@@ -431,6 +442,11 @@ public final class VisitSession: VisitWriter {
         lock.lock(); defer { lock.unlock() }
         recovery.orphanFiles.removeAll { $0 == relativePath }
     }
+}
+
+/// A save would have overwritten a file recovered after a crash. Pick a new file name (ID) instead.
+public struct OrphanFileProtected: Error, Equatable, Sendable {
+    public var path: String
 }
 
 /// `.seal` was refused: the package checks found problems (shown to the engineer).
@@ -494,6 +510,11 @@ enum VisitFiles {
         for r in d.floorplan.rooms { if let f = r.values.scanFile { s.insert(f) } }
         for f in d.floorplan.floors {
             if let id = FloorID(rawValue: f.id) { s.insert(PackageFormat.floorPlanModel(id)) }
+        }
+        // A7: the merged floor model is saved as soon as a room of that floor is scanned, before the floor record
+        // exists. It is a known file once that floor has a scanned room (PackageAssembler includes it too).
+        for r in d.floorplan.rooms where d.scannedRooms.contains(r.id) {
+            s.insert(PackageFormat.floorPlanModel(r.values.floorID))
         }
         return s
     }

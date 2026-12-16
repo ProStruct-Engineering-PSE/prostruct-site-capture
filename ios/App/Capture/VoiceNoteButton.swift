@@ -164,7 +164,7 @@ public struct VoiceNoteButton: View {
 
     private func stopAndSave() {
         guard let (url, duration) = recorder.end() else { return }
-        let id = CaptureMeta.nextNoteID(in: writer.draft)
+        let id = CaptureMeta.nextNoteID(in: writer.draft, fileExists: { FileManager.default.fileExists(atPath: writer.fileURL($0).path) })
         let path = PackageFormat.noteAudio(id)
         let locale = Locale.current
         let localeID = locale.identifier.replacingOccurrences(of: "_", with: "-")

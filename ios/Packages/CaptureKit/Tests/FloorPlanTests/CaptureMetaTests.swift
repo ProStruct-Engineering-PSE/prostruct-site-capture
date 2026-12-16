@@ -66,4 +66,12 @@ final class CaptureMetaTests: XCTestCase {
                                          transcriptNullReason: nil, locale: "en-US")
         XCTAssertEqual(empty.nullReasons["transcript"], CaptureMeta.transcriptEmptyReason)
     }
+
+    func testNextIDsSkipFilesAlreadyOnDisk() {
+        let d = makeDraft()
+        let onDisk: Set<String> = ["photos/IMG_001.jpg", "photos/IMG_002.jpg", "notes/NOTE_001.m4a"]
+        XCTAssertEqual(CaptureMeta.nextPhotoID(in: d, fileExists: { onDisk.contains($0) }), "IMG_003")
+        XCTAssertEqual(CaptureMeta.nextNoteID(in: d, fileExists: { onDisk.contains($0) }), "NOTE_002")
+        XCTAssertEqual(CaptureMeta.nextPhotoID(in: d), "IMG_001")
+    }
 }

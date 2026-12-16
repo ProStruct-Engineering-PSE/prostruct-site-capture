@@ -17,12 +17,18 @@ public enum CaptureMeta {
     }
 
     /// Next photo ID in the visit: one more than the highest IMG number used.
-    public static func nextPhotoID(in draft: VisitDraft) -> String {
-        Identifiers.photoID((draft.photos.compactMap { Identifiers.number(in: $0.id) }.max() ?? 0) + 1)
+    /// The next photo ID. `fileExists` (package-relative path) lets it skip IDs whose file is already on disk: a photo
+    /// saved just before a crash, never journaled, is kept as an orphan and must not be overwritten.
+    public static func nextPhotoID(in draft: VisitDraft, fileExists: (String) -> Bool = { _ in false }) -> String {
+        var n = (draft.photos.compactMap { Identifiers.number(in: $0.id) }.max() ?? 0) + 1
+        while fileExists(PackageFormat.photoImage(Identifiers.photoID(n))) { n += 1 }
+        return Identifiers.photoID(n)
     }
 
-    public static func nextNoteID(in draft: VisitDraft) -> String {
-        Identifiers.noteID((draft.notes.compactMap { Identifiers.number(in: $0.id) }.max() ?? 0) + 1)
+    public static func nextNoteID(in draft: VisitDraft, fileExists: (String) -> Bool = { _ in false }) -> String {
+        var n = (draft.notes.compactMap { Identifiers.number(in: $0.id) }.max() ?? 0) + 1
+        while fileExists(PackageFormat.noteAudio(Identifiers.noteID(n))) { n += 1 }
+        return Identifiers.noteID(n)
     }
 
     /// Camera position for a photo taken during a room scan: in that scan's frame ("scan:R-3").

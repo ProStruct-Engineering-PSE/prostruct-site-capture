@@ -71,7 +71,7 @@ final class VisitViewModel {
         }
     }
 
-    var reviewOutcome: ReviewOutcome { deps.reviewGate.evaluate(draft) }
+    var reviewOutcome: ReviewOutcome { deps.reviewGate.evaluate(draft).addingFloorPlanChecks(draft) }
     var steps: [StepProgress] { VisitSteps.progress(draft, review: reviewOutcome) }
     var lastUsed: LastUsed { deps.lastUsed.load() }
 

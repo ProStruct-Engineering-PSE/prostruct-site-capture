@@ -199,11 +199,14 @@ final class DeviceCaptureCrashTests: XCTestCase {
             XCTAssertEqual(again.recovery.tempFilesDeleted, 0, "\(capture.name) / \(p.label)")
             XCTAssertEqual(again.draft, r.draft, "\(capture.name) / \(p.label)")
 
-            // The engineer does the capture again: it saves and survives a relaunch.
-            XCTAssertNil(run(try make(2), on: again).map { "\($0.error)" }, "\(capture.name) / \(p.label): redo failed")
+            // The engineer does the capture again: it saves and survives a relaunch. A recovered photo or note is
+            // never overwritten, so the redo takes the next ID (as the app does) and the recovered file stays listed.
+            let keepsOrphan = again.orphanFiles.contains { $0.hasPrefix("photos/") || $0.hasPrefix("notes/") }
+            let redo = try make(keepsOrphan ? 3 : 2)
+            XCTAssertNil(run(redo, on: again).map { "\($0.error)" }, "\(capture.name) / \(p.label): redo failed")
             let final = try VisitStore(root: dir).open(visitID: s.visitID)
-            try assertSafeAfterRelaunch(final, earlier: earlier, capture: capture, counted: true, orphans: [],
-                                        "\(capture.name) / \(p.label) after redo")
+            try assertSafeAfterRelaunch(final, earlier: earlier, capture: redo, counted: true,
+                                        orphans: keepsOrphan ? p.orphans : [], "\(capture.name) / \(p.label) after redo")
         }
     }
 
@@ -396,16 +399,14 @@ final class DeviceCaptureCrashTests: XCTestCase {
         let r = try VisitStore(root: root).open(visitID: s.visitID)
         XCTAssertEqual(r.orphanFiles, ["photos/IMG_002.jpg"])
 
-        // The engineer takes the next photo: the app's ID rule is "highest photo number in the draft + 1".
-        let nextNumber = (r.draft.photos.compactMap { Identifiers.number(in: $0.id) }.max() ?? 0) + 1
+        // The engineer takes the next photo. Saving over the recovered file is refused, and the app's ID rule
+        // (CaptureMeta.nextPhotoID(in:fileExists:)) skips numbers whose file is on disk.
+        var nextNumber = (r.draft.photos.compactMap { Identifiers.number(in: $0.id) }.max() ?? 0) + 1
+        XCTAssertThrowsError(try r.saveFile(Data([1]), at: try photoMeta(nextNumber).file), "never over an orphan")
+        while r.hasFile(try photoMeta(nextNumber).file) { nextNumber += 1 }
         var meta = try photoMeta(nextNumber)
         meta.takenAt = "2026-12-18T18:30:00Z"
         let newBytes = Data(repeating: 0x5A, count: 12_345)
-        let overwrites = r.hasFile(meta.file)
-        if overwrites {
-            throw XCTSkip("KNOWN BUG: the next photo after a crash reuses \(meta.id) and would overwrite the recovered " +
-                          "photo at \(meta.file); see the B3 report (needs a VisitStore/CaptureMeta change)")
-        }
         try r.saveFile(newBytes, at: meta.file)
         try r.apply(.addPhoto(meta))
         XCTAssertEqual(try Data(contentsOf: r.fileURL("photos/IMG_002.jpg")), photoBytes, "the recovered photo is kept")

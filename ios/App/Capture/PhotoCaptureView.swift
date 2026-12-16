@@ -76,7 +76,7 @@ enum PhotoSaver {
     static func save(jpeg: Data, pose: CameraPose?, gps: GPSFix?, gpsNullReason: String?, writer: VisitWriter,
                      engineerID: String, context: PhotoContext) throws -> PhotoMeta {
         guard let (w, h) = PhotoJPEG.pixelSize(jpeg) else { throw CaptureMeta.Problem.badImageSize }
-        let id = CaptureMeta.nextPhotoID(in: writer.draft)
+        let id = CaptureMeta.nextPhotoID(in: writer.draft, fileExists: { FileManager.default.fileExists(atPath: writer.fileURL($0).path) })
         let meta = try CaptureMeta.photo(id: id, takenAt: CaptureClock.now(), takenBy: engineerID, roomID: context.roomID,
                                          checklistItemIDs: context.checklistItemIDs, elementIDs: context.elementIDs,
                                          wallID: context.wallID, gps: gps, gpsNullReason: gpsNullReason, pose: pose,
