@@ -252,6 +252,83 @@
       "alert": "talha",
       "alert_after": null,
       "user_message": "This visit was saved by a newer version of the app. Update the app to open it. Nothing has been lost."
+    },
+    "UPLOAD_SESSION_EXPIRED": {
+      "http": 410,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": ""
+    },
+    "UPLOAD_OFFSET_MISMATCH": {
+      "http": 0,
+      "retry": "auto",
+      "alert": "talha",
+      "alert_after": "3/24h",
+      "user_message": "A large file is being re-sent from where storage stopped. Retrying."
+    },
+    "UPLOAD_WAITING_FOR_WIFI": {
+      "http": 0,
+      "retry": "auto",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Video waits for Wi-Fi. Tap \"Upload video on cellular\" to send it now."
+    },
+    "CAPTURE_NOT_SUPPORTED": {
+      "http": 0,
+      "retry": "never",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "This iPad can't make 3D scans or video with position (it needs LiDAR)."
+    },
+    "CAPTURE_TOO_HOT": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "The iPad is too hot, so recording stopped. What you captured is saved. Let it cool down, then go on."
+    },
+    "CAPTURE_SPACE_STOP": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Space is low, so recording stopped. What you captured is saved. Free up space before the next video or scan."
+    },
+    "CAPTURE_BATTERY_STOP": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Battery is low, so recording stopped. What you captured is saved. Plug in the battery pack."
+    },
+    "CAPTURE_INTERRUPTED": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Recording stopped (a call or another app). What you recorded is saved. Tap \"Continue video\" to go on."
+    },
+    "CAPTURE_VIDEO_UNREADABLE": {
+      "http": 0,
+      "retry": "never",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": "A video cut off by a crash couldn't be recovered. Your other captures are safe."
+    },
+    "FRAME_TIE_FAILED": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "These reference points don't match the plan. Check each point, or tap \"Skip\": the scan is kept without a position."
+    },
+    "RELOCALISE_FAILED": {
+      "http": 0,
+      "retry": "user",
+      "alert": "none",
+      "alert_after": null,
+      "user_message": "Couldn't find this place in the earlier scan. Tap \"Use reference points\" instead, or \"Skip\"."
     }
   }
 }

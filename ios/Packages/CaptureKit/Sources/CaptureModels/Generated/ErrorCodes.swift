@@ -40,6 +40,17 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
     case visitStuck = "VISIT_STUCK"
     case networkUnavailable = "NETWORK_UNAVAILABLE"
     case visitNewerApp = "VISIT_NEWER_APP"
+    case uploadSessionExpired = "UPLOAD_SESSION_EXPIRED"
+    case uploadOffsetMismatch = "UPLOAD_OFFSET_MISMATCH"
+    case uploadWaitingForWifi = "UPLOAD_WAITING_FOR_WIFI"
+    case captureNotSupported = "CAPTURE_NOT_SUPPORTED"
+    case captureTooHot = "CAPTURE_TOO_HOT"
+    case captureSpaceStop = "CAPTURE_SPACE_STOP"
+    case captureBatteryStop = "CAPTURE_BATTERY_STOP"
+    case captureInterrupted = "CAPTURE_INTERRUPTED"
+    case captureVideoUnreadable = "CAPTURE_VIDEO_UNREADABLE"
+    case frameTieFailed = "FRAME_TIE_FAILED"
+    case relocaliseFailed = "RELOCALISE_FAILED"
 
     public enum Retry: String, Sendable { case auto, user, never }
     public enum Alert: String, Sendable { case none, talha, talhaAndUtsav = "talha+utsav" }
@@ -83,6 +94,17 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .visitStuck: return ""
         case .networkUnavailable: return "No connection. You can keep working; this will retry by itself."
         case .visitNewerApp: return "This visit was saved by a newer version of the app. Update the app to open it. Nothing has been lost."
+        case .uploadSessionExpired: return ""
+        case .uploadOffsetMismatch: return "A large file is being re-sent from where storage stopped. Retrying."
+        case .uploadWaitingForWifi: return "Video waits for Wi-Fi. Tap \"Upload video on cellular\" to send it now."
+        case .captureNotSupported: return "This iPad can't make 3D scans or video with position (it needs LiDAR)."
+        case .captureTooHot: return "The iPad is too hot, so recording stopped. What you captured is saved. Let it cool down, then go on."
+        case .captureSpaceStop: return "Space is low, so recording stopped. What you captured is saved. Free up space before the next video or scan."
+        case .captureBatteryStop: return "Battery is low, so recording stopped. What you captured is saved. Plug in the battery pack."
+        case .captureInterrupted: return "Recording stopped (a call or another app). What you recorded is saved. Tap \"Continue video\" to go on."
+        case .captureVideoUnreadable: return "A video cut off by a crash couldn't be recovered. Your other captures are safe."
+        case .frameTieFailed: return "These reference points don't match the plan. Check each point, or tap \"Skip\": the scan is kept without a position."
+        case .relocaliseFailed: return "Couldn't find this place in the earlier scan. Tap \"Use reference points\" instead, or \"Skip\"."
         }
     }
 
@@ -124,6 +146,17 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .visitStuck: return .never
         case .networkUnavailable: return .auto
         case .visitNewerApp: return .user
+        case .uploadSessionExpired: return .auto
+        case .uploadOffsetMismatch: return .auto
+        case .uploadWaitingForWifi: return .auto
+        case .captureNotSupported: return .never
+        case .captureTooHot: return .user
+        case .captureSpaceStop: return .user
+        case .captureBatteryStop: return .user
+        case .captureInterrupted: return .user
+        case .captureVideoUnreadable: return .never
+        case .frameTieFailed: return .user
+        case .relocaliseFailed: return .user
         }
     }
 
@@ -165,6 +198,17 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .visitStuck: return .talha
         case .networkUnavailable: return .none
         case .visitNewerApp: return .talha
+        case .uploadSessionExpired: return .none
+        case .uploadOffsetMismatch: return .talha
+        case .uploadWaitingForWifi: return .none
+        case .captureNotSupported: return .none
+        case .captureTooHot: return .none
+        case .captureSpaceStop: return .none
+        case .captureBatteryStop: return .none
+        case .captureInterrupted: return .none
+        case .captureVideoUnreadable: return .talha
+        case .frameTieFailed: return .none
+        case .relocaliseFailed: return .none
         }
     }
 
@@ -207,6 +251,17 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .visitStuck: return 0
         case .networkUnavailable: return 0
         case .visitNewerApp: return 0
+        case .uploadSessionExpired: return 410
+        case .uploadOffsetMismatch: return 0
+        case .uploadWaitingForWifi: return 0
+        case .captureNotSupported: return 0
+        case .captureTooHot: return 0
+        case .captureSpaceStop: return 0
+        case .captureBatteryStop: return 0
+        case .captureInterrupted: return 0
+        case .captureVideoUnreadable: return 0
+        case .frameTieFailed: return 0
+        case .relocaliseFailed: return 0
         }
     }
 }
