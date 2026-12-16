@@ -35,7 +35,20 @@ public struct QueuedFile: Codable, Equatable, Sendable {
     /// Failed attempts so far (an expired URL is not a failure).
     public var attempts: Int
     public var uploadURL: UploadURL?
-    public init(file: FileToUpload) { self.file = file; self.state = .pending; self.attempts = 0; self.uploadURL = nil }
+    /// v2: a large file's resumable session and the offset storage last reported (nil for v1 single-PUT files).
+    public var resumable: ResumableProgress?
+    public init(file: FileToUpload) {
+        self.file = file; self.state = .pending; self.attempts = 0; self.uploadURL = nil; self.resumable = nil
+    }
+    enum CodingKeys: String, CodingKey { case file, state, attempts, uploadURL, resumable }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        file = try c.decode(FileToUpload.self, forKey: .file)
+        state = try c.decode(FileUploadState.self, forKey: .state)
+        attempts = try c.decode(Int.self, forKey: .attempts)
+        uploadURL = try c.decodeIfPresent(UploadURL.self, forKey: .uploadURL)
+        resumable = try c.decodeIfPresent(ResumableProgress.self, forKey: .resumable)
+    }
 }
 
 /// The persisted queue of one visit.
@@ -54,6 +67,13 @@ public struct UploadQueueFile: Codable, Equatable, Sendable {
     /// Failed runs in a row (drives the backoff).
     public var consecutiveFailures: Int
     public var nextAttemptAt: Date?
+    /// v2: the engineer tapped "Upload video on cellular" for this visit.
+    public var cellularVideoAllowed: Bool = false
+
+    enum CodingKeys: String, CodingKey {
+        case visitID, projectNumber, replaces, packagePath, files, registered, finalized, pausedForSignIn, blockedCode
+        case lastError, consecutiveFailures, nextAttemptAt, cellularVideoAllowed
+    }
 
     public var totalBytes: Int64 { files.reduce(0) { $0 + $1.file.bytes } }
 
@@ -65,6 +85,7 @@ public struct UploadQueueFile: Codable, Equatable, Sendable {
         if pausedForSignIn { return .needsSignIn }
         guard registered else { return .savedOnDevice }
         let done = files.filter { $0.state == .uploaded || $0.state == .verified }.reduce(Int64(0)) { $0 + $1.file.bytes }
+            + files.filter { $0.state != .uploaded && $0.state != .verified }.reduce(Int64(0)) { $0 + ($1.resumable?.committedBytes ?? 0) }
         let total = max(1, totalBytes)
         let pct = 100 * Double(min(total, done + inFlightBytes)) / Double(total)
         return .uploading(percent: min(99, (pct * 10).rounded(.down) / 10))
@@ -89,6 +110,35 @@ public struct UploadQueueFile: Codable, Equatable, Sendable {
     }
 }
 
+extension UploadQueueFile {
+    /// Old queue files (v1) have no v2 fields: they load with defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        visitID = try c.decode(String.self, forKey: .visitID)
+        projectNumber = try c.decode(String.self, forKey: .projectNumber)
+        replaces = try c.decodeIfPresent(String.self, forKey: .replaces)
+        packagePath = try c.decode(String.self, forKey: .packagePath)
+        files = try c.decode([QueuedFile].self, forKey: .files)
+        registered = try c.decode(Bool.self, forKey: .registered)
+        finalized = try c.decode(Bool.self, forKey: .finalized)
+        pausedForSignIn = try c.decode(Bool.self, forKey: .pausedForSignIn)
+        blockedCode = try c.decodeIfPresent(ErrorCode.self, forKey: .blockedCode)
+        lastError = try c.decodeIfPresent(ErrorCode.self, forKey: .lastError)
+        consecutiveFailures = try c.decode(Int.self, forKey: .consecutiveFailures)
+        nextAttemptAt = try c.decodeIfPresent(Date.self, forKey: .nextAttemptAt)
+        cellularVideoAllowed = try c.decodeIfPresent(Bool.self, forKey: .cellularVideoAllowed) ?? false
+    }
+
+    func isDone(_ i: Int) -> Bool { files[i].state == .uploaded || files[i].state == .verified }
+
+    /// Bytes of video files not yet uploaded that wait for Wi-Fi on this network.
+    func waitingForWiFiBytes(network: NetworkKind) -> Int64 {
+        guard network != .unmetered, !cellularVideoAllowed else { return 0 }
+        return files.indices.filter { !isDone($0) && ResumablePolicy.isWiFiOnly(contentType: files[$0].file.contentType) }
+            .reduce(Int64(0)) { $0 + files[$1].file.bytes }
+    }
+}
+
 /// Status for the upload screen.
 public struct UploadStatus: Equatable, Sendable {
     public var visitID: String
@@ -99,6 +149,8 @@ public struct UploadStatus: Equatable, Sendable {
     public var lastError: ErrorCode?
     public var filesTotal: Int
     public var filesVerified: Int
+    /// v2: video bytes waiting for Wi-Fi ("video waits for Wi-Fi"); 0 when nothing waits.
+    public var waitingForWiFiBytes: Int64 = 0
 }
 
 /// What a PUT achieved.
@@ -152,6 +204,9 @@ public actor UploadQueue {
     private let random: RandomSource
     private let backoff: Backoff
     private let log: AppLog?
+    /// v2: nil = every file uses the v1 single PUT.
+    private let resumable: ResumableTransport?
+    private let network: NetworkStatusSource
     public static let batchSize = 50
     /// A URL this close to expiry is renewed before the PUT.
     public static let urlSafetyMargin: TimeInterval = 60
@@ -161,15 +216,16 @@ public actor UploadQueue {
 
     public init(visitsRoot: URL, transport: UploadTransport, fileSystem: FileSystem = RealFileSystem(),
                 clock: ClockSource = SystemClock(), random: RandomSource = SystemRandom(), backoff: Backoff = Backoff(),
-                log: AppLog? = nil) {
+                log: AppLog? = nil, resumable: ResumableTransport? = nil, network: NetworkStatusSource = AlwaysUnmetered()) {
         self.visitsRoot = visitsRoot; self.transport = transport; self.fs = fileSystem; self.clock = clock
-        self.random = random; self.backoff = backoff; self.log = log
+        self.random = random; self.backoff = backoff; self.log = log; self.resumable = resumable; self.network = network
     }
 
     public init(store: VisitStore, transport: UploadTransport, clock: ClockSource = SystemClock(),
-                random: RandomSource = SystemRandom(), backoff: Backoff = Backoff()) {
+                random: RandomSource = SystemRandom(), backoff: Backoff = Backoff(),
+                resumable: ResumableTransport? = nil, network: NetworkStatusSource = AlwaysUnmetered()) {
         self.init(visitsRoot: store.root, transport: transport, fileSystem: store.fs, clock: clock, random: random,
-                  backoff: backoff, log: store.log)
+                  backoff: backoff, log: store.log, resumable: resumable, network: network)
     }
 
     private func folder(_ visitID: String) -> URL { visitsRoot.appendingPathComponent(visitID, isDirectory: true) }
@@ -226,6 +282,20 @@ public actor UploadQueue {
             q.pausedForSignIn = false; q.nextAttemptAt = nil
             try q.save(visitFolder: folder(id), fileSystem: fs)
         }
+    }
+
+    /// The engineer tapped "Upload video on cellular" (and confirmed): this visit's video may now use cellular data.
+    /// Run the visit afterwards (`run(visitID:ignoringBackoff: true)`).
+    public func allowCellularVideo(visitID: String) throws {
+        guard var q = try UploadQueueFile.load(visitFolder: folder(visitID), fileSystem: fs) else { return }
+        guard !q.cellularVideoAllowed else { return }
+        let waiting = q.waitingForWiFiBytes(network: network.current())
+        q.cellularVideoAllowed = true
+        q.nextAttemptAt = nil
+        if q.lastError == .uploadWaitingForWifi { q.lastError = nil }
+        try q.save(visitFolder: folder(visitID), fileSystem: fs)
+        log?.log(.uploadCellularAllowed, visitID: visitID, projectNumber: q.projectNumber,
+                 fields: ["bytes": .number(Double(waiting))])
     }
 
     /// A person fixed the cause of a block (e.g. linked the project): try again.
@@ -285,8 +355,11 @@ public actor UploadQueue {
         if !ignoringBackoff, let next = q.nextAttemptAt, now < next,
            next.timeIntervalSince(now) <= backoff.cap * (1 + backoff.jitter) { return status(q) }
 
-        // After a restart, a file caught mid-PUT is sent again (a 412 tells us it had arrived).
-        for i in q.files.indices where q.files[i].state == .uploading { q.files[i].state = .urlIssued }
+        // After a restart, a file caught mid-PUT is sent again (a 412 tells us it had arrived). A resumable file goes
+        // back to pending and resumes from the offset storage reports.
+        for i in q.files.indices where q.files[i].state == .uploading {
+            q.files[i].state = usesResumable(q.files[i]) ? .pending : .urlIssued
+        }
 
         var progressed = false
         let registeredBefore = q.registered
@@ -322,7 +395,8 @@ public actor UploadQueue {
         let flying = inFlight[q.visitID]?.values.reduce(0, +) ?? 0
         return UploadStatus(visitID: q.visitID, phase: q.phase(inFlightBytes: flying),
                             nextAttemptAt: q.finalized ? nil : q.nextAttemptAt, lastError: q.lastError,
-                            filesTotal: q.files.count, filesVerified: q.files.filter { $0.state == .verified }.count)
+                            filesTotal: q.files.count, filesVerified: q.files.filter { $0.state == .verified }.count,
+                            waitingForWiFiBytes: q.finalized ? 0 : q.waitingForWiFiBytes(network: network.current()))
     }
 
     static func phaseName(_ p: UploadPhase) -> String {
@@ -341,6 +415,11 @@ public actor UploadQueue {
         case .authSessionExpired:
             q.pausedForSignIn = true; q.nextAttemptAt = nil
             log?.log(.authSessionExpired, level: .warn, visitID: q.visitID, projectNumber: q.projectNumber, code: code)
+        case .uploadWaitingForWifi:
+            // Not a failure: everything else is up; the video goes when Wi-Fi is back (the app runs the queue on
+            // every network change) or when the engineer allows cellular.
+            q.nextAttemptAt = nil
+            if progressed { q.consecutiveFailures = 0 }
         case _ where code.retry == .never || code == .visitNotLinked:
             q.blockedCode = code; q.nextAttemptAt = nil
             log?.log(code == .packageInvalid ? .packageInvalid : .uploadFileFailed, level: .error, visitID: q.visitID,
@@ -363,6 +442,154 @@ public actor UploadQueue {
         do { return try await body() } catch let e as ServerError { throw Stop(code: e.code) } catch is CancellationError {
             throw Stop(code: .uploadNetwork)
         } catch { throw Stop(code: .uploadNetwork) }
+    }
+
+    /// v2: does this file go through a resumable session? Only with a resumable transport, for files over the
+    /// threshold (or already started that way).
+    private func usesResumable(_ f: QueuedFile) -> Bool {
+        resumable != nil && (ResumablePolicy.isResumable(bytes: f.file.bytes) || f.resumable != nil)
+    }
+
+    private static func session(_ p: ResumableProgress, _ file: FileToUpload) -> ResumableSession {
+        ResumableSession(uploadID: p.uploadID, path: file.path, sessionURL: p.sessionURL, bytes: file.bytes,
+                         offsetBytes: p.committedBytes, chunkBytes: ResumablePolicy.chunkBytes, state: .active,
+                         expiresAt: p.expiresAt)
+    }
+
+    /// One large file through a resumable session (docs/V2_ARCHITECTURE.md §7.2). The offset always comes from storage;
+    /// it is saved to queue.json after every chunk, so a kill resumes from there (never from 0 unless the session is
+    /// gone). A session gone or near expiry means a new session, not a failure. The session URL is never logged.
+    private func uploadResumable(_ q: inout UploadQueueFile, index i: Int, folder f: URL,
+                                 progressed: inout Bool) async throws {
+        guard let rt = resumable else { return }
+        let vid = q.visitID, pn = q.projectNumber
+        let file = q.files[i].file
+        let local = f.appendingPathComponent(q.packagePath).appendingPathComponent(file.path)
+        let fields: [String: JSONValue] = ["path": .string(file.path), "bytes": .number(Double(file.bytes))]
+        func fieldsWith(_ extra: [String: JSONValue]) -> [String: JSONValue] { fields.merging(extra) { _, b in b } }
+
+        var askStorageFirst = q.files[i].resumable != nil
+        if let p = q.files[i].resumable, p.expiresAt.timeIntervalSince(clock.now()) < ResumablePolicy.sessionSafetyMargin {
+            log?.log(.uploadResumableSessionExpired, level: .info, visitID: vid, projectNumber: pn,
+                     code: .uploadSessionExpired, fields: fieldsWith(["reason": .string("near_expiry")]))
+            q.files[i].resumable = nil
+            askStorageFirst = false
+        }
+        q.files[i].state = .uploading
+        try save(q, f)
+
+        func finished() throws {
+            q.files[i].state = .uploaded
+            q.files[i].resumable = nil  // the session URL is a credential: dropped once the object is complete
+            progressed = true
+            try save(q, f)
+            log?.log(.uploadResumableDone, visitID: vid, projectNumber: pn, fields: fields)
+            log?.log(.uploadFileDone, visitID: vid, projectNumber: pn,
+                     fields: ["path": .string(file.path), "already_there": .bool(false)])
+        }
+        func sessionGone() throws {
+            log?.log(.uploadResumableSessionExpired, level: .info, visitID: vid, projectNumber: pn,
+                     code: .uploadSessionExpired, fields: fieldsWith(["reason": .string("gone")]))
+            q.files[i].resumable = nil
+            try save(q, f)
+        }
+
+        var newSessions = 0
+        outer: while true {
+            if q.files[i].resumable == nil {
+                newSessions += 1
+                if newSessions > ResumablePolicy.maxNewSessionsPerRun { throw Stop(code: .uploadSessionExpired) }
+                let s = try await call { try await rt.startResumable(visitID: vid, file: file) }
+                if s.state == .complete { try finished(); return }
+                if s.state == .expired { continue outer }
+                q.files[i].resumable = ResumableProgress(uploadID: s.uploadID, sessionURL: s.sessionURL,
+                                                         committedBytes: max(0, min(s.offsetBytes, file.bytes)),
+                                                         expiresAt: s.expiresAt)
+                try save(q, f)
+                log?.log(.uploadResumableStarted, visitID: vid, projectNumber: pn,
+                         fields: fieldsWith(["offset_bytes": .number(Double(s.offsetBytes))]))
+                // A repeated start returns the live session: its offset came from storage already.
+            } else if askStorageFirst, let p = q.files[i].resumable {
+                askStorageFirst = false
+                // After a drop, a restart or a background resume: how far did storage get?
+                switch try await call({ try await rt.queryOffset(Self.session(p, file)) }) {
+                case .complete: try finished(); return
+                case .sessionGone: try sessionGone(); continue outer
+                case .committed(let n):
+                    q.files[i].resumable?.committedBytes = n
+                    try save(q, f)
+                    log?.log(.uploadResumableResumed, visitID: vid, projectNumber: pn,
+                             fields: fieldsWith(["offset_bytes": .number(Double(n))]))
+                }
+            }
+            guard var p = q.files[i].resumable else { continue outer }
+            while p.committedBytes < file.bytes {
+                // Wi-Fi went away mid-file: a video stops here (offset saved) until Wi-Fi or "Upload video on cellular".
+                if ResumablePolicy.isWiFiOnly(contentType: file.contentType), !q.cellularVideoAllowed,
+                   network.current() != .unmetered {
+                    q.files[i].state = .pending
+                    try save(q, f)
+                    log?.log(.uploadWaitingForWifi, visitID: vid, projectNumber: pn, code: .uploadWaitingForWifi,
+                             fields: fieldsWith(["offset_bytes": .number(Double(p.committedBytes))]))
+                    throw Stop(code: .uploadWaitingForWifi)
+                }
+                let start = p.committedBytes
+                let end = min(start + ResumablePolicy.chunkBytes, file.bytes)
+                let outcome: ChunkOutcome
+                do {
+                    outcome = try await rt.putChunk(fileAt: local, range: start..<end, session: Self.session(p, file))
+                } catch {
+                    let code = (error as? ServerError)?.code ?? .uploadNetwork
+                    if code == .uploadChecksumMismatch || code == .uploadFileMissing {
+                        // Storage refused the finished object (MD5) or the local file is short: if the local copy no
+                        // longer matches the manifest, retrying can never work (PACKAGE_INVALID, alert).
+                        let digest = try? FileDigests.of(file: local, fileSystem: fs)
+                        if digest?.sha256 != file.sha256 {
+                            try? await rt.cancelResumable(visitID: vid, uploadID: p.uploadID)
+                            log?.log(.uploadResumableCancelled, level: .error, visitID: vid, projectNumber: pn,
+                                     code: .packageInvalid, fields: fieldsWith(["reason": .string("local_file_changed")]))
+                            throw Stop(code: .packageInvalid)
+                        }
+                        // Same bytes locally: the session is spoiled; start again next time.
+                        q.files[i].resumable = nil
+                        q.files[i].attempts += 1
+                        q.files[i].state = .failed(code: code, attempts: q.files[i].attempts)
+                        try save(q, f)
+                    }
+                    log?.log(.uploadFileFailed, level: .warn, visitID: vid, projectNumber: pn, code: code,
+                             fields: fieldsWith(["offset_bytes": .number(Double(start))]))
+                    throw Stop(code: code)
+                }
+                switch outcome {
+                case .complete:
+                    try finished(); return
+                case .sessionGone:
+                    try sessionGone(); continue outer
+                case .committed(let n):
+                    // The offset always comes from storage, even when it is lower than what was sent.
+                    p.shortCommits = n < end ? p.shortCommits + 1 : 0
+                    p.committedBytes = max(0, min(n, file.bytes))
+                    if n > start { progressed = true }
+                    let tooMany = p.shortCommits >= ResumablePolicy.maxShortCommitsInARow
+                    if tooMany { p.shortCommits = 0 }
+                    q.files[i].resumable = p
+                    try save(q, f)
+                    log?.log(.uploadResumableChunkDone, visitID: vid, projectNumber: pn,
+                             fields: fieldsWith(["offset_bytes": .number(Double(p.committedBytes))]))
+                    if tooMany {
+                        log?.log(.uploadFileFailed, level: .warn, visitID: vid, projectNumber: pn,
+                                 code: .uploadOffsetMismatch, fields: fieldsWith(["offset_bytes": .number(Double(n))]))
+                        throw Stop(code: .uploadOffsetMismatch)
+                    }
+                }
+            }
+            // Every byte committed but no 200 yet: ask storage once more.
+            switch try await call({ try await rt.queryOffset(Self.session(p, file)) }) {
+            case .complete: try finished(); return
+            case .sessionGone: try sessionGone(); continue outer
+            case .committed: throw Stop(code: .storageUnavailable)
+            }
+        }
     }
 
     private func steps(_ q: inout UploadQueueFile, folder f: URL, progressed: inout Bool) async throws {
@@ -394,9 +621,18 @@ public actor UploadQueue {
             try save(q, f)
         }
 
+        // v2: large files go through a resumable session (2b); video waits for Wi-Fi unless the engineer allowed
+        // cellular for this visit. Neither is part of the v1 single-PUT rounds below.
+        let net = network.current()
+        let viaSession = Set(q.files.indices.filter { usesResumable(q.files[$0]) })
+        let waiting: Set<Int> = net == .unmetered || q.cellularVideoAllowed ? [] : Set(q.files.indices.filter {
+            !q.isDone($0) && ResumablePolicy.isWiFiOnly(contentType: q.files[$0].file.contentType)
+        })
+        let notByPut = viaSession.union(waiting)
+
         // 2. URLs and PUTs. An expired URL is renewed, not counted as a failure (a few rounds per run).
         var round = 0
-        while q.files.contains(where: { $0.state != .uploaded && $0.state != .verified }) {
+        while q.files.indices.contains(where: { !notByPut.contains($0) && !q.isDone($0) }) {
             round += 1
             if round > 3 { throw Stop(code: .uploadUrlExpired) }
             let now = clock.now()
@@ -405,6 +641,7 @@ public actor UploadQueue {
                 if exp.timeIntervalSince(now) < Self.urlSafetyMargin { q.files[i].state = .pending; q.files[i].uploadURL = nil }
             }
             let need = q.files.indices.filter {
+                guard !notByPut.contains($0) else { return false }
                 switch q.files[$0].state { case .pending, .failed: return true; default: return false }
             }
             for chunk in stride(from: 0, to: need.count, by: Self.batchSize) {
@@ -417,7 +654,7 @@ public actor UploadQueue {
             }
             var expired = false
             var softFailure: ErrorCode?
-            for i in q.files.indices where q.files[i].state == .urlIssued {
+            for i in q.files.indices where q.files[i].state == .urlIssued && !notByPut.contains(i) {
                 guard let target = q.files[i].uploadURL else { q.files[i].state = .pending; continue }
                 let path = q.files[i].file.path
                 q.files[i].state = .uploading
@@ -475,10 +712,15 @@ public actor UploadQueue {
                          fields: ["path": .string(path), "already_there": .bool(outcome == .alreadyExists)])
             }
             if let code = softFailure { throw Stop(code: code) }
-            if !expired && q.files.contains(where: { $0.state != .uploaded && $0.state != .verified }) {
+            if !expired && q.files.indices.contains(where: { !notByPut.contains($0) && !q.isDone($0) }) {
                 // URLs were not issued for some files: try again later.
                 throw Stop(code: .uploadUrlExpired)
             }
+        }
+
+        // 2b. Large files: resumable sessions, chunk by chunk, offset from storage, saved after every chunk.
+        for i in q.files.indices where viaSession.contains(i) && !waiting.contains(i) && !q.isDone(i) {
+            try await uploadResumable(&q, index: i, folder: f, progressed: &progressed)
         }
 
         // 3. Verify what was uploaded.
@@ -503,6 +745,14 @@ public actor UploadQueue {
                 }
             }
             try save(q, f)
+        }
+        if !waiting.isEmpty {
+            // Once per run: everything else is up and verified; the video waits for Wi-Fi.
+            let bytes = waiting.reduce(Int64(0)) { $0 + q.files[$1].file.bytes }
+            log?.log(.uploadWaitingForWifi, visitID: vid, projectNumber: pn, code: .uploadWaitingForWifi,
+                     fields: ["files": .number(Double(waiting.count)), "bytes": .number(Double(bytes)),
+                              "network": .string(net.rawValue)])
+            throw Stop(code: .uploadWaitingForWifi)
         }
         if let bad = q.files.first(where: { $0.state != .verified }) {
             if case .failed(let code, _) = bad.state { throw Stop(code: code) }
