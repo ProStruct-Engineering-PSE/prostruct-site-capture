@@ -1,4 +1,5 @@
 #if os(iOS)
+import Capture3D
 import CaptureModels
 import FloorPlan
 import SwiftUI
@@ -313,7 +314,9 @@ final class RoomScanModel: ObservableObject {
                 let saved = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: nil,
                                                 gpsNullReason: "Not read during a room scan", writer: writer,
                                                 engineerID: engineerID, context: PhotoContext(roomID: roomID),
-                                                allowDark: true)
+                                                allowDark: true,
+                                                v2: ScanFrames.v2Position(pose: nil, draft: writer.draft,
+                                                                          reason: ScanFrames.roomScanReason))
                 let (stats, exif) = PhotoJPEG.stats(jpeg)
                 let dark = PhotoCheck.evaluate(stats, exif: exif) == .dark
                 liveSummary = (dark ? "Photo \(saved.id) saved, very dark. " : "Photo saved. ") + liveSummary

@@ -104,6 +104,7 @@ struct StepContainer: View {
             case .structure: StructureStepView(vm: vm)
             case .site: SiteStepView(vm: vm)
             case .utilities: UtilitiesStepView(vm: vm)
+            case .scans3D: Scans3DStepView(vm: vm)
             case .measurements: MeasurementsStepView(vm: vm)
             case .questions: QuestionsStepView(vm: vm)
             case .review: ReviewStepView(vm: vm)

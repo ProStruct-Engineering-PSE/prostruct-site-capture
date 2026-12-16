@@ -12,6 +12,8 @@ struct VisitListScreen: View {
     @State private var linking: VisitRow?
     @State private var correcting: VisitRow?
     @State private var freeing: FreeSpaceFlow?
+    /// v2: the visit whose waiting video the engineer wants to send over cellular (asks first).
+    @State private var cellular: VisitRow?
 
     var body: some View {
         NavigationStack {
@@ -30,6 +32,10 @@ struct VisitListScreen: View {
                         Text(row.address).font(.callout)
                         Text("\(row.jobType.label) · \(row.visitID)").font(.caption).foregroundStyle(.secondary)
                         UploadStatusLabel(phase: row.phase)
+                        // v2: shown here unless the status text already says it (VisitFlow appends it).
+                        if row.waitingForWiFiBytes > 0 && !row.phase.text.contains("video waits for Wi-Fi") {
+                            Text("Video waits for Wi-Fi").font(.caption).foregroundStyle(.secondary)
+                        }
                         // B7: side by side when they fit, stacked on a narrow iPhone instead of cut off.
                         ViewThatFits(in: .horizontal) {
                             HStack { rowActions(row) }
@@ -66,6 +72,12 @@ struct VisitListScreen: View {
                     reload()
                 }
             } message: { Text(FreeSpaceFlow.confirmMessage) }
+            .confirmationDialog(cellularTitle, isPresented: Binding(get: { cellular != nil },
+                                                                    set: { if !$0 { cellular = nil } }),
+                                titleVisibility: .visible, presenting: cellular) { row in
+                Button("Send now") { allowCellular(row) }
+                Button("Wait for Wi-Fi", role: .cancel) { cellular = nil }
+            }
         }
     }
 
@@ -79,10 +91,30 @@ struct VisitListScreen: View {
             Button("Link to project") { linking = row }.buttonStyle(.bordered)
         }
         if row.canCorrect { Button("Start a correction") { correcting = row }.buttonStyle(.bordered) }
+        if row.canUploadVideoOnCellular && row.waitingForWiFiBytes > 0 {
+            Button("Upload video on cellular") { cellular = row }.buttonStyle(.bordered)
+        }
         if row.canFreeSpace {
             Button("Free up space") {
                 var f = FreeSpaceFlow(row: row); f.ask(); freeing = f
             }.buttonStyle(.bordered)
+        }
+    }
+
+    /// "Send 1.2 GB of video over cellular? This may use your data plan."
+    private var cellularTitle: String {
+        let bytes = cellular?.waitingForWiFiBytes ?? 0
+        let size = bytes >= 100_000_000 ? String(format: "%.1f GB", Double(bytes) / 1_000_000_000)
+            : "\(max(1, bytes / 1_000_000)) MB"
+        return "Send \(size) of video over cellular? This may use your data plan."
+    }
+
+    private func allowCellular(_ row: VisitRow) {
+        cellular = nil
+        guard let allow = app.deps.allowCellularVideo else { return }
+        Task { @MainActor in
+            do { try await allow(row.visitID) } catch { self.error = VisitViewModel.message(error) }
+            reload()
         }
     }
 

@@ -84,3 +84,72 @@ struct InchesEntry: View {
     @Binding var value: Double?
     var body: some View { InchesField(label, value: $value) }
 }
+
+// MARK: v2 (Agent B, V-B8): 3D scans and video. NEEDS DEVICE TEST.
+
+/// Whether this device can make mesh scans and video with position (LiDAR scene reconstruction).
+enum Scans3DSupport {
+    static var isSupported: Bool {
+        #if canImport(ARKit)
+        return MeshScanAdapter.isSupported
+        #else
+        return false
+        #endif
+    }
+}
+
+/// "Scan exterior" / "Scan attic" / "Scan crawl space" / "Scan other area": opens the mesh scan screen.
+struct MeshScanLauncher: View {
+    let vm: VisitViewModel
+    let kind: MeshKind
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: { Label(MeshKindText.button(kind), systemImage: "cube.transparent") }
+            .disabled(vm.isSealed)
+            .fullScreenCover(isPresented: $showing, onDismiss: { vm.refresh() }) {
+                #if canImport(ARKit)
+                MeshScanScreen(writer: vm.writer, kind: kind, engineerID: vm.engineerID, onDone: { showing = false })
+                #else
+                Text(ErrorCode.captureNotSupported.userMessage)
+                #endif
+            }
+    }
+}
+
+/// "Record video": opens the video screen.
+struct VideoRecorderLauncher: View {
+    let vm: VisitViewModel
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing = true } label: { Label("Record video", systemImage: "video") }
+            .disabled(vm.isSealed)
+            .fullScreenCover(isPresented: $showing, onDismiss: { vm.refresh() }) {
+                #if canImport(ARKit)
+                VideoRecorderScreen(writer: vm.writer, engineerID: vm.engineerID, onDone: { showing = false })
+                #else
+                Text(ErrorCode.captureNotSupported.userMessage)
+                #endif
+            }
+    }
+}
+
+/// "Place in building" on a saved scan's row: relocalise with that scan's world map, then reference points or skip.
+struct PlaceInBuildingLauncher: View {
+    let vm: VisitViewModel
+    let frameID: String
+    @State private var showing = false
+
+    var body: some View {
+        Button("Place in building") { showing = true }
+            .buttonStyle(.bordered)
+            .fullScreenCover(isPresented: $showing, onDismiss: { vm.refresh() }) {
+                #if canImport(ARKit)
+                PlaceInBuildingScreen(writer: vm.writer, frameID: frameID, onDone: { showing = false })
+                #else
+                Text(ErrorCode.captureNotSupported.userMessage)
+                #endif
+            }
+    }
+}

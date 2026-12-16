@@ -2,10 +2,18 @@ import CaptureModels
 import SwiftUI
 import VisitFlow
 
+/// v2: the setting "3D scans and video (v2 test)" (D-29), kept in UserDefaults under `v2CaptureEnabled`. On by default in
+/// Debug builds, off in Release (`V2Features.enabledByDefault`) until Talha's device test passes.
+enum V2CaptureSetting {
+    static let key = "v2CaptureEnabled"
+    static var isEnabled: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? V2Features.enabledByDefault }
+}
+
 /// App version, engineer, active stand-ins, server URL (Debug builds only), log and crash info.
 struct SettingsScreen: View {
     @Bindable var app: AppModel
     @State private var confirmSignOut = false
+    @AppStorage(V2CaptureSetting.key) private var v2CaptureEnabled = V2Features.enabledByDefault
 
     var body: some View {
         let info = SettingsInfo(appVersion: AppDependencies.appVersion, appBuild: AppDependencies.appBuild,
@@ -25,6 +33,11 @@ struct SettingsScreen: View {
                     }
                 } header: { Text("Stand-ins active (\(info.standins.count))") } footer: {
                     Text("A stand-in is a placeholder for something we don't have yet. Release builds are blocked while any is active.")
+                }
+                Section {
+                    Toggle("3D scans and video (v2 test)", isOn: $v2CaptureEnabled)
+                } footer: {
+                    Text("Adds the step \"3D scans and video\" to visits: LiDAR mesh scans and video with position. Not tested on a device yet.")
                 }
                 Section {
                     Button("Sign out", role: .destructive) { confirmSignOut = true }

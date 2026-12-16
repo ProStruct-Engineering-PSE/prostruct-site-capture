@@ -37,6 +37,8 @@ struct AppDependencies {
     let diagnostics: DiagnosticsSource?
     let lastUsed: LastUsedStore
     let device: Manifest.Device
+    /// v2: "Upload video on cellular" for one visit (UploadQueue.allowCellularVideo). Nil in previews.
+    var allowCellularVideo: ((String) async throws -> Void)? = nil
 
     static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }
