@@ -161,6 +161,11 @@ public enum PackageChecker {
             if id.hasPrefix("IMG_") && !photoIDs.contains(id) { p.append("\(wh): photo '\(id)' is not in this visit") }
             if id.hasPrefix("NOTE_") && !noteIDs.contains(id) { p.append("\(wh): voice note '\(id)' is not in this visit") }
         }
+        // Every file the draft names must be a plain package path: a "../" path would copy a file from outside the
+        // visit (e.g. the engineer record) into the package (B6 app review, AS-2).
+        var named = d.photos.map(\.file) + d.notes.map(\.audioFile) + d.scannedRooms.map(PackageFormat.roomScan)
+        named += d.floorplan.rooms.compactMap(\.values.scanFile)
+        for f in named where !RelativePath.isValid(f) { p.append("file path '\(f)' is not a valid package path") }
         for ph in d.photos where !fileExists(ph.file) { p.append("photo \(ph.id): image '\(ph.file)' is missing") }
         for n in d.notes where !fileExists(n.audioFile) { p.append("note \(n.id): audio '\(n.audioFile)' is missing") }
         for r in d.scannedRooms where !fileExists(PackageFormat.roomScan(r)) {

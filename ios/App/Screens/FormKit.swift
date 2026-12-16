@@ -13,25 +13,32 @@ struct CantCheckControls: View {
     var presets: [String] = []
 
     var body: some View {
+        // B7: bordered controls, so each one is its own tap target inside a form row (a plain button there turns
+        // the whole row into one button), at callout size, about 44 pt high (30 pt label + the bordered padding).
         HStack {
-            Toggle("Can't check", isOn: $cantCheck).toggleStyle(.button).font(.caption)
+            Toggle(isOn: $cantCheck) { Text("Can't check").frame(minHeight: 30) }
+                .toggleStyle(.button).font(.callout)
             Spacer()
             if !cantCheck {
                 Menu {
                     Button("Same as the form") { method = nil }
                     ForEach(CaptureModels.Method.allCases, id: \.self) { m in Button(m.label) { method = m } }
                 } label: {
-                    Text(method.map { "Method: \($0.rawValue)" } ?? "Method: same").font(.caption)
+                    Text(method.map { "Method: \($0.rawValue)" } ?? "Method: same").font(.callout).frame(minHeight: 30)
                 }
             }
         }
+        .buttonStyle(.bordered)
         if cantCheck {
             HStack {
                 TextField("Why can't it be checked? (required)", text: $reason, axis: .vertical)
                 if !presets.isEmpty {
                     Menu {
                         ForEach(presets, id: \.self) { p in Button(p) { reason = p } }
-                    } label: { Image(systemName: "text.badge.plus") }
+                    } label: {
+                        Image(systemName: "text.badge.plus").frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel("Pick a reason")
                 }
             }
             .foregroundStyle(ReasonText.isValid(reason) ? Color.primary : Color.red)
@@ -263,16 +270,16 @@ struct EvidenceSection: View {
             Picker("Method", selection: $evidence.method) {
                 ForEach(CaptureModels.Method.allCases, id: \.self) { m in Text(m.label).tag(Optional(m)) }
             }
-            HStack {
-                TakePhotoButton(vm: vm, roomID: roomID, checklistItemIDs: checklistItemIDs,
-                                elementIDs: elementID.map { [$0] } ?? [], wallID: wallID) { ids in
-                    for i in ids { evidence.link(photo: i) }
-                }
-                Spacer()
-                VoiceNote(vm: vm, roomID: roomID, checklistItemID: checklistItemIDs.first) { ids in
-                    for i in ids { evidence.link(note: i) }
-                }
+            // B7: one row each. In one row, the photo button made the whole row a button, so holding the voice
+            // note could also open the camera; on iPhone the two did not fit side by side.
+            TakePhotoButton(vm: vm, roomID: roomID, checklistItemIDs: checklistItemIDs,
+                            elementIDs: elementID.map { [$0] } ?? [], wallID: wallID) { ids in
+                for i in ids { evidence.link(photo: i) }
             }
+            VoiceNote(vm: vm, roomID: roomID, checklistItemID: checklistItemIDs.first) { ids in
+                for i in ids { evidence.link(note: i) }
+            }
+            .frame(maxWidth: .infinity)
             if !evidence.photos.isEmpty { Text("Photos: \(evidence.photos.joined(separator: ", "))").font(.caption) }
             if !evidence.notes.isEmpty { Text("Voice notes: \(evidence.notes.joined(separator: ", "))").font(.caption) }
             TextField("Note (optional)", text: $evidence.note, axis: .vertical)

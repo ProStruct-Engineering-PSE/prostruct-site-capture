@@ -77,6 +77,8 @@ Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23
 | B2 lastCrashReportAt | done, NEEDS DEVICE TEST | `CrashReportStamp` file written by the MetricKit reporter, shown in Settings |
 | B8 iOS CI and macOS minutes | done | Repo checked on 2026-12-16: **public** (visibility not changed), so macOS minutes are free and the iOS build keeps running on every push to `claude/**` plus manual trigger. If it is made private: remove the `push` trigger and the Intel runner in `.github/workflows/ios.yml` (comment there, RISKS R-09) and run it by hand at the end of each Part |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
+| B6 App security review | done (Linux tests); app wiring not compiled here | 10 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, App): Release https only (`TransportPolicy`), project numbers checked before they become folders (`remove("..")` deleted every visit), project cache per engineer, other engineers' visits hidden and not uploaded, package paths = server rule, scrubber masks URLs / secrets / drawing names, no redirects, no `file:` downloads, Release strips the ATS exception. Watch the macOS build |
+| B7 Layout review (iPhone + iPad) | done, NEEDS DEVICE TEST | `docs/LAYOUT_REVIEW.md`: 11 small SwiftUI fixes (voice note out of the nav bar, button rows that stack on iPhone, 44 pt targets, Can't-check toggle no longer fires from a field tap); 9-step phone check for Talha |
 
 ## Stand-ins (release builds fail while any is active)
 
@@ -122,6 +124,13 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - Fixes A2-A5: `RoomScanScreen.swift` changed (not compiled on Linux; watch the macOS build). The app's step list
   (`VisitViewModel.reviewOutcome`) now also includes the origin check (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
   ready).  Photos and notes of a folded or replaced scan move to the kept room.
+
+- B6 app / B7 (2026-12-16) changed these app files (not compiled on Linux): `AppShell/AppModel.swift`,
+  `AppShell/AppWiring.swift`, `AppShell/StandInBanner.swift`, `Platform/BackgroundUploadTransport.swift`,
+  `Screens/DeviceServices.swift`, `Screens/VisitListScreen.swift`, `Screens/VisitScreen.swift`, `Screens/FormKit.swift`,
+  `Screens/RecordForms.swift`, `Screens/ProjectListScreen.swift`, `Screens/StepViews.swift`,
+  `Capture/RoomScanScreen.swift`, `Capture/MeasurementFields.swift`, and `ios/project.yml` (Release post-build step).
+  Release's built-in server address is `https://invalid.invalid/v1` until the server has a public https address.
 
 - If `swift test` crashes with signal 11 right after a change to a CaptureModels struct, the incremental build is
   stale: `rm -rf ios/Packages/CaptureKit/.build` and run again.
@@ -173,3 +182,5 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   the A2-A5, B1/B3 and B4-B6 agent branches. Swift 349, server 148, validator 51, tools 22. v2 branch created from
   v1; v2 docs agent started.
 
+- 2026-12-16: B6 app security review (10 fixes, `docs/SECURITY_REVIEW.md` App) and B7 layout review (11 fixes,
+  `docs/LAYOUT_REVIEW.md`). Tests: Swift 363 (16 new), server 148, validator 51, accuracy 22.

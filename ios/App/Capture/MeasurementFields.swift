@@ -23,9 +23,11 @@ public struct FeetInchesField: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(label)
+                // B7 (layout only): the label wraps instead of being squeezed; the field keeps room for a value.
+                Text(label).layoutPriority(1)
                 Spacer()
                 TextField("12' 6 1/4\"", text: $text)
+                    .frame(minWidth: 110)
                     .keyboardType(.numbersAndPunctuation)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -75,9 +77,10 @@ public struct InchesField: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(label)
+                Text(label).layoutPriority(1)
                 Spacer()
                 TextField("7 1/4\"", text: $text)
+                    .frame(minWidth: 90)
                     .keyboardType(.numbersAndPunctuation)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)

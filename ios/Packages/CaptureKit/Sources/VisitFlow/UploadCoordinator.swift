@@ -18,6 +18,10 @@ public final class UploadCoordinator: UploadStatusSource, @unchecked Sendable {
     private var remote: [String: RemoteVisitStatus] = [:]
     /// Set by the app: run the queue now (e.g. UploadScheduler.kick). Called after a visit is queued.
     public var onQueued: (@Sendable () -> Void)?
+    /// Set by the app: who is signed in (AS-7). When set and not nil, only that engineer's visits are uploaded: the
+    /// server registers a visit under the session's engineer and refuses a manifest naming someone else, which
+    /// would block the visit for good. Other engineers' visits wait until they sign in on this device.
+    public var signedInEngineerID: (@Sendable () -> String?)?
 
     private let notifications: NotificationCenter
     private var signInObserver: NSObjectProtocol?
@@ -99,7 +103,13 @@ public final class UploadCoordinator: UploadStatusSource, @unchecked Sendable {
     /// (for the free-space rules).
     public func runAll(ignoringBackoff: Bool = false) async {
         await queuePending()
-        let statuses = await queue.runAll(ignoringBackoff: ignoringBackoff)
+        let statuses: [UploadStatus]
+        if let who = signedInEngineerID?() {
+            let store = self.store
+            statuses = await queue.runAll(ignoringBackoff: ignoringBackoff) { store.engineerID(of: $0) == who }
+        } else {
+            statuses = await queue.runAll(ignoringBackoff: ignoringBackoff)
+        }
         for s in statuses where s.phase == .uploaded { await refreshRemote(visitID: s.visitID) }
     }
 

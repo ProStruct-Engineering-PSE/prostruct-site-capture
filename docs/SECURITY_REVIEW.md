@@ -57,3 +57,62 @@ fix started with a test that failed before it. Tests are in `server/test/securit
 - The `hub_auth` stand-in uses one code for all dev engineers that never expires. Dev only: production refuses to
   start with it.
 - Hub's own code expiry and attempt limits are unknown to us (part of request H-1).
+
+## App
+
+Review of the iOS app (`ios/App`) and CaptureKit (B6 app half, 2026-12-16). Every fix started with a test that failed
+before it. Tests are in `ios/Packages/CaptureKit/Tests/CaptureCoreTests/AppSecurityReviewTests.swift` (CC) and
+`ios/Packages/CaptureKit/Tests/VisitFlowTests/AppSecurityReviewFlowTests.swift` (VF); names below are the test names.
+App code (`ios/App`) does not compile on Linux: the app-side wiring of each fix is small and listed under "App files".
+A "policy" below is `TransportPolicy` (CaptureCore): Release allows `https` only; Debug also allows plain `http` for
+the dev server on Talha's Mac.
+
+### Found and fixed
+
+| # | What | Risk | Fix | Test |
+|---|---|---|---|---|
+| AS-1 | The app log scrubber let through web addresses (a signed upload or download URL keeps its signature in the query), `token=...` / `sig=...` text, file names of client drawings ("Smith_Residence_Permit_Set.pdf"), and fields named `url`, `signature`, `filename`, `label` | Medium. Nothing logs these today, but one careless log line would put a working signed URL or a client name on disk and on our server | Any `http(s)://`, `gs://`, `file://` address becomes `[url]`; `key=value` secrets become `key=[secret]`; document and image file names become `[file]` (our own `IMG_001`, `NOTE_001` and folder paths stay); those field names are dropped | CC `testAS1_signedURLsAreMaskedInLogText`, `testAS1_urlAndSignatureFieldsAreDropped`, `testAS1_clientDrawingFileNamesAreMasked` |
+| AS-2 | `RelativePath.validate` (CaptureCore, package paths) refused only `/`-absolute paths and `.`/`..`: it took NUL (the disk call stops at NUL and writes a different file), backslashes, spaces, full-width letters, `manifest.json`, `files/.tmp/...` and names of any length, all of which the server refuses (the upload would then block for good). The assembler copied whatever path the draft named: a `../../engineer.json` photo path (corrupted journal or an old app's bug) copied a file from outside the visit into the package | Low. Only local data names these paths | Same rule as the server's `packagePathProblem`: `A-Z a-z 0-9 _ - . /`, 300 characters, names up to 120, no empty/`.`/`..`/`.tmp` names, never `manifest.json`. `PackageChecker` reports any invalid file path in the draft (sealing is refused) and the assembler checks every path again | CC `testAS2_relativePathRefusesWhatTheServerRefuses`, `testAS2_aDraftPathThatLeavesTheVisitFolderIsNeverPackaged` |
+| AS-3 | Release builds had the dev server `http://192.168.1.10:8080/v1` as their built-in address, and the Info.plist ATS exception `NSAllowsLocalNetworking` applies to Release too. The API client and both upload transports sent to any URL, plain `http` included | Medium. A Release build on a shop Wi-Fi would send the email, sign-in code and session token unencrypted | `HTTPServerAPI` / `HTTPUploadTransport` / `BackgroundUploadTransport` take a policy and refuse anything else before a byte is sent (no token either). The app passes `.debug` only in Debug builds. Release's built-in address is `https://invalid.invalid/v1` until our server has a public https address (Release is blocked by stand-ins anyway) | CC `testAS3_transportPolicyRefusesPlainHTTPInRelease`, `testAS3_uploadTransportRefusesAPlainHTTPTargetInRelease`, `testAS3_apiClientRefusesAPlainHTTPServerInRelease` |
+| AS-4 | The foreground URLSession followed redirects | Low. Our server never redirects; a redirect would send the request (and on some systems its `Authorization` header) elsewhere | `URLSessionHTTPClient`'s session is ephemeral and refuses every redirect (`NoRedirectDelegate`); a 3xx answer becomes an error | CC `testAS4_foregroundClientRefusesRedirects` (checks the delegate; on Linux, Foundation does not ask the delegate for completion-handler tasks, so the end-to-end behaviour is for the macOS build / device) |
+| AS-5 | Project numbers from the server became folder names unchecked: `ProjectCache.remove("..")` **deleted the whole app folder, every visit included** (the test reproduced it); a download for `../Visits` wrote next to the visits. A cached file's path could point outside its project folder | **High** impact, needs a bad project number from our server or Hub | Only 10-digit project numbers become folders (`remove`, download, commit, index entries); a cached file path must be `files/<name>` | VF `testAS5_aProjectNumberThatIsNotTenDigitsIsNeverWrittenOrDeleted`, `testAS5_aCachedFilePathCannotLeaveItsProjectFolder` |
+| AS-6 | Downloaded projects (addresses, scope, client drawings) stayed on the device for the next engineer who signed in, although Hub decides per engineer which projects they may see | Medium on shared iPads | The cache index records its engineer; when a different engineer signs in, the earlier downloads are removed (visits are never touched). A cache from before this change is adopted by the first engineer | VF `testAS6_anotherEngineerSigningInDoesNotSeeTheFirstEngineersDownloads` |
+| AS-7 | Every visit on the device was listed and uploaded under whoever was signed in. The server registers the visit under that session's engineer and refuses a manifest naming someone else (`visited_by`), so the visit was blocked for good with an alert | Medium. Other engineers' client addresses shown; a real visit stuck | The visit list shows only the signed-in engineer's visits plus one line "N visits by another engineer are on this device"; the upload coordinator uploads only the signed-in engineer's visits (others wait for that engineer to sign in here) | VF `testAS7_visitsOfOtherEngineersAreHiddenAndNotUploaded` |
+| AS-8 | A signed-in record for the dev server (plain http) or the demo server, left by a Debug build, stayed in use when a Release build was installed over it | Low | At launch, a sign-in for a server the build refuses is signed out, tokens included; `ServerChoice.baseURL(policy:allowDemo:)` is the one place that turns a server choice into an address | VF `testAS8_serverChoiceFollowsTheBuildPolicy`, `testAS8_aSignedInRecordForAServerReleaseRefusesIsSignedOut` |
+| AS-9 | The app's file fetcher read `file:` URLs: a download URL from the server such as `file:///.../engineer.json` would copy any file on the device into the project cache. Downloads went through `URLSession.shared` (disk URL cache outside our protected folder) | Medium-low | `PolicyCheckedFetcher` allows only web URLs the policy allows; the app's fetcher has no file branch and uses an ephemeral session. The demo server keeps using `LocalFileFetcher` directly | VF `testAS9_projectFileDownloadsRefuseFileAndPlainHTTPURLs` |
+| AS-10 | The ATS exception (`NSAllowsLocalNetworking`) and the local-network prompt text are in the one Info.plist used by Release | Low (AS-3 already refuses http in code) | A Release-only build step (`ios/project.yml`, post-build) deletes `NSAppTransportSecurity` and `NSLocalNetworkUsageDescription` from the built Info.plist and fails the build if the exception is still there | None on Linux. Runs only in a Release build, which CI blocks while stand-ins are active: check on the first Release build |
+
+### Checked, no change needed
+
+- **Token storage:** session tokens live only in the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: not
+  in backups, not moved to another device). No `UserDefaults` or `@AppStorage` anywhere in the app. Tokens are not
+  written to files or logs: auth events carry `engineer_id` only; `token`, `refresh_token`, `authorization` are dropped
+  by the scrubber. Sign-out deletes the Keychain item and the engineer record.
+- **Session expiry:** the access token (1 h) is refreshed 2 minutes early, one refresh at a time (a second refresh with
+  the same token would look like a replay and revoke the session). An expired or refused refresh shows "Sign in to
+  upload"; capture never needs a token.
+- **Engineer record:** `engineer.json` holds the engineer's own email (to pre-fill sign-in), not a secret, in the
+  protected app folder.
+- **File protection:** the whole app folder (visits, logs, project cache, engineer record) is
+  `completeUntilFirstUserAuthentication` and excluded from backup; `UIFileSharingEnabled` is off. NEEDS DEVICE TEST.
+- **Signed URLs:** never logged (and now masked if one ever were, AS-1). An upload URL is kept in the visit's upload
+  queue file (protected folder) until used; it is valid 15 minutes for one object. Storage PUTs carry exactly the signed
+  headers, never our token.
+- **Package file names** come from our own IDs (`IMG_001`, `NOTE_001`, room IDs), never from the server. Hub file names
+  are never used as file names on the device: a downloaded drawing is saved as its sanitised file ID plus an extension.
+- **Symbolic links:** nothing in the app creates them and other apps can't write into our sandbox; package files are
+  read only from inside the visit folder (AS-2).
+
+### Open (not fixed, by design or for later)
+
+- Voice notes and room-scan exports are first written to the system `tmp/` folder (default protection class) and
+  deleted after they are copied into the visit. Moving them into the protected folder means a logic change in
+  `VoiceNoteButton.swift` / `RoomScanScreen.swift` (left to their owner).
+- After a refused refresh the tokens are kept, so every later call tries the dead refresh token again (no harm, extra
+  calls); the engineer signs in again in any case.
+- The server's log scrubber does not have the AS-1 patterns yet (server owner).
+- Release's server address is a placeholder until our server has a public https address. Suggest a stand-in entry
+  (`server_address`) in `contracts/standins.json` (lead).
+- Sign-out keeps the engineer's visits and downloads on the device (visits must never be lost); the next engineer
+  can't see them (AS-6, AS-7).
+- The app switcher snapshot and screenshots show whatever is on screen (address, drawings); not blurred.

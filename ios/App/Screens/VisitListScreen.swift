@@ -7,6 +7,7 @@ import VisitFlow
 struct VisitListScreen: View {
     @Bindable var app: AppModel
     @State private var rows: [VisitRow] = []
+    @State private var hidden = 0
     @State private var error: String?
     @State private var linking: VisitRow?
     @State private var correcting: VisitRow?
@@ -20,7 +21,7 @@ struct VisitListScreen: View {
                 }
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 6) {
-                        HStack {
+                        HStack(alignment: .firstTextBaseline) {
                             Text(row.title).font(.headline)
                             if row.replaces != nil { Text("Correction").font(.caption).padding(3).background(Color.yellow.opacity(0.4)) }
                             Spacer()
@@ -29,26 +30,16 @@ struct VisitListScreen: View {
                         Text(row.address).font(.callout)
                         Text("\(row.jobType.label) · \(row.visitID)").font(.caption).foregroundStyle(.secondary)
                         UploadStatusLabel(phase: row.phase)
-                        HStack {
-                            if !row.sealed {
-                                Button("Continue") { open(row) }.buttonStyle(.borderedProminent)
-                            } else {
-                                Button("View") { open(row) }.buttonStyle(.bordered)
-                            }
-                            if row.projectNumber == nil && !row.sealed {
-                                Button("Link to project") { linking = row }.buttonStyle(.bordered)
-                            }
-                            if row.canCorrect { Button("Start a correction") { correcting = row }.buttonStyle(.bordered) }
-                            if row.canFreeSpace {
-                                Button("Free up space") {
-                                    var f = FreeSpaceFlow(row: row); f.ask(); freeing = f
-                                }.buttonStyle(.bordered)
-                            }
+                        // B7: side by side when they fit, stacked on a narrow iPhone instead of cut off.
+                        ViewThatFits(in: .horizontal) {
+                            HStack { rowActions(row) }
+                            VStack(alignment: .leading) { rowActions(row) }
                         }
-                        .font(.callout)
+                        .font(.callout).controlSize(.large)
                     }
                     .padding(.vertical, 4)
                 }
+                if hidden > 0 { Text(VisitList.hiddenText(hidden)).font(.footnote).foregroundStyle(.secondary) }
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle("Visits on this iPad")
@@ -78,8 +69,29 @@ struct VisitListScreen: View {
         }
     }
 
+    @ViewBuilder private func rowActions(_ row: VisitRow) -> some View {
+        if !row.sealed {
+            Button("Continue") { open(row) }.buttonStyle(.borderedProminent)
+        } else {
+            Button("View") { open(row) }.buttonStyle(.bordered)
+        }
+        if row.projectNumber == nil && !row.sealed {
+            Button("Link to project") { linking = row }.buttonStyle(.bordered)
+        }
+        if row.canCorrect { Button("Start a correction") { correcting = row }.buttonStyle(.bordered) }
+        if row.canFreeSpace {
+            Button("Free up space") {
+                var f = FreeSpaceFlow(row: row); f.ask(); freeing = f
+            }.buttonStyle(.bordered)
+        }
+    }
+
     private func reload() {
-        rows = VisitList.rows(listing: app.deps.listing, repository: app.deps.repository, source: app.deps.uploads)
+        // Only the signed-in engineer's visits (security review AS-7).
+        let me = app.signedIn?.engineer.engineerID
+        rows = VisitList.rows(listing: app.deps.listing, repository: app.deps.repository, source: app.deps.uploads,
+                              engineerID: me)
+        hidden = VisitList.hiddenCount(listing: app.deps.listing, repository: app.deps.repository, engineerID: me)
     }
 
     private func open(_ row: VisitRow) {

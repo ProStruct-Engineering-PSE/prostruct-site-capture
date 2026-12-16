@@ -6,9 +6,11 @@ import VisitFlow
 
 /// Downloads a project file over HTTPS (short-lived signed URL from our server). NEEDS DEVICE TEST.
 struct URLSessionFileFetcher: FileFetching {
+    /// Ephemeral: client drawings are not kept in a URL cache outside the protected project folder.
+    private static let session = URLSession(configuration: .ephemeral)
+    /// Web URLs only (wrapped in `PolicyCheckedFetcher`); the demo server's drawings use `LocalFileFetcher`.
     func fetch(_ url: URL) async throws -> Data {
-        if url.isFileURL { return try Data(contentsOf: url) }
-        let (data, response) = try await URLSession.shared.data(from: url)
+        let (data, response) = try await Self.session.data(from: url)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw ServerError(code: .hubFileUnavailable)
         }

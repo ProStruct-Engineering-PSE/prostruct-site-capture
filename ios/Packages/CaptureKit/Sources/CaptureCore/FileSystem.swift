@@ -196,13 +196,21 @@ public struct RealFileSystem: FileSystem {
 }
 
 /// Checks a package-relative path ("photos/IMG_001.jpg") so nothing can be written outside the visit folder.
-enum RelativePath {
-    static func validate(_ path: String) throws {
+/// Same rule as the server's `packagePathProblem` (server/src/visits/manifest.ts), so the app never stores a file the
+/// server would refuse (B6 app review, AS-2): only A-Z a-z 0-9 _ - . and /, at most 300 characters, names at most
+/// 120, no empty, "." or ".." names, never manifest.json (written by the server), never inside a .tmp folder.
+public enum RelativePath {
+    public static let maxLength = 300
+    public static let maxNameLength = 120
+
+    public static func isValid(_ path: String) -> Bool {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
-        guard !path.isEmpty, !path.hasPrefix("/"),
-              parts.allSatisfy({ !$0.isEmpty && $0 != "." && $0 != ".." }),
-              parts.first != ".tmp" else {
-            throw StoreError.invalidPath(path)
-        }
+        return !path.isEmpty && path.utf8.count <= maxLength && path != "manifest.json"
+            && path.unicodeScalars.allSatisfy { $0.isASCII && (CharacterSet.alphanumerics.contains($0) || "_-./".unicodeScalars.contains($0)) }
+            && parts.allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." && $0.utf8.count <= maxNameLength && $0 != ".tmp" }
+    }
+
+    public static func validate(_ path: String) throws {
+        guard isValid(path) else { throw StoreError.invalidPath(path) }
     }
 }

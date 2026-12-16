@@ -57,3 +57,16 @@ targets:
             python3 "${SRCROOT}/../tools/contracts/check_standins.py" --release || exit 1
           fi
         basedOnDependencyAnalysis: false
+    postBuildScripts:
+      # Security review AS-10: plain http on the local network is for the dev server (Debug) only. Release removes the
+      # ATS exception from the built Info.plist, so a Release build can only use https. Runs before code signing.
+      - name: Release - remove the local-network ATS exception
+        script: |
+          if [ "${CONFIGURATION}" = "Release" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}" || true
+            /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}" || true
+            if /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "${TARGET_BUILD_DIR}/${INFOPLIST_PATH}" >/dev/null 2>&1; then
+              echo "error: Release Info.plist still has an ATS exception"; exit 1
+            fi
+          fi
+        basedOnDependencyAnalysis: false
