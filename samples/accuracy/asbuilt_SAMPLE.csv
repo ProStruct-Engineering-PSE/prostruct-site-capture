@@ -1,0 +1,23 @@
+# MADE-UP SAMPLE: fictional tape / as-built values for samples/packages/0000000001/V20261218-K7Q2M9XA. Not a real house.
+element_id,field,expected,unit,note
+W-1,length,40' 0 1/4",ftin,south wall first floor
+W-2,length,30' 0",ftin,
+W-3,length,39' 11 1/2",ftin,
+W-4,length,360.5,in,
+W-5,length,29.98,ft,interior wall
+W-11,length,40' 0",ftin,south wall second floor
+W-12,length,30' 0 3/8",ftin,
+W-13,length,40' 0 1/8",ftin,
+W-14,length,29' 11 3/4",ftin,
+O-1,width_ft,36,in,front door
+O-1,height_ft,80,in,
+O-2,width_ft,5' 0",ftin,kitchen window
+O-2,height_ft,48 1/4,in,
+O-3,width_ft,36.5,in,
+O-3,height_ft,6' 8",ftin,
+O-4,width_ft,38,in,made-up outlier: 2 in off
+O-4,height_ft,4' 0",ftin,
+R-1,ceiling_height_ft,8' 0 1/2",ftin,
+R-3,ceiling_height_ft,8' 1",ftin,
+M-1,length_ft,40.0,ft,tape check
+M-2,length_ft,30' 0",ftin,tape check
