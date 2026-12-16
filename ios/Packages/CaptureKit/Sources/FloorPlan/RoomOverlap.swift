@@ -134,6 +134,14 @@ extension CapturePlanner {
         })
         plan.changes += dropped.filter { rooms.contains($0) && !alreadyRemoved.contains($0) }.sorted(by: idOrder)
             .map { VisitChange.removeElement(id: $0) }
+        // Photos and notes taken during a dropped scan now belong to the room that is kept.
+        let gone = Set(dropped)
+        for var p in draft.photos where p.roomID.map(gone.contains) == true {
+            p.roomID = otherRoomID; plan.changes.append(.addPhoto(p))
+        }
+        for var n in draft.notes where n.roomID.map(gone.contains) == true {
+            n.roomID = otherRoomID; plan.changes.append(.addNote(n))
+        }
         return plan
     }
 }

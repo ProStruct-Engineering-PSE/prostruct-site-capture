@@ -120,7 +120,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 - Fixes A2-A5: `RoomScanScreen.swift` changed (not compiled on Linux; watch the macOS build). The app's step list
   (`VisitViewModel.reviewOutcome`) now also includes the origin check (`ReviewOutcome.addingFloorPlanChecks`). No UI yet to set a wall's side by hand (`CapturePlanner.setWallSide` is
-  ready). In an open space, photos taken during the second scan keep that scan's room ID (no room record).
+  ready).  Photos and notes of a folded or replaced scan move to the kept room.
 
 - If `swift test` crashes with signal 11 right after a change to a CaptureModels struct, the incremental build is
   stale: `rm -rf ios/Packages/CaptureKit/.build` and run again.

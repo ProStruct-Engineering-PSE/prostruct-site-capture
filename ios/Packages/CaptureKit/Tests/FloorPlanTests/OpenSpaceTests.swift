@@ -67,6 +67,29 @@ final class OpenSpaceTests: XCTestCase {
         XCTAssertEqual(d.floorplan.walls.count, 4)
     }
 
+    // Photos and notes taken during the folded scan must point at the room that still exists.
+    func testPhotosAndNotesOfTheFoldedScanMoveToTheKeptRoom() throws {
+        var d = makeDraft()
+        _ = try scan(living(), &d)
+        try send(try CapturePlanner.roomScanned(diningEnd(), buildingID: "B-1", in: d, engineerID: engineer,
+                                                recordedAt: at).plan.changes, to: &d)
+        let photo = try CaptureMeta.photo(id: "IMG_001", takenAt: at, takenBy: engineer, roomID: "R-2",
+                                          checklistItemIDs: [], elementIDs: [], wallID: nil, gps: nil,
+                                          gpsNullReason: "Not read during a room scan", pose: nil,
+                                          poseNullReason: "Test photo", widthPx: 10, heightPx: 10)
+        let note = try CaptureMeta.note(id: "NOTE_001", recordedAt: at, recordedBy: engineer, durationS: 2,
+                                        roomID: "R-2", photoID: nil, checklistItemID: nil, transcript: nil,
+                                        transcriptNullReason: "Transcription did not finish", locale: "en-US")
+        try send([.addPhoto(photo), .addNote(note)], to: &d)
+        for decision in [RoomOverlap.Decision.openSpace, .redo] {
+            var copy = d
+            try send(try CapturePlanner.resolveOverlap(roomID: "R-2", otherRoomID: "R-1", decision: decision, in: copy,
+                                                       engineerID: engineer, recordedAt: at).changes, to: &copy)
+            XCTAssertEqual(copy.photos.map(\.roomID), ["R-1"], "\(decision)")
+            XCTAssertEqual(copy.notes.map(\.roomID), ["R-1"], "\(decision)")
+        }
+    }
+
     func testPartialOverlapIsAskedAndFoldsIntoOneOutline() throws {
         // Living part: open to the east. Dining part: open to the west. They share 8 ft of floor.
         var d = makeDraft()
