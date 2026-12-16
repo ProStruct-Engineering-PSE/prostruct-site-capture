@@ -98,18 +98,26 @@ public enum SignInText {
     public static let noConnection = "No connection. Signing in needs the internet once; after that the app works offline."
 }
 
+public extension Notification.Name {
+    /// Posted by `SessionKeeper` after a successful sign-in. `UploadCoordinator` listens for it to resume uploads that
+    /// were paused with "Sign in to upload", so no extra wiring is needed in the app.
+    static let siteCaptureSignedIn = Notification.Name("SiteCaptureSignedIn")
+}
+
 /// Keeps the signed-in state. Works with no network: `engineer` comes from the local record.
 public final class SessionKeeper {
     public let tokens: TokenStore
     public let records: EngineerRecordStore
     let now: () -> Date
     let log: FlowLog
+    let notifications: NotificationCenter
     /// Refresh the access token this long before it runs out.
     public static let accessMargin: TimeInterval = 60
 
     public init(tokens: TokenStore, records: EngineerRecordStore, log: FlowLog = NoFlowLog(),
-                now: @escaping () -> Date = Date.init) {
+                now: @escaping () -> Date = Date.init, notifications: NotificationCenter = .default) {
         self.tokens = tokens; self.records = records; self.log = log; self.now = now
+        self.notifications = notifications
     }
 
     /// Who is signed in on this device, from the local record (no network).
@@ -132,6 +140,7 @@ public final class SessionKeeper {
                                       signedInAt: Timestamps.string(now()), serverStandins: t.standinsActive ?? [])
         try records.saveRecord(record)
         log.log(.authSignedIn, ["engineer_id": t.engineer.engineerID])
+        notifications.post(name: .siteCaptureSignedIn, object: nil)
     }
 
     /// Sign out on this device. Visits already captured stay on the iPad.

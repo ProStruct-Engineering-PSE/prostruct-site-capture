@@ -141,7 +141,9 @@ public protocol UploadTransport: Sendable {
     func status(visitID: String) async throws -> RemoteVisitStatus
 }
 
-/// Runs uploads. An actor (one task at a time inside it), so two triggers (network back + app launch) never race.
+/// Runs uploads. An actor, and one run per visit at a time: an actor alone is not enough, because it lets a second
+/// call in while the first waits on the network, so two triggers (app launch + network back, which iOS reports right at
+/// launch) would upload the same visit twice at once. `run` makes the second caller wait for the first.
 public actor UploadQueue {
     public let visitsRoot: URL
     private let fs: FileSystem
@@ -154,6 +156,8 @@ public actor UploadQueue {
     /// A URL this close to expiry is renewed before the PUT.
     public static let urlSafetyMargin: TimeInterval = 60
     private var inFlight: [String: [String: Int64]] = [:]
+    /// The run in progress for each visit.
+    private var running: [String: Task<UploadStatus?, Never>] = [:]
 
     public init(visitsRoot: URL, transport: UploadTransport, fileSystem: FileSystem = RealFileSystem(),
                 clock: ClockSource = SystemClock(), random: RandomSource = SystemRandom(), backoff: Backoff = Backoff(),
@@ -254,9 +258,24 @@ public actor UploadQueue {
 
     private struct Stop: Error { var code: ErrorCode }
 
-    /// Do as much as possible for one visit now. Returns nil if the visit has no queue.
+    /// Do as much as possible for one visit now. Returns nil if the visit has no queue. If a run for this visit is in
+    /// progress, waits for it (and returns its result) instead of running alongside it; a caller that ignores the
+    /// backoff (network back) then runs once more if needed.
     @discardableResult
     public func run(visitID: String, ignoringBackoff: Bool = false) async -> UploadStatus? {
+        if let current = running[visitID] {
+            let result = await current.value
+            if !ignoringBackoff || result?.phase == .uploaded { return result }
+            if let next = running[visitID] { return await next.value }
+        }
+        let task = Task { await self.runOnce(visitID: visitID, ignoringBackoff: ignoringBackoff) }
+        running[visitID] = task
+        let result = await task.value
+        if running[visitID] == task { running[visitID] = nil }
+        return result
+    }
+
+    private func runOnce(visitID: String, ignoringBackoff: Bool) async -> UploadStatus? {
         let f = folder(visitID)
         guard var q = try? UploadQueueFile.load(visitFolder: f, fileSystem: fs) else { return nil }
         if q.finalized || q.blockedCode != nil || q.pausedForSignIn { return status(q) }

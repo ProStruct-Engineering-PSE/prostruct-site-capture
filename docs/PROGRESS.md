@@ -55,6 +55,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 | R-01 Review against requirements | done | every requirement met, partly met or device-only; remaining "partly": names inside free text can't be detected (R-10); "structures within 10 ft" is a checklist item, not a distance rule |
 | R-02 Break tests | done | 78 attack tests merged; all 28 real bugs fixed and their tests renamed `testFixed_` / `FIXED:` / `test_fixed_` (see session log) |
 | macOS build of the app | done | compiles on Apple Silicon and Intel runners (Xcode, generic iOS device, unsigned); Release build refused while stand-ins are active. Compiled, never run: everything on a device is NEEDS DEVICE TEST |
+| B1 Accuracy script (A-1) | done | `tools/accuracy/compare.py` (+ 22 tests, `make test-tools`, CI); made-up `samples/accuracy/asbuilt_SAMPLE.csv`. Field use waits for 3 sites with as-builts |
+| B3 Device-mirror tests | done (Linux), device tests still needed | 17 `testDevice_*` tests: kills and full disk at each step of a photo, voice note, room scan, visit start, upload state save; server restarts/outage; expired sign-in; duplicate upload. Found and fixed 5 bugs (session log); 1 KNOWN BUG reported, not fixed (photo ID reuse after a crash, test skips while present) |
 | T-01..T-12 Device test | waiting | Talha, following `docs/DEVICE_TEST.md` |
 
 ## Stand-ins (release builds fail while any is active)
@@ -79,8 +81,13 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 - v2 items: 3D mesh scans, video with pose, shared scan frame (spec). Photos taken outside a room scan have no pose.
 - Real Hub sign-in and project list, Utsav's question export, Fable on Bedrock, the GCS bucket, alert emails, the
   company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
-- Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off; `tools/accuracy/compare.py` not
-  written yet.
+- Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. The A-1 script
+  `tools/accuracy/compare.py` is written; it needs real as-built dimensions.
+- KNOWN BUG (lead): after a kill between "photo file renamed" and "journal line written", the next photo gets the
+  same ID (`CaptureMeta.nextPhotoID` looks only at the draft) and overwrites the recovered photo; the stale orphan
+  entry would then let "discard" delete the new photo. Same for voice notes. Fix idea: pick the next ID above any
+  file on disk too, or have `saveFile` refuse to overwrite a listed orphan. Test:
+  `DeviceCaptureCrashTests.testDevice_T11_retakeAfterCrashKeepsTheRecoveredPhoto` (skips while the bug is present).
 - `lastCrashReportAt` in Settings is not filled yet (crash reports are logged as `app.crash_report`).
 - Package schema v0.1 stays DRAFT until Utsav loads a sample in psdraft.
 
@@ -126,3 +133,10 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
   a public initializer, CI flakiness (ECR image mirror, Apple Silicon + Intel runners, grep exit code). The app
   compiles on both runners; Release refuses while stand-ins are active. Device-test guide written; dev server address
   editable on the sign-in screen; local-network ATS. Status: WAITING FOR DEVICE TEST.
+- 2026-12-16: B1 accuracy script and B3 device-mirror tests (build agent). Bugs found by the new tests and fixed:
+  a failed Start (disk full) left an empty visit in the list; a full disk on the save after a PUT was reported as
+  "No connection" and marked the stored file failed; a server that lost the visit (VISIT_NOT_FOUND) blocked the upload
+  forever (now registers again once); two overlapping runs of one visit (launch + network monitor) sent every file
+  twice (now one run per visit); nothing resumed uploads after signing in again (now `SessionKeeper` posts
+  `.siteCaptureSignedIn` and `UploadCoordinator` resumes). Tests: Swift 290 (1 skipped: known bug), server 115,
+  validator 51, accuracy 22.

@@ -338,6 +338,22 @@ final class DeviceUploadTests: XCTestCase {
 
     // MARK: duplicate upload
 
+    /// The app kicks the queue at launch and again when the network monitor reports the network (which iOS does right
+    /// at launch), so two runs of the same visit overlap on ONE queue. Each file must be sent once (not sent again and
+    /// answered 412) and the manifest once. Found by this test: the actor let the second run in while the first waited
+    /// on the network, so every file went twice. Fixed: one run per visit at a time.
+    func testDevice_duplicateUpload_overlappingRunsOfOneQueueSendEachFileOnce() async throws {
+        let q = queue()
+        try await q.enqueue(try makePackage(count: 8))
+        async let r1 = q.run(visitID: visitID)
+        async let r2 = q.run(visitID: visitID, ignoringBackoff: true)
+        let (s1, s2) = await (r1, r2)
+        XCTAssertEqual(s1?.phase, .uploaded)
+        XCTAssertEqual(s2?.phase, .uploaded)
+        assertUploadedOnce(s2, files: 8, "overlapping runs")
+        XCTAssertEqual(bucket.alreadyPuts, [], "no file sent twice")
+    }
+
     /// The same visit run by two upload runners at once (e.g. a background relaunch and the app in front). Objects are
     /// written once (the second PUT gets 412), the manifest once (the second finalize gets MANIFEST_EXISTS, identical),
     /// and both end Uploaded.

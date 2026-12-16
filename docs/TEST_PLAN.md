@@ -74,7 +74,7 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 
 | # | Item | Test | Kind |
 |---|---|---|---|
-| A-1 | 95% of walls within 1 in (2%) on 3 sites with as-builts | Compare `floorplan.json` with as-built dims; script `tools/accuracy/compare.py` (phase 8) | F |
+| A-1 | 95% of walls within 1 in (2%) on 3 sites with as-builts | `tools/accuracy/compare.py <package> <as-built CSV>` (tested by `tools/accuracy/test_compare.py`); field runs in phase 8 | F |
 | A-2 | 5 visits, plan gen needs nothing more | psdraft question list after import is empty of WHO_SITE items | F |
 | A-3 | Checklist catches it on 5 pilots | Same, per item source | F |
 | A-4 | Engineer alone < 45 min | Visit `started_at`→`ended_at` in manifests | F |
@@ -90,3 +90,10 @@ everything still opens · T-05 drawings viewer · T-06 arrive photos + GPS · T-
 shows both · T-08 photos with tags, full resolution · T-09 voice note + transcript offline · T-10 upload with progress
 (to the dev server) · T-11 force-quit during a photo and during upload, then relaunch: nothing lost · T-12 low-battery
 shutdown mid-visit, then relaunch: nothing lost.
+
+Linux tests that mirror the device checks as closely as plain Swift allows (they do not replace them; the camera,
+LiDAR, microphone, Keychain, airplane mode and background upload still need the device): `testDevice_*` in
+`Tests/CaptureCoreTests/DeviceCaptureCrashTests.swift` (T-11/T-12 kills and full disk while saving a photo, voice
+note, room scan, starting a visit), `DeviceUploadTests.swift` (T-10/T-11 kills and full disk while saving upload state,
+server restarts and outages, duplicate runs) and `Tests/VisitFlowTests/DeviceFlowTests.swift` (T-04 cold start
+offline, expired sign-in with visits waiting, duplicate queue and finalize).
