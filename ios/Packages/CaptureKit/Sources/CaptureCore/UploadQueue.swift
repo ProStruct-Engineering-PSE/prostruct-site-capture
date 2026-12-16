@@ -269,8 +269,19 @@ public actor UploadQueue {
         for i in q.files.indices where q.files[i].state == .uploading { q.files[i].state = .urlIssued }
 
         var progressed = false
+        let registeredBefore = q.registered
         do {
-            try await steps(&q, folder: f, progressed: &progressed)
+            do {
+                try await steps(&q, folder: f, progressed: &progressed)
+            } catch let stop as Stop where stop.code == .visitNotFound && registeredBefore {
+                // Registered in an earlier run, but now the server does not know the visit (it restarted with its
+                // record lost). Registration is idempotent: register again and carry on, once. A second
+                // VISIT_NOT_FOUND right after registering is a server fault and blocks the visit (alert).
+                log?.log(.uploadFileFailed, level: .warn, visitID: visitID, projectNumber: q.projectNumber,
+                         code: .visitNotFound, fields: ["action": .string("register_again")])
+                q.registered = false
+                try await steps(&q, folder: f, progressed: &progressed)
+            }
             q.consecutiveFailures = 0; q.nextAttemptAt = nil; q.lastError = nil
         } catch let stop as Stop {
             handle(stop.code, &q, progressed: progressed)
@@ -392,15 +403,12 @@ public actor UploadQueue {
                 q.files[i].state = .uploading
                 try save(q, f)
                 log?.log(.uploadFileStarted, level: .debug, visitID: vid, projectNumber: pn, fields: ["path": .string(path)])
+                // Only the PUT itself is inside this do/catch: a failure to save our own state afterwards (disk full)
+                // is a store error, not a network error, and must not mark a stored file as failed.
+                let outcome: PutOutcome
                 do {
-                    let outcome = try await transport.put(fileAt: f.appendingPathComponent(q.packagePath).appendingPathComponent(path),
-                                                          to: target, visitID: vid)
-                    q.files[i].state = .uploaded
-                    q.files[i].uploadURL = nil
-                    progressed = true
-                    try save(q, f)
-                    log?.log(.uploadFileDone, visitID: vid, projectNumber: pn,
-                             fields: ["path": .string(path), "already_there": .bool(outcome == .alreadyExists)])
+                    outcome = try await transport.put(fileAt: f.appendingPathComponent(q.packagePath).appendingPathComponent(path),
+                                                      to: target, visitID: vid)
                 } catch {
                     let code = (error as? ServerError)?.code ?? .uploadNetwork
                     switch code {
@@ -437,7 +445,14 @@ public actor UploadQueue {
                                  fields: ["path": .string(path), "attempts": .number(Double(q.files[i].attempts))])
                         throw Stop(code: code)
                     }
+                    continue
                 }
+                q.files[i].state = .uploaded
+                q.files[i].uploadURL = nil
+                progressed = true
+                try save(q, f)
+                log?.log(.uploadFileDone, visitID: vid, projectNumber: pn,
+                         fields: ["path": .string(path), "already_there": .bool(outcome == .alreadyExists)])
             }
             if let code = softFailure { throw Stop(code: code) }
             if !expired && q.files.contains(where: { $0.state != .uploaded && $0.state != .verified }) {
