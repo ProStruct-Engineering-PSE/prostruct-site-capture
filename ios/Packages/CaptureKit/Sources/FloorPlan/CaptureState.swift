@@ -5,7 +5,9 @@ import Foundation
 // with `VisitChange.setCaptureState`) so a crash can't separate it from the plan it produced. Never written into the
 // package. Holds: each room's plain scan values and frame, rooms waiting for alignment, each building's reference
 // frame and origin, frame alignments, which RoomPlan surfaces made which element, and the two wall end points of each
-// tape check (so tape checks are recomputed after every re-merge).
+// tape check (so tape checks are recomputed after every re-merge). Since the first device test also: open-space parts
+// and overlap answers (A2), gap and possible-furniture answers (A3), whether the origin is confirmed (A4) and walls whose
+// side the engineer set (A5).
 
 /// The two wall end points a tape check was taped between.
 public struct TapeCheckPoints: Codable, Equatable, Sendable {
@@ -23,8 +25,33 @@ public struct CaptureState: Codable, Equatable, Sendable {
         public var referenceFrame: String
         /// nil until the first merge picks the default (longest wall) or the engineer picks one.
         public var origin: OriginChoice?
-        public init(referenceFrame: String, origin: OriginChoice? = nil) {
-            self.referenceFrame = referenceFrame; self.origin = origin
+        /// A4: true while the origin was picked automatically, or moved and not yet confirmed by the engineer
+        /// (`CapturePlanner.confirmOrigin`). Sealing is blocked while it is true.
+        public var originProvisional: Bool
+        /// A4: the words planned in building setup, kept when the plan had to use another corner.
+        public var plannedWords: OriginWords?
+        /// A4: the building record's words the numbers were confirmed against. If the record's words change later,
+        /// the origin must be confirmed again.
+        public var confirmedWords: OriginWords?
+        public init(referenceFrame: String, origin: OriginChoice? = nil, originProvisional: Bool = false,
+                    plannedWords: OriginWords? = nil, confirmedWords: OriginWords? = nil) {
+            self.referenceFrame = referenceFrame; self.origin = origin; self.originProvisional = originProvisional
+            self.plannedWords = plannedWords; self.confirmedWords = confirmedWords
+        }
+
+        enum CodingKeys: String, CodingKey {
+            case referenceFrame, origin, originProvisional, plannedWords, confirmedWords
+        }
+
+        /// Fields added after the first device test are read with defaults, so a visit saved before keeps loading.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            referenceFrame = try c.decode(String.self, forKey: .referenceFrame)
+            origin = try c.decodeIfPresent(OriginChoice.self, forKey: .origin)
+            // An origin saved before this flag existed was never confirmed against the building setup words.
+            originProvisional = try c.decodeIfPresent(Bool.self, forKey: .originProvisional) ?? (origin != nil)
+            plannedWords = try c.decodeIfPresent(OriginWords.self, forKey: .plannedWords)
+            confirmedWords = try c.decodeIfPresent(OriginWords.self, forKey: .confirmedWords)
         }
     }
 
@@ -41,10 +68,44 @@ public struct CaptureState: Codable, Equatable, Sendable {
     public var sources: ScanSourceMap
     /// Measurement ID -> where the tape check was taped.
     public var tapeChecks: [String: TapeCheckPoints]
+    /// A2: an open space scanned in more than one scan. Scan room ID -> the room record it is folded into.
+    public var openSpaceParts: [String: String]
+    /// A2: pairs of overlapping rooms the engineer said are really separate rooms ("R-1|R-2"), not asked again.
+    public var separateRooms: [String]
+    /// A3: the engineer's answer for each gap in a room outline (by `RoomGap.key`).
+    public var gapDecisions: [String: GapDecision]
+    /// A3: keep or remove, for each possible furniture piece (by RoomPlan surface identifier).
+    public var stubDecisions: [String: StubDecision]
+    /// A5: walls whose side the engineer set (wall ID -> side). No merge changes these.
+    public var engineerSides: [String: WallSide]
 
     public init() {
         version = Self.currentVersion; buildings = [:]; frameTransforms = [:]; rooms = [:]; pendingRooms = [:]
         roomBuildings = [:]; sources = ScanSourceMap(); tapeChecks = [:]
+        openSpaceParts = [:]; separateRooms = []; gapDecisions = [:]; stubDecisions = [:]; engineerSides = [:]
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case version, buildings, frameTransforms, rooms, pendingRooms, roomBuildings, sources, tapeChecks
+        case openSpaceParts, separateRooms, gapDecisions, stubDecisions, engineerSides
+    }
+
+    /// Fields added after the first device test are read with defaults, so a visit saved before keeps loading.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        buildings = try c.decode([String: Building].self, forKey: .buildings)
+        frameTransforms = try c.decode([String: Transform2D].self, forKey: .frameTransforms)
+        rooms = try c.decode([String: ScannedRoom].self, forKey: .rooms)
+        pendingRooms = try c.decode([String: ScannedRoom].self, forKey: .pendingRooms)
+        roomBuildings = try c.decode([String: String].self, forKey: .roomBuildings)
+        sources = try c.decode(ScanSourceMap.self, forKey: .sources)
+        tapeChecks = try c.decode([String: TapeCheckPoints].self, forKey: .tapeChecks)
+        openSpaceParts = try c.decodeIfPresent([String: String].self, forKey: .openSpaceParts) ?? [:]
+        separateRooms = try c.decodeIfPresent([String].self, forKey: .separateRooms) ?? []
+        gapDecisions = try c.decodeIfPresent([String: GapDecision].self, forKey: .gapDecisions) ?? [:]
+        stubDecisions = try c.decodeIfPresent([String: StubDecision].self, forKey: .stubDecisions) ?? [:]
+        engineerSides = try c.decodeIfPresent([String: WallSide].self, forKey: .engineerSides) ?? [:]
     }
 
     public enum StateError: Error, Equatable, Sendable {
@@ -95,6 +156,9 @@ public enum CapturePlanner {
         public var warnings: [MergeWarning]
         /// Tape checks over the limit after the re-merge.
         public var scaleWarnings: [String]
+        /// A2: rooms on the plan that overlap a lot and wait for the engineer's answer (same open space, redo, or
+        /// separate rooms). The screen asks; `RoomOverlap.questions` gives the same list at any time.
+        public var overlaps: [RoomOverlap.Question] = []
     }
 
     /// A room scan finished. `frame` is the AR session's frame. The room goes on the plan if its frame is the
@@ -127,6 +191,8 @@ public enum CapturePlanner {
                                                     referenceFrame: b.referenceFrame,
                                                     frameTransforms: state.frameTransforms)
         state.buildings[buildingID]?.origin = .points(origin: t.inverse.apply(.zero), xToward: t.inverse.apply(Vec2(1, 0)))
+        // A4: a moved origin is provisional until the engineer says whether it is the corner from building setup.
+        state.buildings[buildingID]?.originProvisional = true
         return try remerge(buildingID: buildingID, floors: nil, state: state, draft: draft, engineerID: engineerID,
                            recordedAt: recordedAt, sink: sink)
     }
@@ -162,7 +228,12 @@ public enum CapturePlanner {
         let buildingRooms = state.rooms.values.filter { state.roomBuildings[$0.roomID] == buildingID }
         if var b = state.buildings[buildingID], b.origin == nil {
             b.origin = CaptureState.defaultOrigin(rooms: buildingRooms, referenceFrame: b.referenceFrame)
+            // A4: picked by the app, not the engineer.
+            b.originProvisional = b.origin != nil
             state.buildings[buildingID] = b
+            if b.origin != nil {
+                CaptureEvents.record(.captureOriginProvisional, ["building_id": buildingID], to: sink)
+            }
         }
         if let b = state.buildings[buildingID], let origin = b.origin {
             let floorList = floors ?? FloorID.allCases.filter { f in buildingRooms.contains { $0.floor == f } }
@@ -172,7 +243,9 @@ public enum CapturePlanner {
                 let result = try FloorPlanMerger().merge(MergeInput(
                     buildingID: buildingID, floor: floor, rooms: rooms, referenceFrame: b.referenceFrame,
                     frameTransforms: state.frameTransforms, origin: origin, existing: work.floorplan,
-                    sources: state.sources, engineerID: engineerID, recordedAt: recordedAt))
+                    sources: state.sources, engineerID: engineerID, recordedAt: recordedAt,
+                    partOf: state.openSpaceParts, gapDecisions: state.gapDecisions,
+                    stubDecisions: state.stubDecisions, engineerSides: state.engineerSides), sink: sink)
                 // Apply to the working copy so the next floor sees this floor's IDs.
                 for c in result.changes { try c.apply(to: &work) }
                 planChanges += result.changes
@@ -189,7 +262,50 @@ public enum CapturePlanner {
             return abs(d) > ScaleCheck.limitIn(forFeet: taped)
         }.map(\.id)
         planChanges += refreshed.map(VisitChange.upsertMeasurement)
+        let overlaps = RoomOverlap.questions(in: state, buildingID: buildingID)
+        for q in overlaps {
+            CaptureEvents.record(.captureRoomOverlapFound, [
+                "room_id": q.roomID, "other_room_id": q.otherRoomID, "overlap_pct": "\(q.percent)",
+            ], to: sink)
+        }
         return Plan(changes: [try state.change()] + planChanges, state: state, warnings: warnings,
-                    scaleWarnings: scaleWarnings)
+                    scaleWarnings: scaleWarnings, overlaps: overlaps)
+    }
+
+    /// A3: the engineer's answer for one gap in a room outline. Re-merges so the room's note says it.
+    public static func decideGap(_ decision: GapDecision, gapKey: String, buildingID: String, in draft: VisitDraft,
+                                 engineerID: String, recordedAt: String, sink: CaptureEventSink? = nil) throws -> Plan {
+        // A taped length must be positive and a reason at least 3 letters (as for every other reason).
+        if decision != .rescan && !decision.resolves { throw MergeError.badGapAnswer }
+        var state = try CaptureState.load(from: draft)
+        state.gapDecisions[gapKey] = decision
+        let kind: String
+        switch decision {
+        case .rescan: kind = "rescan"
+        case .taped: kind = "taped"
+        case .openSide: kind = "open_side"
+        case .reason: kind = "reason"
+        }
+        CaptureEvents.record(.captureOutlineGapResolved, [
+            "room_id": String(gapKey.prefix { $0 != ":" }), "decision": kind,
+        ], to: sink)
+        return try remerge(buildingID: buildingID, floors: nil, state: state, draft: draft, engineerID: engineerID,
+                           recordedAt: recordedAt, sink: sink)
+    }
+
+    /// A3: keep or remove a short, low piece that may be furniture. "Remove" drops that scanned surface from the
+    /// merge (its wall goes from the plan); the scan file itself is not changed.
+    public static func decideFurniture(_ decision: StubDecision, surfaceIdentifier: String, buildingID: String,
+                                       in draft: VisitDraft, engineerID: String, recordedAt: String,
+                                       sink: CaptureEventSink? = nil) throws -> Plan {
+        var state = try CaptureState.load(from: draft)
+        guard let room = state.rooms.values.first(where: { r in r.walls.contains { $0.identifier == surfaceIdentifier } })
+        else { throw MergeError.wallNotFound(surfaceIdentifier) }
+        state.stubDecisions[surfaceIdentifier] = decision
+        CaptureEvents.record(.capturePossibleFurnitureResolved, [
+            "room_id": state.openSpaceParts[room.roomID] ?? room.roomID, "decision": decision.rawValue,
+        ], to: sink)
+        return try remerge(buildingID: buildingID, floors: nil, state: state, draft: draft, engineerID: engineerID,
+                           recordedAt: recordedAt, sink: sink)
     }
 }
