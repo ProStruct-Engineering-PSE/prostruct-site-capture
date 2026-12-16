@@ -20,13 +20,26 @@ export function manifestSchemaErrors(manifest: unknown): string[] {
 
 /** Relative path inside a package: same characters as the manifest schema, no "..", never manifest.json. */
 const PATH_CHARS = /^[A-Za-z0-9_\-./]+$/;
+export const MAX_PATH_LENGTH = 300;
+/** Local disks cap one name at 255 bytes; GCS object names at 1024. 120 leaves room and fits every real file name. */
+export const MAX_SEGMENT_LENGTH = 120;
+/** Paths are keys of plain objects in the server's state. These names would reach Object.prototype instead. */
+const RESERVED_KEYS = new Set([...Object.getOwnPropertyNames(Object.prototype), "prototype"]);
+
+/** Own-property lookup in a record keyed by package path (never an inherited value such as Object.prototype). */
+export function own<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 export function packagePathProblem(path: unknown): string | null {
   if (typeof path !== "string" || !path) return "path must be a non-empty string";
-  if (path.length > 300) return "path too long";
+  if (path.length > MAX_PATH_LENGTH) return "path too long";
+  if (RESERVED_KEYS.has(path)) return "path is a reserved name";
   if (!PATH_CHARS.test(path)) return "path has characters outside A-Z a-z 0-9 _ - . /";
   if (path.startsWith("/")) return "path must be relative";
   const parts = path.split("/");
   if (parts.some((p) => p === "" || p === "." || p === "..")) return "path has an empty, '.' or '..' segment";
+  if (parts.some((p) => p.length > MAX_SEGMENT_LENGTH)) return `path has a name longer than ${MAX_SEGMENT_LENGTH} characters`;
   if (path === "manifest.json") return "manifest.json is written by the server, never uploaded";
   return null;
 }

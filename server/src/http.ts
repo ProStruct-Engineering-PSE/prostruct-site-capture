@@ -108,7 +108,7 @@ export function errorHandler(observe?: ErrorObserver): ErrorRequestHandler {
   return (err: unknown, _req, res, _next) => {
     let e: AppError;
     if (err instanceof AppError) e = err;
-    else if (isBodyParserError(err)) e = new AppError("BAD_REQUEST", (err as Error).message);
+    else if (isBodyParserError(err) || isClientError(err)) e = new AppError("BAD_REQUEST", (err as Error).message);
     else {
       e = new AppError("SERVER_ERROR");
       const x = err as Error;
@@ -123,6 +123,12 @@ export function errorHandler(observe?: ErrorObserver): ErrorRequestHandler {
     sendError(res, e, ctx.request_id);
     observe?.(e.code, ctx);
   };
+}
+
+/** Express's own 4xx errors, e.g. a malformed %-encoding in the URL (URIError, status 400). */
+function isClientError(err: unknown): boolean {
+  const st = (err as { status?: unknown; statusCode?: unknown })?.status ?? (err as { statusCode?: unknown })?.statusCode;
+  return typeof st === "number" && st >= 400 && st < 500;
 }
 
 function isBodyParserError(err: unknown): boolean {

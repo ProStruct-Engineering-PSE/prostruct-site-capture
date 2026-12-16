@@ -76,8 +76,9 @@ test("code/verify: unknown email is refused before Hub is called; wrong code 401
   const h = await harness({ hubAuth });
   try {
     const denied = await h.req("POST", "/v1/auth/code/verify", { body: { email: "stranger@example.invalid", code: "135790", device_id: "d" } });
-    assert.equal(denied.status, 403);
-    assert.equal(denied.json.error.code, "AUTH_NOT_ALLOWED");
+    // Same answer as a wrong code (B6: the allow-list can't be probed).
+    assert.equal(denied.status, 401);
+    assert.equal(denied.json.error.code, "AUTH_CODE_INVALID");
     assert.deepEqual(hubAuth.verified, [], "Hub verify never called for an unknown email");
 
     const wrong = await h.req("POST", "/v1/auth/code/verify", { body: { email: ENG1, code: "000000", device_id: "d" } });

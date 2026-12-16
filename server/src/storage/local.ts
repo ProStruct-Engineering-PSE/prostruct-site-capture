@@ -5,12 +5,12 @@
 // So the app's real upload code runs against it unchanged.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { link, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
+import { access, constants, link, mkdir, readdir, readFile, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { randomUUID } from "node:crypto";
 import express, { type Request, type Response, type Router } from "express";
 import type { Clock } from "../clock.js";
-import { GENERATION_MATCH_HEADER, type ObjectInfo, type SignedPut, type StorageBackend } from "./types.js";
+import { GENERATION_MATCH_HEADER, StorageUnavailableError, type ObjectInfo, type SignedGet, type SignedPut, type StorageBackend } from "./types.js";
 
 const OBJECT_NAME = /^[A-Za-z0-9_\-.]+(\/[A-Za-z0-9_\-.]+)*$/;
 export const LOCAL_BUCKET_ROUTE = "/v1/_local-bucket/o";
@@ -42,6 +42,30 @@ export class LocalFolderStorage implements StorageBackend {
     return createHmac("sha256", this.secret)
       .update(["PUT", objectName, String(exp), contentType, md5, "0"].join("\n"))
       .digest("base64url");
+  }
+
+  private signRead(objectName: string, exp: number): string {
+    return createHmac("sha256", this.secret).update(["GET", objectName, String(exp)].join("\n")).digest("base64url");
+  }
+
+  async signGet(objectName: string, expiresAt: Date): Promise<SignedGet> {
+    this.fsPath(objectName);
+    const exp = Math.floor(expiresAt.getTime() / 1000);
+    const path = objectName.split("/").map(encodeURIComponent).join("/");
+    return {
+      url: `${this.publicBaseUrl}${LOCAL_BUCKET_ROUTE}/${path}?X-Expires=${exp}&X-Signature=${this.signRead(objectName, exp)}`,
+      expires_at: new Date(exp * 1000).toISOString(),
+    };
+  }
+
+  /** The bucket folder exists (or can be made) and is writable. */
+  async check(): Promise<void> {
+    try {
+      await mkdir(this.root, { recursive: true });
+      await access(this.root, constants.W_OK | constants.R_OK);
+    } catch (e) {
+      throw new StorageUnavailableError(`check: ${(e as NodeJS.ErrnoException).code ?? "error"}`);
+    }
   }
 
   async signPut(objectName: string, file: { contentType: string; md5Base64: string }, expiresAt: Date): Promise<SignedPut> {
@@ -133,7 +157,40 @@ export class LocalFolderStorage implements StorageBackend {
         if (!res.headersSent) gcsError(res, 500, "InternalError", "We encountered an internal error.");
       });
     });
+    r.get(`${LOCAL_BUCKET_ROUTE}/*`, (req, res) => {
+      this.handleGet(req, res).catch(() => {
+        if (!res.headersSent) gcsError(res, 500, "InternalError", "We encountered an internal error.");
+      });
+    });
     return r;
+  }
+
+  private async handleGet(req: Request, res: Response): Promise<void> {
+    const objectName = String((req.params as Record<string, string>)[0] ?? "");
+    let target: string;
+    try {
+      target = this.fsPath(objectName);
+    } catch {
+      return void gcsError(res, 400, "InvalidArgument", "Invalid object name.");
+    }
+    const exp = Number(req.query["X-Expires"]);
+    const want = Buffer.from(this.signRead(objectName, Number.isFinite(exp) ? exp : 0));
+    const got = Buffer.from(String(req.query["X-Signature"] ?? ""));
+    if (!Number.isFinite(exp) || got.length !== want.length || !timingSafeEqual(got, want)) {
+      return void gcsError(res, 403, "SignatureDoesNotMatch", "The request signature we calculated does not match the signature you provided.");
+    }
+    if (exp * 1000 <= this.clock.now().getTime()) return void gcsError(res, 400, "ExpiredToken", "Invalid argument.");
+    let size: number;
+    try {
+      const s = await stat(target);
+      if (!s.isFile()) throw new Error("not a file");
+      size = s.size;
+    } catch {
+      return void gcsError(res, 404, "NoSuchKey", "The specified key does not exist.");
+    }
+    res.status(200).setHeader("Content-Type", "application/octet-stream");
+    res.setHeader("Content-Length", String(size));
+    createReadStream(target).on("error", () => res.destroy()).pipe(res);
   }
 
   private async handlePut(req: Request, res: Response): Promise<void> {

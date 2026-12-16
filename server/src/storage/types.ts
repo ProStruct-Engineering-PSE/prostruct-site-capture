@@ -16,11 +16,20 @@ export interface SignedPut {
   expires_at: string;
 }
 
+export interface SignedGet {
+  url: string;
+  expires_at: string;
+}
+
 export interface StorageBackend {
   /** "storage_bucket" when this is the stand-in, else null. */
   readonly standIn: string | null;
   /** A signed PUT URL that only accepts this exact body (Content-MD5) and only if the object doesn't exist yet. */
   signPut(objectName: string, file: { contentType: string; md5Base64: string }, expiresAt: Date): Promise<SignedPut>;
+  /** A signed GET URL for one object (read-only, short-lived). */
+  signGet(objectName: string, expiresAt: Date): Promise<SignedGet>;
+  /** Cheap reachability check for /ready (one small read). Throws StorageUnavailableError when not reachable. */
+  check(): Promise<void>;
   stat(objectName: string): Promise<ObjectInfo | null>;
   list(prefix: string): Promise<ObjectInfo[]>;
   /** Write only if absent (generation-match 0). Used for manifest.json, written last by the server. */
@@ -39,3 +48,13 @@ export class StorageUnavailableError extends Error {
 }
 
 export const GENERATION_MATCH_HEADER = "x-goog-if-generation-match";
+
+/** Object names this server ever signs or reads: <project number>/<visit id>/<package path>, plain characters only,
+ *  no empty, "." or ".." segments, at most 1024 bytes (the GCS limit). Checked again in each backend. */
+const OBJECT_NAME = /^[A-Za-z0-9_\-.]+(\/[A-Za-z0-9_\-.]+)*$/;
+export function objectNameProblem(name: string): string | null {
+  if (typeof name !== "string" || !name || name.length > 1024) return "bad length";
+  if (!OBJECT_NAME.test(name)) return "bad characters";
+  if (name.split("/").some((s) => s === "." || s === "..")) return "dot segment";
+  return null;
+}
