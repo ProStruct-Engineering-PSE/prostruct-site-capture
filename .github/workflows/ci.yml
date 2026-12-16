@@ -19,7 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Some tests run the real Python validator on assembled packages; the Swift image has no Python.
-      - run: apt-get update -qq && apt-get install -y -qq python3 > /dev/null
+      # Retried: the Ubuntu mirror sometimes returns 404 for a package mid-update.
+      - run: for i in 1 2 3; do apt-get update -qq && apt-get install -y -qq --fix-missing python3 > /dev/null && exit 0; sleep 15; done; exit 1
       - run: cd ios/Packages/CaptureKit && swift test
   server:
     runs-on: ubuntu-24.04
