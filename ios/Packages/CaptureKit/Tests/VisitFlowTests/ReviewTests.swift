@@ -51,12 +51,17 @@ final class ReviewTests: XCTestCase {
     }
 
     func testMarkDoneAndReopen() throws {
-        let w = MemoryVisitWriter(emptyDraft())
+        let w = MemoryVisitWriter(sampleDraft())
+        XCTAssertThrowsError(try ReviewModel.markDone("RM-3", writer: w), "A6: nothing recorded yet")
+        var door = OpeningForm(kind: .door, wallID: "W-1")
+        door.offsetFt.value = 2; door.widthFt.value = 3; door.heightFt.value = 6.67
+        try FormSaver(writer: w, engineerID: "ENG-0007").save(door)
+        try w.apply(.setItemProgress(itemID: "RM-3", progress: ItemProgress(status: .notDone, reason: nil, captures: ["O-1"])))
         try ReviewModel.markDone("RM-3", writer: w)
         XCTAssertEqual(ItemState.of(w.draft.checklist.first { $0.id == "RM-3" }!, in: w.draft), .done)
         try ReviewModel.reopen("RM-3", writer: w)
         XCTAssertEqual(ItemState.of(w.draft.checklist.first { $0.id == "RM-3" }!, in: w.draft), .missing)
-        XCTAssertEqual(ReviewModel(draft: w.draft, gate: BasicReviewGate()).counts.done, 0)
+        XCTAssertEqual(ReviewModel(draft: w.draft, gate: BasicReviewGate()).counts.done, 2, "only BLD-1 and BLD-2 (from the sample building)")
     }
 
     func testUnlinkedVisitWarnsAndBadRecordBlocks() throws {

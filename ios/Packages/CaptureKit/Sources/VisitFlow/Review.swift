@@ -115,7 +115,12 @@ public struct ReviewModel: Equatable, Sendable {
     }
 
     /// Mark an item done by hand (the engineer checked it), keeping its captures.
+    /// Refused for items a rule decides (e.g. BLD-3 needs 2 real tape checks) and for items with no recorded value:
+    /// the engineer enters the value, or closes the item with a reason.
     public static func markDone(_ itemID: String, writer: VisitWriter) throws {
+        if let why = ItemEvidence.handDoneRefusal(itemID, in: writer.draft) {
+            throw FormErrors([FormProblem(field: "status", message: why)])
+        }
         var p = writer.draft.progress[itemID] ?? ItemProgress()
         p.status = .done; p.reason = nil
         try writer.apply(.setItemProgress(itemID: itemID, progress: p))

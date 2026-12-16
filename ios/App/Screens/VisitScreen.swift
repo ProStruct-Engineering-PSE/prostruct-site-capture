@@ -158,6 +158,7 @@ struct ChecklistItemRow: View {
                 Text(item.required ? (item.requiredIfPresent ? "Required if present" : "Required") : "Nice to have")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            if let note = ItemEvidence.progressNote(item.id, in: vm.draft) { Text(note).font(.caption).bold() }
             if let w = item.where { Text("Where: \(w)").font(.caption) }
             if let why = item.why { Text("Why: \(why)").font(.caption).foregroundStyle(.secondary) }
             if !item.alsoAskedBy.isEmpty { Text("Also asked by \(item.alsoAskedBy.map(\.rawValue).joined(separator: ", "))").font(.caption) }

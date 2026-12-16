@@ -82,7 +82,7 @@ final class VisitStepTests: XCTestCase {
         XCTAssertEqual(w.draft.progress["BLD-2"]?.status, .done)
         XCTAssertEqual(VisitSteps.progress(of: .building, in: w.draft).state, .done)
 
-        XCTAssertTrue(VisitSteps.progress(of: .measurements, in: w.draft).missing.contains("Main house: 0 of 2 tape checks"))
+        XCTAssertTrue(VisitSteps.progress(of: .measurements, in: w.draft).missing.contains("Main house: 0 of 2 measured"))
         for (i, wall) in w.draft.floorplan.walls.prefix(2).enumerated() {
             var m = MeasurementForm(kind: .tapeCheck, buildingID: "B-1")
             m.from = "corner \(i)"; m.to = "corner \(i + 1)"; m.usePlanLength(of: wall)

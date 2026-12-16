@@ -38,19 +38,32 @@ public struct FormSaver {
             for change in WallTypes.changesAfterTypeUpdate(wallType, in: writer.draft) { try writer.apply(change) }
         }
         try markDone(itemIDs, capture: id)
+        try AutoProgress.apply(writer)
         log.log(.captureFormSaved, ["visit_id": writer.draft.visitID, "element_id": id])
         return .saved(id: id)
     }
 
-    /// Mark checklist items done and link a capture (photo, note, scan or element ID) to them.
+    /// Link a capture (photo, note, scan or element ID) to checklist items, and mark each done only when the
+    /// capture really shows it done (`ItemEvidence`): a record with a value in a field the item asks for, or a photo
+    /// for a photo item. Rule items (e.g. BLD-3) are left to `AutoProgress`, which runs at the end. An item the
+    /// engineer closed with a reason keeps its reason.
     public func markDone(_ itemIDs: [String], capture: String) throws {
         for item in itemIDs {
             var p = writer.draft.progress[item] ?? ItemProgress()
             if !p.captures.contains(capture) { p.captures.append(capture) }
-            p.status = .done
-            p.reason = nil
+            let entry = writer.draft.checklist.first { $0.id == item }
+            let counts: Bool
+            if ItemEvidence.isRuled(item) {
+                counts = false
+            } else if let e = entry, ItemEvidence.isValueItem(e) {
+                counts = ItemEvidence.captureSupports(capture, item: e, in: writer.draft)
+            } else {
+                counts = true
+            }
+            if counts { p.status = .done; p.reason = nil }
             try writer.apply(.setItemProgress(itemID: item, progress: p))
         }
+        try AutoProgress.apply(writer)
     }
 
     /// Same values and evidence, ignoring who/when. Edited values become new (new who/when, not carried);

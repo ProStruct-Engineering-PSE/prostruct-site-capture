@@ -178,7 +178,7 @@ public enum VisitSteps {
                     $0.values.kind == .tapeCheck && $0.values.buildingID == b.id && $0.values.lengthFt != nil
                 }.count
                 if n > 0 { started = true }
-                if n < 2 { missing.append("\(b.values.name): \(n) of 2 tape checks") }
+                if n < 2 { missing.append("\(b.values.name): \(n) of 2 measured") }
             }
         case .questions:
             let list = QuestionListModel(draft: d)
@@ -194,45 +194,76 @@ public enum VisitSteps {
     }
 }
 
-/// Marks standard items done when the data already shows them done (e.g. ARR-3 once GPS/time are recorded, BLD-3
-/// once a building has 2 tape checks). Never un-marks, never touches an item the engineer closed with a reason.
+/// Keeps rule-decided items in step with the data (`ItemEvidence`): marks an item done when the data shows it done
+/// (e.g. ARR-3 once GPS/time are recorded, BLD-3 once every building has 2 tape checks WITH a length), and back to
+/// "not done" when the data no longer does (a value removed, a record deleted). Value items (e.g. FN-3) follow their
+/// linked records the same way. Never touches an item the engineer closed with a reason.
 public enum AutoProgress {
     public static func changes(_ d: VisitDraft) -> [VisitChange] {
         var out: [VisitChange] = []
         let ids = Set(d.checklist.map(\.id))
-        func mark(_ id: String, _ captures: [String]) {
-            guard ids.contains(id), (d.progress[id]?.status ?? .notDone) == .notDone else { return }
-            out.append(.setItemProgress(itemID: id, progress: ItemProgress(status: .done, reason: nil, captures: captures)))
+        /// Set a rule item to what the rule says.
+        func rule(_ id: String, _ holds: Bool, _ captures: [String]) {
+            guard ids.contains(id) else { return }
+            var p = d.progress[id] ?? ItemProgress()
+            switch p.status {
+            case .notDone where holds:
+                for c in captures where !p.captures.contains(c) { p.captures.append(c) }
+                p.status = .done; p.reason = nil
+                out.append(.setItemProgress(itemID: id, progress: p))
+            case .done where !holds:
+                p.status = .notDone
+                out.append(.setItemProgress(itemID: id, progress: p))
+            default: break
+            }
         }
         func photos(tagged item: String) -> [String] {
             d.photos.filter { $0.checklistItemIDs.contains(item) }.map(\.id)
         }
         for item in ["ARR-1", "ARR-2", "WA-1", "DM-1"] {
             let p = photos(tagged: item)
-            if !p.isEmpty { mark(item, p) }
+            rule(item, !p.isEmpty, p)
         }
-        if d.arrivalGPS != nil || d.arrivalGPSNullReason != nil { mark("ARR-3", []) }
+        rule("ARR-3", d.arrivalGPS != nil || d.arrivalGPSNullReason != nil, [])
         let fp = d.floorplan
-        if !fp.buildings.isEmpty { mark("BLD-1", fp.buildings.map(\.id)) }
-        if !fp.buildings.isEmpty, fp.buildings.allSatisfy({ $0.values.northAngleDeg != nil }) {
-            mark("BLD-2", fp.buildings.map(\.id))
+        rule("BLD-1", !fp.buildings.isEmpty, fp.buildings.map(\.id))
+        rule("BLD-2", !fp.buildings.isEmpty && fp.buildings.allSatisfy { $0.values.northAngleDeg != nil },
+             fp.buildings.map(\.id))
+        let tape = ItemEvidence.realTapeChecks(d)
+        rule("BLD-3", !fp.buildings.isEmpty && ItemEvidence.tapeCheckShortfall(d).isEmpty, tape.map(\.id))
+        rule("WT-1", !fp.wallTypes.isEmpty && fp.wallTypes.allSatisfy { $0.values.thicknessIn != nil },
+             fp.wallTypes.map(\.id))
+        rule("RM-1", !d.scannedRooms.isEmpty, d.scannedRooms)
+        rule("RM-2", !fp.rooms.isEmpty && fp.rooms.allSatisfy { $0.values.ceilingHeightFt != nil }, fp.rooms.map(\.id))
+        let floorsDone = !fp.buildings.isEmpty && fp.buildings.allSatisfy { b in
+            b.values.floorIDs.allSatisfy { f in
+                fp.floors.contains { $0.id == f.rawValue && ($0.values.levelFt != nil || $0.values.floorDepthIn != nil) }
+            }
         }
-        let tape = d.measurements.measurements.filter { $0.values.kind == .tapeCheck && $0.values.lengthFt != nil }
-        if !fp.buildings.isEmpty, fp.buildings.allSatisfy({ b in tape.filter { $0.values.buildingID == b.id }.count >= 2 }) {
-            mark("BLD-3", tape.map(\.id))
+        rule("FL-1", floorsDone, fp.floors.map(\.id))
+        let slopes = d.site.groundSlopes.filter { $0.values.dropFt != nil }
+        rule("ST-1", !slopes.isEmpty, slopes.map(\.id))
+        let lines = d.site.propertyLines.filter { $0.values.distanceFt != nil }
+        rule("ST-2", !lines.isEmpty, lines.map(\.id))
+        let near = d.site.nearbyStructures.filter { $0.values.distanceFt != nil }
+        rule("ST-3", !near.isEmpty, near.map(\.id))
+        rule("ST-4", !d.site.yard.photos.isEmpty, d.site.yard.photos)
+        for kind in UtilityKind.allCases {
+            let us = d.site.utilities.filter { $0.values.kind == kind && $0.values.wallID != nil }
+            rule(kind.checklistItemID, !us.isEmpty, us.flatMap { [$0.id] + $0.evidence.photos })
         }
-        if !fp.wallTypes.isEmpty { mark("WT-1", fp.wallTypes.map(\.id)) }
-        if !d.scannedRooms.isEmpty { mark("RM-1", d.scannedRooms) }
-        if !fp.rooms.isEmpty, fp.rooms.allSatisfy({ $0.values.ceilingHeightFt != nil }) { mark("RM-2", fp.rooms.map(\.id)) }
-        if !fp.buildings.isEmpty, fp.buildings.allSatisfy({ b in
-            b.values.floorIDs.allSatisfy { f in fp.floors.contains { $0.id == f.rawValue } } }) {
-            mark("FL-1", fp.floors.map(\.id))
+        // Value items follow their linked records.
+        for item in d.checklist where ItemEvidence.isValueItem(item) {
+            guard var p = d.progress[item.id], !p.captures.isEmpty else { continue }
+            let supported = ItemEvidence.isSupported(item, in: d)
+            if p.status == .done && !supported {
+                p.status = .notDone
+                out.append(.setItemProgress(itemID: item.id, progress: p))
+            } else if p.status == .notDone && supported {
+                p.status = .done; p.reason = nil
+                out.append(.setItemProgress(itemID: item.id, progress: p))
+            }
         }
-        if !d.site.groundSlopes.isEmpty { mark("ST-1", d.site.groundSlopes.map(\.id)) }
-        if !d.site.propertyLines.isEmpty { mark("ST-2", d.site.propertyLines.map(\.id)) }
-        if !d.site.nearbyStructures.isEmpty { mark("ST-3", d.site.nearbyStructures.map(\.id)) }
-        if !d.site.yard.photos.isEmpty { mark("ST-4", d.site.yard.photos) }
-        for u in d.site.utilities { mark(u.values.kind.checklistItemID, [u.id] + u.evidence.photos) }
         return out
     }
 

@@ -131,7 +131,10 @@ final class EndToEndDemoTests: XCTestCase {
         // Anything left is closed with a reason, as an engineer would at review.
         try AutoProgress.apply(w)
         let review = ReviewModel(draft: w.draft, gate: BasicReviewGate())
-        XCTAssertEqual(review.missingRequired.map(\.id), ["FR-2", "FR-3", "RMV-1"], "not captured in this test")
+        // FN-2/FN-3: every value was "can't check" (A6: an empty record no longer completes an item). RF-2: the roof
+        // slope lives on the floor record, not the roofing record.
+        XCTAssertEqual(review.missingRequired.map(\.id), ["FR-2", "FR-3", "FN-2", "FN-3", "RF-2", "RMV-1"],
+                       "not captured in this test")
         for r in review.missingRequired { try ReviewModel.close(r.id, reason: "Not in the work area", writer: w) }
 
         let steps = VisitSteps.progress(w.draft)
