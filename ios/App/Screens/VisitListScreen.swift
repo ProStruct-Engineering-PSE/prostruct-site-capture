@@ -17,19 +17,26 @@ struct VisitListScreen: View {
         NavigationStack {
             List {
                 if rows.isEmpty {
-                    Text("No visits yet. Start one from a project.").foregroundStyle(.secondary)
+                    ContentUnavailableView("No visits on this iPad yet", systemImage: "list.bullet.rectangle",
+                                           description: Text("Go to Projects, pick the job, and tap Start visit."))
                 }
                 ForEach(rows) { row in
                     VStack(alignment: .leading, spacing: 6) {
+                        // UX-S18: the street address first; the project number is a detail.
                         HStack(alignment: .firstTextBaseline) {
-                            Text(row.title).font(.headline)
-                            if row.replaces != nil { Text("Correction").font(.caption).padding(3).background(Color.yellow.opacity(0.4)) }
+                            Text(row.headline).font(.headline)
+                            if row.replaces != nil {
+                                Text("Correction").font(.callout.weight(.semibold))
+                                    .padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(Brand.tintPanel, in: RoundedRectangle(cornerRadius: 6))
+                            }
                             Spacer()
-                            Text(row.startedAt.prefix(10)).font(.caption).foregroundStyle(.secondary)
+                            Text(Self.day(row.startedAt)).font(.callout).foregroundStyle(.secondary)
                         }
-                        Text(row.address).font(.callout)
-                        Text("\(row.jobType.label) · \(row.visitID)").font(.caption).foregroundStyle(.secondary)
-                        UploadStatusLabel(phase: row.phase)
+                        Text(row.detailLine).font(.callout).foregroundStyle(.secondary)
+                        UploadStatusLabel(advice: UploadAdvice.of(row.phase, online: app.network.isOnline,
+                                                                  demoServer: app.isDemoServer),
+                                          fraction: row.phase.fraction)
                         // B7: side by side when they fit, stacked on a narrow iPhone instead of cut off.
                         ViewThatFits(in: .horizontal) {
                             HStack { rowActions(row) }
@@ -70,12 +77,16 @@ struct VisitListScreen: View {
     }
 
     @ViewBuilder private func rowActions(_ row: VisitRow) -> some View {
+        let advice = UploadAdvice.of(row.phase, online: app.network.isOnline, demoServer: app.isDemoServer)
         if !row.sealed {
             Button("Continue") { open(row) }.buttonStyle(.borderedProminent)
         } else {
             Button("View") { open(row) }.buttonStyle(.bordered)
         }
-        if row.projectNumber == nil && !row.sealed {
+        if advice.offersUploadNow {
+            Button("Upload now") { app.uploadNow() }.buttonStyle(.borderedProminent)
+        }
+        if row.projectNumber == nil {
             Button("Link to project") { linking = row }.buttonStyle(.bordered)
         }
         if row.canCorrect { Button("Start a correction") { correcting = row }.buttonStyle(.bordered) }
@@ -84,6 +95,11 @@ struct VisitListScreen: View {
                 var f = FreeSpaceFlow(row: row); f.ask(); freeing = f
             }.buttonStyle(.bordered)
         }
+    }
+
+    /// "Dec 18, 2026" from the visit's start time.
+    static func day(_ iso: String) -> String {
+        Timestamps.date(iso).map { $0.formatted(date: .abbreviated, time: .omitted) } ?? String(iso.prefix(10))
     }
 
     private func reload() {
@@ -99,16 +115,20 @@ struct VisitListScreen: View {
     }
 }
 
+/// UX-S15: what the upload status means and why a visit waits, with an icon that VoiceOver reads.
 struct UploadStatusLabel: View {
-    let phase: UploadDisplayPhase
+    let advice: UploadAdvice
+    var fraction: Double? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label(phase.text, systemImage: icon).foregroundStyle(color).font(.callout.weight(.semibold))
-            if let f = phase.fraction { ProgressView(value: f) }
+            Label(advice.title, systemImage: icon).foregroundStyle(color).font(.callout.weight(.semibold))
+            if let fraction { ProgressView(value: fraction).tint(Brand.accent) }
+            if let d = advice.detail { Text(d).font(.callout).foregroundStyle(.secondary) }
         }
+        .accessibilityElement(children: .combine)
     }
     private var icon: String {
-        switch phase.tone {
+        switch advice.tone {
         case .neutral: return "internaldrive"
         case .progress: return "arrow.up.circle"
         case .good: return "checkmark.circle.fill"
@@ -116,7 +136,7 @@ struct UploadStatusLabel: View {
         }
     }
     private var color: Color {
-        switch phase.tone {
+        switch advice.tone {
         case .neutral: return .secondary
         case .progress: return Brand.accent
         case .good: return Brand.success
@@ -137,16 +157,24 @@ struct LinkProjectSheet: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Design Hub project number (10 digits)") {
-                    TextField("0000000000", text: $number).keyboardType(.numberPad)
+                Section {
+                    TextField("0000000000", text: $number).keyboardType(.numberPad).frame(minHeight: 44)
+                } header: { Text("Design Hub project number (10 digits)") } footer: {
+                    Text("Linking lets the finished visit upload to that project.")
                 }
                 if let error { Text(error).foregroundStyle(Brand.error) }
             }
             .navigationTitle("Link to project")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // UX-S8: the number pad has no Return key on an iPhone.
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Done") { endEditing() }.bold()
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Link") {
+                        endEditing()
                         do {
                             try ProjectLink.link(try app.deps.repository.open(visitID: visitID), projectNumber: number,
                                                  log: app.deps.log)

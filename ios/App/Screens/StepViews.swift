@@ -695,7 +695,7 @@ struct ReviewStepView: View {
             if !model.outcome.warnings.isEmpty {
                 Section("Worth a look") {
                     ForEach(model.outcome.warnings, id: \.self) {
-                        Text(DisplayNames.clean($0, in: vm.draft).replacingOccurrences(of: "Fable", with: "extra checklist"))
+                        Text(DisplayNames.clean($0, in: vm.draft))
                             .foregroundStyle(Brand.warning).font(.callout)
                     }
                     if vm.draft.project.projectNumber == nil {

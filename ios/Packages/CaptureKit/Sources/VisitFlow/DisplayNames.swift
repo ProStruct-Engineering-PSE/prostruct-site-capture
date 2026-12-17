@@ -223,7 +223,12 @@ public enum DisplayNames {
     /// A message from the review gate or a record check, with IDs and field names in words:
     /// "B-1: 'north_angle_deg' is null without a reason" → "Main house: North angle has no value and no reason …".
     public static func clean(_ message: String, in d: VisitDraft) -> String {
+        // Messages that name internal services (UX-S12).
+        if message == ErrorCode.fableFailed.userMessage { return extraItemsMissing(.failed) ?? message }
+        if message == ErrorCode.fableStandin.userMessage { return extraItemsMissing(.standin) ?? message }
         var m = message
+        m = m.replacingOccurrences(of: "Plan gen question", with: "Office question")
+        m = m.replacingOccurrences(of: "plan gen", with: "the office")
         // Field names in quotes.
         m = replace(#"'([a-z][a-z0-9_]*)'"#, in: m) { field($0) }
         m = m.replacingOccurrences(of: " is null without a reason",

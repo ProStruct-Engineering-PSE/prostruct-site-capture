@@ -11,32 +11,42 @@ struct ProjectListScreen: View {
     @State private var message: String?
     @State private var loading = false
     @State private var showAddressStart = false
+    @State private var search = ""
 
     var body: some View {
         NavigationStack {
             List {
-                if let message { Section { Text(message).foregroundStyle(.secondary) } }
+                if let message { Section { Text(message).font(.callout).foregroundStyle(.secondary) } }
+                let shown = rows.filter { $0.matches(search) }
                 Section {
-                    ForEach(rows) { row in
+                    if !loading && rows.isEmpty {
+                        Text("No projects yet. Pull down to refresh when you have a connection, or start a visit from "
+                             + "an address below.").font(.callout).foregroundStyle(.secondary)
+                    } else if shown.isEmpty && !search.isEmpty {
+                        Text("No project matches \"\(search)\". Try the street name or number.").font(.callout)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(shown) { row in
                         NavigationLink(value: row.projectNumber) {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text("Project \(row.projectNumber)").font(.headline)
-                                Text(row.address)
-                                Text(row.scopeSummary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                // B7: the offline status ("Download failed: ...") can be long: under the job type
-                                // when the two don't fit on one line.
+                                // UX-S18: the street address leads; the project number is a detail.
+                                Text(row.headline).font(.headline)
+                                Text(row.scopeSummary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
+                                // The offline status ("Download failed: ...") can be long: under the job type when
+                                // the two don't fit on one line.
                                 ViewThatFits(in: .horizontal) {
                                     HStack {
-                                        Text(row.jobType?.label ?? "Job type not set").font(.caption)
+                                        Text(detail(row)).font(.callout)
                                         Spacer()
                                         offlineLabel(row)
                                     }
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text(row.jobType?.label ?? "Job type not set").font(.caption)
+                                        Text(detail(row)).font(.callout)
                                         offlineLabel(row)
                                     }
                                 }
                             }
+                            .padding(.vertical, 2)
                         }
                     }
                 }
@@ -47,20 +57,25 @@ struct ProjectListScreen: View {
                 }
             }
             .navigationTitle("Projects")
+            .searchable(text: $search, prompt: "Street, number or project")
             .navigationDestination(for: String.self) { pn in
                 ProjectDetailScreen(app: app, projectNumber: pn,
                                     summary: rows.first { $0.projectNumber == pn }) { await reload() }
             }
             .refreshable { await reload() }
-            .overlay { if loading && rows.isEmpty { ProgressView("Loading projects") } }
+            .overlay { if loading && rows.isEmpty { ProgressView("Loading your projects…") } }
             .task { await reload() }
             .sheet(isPresented: $showAddressStart) { StartFromAddressSheet(app: app) }
         }
     }
 
+    private func detail(_ row: ProjectRow) -> String {
+        "\(row.jobType?.label ?? "Job type not set") · Project \(row.projectNumber)"
+    }
+
     private func offlineLabel(_ row: ProjectRow) -> some View {
         Label(row.offline.label, systemImage: row.offline.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
-            .font(.caption.weight(.semibold))
+            .font(.callout.weight(.semibold))
             .foregroundStyle(row.offline.isReady ? Brand.success : Color.secondary)
     }
 
@@ -84,6 +99,10 @@ struct StartFromAddressSheet: View {
     @State private var storageWarning: String?
     @Environment(\.dismiss) private var dismiss
 
+    private func tryStart() {
+        if let w = app.storageWarningBeforeVisit() { storageWarning = w } else { startNow() }
+    }
+
     private func startNow() {
         do {
             try app.startVisit(origin: .address(address), jobType: jobType, projectAddress: nil)
@@ -104,9 +123,20 @@ struct StartFromAddressSheet: View {
                 }
                 Section {
                     Text("This visit is not linked to a Design Hub project yet. You can capture and finish it, but it "
-                         + "can't be uploaded until you link it (Visits tab).").font(.caption)
+                         + "can't be uploaded until you link it (Visits tab).").font(.callout)
                 }
                 if let error { Text(error).foregroundStyle(Brand.error) }
+                Section {
+                    Button("Start visit") { tryStart() }
+                        .buttonStyle(.brandPrimary)
+                        .disabled(address.trimmingCharacters(in: .whitespaces).count < 5)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                } footer: {
+                    if address.trimmingCharacters(in: .whitespaces).count < 5 {
+                        Text("Type the street address first (number and street).")
+                    }
+                }
             }
             .navigationTitle("New visit")
             .alert("Low storage", isPresented: Binding(get: { storageWarning != nil },
@@ -119,9 +149,7 @@ struct StartFromAddressSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Start") {
-                        if let w = app.storageWarningBeforeVisit() { storageWarning = w } else { startNow() }
-                    }
+                    Button("Start") { tryStart() }
                 }
             }
         }

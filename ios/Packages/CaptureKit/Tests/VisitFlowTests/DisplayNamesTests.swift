@@ -80,6 +80,9 @@ final class DisplayNamesTests: XCTestCase {
                        "Wall Kitchen – north wall, 20' 0\" is marked to be removed")
         XCTAssertEqual(DisplayNames.clean("FN-3 is missing", in: d), "\"Anchor bolts: diameter, spacing, edge distance\" is missing")
         XCTAssertEqual(DisplayNames.clean("Nothing to clean", in: d), "Nothing to clean")
+        XCTAssertFalse(DisplayNames.clean(ErrorCode.fableFailed.userMessage, in: d).contains("Fable"))
+        XCTAssertEqual(DisplayNames.clean("Your answer differs from what plan gen assumed", in: d),
+                       "Your answer differs from what the office assumed")
         XCTAssertFalse(DisplayNames.clean("R-1 and IMG_004", in: d).contains("R-1"))
     }
 }

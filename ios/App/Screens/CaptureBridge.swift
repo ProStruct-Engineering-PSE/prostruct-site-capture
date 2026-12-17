@@ -27,7 +27,7 @@ struct TakePhotoButton: View {
             if let why = vm.storageBlock(.photo) { blocked = why; return }
             before = Set(vm.draft.photos.map(\.id))
             showing = true
-        } label: { Label(title, systemImage: "camera") }
+        } label: { Label(title, systemImage: "camera").frame(minHeight: 44) }
         .disabled(vm.isSealed)
         .alert("Not enough space", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
             Button("OK", role: .cancel) { blocked = nil }
@@ -71,7 +71,7 @@ struct RoomScanLauncher: View {
         Button {
             if let why = vm.storageBlock(.scan) { blocked = why; return }
             showing = true
-        } label: { Label("Scan a room", systemImage: "camera.metering.matrix") }
+        } label: { Label("Scan a room", systemImage: "camera.metering.matrix").frame(maxWidth: .infinity, minHeight: 44) }
             .buttonStyle(.borderedProminent)
             .disabled(vm.isSealed || vm.buildingID.isEmpty)
             .alert("Not enough space", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {

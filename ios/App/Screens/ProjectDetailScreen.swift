@@ -18,9 +18,10 @@ struct ProjectDetailScreen: View {
 
     var body: some View {
         Form {
-            Section("Project \(projectNumber)") {
-                Text(entry?.address ?? summary?.address ?? "")
+            Section {
+                Text(entry?.address ?? summary?.address ?? "Address not known").font(.headline)
                 Text(entry?.scopeSummary ?? summary?.scopeSummary ?? "").font(.callout).foregroundStyle(.secondary)
+                Text("Project \(projectNumber)").font(.callout).foregroundStyle(.secondary)
             }
             Section {
                 Picker("Job type", selection: $jobType) {
@@ -36,14 +37,18 @@ struct ProjectDetailScreen: View {
                 if case .downloading(let p) = status { ProgressView(value: Double(p), total: 100) }
                 Button(status.isReady ? "Download again" : "Download for offline use") { Task { await download() } }
                     .disabled(downloading || jobType == nil)
+                    .frame(minHeight: 44)
+                DisabledReason(text: jobType == nil ? "Pick the job type first." : nil)
                 if let e = entry {
                     switch e.questions {
-                    case .none: Text(ErrorCode.checklistQuestionsUnavailable.userMessage).font(.caption)
-                    case .loaded(let n): Text("\(n) plan gen question\(n == 1 ? "" : "s") downloaded.").font(.caption)
-                    case .unreadable(let code): Text(code.userMessage).font(.caption).foregroundStyle(Brand.warning)
+                    case .none: Text("The office has no questions for this project yet. The standard checklist is ready.")
+                        .font(.callout)
+                    case .loaded(let n): Text("\(n) question\(n == 1 ? "" : "s") from the office downloaded.").font(.callout)
+                    case .unreadable: Text("The office's questions are in a format this app doesn't know: they show as "
+                                           + "plain text.").font(.callout).foregroundStyle(Brand.warning)
                     }
-                    if e.fableStatus != .ok {
-                        Text(ErrorCode.fableFailed.userMessage).font(.caption).foregroundStyle(Brand.warning)
+                    if let extra = DisplayNames.extraItemsMissing(e.fableStatus) {
+                        Text(extra).font(.callout).foregroundStyle(Brand.warning)
                     }
                 }
             }
@@ -62,14 +67,20 @@ struct ProjectDetailScreen: View {
                 }
             }
             Section {
-                Button("Start visit") { start() }.buttonStyle(.borderedProminent).disabled(jobType == nil)
+                Button("Start visit") { start() }
+                    .buttonStyle(.brandPrimary)
+                    .disabled(jobType == nil)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             } footer: {
-                Text(status.isReady ? "Everything for this visit is on the iPad. No signal needed."
-                     : "Not downloaded: the visit will use the standard checklist only.")
+                Text(jobType == nil ? "Pick the job type first."
+                     : status.isReady ? "Everything for this visit is on the iPad. No signal needed."
+                     : "Not downloaded: the visit uses the standard checklist only, and drawings won't open offline.")
             }
             if let error { Section { Text(error).foregroundStyle(Brand.error) } }
         }
-        .navigationTitle("Project")
+        .navigationTitle(summary?.address ?? "Project")
+        .navigationBarTitleDisplayMode(.inline)
         .alert("Low storage", isPresented: Binding(get: { storageWarning != nil }, set: { if !$0 { storageWarning = nil } })) {
             Button("Start anyway") { storageWarning = nil; startNow() }
             Button("Cancel", role: .cancel) { storageWarning = nil }
