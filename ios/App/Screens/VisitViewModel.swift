@@ -56,9 +56,10 @@ final class VisitViewModel {
     func recordArrival(force: Bool = false) async {
         guard !locating, !isSealed, force || ArrivalGPS.shouldRecordAutomatically(draft) else { return }
         locating = true
-        let ok = await ArrivalGPS.record(writer, location: deps.location)
+        let fix = await deps.location.currentFix()
         locating = false
-        gpsFailed = !ok
+        // Written here, on the main actor, like every other change to the visit. No fix: nothing is written.
+        if let fix, (try? Arrive.record(writer, fix: fix, now: Date())) != nil { gpsFailed = false } else { gpsFailed = true }
         refresh()
     }
 

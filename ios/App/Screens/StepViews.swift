@@ -547,7 +547,7 @@ struct UtilitiesStepView: View {
 struct OptionalDeleteSwipe: ViewModifier {
     let vm: VisitViewModel
     let id: String?
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
         if let id { content.deleteSwipe(vm, id) } else { content }
     }
 }
