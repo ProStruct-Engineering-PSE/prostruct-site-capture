@@ -36,7 +36,7 @@ public struct FeetInchesField: View {
                     .onSubmit(commit)
             }
             if let p = problem {
-                Text(p.message).font(.footnote).foregroundStyle(.red)
+                Text(p.message).font(.footnote).foregroundStyle(Brand.error)
             } else if let v = value {
                 Text("\(Units.feetInches(v)) = \(String(format: "%.2f", v)) ft").font(.footnote).foregroundStyle(.secondary)
             }
@@ -89,7 +89,7 @@ public struct InchesField: View {
                     .onSubmit(commit)
             }
             if let p = problem {
-                Text(p.message).font(.footnote).foregroundStyle(.red)
+                Text(p.message).font(.footnote).foregroundStyle(Brand.error)
             } else if let v = value {
                 Text("\(Units.inchesText(v)) = \(String(format: "%.2f", v)) in").font(.footnote).foregroundStyle(.secondary)
             }

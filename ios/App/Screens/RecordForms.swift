@@ -604,7 +604,7 @@ struct MeasurementFormView: View {
                 Section("Same distance on the scanned plan") {
                     FeetRow(label: "Plan length", input: $form.planLengthFt, presets: [MeasurementForm.noPlan])
                     if let d = form.differenceIn { Text("Tape minus plan: \(Units.inchesText(d))") }
-                    if let w = form.scaleWarning { Text(w).foregroundStyle(.orange) }
+                    if let w = form.scaleWarning { Text(w).foregroundStyle(Brand.warning) }
                 }
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: form.kind == .tapeCheck ? ["BLD-3"] : [],

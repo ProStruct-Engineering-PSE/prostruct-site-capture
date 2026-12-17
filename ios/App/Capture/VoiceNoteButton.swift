@@ -175,7 +175,7 @@ public struct VoiceNoteButton: View {
                   systemImage: recorder.recording ? "waveform.circle.fill" : "mic.circle.fill")
                 .font(.title2)
                 .padding(.horizontal, 18).padding(.vertical, 12)
-                .background(recorder.recording ? Color.red.opacity(0.85) : Color.accentColor,
+                .background(recorder.recording ? Brand.error.opacity(0.9) : Brand.accent,
                             in: Capsule())
                 .foregroundStyle(.white)
                 .gesture(

@@ -15,7 +15,7 @@ struct ArriveStepView: View {
         Section("GPS, date and time") {
             if let g = vm.draft.arrivalGPS {
                 Label("Recorded (accuracy about \(Int(g.accuracyM)) m)", systemImage: "location.fill")
-                if let hint = Arrive.accuracyHint(g) { Text(hint).font(.caption).foregroundStyle(.orange) }
+                if let hint = Arrive.accuracyHint(g) { Text(hint).font(.caption).foregroundStyle(Brand.warning) }
             } else if let r = vm.draft.arrivalGPSNullReason {
                 Label("No GPS: \(r)", systemImage: "location.slash")
             }
@@ -56,7 +56,7 @@ struct PhotoItemRow: View {
     var body: some View {
         let ids = vm.draft.photos.filter { $0.checklistItemIDs.contains(itemID) }.map(\.id)
         HStack {
-            Image(systemName: ids.isEmpty ? "circle" : "checkmark.circle.fill").foregroundStyle(ids.isEmpty ? Color.secondary : Color.green)
+            Image(systemName: ids.isEmpty ? "circle" : "checkmark.circle.fill").foregroundStyle(ids.isEmpty ? Color.secondary : Brand.success)
             VStack(alignment: .leading) {
                 Text(title)
                 if !ids.isEmpty { Text(ids.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary) }
@@ -133,7 +133,7 @@ struct RoomsStepView: View {
                 ForEach(FloorID.allCases, id: \.self) { Text($0.label).tag($0) }
             }
             RoomScanLauncher(vm: vm, floor: floor)
-            if vm.buildingID.isEmpty { Text("Set up the building first.").font(.caption).foregroundStyle(.orange) }
+            if vm.buildingID.isEmpty { Text("Set up the building first.").font(.caption).foregroundStyle(Brand.warning) }
         }
         Section("Rooms (\(fp.rooms.count))") {
             ForEach(fp.rooms, id: \.id) { r in
@@ -155,8 +155,8 @@ struct RoomsStepView: View {
                         Text(vm.wallLabel(w.id))
                         HStack {
                             Text(w.values.wallTypeID ?? (WallAssignment.isAssigned(w) ? "Type: reason given" : "Type: not assigned"))
-                                .foregroundStyle(WallAssignment.isAssigned(w) ? Color.secondary : Color.orange)
-                            if w.values.status == .toBeRemoved { Text("To be removed").foregroundStyle(.red) }
+                                .foregroundStyle(WallAssignment.isAssigned(w) ? Color.secondary : Brand.warning)
+                            if w.values.status == .toBeRemoved { Text("To be removed").foregroundStyle(Brand.error) }
                             if w.values.bearing == true { Text("Bearing") }
                         }
                         .font(.caption)
@@ -289,7 +289,7 @@ struct UtilitiesStepView: View {
                 let rec = vm.draft.site.utilities.first { $0.values.kind == k }
                 Button { editing = .utility(k, rec) } label: {
                     HStack {
-                        Image(systemName: rec == nil ? "circle" : "checkmark.circle.fill").foregroundStyle(rec == nil ? Color.secondary : Color.green)
+                        Image(systemName: rec == nil ? "circle" : "checkmark.circle.fill").foregroundStyle(rec == nil ? Color.secondary : Brand.success)
                         VStack(alignment: .leading) {
                             Text(k.label)
                             Text(rec.map { r in r.values.wallID.map { "On \(vm.wallLabel($0))" } ?? "Wall: reason given" } ?? k.help)
@@ -347,7 +347,7 @@ struct QuestionsStepView: View {
                             Text(row.question)
                             if let t = row.unknownType { Text("Answer type \"\(t)\" is new to this app: answer in words.").font(.caption) }
                             if case .closedWithReason(let r) = row.state { Text("Not answered: \(r)").font(.caption) }
-                            if case .problem(let p) = row.state { Text(p.joined(separator: "; ")).font(.caption).foregroundStyle(.red) }
+                            if case .problem(let p) = row.state { Text(p.joined(separator: "; ")).font(.caption).foregroundStyle(Brand.error) }
                         }
                     }
                 }
@@ -362,8 +362,8 @@ struct QuestionsStepView: View {
         case .closedWithReason: return "xmark.circle"; case .problem: return "exclamationmark.triangle" }
     }
     private func color(_ s: QuestionListModel.RowState) -> Color {
-        switch s { case .open: return .secondary; case .answered: return .green; case .closedWithReason: return .orange
-        case .problem: return .red }
+        switch s { case .open: return .secondary; case .answered: return Brand.success; case .closedWithReason: return Brand.warning
+        case .problem: return Brand.error }
     }
 }
 
@@ -391,12 +391,12 @@ struct ReviewStepView: View {
         }
         if !model.outcome.blocking.isEmpty {
             Section("Can't seal yet") {
-                ForEach(model.outcome.blocking, id: \.self) { Text($0).foregroundStyle(.red).font(.callout) }
+                ForEach(model.outcome.blocking, id: \.self) { Text($0).foregroundStyle(Brand.error).font(.callout) }
             }
         }
         if !model.outcome.warnings.isEmpty {
             Section("Worth a look") {
-                ForEach(model.outcome.warnings, id: \.self) { Text($0).foregroundStyle(.orange).font(.callout) }
+                ForEach(model.outcome.warnings, id: \.self) { Text($0).foregroundStyle(Brand.warning).font(.callout) }
                 if vm.draft.project.projectNumber == nil && !vm.isSealed {
                     Button("Link to a project now") { linking = true }
                 }

@@ -61,7 +61,7 @@ struct ProjectListScreen: View {
     private func offlineLabel(_ row: ProjectRow) -> some View {
         Label(row.offline.label, systemImage: row.offline.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
             .font(.caption.weight(.semibold))
-            .foregroundStyle(row.offline.isReady ? Color.green : Color.secondary)
+            .foregroundStyle(row.offline.isReady ? Brand.success : Color.secondary)
     }
 
     private func reload() async {
@@ -106,7 +106,7 @@ struct StartFromAddressSheet: View {
                     Text("This visit is not linked to a Design Hub project yet. You can capture and finish it, but it "
                          + "can't be uploaded until you link it (Visits tab).").font(.caption)
                 }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Brand.error) }
             }
             .navigationTitle("New visit")
             .alert("Low storage", isPresented: Binding(get: { storageWarning != nil },

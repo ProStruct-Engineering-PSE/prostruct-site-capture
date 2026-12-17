@@ -294,7 +294,7 @@ public struct PhotoCaptureView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.opacity(0.9))
             ScreenCaptureBanner(area: "photo")
-            if let message { Text(message).font(.footnote).foregroundStyle(.red) }
+            if let message { Text(message).font(.footnote).foregroundStyle(Brand.error) }
             if let lastSaved { Text("Saved \(lastSaved)").font(.footnote) }
             if pendingDark != nil {
                 Text(PhotoCheck.darkMessage).font(.footnote)

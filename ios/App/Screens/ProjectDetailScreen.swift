@@ -40,10 +40,10 @@ struct ProjectDetailScreen: View {
                     switch e.questions {
                     case .none: Text(ErrorCode.checklistQuestionsUnavailable.userMessage).font(.caption)
                     case .loaded(let n): Text("\(n) plan gen question\(n == 1 ? "" : "s") downloaded.").font(.caption)
-                    case .unreadable(let code): Text(code.userMessage).font(.caption).foregroundStyle(.orange)
+                    case .unreadable(let code): Text(code.userMessage).font(.caption).foregroundStyle(Brand.warning)
                     }
                     if e.fableStatus != .ok {
-                        Text(ErrorCode.fableFailed.userMessage).font(.caption).foregroundStyle(.orange)
+                        Text(ErrorCode.fableFailed.userMessage).font(.caption).foregroundStyle(Brand.warning)
                     }
                 }
             }
@@ -67,7 +67,7 @@ struct ProjectDetailScreen: View {
                 Text(status.isReady ? "Everything for this visit is on the iPad. No signal needed."
                      : "Not downloaded: the visit will use the standard checklist only.")
             }
-            if let error { Section { Text(error).foregroundStyle(.red) } }
+            if let error { Section { Text(error).foregroundStyle(Brand.error) } }
         }
         .navigationTitle("Project")
         .alert("Low storage", isPresented: Binding(get: { storageWarning != nil }, set: { if !$0 { storageWarning = nil } })) {

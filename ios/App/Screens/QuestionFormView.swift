@@ -18,14 +18,14 @@ struct QuestionFormView: View {
                     Text(model.question.question).font(.headline)
                     if let step = model.question.stepName { Text(step).font(.caption).foregroundStyle(.secondary) }
                     if model.isUnknownType {
-                        Text("This answer type is new to the app. Answer in words.").font(.caption).foregroundStyle(.orange)
+                        Text("This answer type is new to the app. Answer in words.").font(.caption).foregroundStyle(Brand.warning)
                     }
                 }
                 if let assumed = model.assumedNowVisible {
                     Section("Plan gen assumed") {
                         Text(assumed)
                         if model.needsRecheck {
-                            Text(QuestionText.recheck).foregroundStyle(.orange)
+                            Text(QuestionText.recheck).foregroundStyle(Brand.warning)
                             Button("I checked again: my answer stands") { model.recheckConfirmed = true }
                         }
                     }
@@ -58,7 +58,7 @@ struct QuestionFormView: View {
                 }
                 Section("Note") { TextField("Optional", text: $model.note, axis: .vertical) }
                 if !problems.isEmpty {
-                    Section("Fix these to save") { ForEach(problems, id: \.self) { Text($0).foregroundStyle(.red) } }
+                    Section("Fix these to save") { ForEach(problems, id: \.self) { Text($0).foregroundStyle(Brand.error) } }
                 }
             }
             .disabled(vm.isSealed)
@@ -96,7 +96,7 @@ struct QuestionFormView: View {
                 let mismatches = model.mismatches(in: vm.draft)
                 if !mismatches.isEmpty {
                     Text("Differs from the element you picked: \(mismatches.joined(separator: ", ")). Saving writes the "
-                         + "answer to the element too, so both match.").font(.caption).foregroundStyle(.orange)
+                         + "answer to the element too, so both match.").font(.caption).foregroundStyle(Brand.warning)
                 }
             }
         }

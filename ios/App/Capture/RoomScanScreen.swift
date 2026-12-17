@@ -70,7 +70,7 @@ public struct RoomScanScreen: View {
     private var chooser: some View {
         Form {
             if let message = model.message {
-                Section { Text(message).foregroundStyle(model.messageIsError ? .red : .primary) }
+                Section { Text(message).foregroundStyle(model.messageIsError ? Brand.error : Color.primary) }
             }
             Section("Scan a room") {
                 Picker("Room", selection: $model.target) {
@@ -623,7 +623,7 @@ struct GapAnswerSheet: View {
                     TextField("Why it can't be captured", text: $reason, axis: .vertical)
                     Button("Save reason") { answer(.reason(reason)) }
                 }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
+                if let error { Section { Text(error).foregroundStyle(Brand.error) } }
             }
             .navigationTitle("Gap in the outline")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
@@ -665,7 +665,7 @@ struct AlignmentSheet: View {
                     cornerPicker("On the plan", model.referenceCorners, $ref2)
                     cornerPicker("On the new scan", model.pendingCorners(frame: frame), $other2)
                 }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
+                if let error { Section { Text(error).foregroundStyle(Brand.error) } }
                 Button("Align") { align() }.disabled([ref1, ref2, other1, other2].contains(""))
             }
             .navigationTitle("Align a scan")
