@@ -18,6 +18,7 @@ test-validator:
 
 test-tools:
 	python3 -m unittest discover -s tools/accuracy -p 'test_*.py'
+	python3 -m unittest discover -s tools/expo -p 'test_*.py'
 	python3 tools/accuracy/compare.py samples/packages/0000000001/V20261218-K7Q2M9XA samples/accuracy/asbuilt_SAMPLE.csv > /dev/null
 
 test-swift:

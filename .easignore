@@ -1,0 +1,29 @@
+# What is NOT uploaded to Expo. This file replaces .gitignore there, so everything .gitignore keeps out is here too.
+.build/
+.swiftpm/
+*.xcodeproj/
+xcuserdata/
+DerivedData/
+node_modules/
+server/dist/
+server/.data/
+.env
+.env.*
+!server/.env.example
+*.p8
+*.p12
+*.mobileprovision
+service-account*.json
+__pycache__/
+.DS_Store
+*.bundle
+.claude/
+
+# Not needed to build the app
+.git/
+.github/
+server/
+docs/
+samples/
+tools/demo/
+*.mp4

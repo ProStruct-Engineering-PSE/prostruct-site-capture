@@ -1,0 +1,28 @@
+# How Expo's cloud (EAS) builds Site Capture: a native Swift app, so no React Native, no `npm install`, no prebuild.
+# The Xcode project is not in git; XcodeGen makes it from ios/project.yml, as on GitHub and on a Mac. See docs/EXPO.md.
+build:
+  name: Site Capture (native iOS)
+  steps:
+    - eas/checkout
+    - run:
+        name: Make the Xcode project
+        command: |
+          set -euo pipefail
+          which xcodegen >/dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          # Test builds only: the test server's address, from the EAS environment "preview". Empty: type it in the app.
+          if [ -n "${SC_DEV_SERVER_URL:-}" ]; then
+            SC_DEV_SERVER_URL="$SC_DEV_SERVER_URL" python3 tools/expo/set_dev_server.py ios/project.yml
+          fi
+          cd ios && xcodegen generate
+          xcodebuild -version
+    - run:
+        name: Fetch Swift packages
+        working_directory: ./ios
+        command: xcodebuild -resolvePackageDependencies -project SiteCapture.xcodeproj -scheme SiteCapture
+    - eas/configure_ios_credentials
+    - eas/configure_ios_version
+    - eas/generate_gymfile_from_template:
+        inputs:
+          credentials: ${ eas.job.secrets.buildCredentials }
+    - eas/run_fastlane
+    - eas/find_and_upload_build_artifacts
