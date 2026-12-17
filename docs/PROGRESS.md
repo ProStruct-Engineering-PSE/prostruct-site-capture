@@ -1,5 +1,7 @@
 BUILD STATUS: WAITING FOR DEVICE TEST
 
+ROUND 2 STATUS: ALL PARTS COMPLETE
+
 # Progress
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
@@ -249,4 +251,5 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-16 (night): v2 review C fixes merged (D-30: v2 data only in new files; a checked-in copy of the v0.1
   validator accepts the v2 sample); lead wired the upload queue to the "3D scans and video" setting (off = v1
   uploads) and merged the latest v1. Status: WAITING FOR DEVICE TEST.
-
+- 2026-12-17 00:16 UTC: Safety-net session checked: Parts A, B and C done and independently reviewed; CI green on both
+  branches (v1 `196ff7c`, ios-build green at `8cb62f1`; v2 `9b6776b`, all checks green). Marked ROUND 2 STATUS: ALL PARTS COMPLETE.
