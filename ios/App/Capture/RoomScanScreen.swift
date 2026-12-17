@@ -252,10 +252,10 @@ public struct RoomScanScreen: View {
                     Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Brand.warning)
                 }
                 if let w = model.setupWords {
-                    Text("Building setup: \(w.origin); x \(w.xAxis); y \(w.yAxis)").font(.callout)
+                    Text("Building setup: " + model.readable("\(w.origin); x \(w.xAxis); y \(w.yAxis)")).font(.callout)
                 }
                 if let w = model.plannedWords {
-                    Text("Planned before: \(w.origin); x \(w.xAxis)").font(.callout).foregroundStyle(.secondary)
+                    Text("Planned before: " + model.readable("\(w.origin); x \(w.xAxis)")).font(.callout).foregroundStyle(.secondary)
                 }
                 Text("Move the corner with the walls below if needed, then:").font(.callout).foregroundStyle(.secondary)
                 Button("The corner on the plan is the building setup corner") { model.confirmOrigin(.matchesBuildingSetup) }
@@ -687,6 +687,30 @@ final class RoomScanModel: ObservableObject {
     }
     var plannedWords: OriginWords? { state.buildings[buildingID]?.plannedWords }
 
+    /// Plain wall names for every floor of this building, keyed by wall ID.
+    var buildingWallNames: [String: String] {
+        let walls = writer.draft.floorplan.walls.filter { $0.values.buildingID == buildingID }
+        let rooms = writer.draft.floorplan.rooms.filter { state.roomBuildings[$0.id] == buildingID }
+        var names: [String: String] = [:]
+        for f in FloorID.allCases {
+            names.merge(CaptureNames.walls(walls.filter { $0.values.floorID == f },
+                                           rooms: rooms.filter { $0.values.floorID == f })) { a, _ in a }
+        }
+        return names
+    }
+
+    /// Display-only: the saved words keep wall IDs (plan gen reads them); the screen shows wall names.
+    func readable(_ text: String) -> String {
+        var out = text
+        // Longest IDs first so "W-12" is not caught by "W-1".
+        for (id, name) in buildingWallNames.sorted(by: { $0.key.count > $1.key.count }) {
+            out = out.replacingOccurrences(of: "of wall \(id)", with: "of the \(name)")
+                     .replacingOccurrences(of: "Along wall \(id)", with: "Along the \(name)")
+                     .replacingOccurrences(of: "wall \(id)", with: name)
+        }
+        return out
+    }
+
     func answerOverlap(_ q: RoomOverlap.Question, _ decision: RoomOverlap.Decision) {
         do {
             try send(try CapturePlanner.resolveOverlap(roomID: q.roomID, otherRoomID: q.otherRoomID, decision: decision,
@@ -783,12 +807,7 @@ final class RoomScanModel: ObservableObject {
                                                            referenceFrame: building.referenceFrame,
                                                            frameTransforms: state.frameTransforms) else { return [] }
         let walls = writer.draft.floorplan.walls.filter { $0.values.buildingID == buildingID }
-        let rooms = writer.draft.floorplan.rooms.filter { state.roomBuildings[$0.id] == buildingID }
-        var names: [String: String] = [:]
-        for f in FloorID.allCases {
-            names.merge(CaptureNames.walls(walls.filter { $0.values.floorID == f },
-                                           rooms: rooms.filter { $0.values.floorID == f })) { a, _ in a }
-        }
+        let names = buildingWallNames
         return walls.flatMap { w in
             let ends = CaptureNames.ends(of: w.values)
             return [(w.values.start, ends.start, "start"), (w.values.end, ends.end, "end")].map { p, words, e in
