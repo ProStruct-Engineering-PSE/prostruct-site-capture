@@ -14,7 +14,12 @@ final class VisitViewModel {
     private(set) var draft: VisitDraft
     /// Last error to show (plain English), or nil.
     var errorMessage: String?
+    /// Title of that alert ("Couldn't save", "Can't mark done yet", ...).
+    var errorTitle = "Couldn't save"
     var selectedStep: VisitStep? = .arrive
+    /// UX-S4: GPS is being fetched, or the last try found nothing.
+    private(set) var locating = false
+    private(set) var gpsFailed = false
 
     init(writer: VisitWriter, app: AppModel) {
         self.writer = writer
@@ -41,6 +46,36 @@ final class VisitViewModel {
         draft = writer.draft
     }
 
+    /// Show a problem in the visit's alert.
+    func show(_ message: String, title: String = "Couldn't save") {
+        errorTitle = title
+        errorMessage = message
+    }
+
+    /// UX-S4: record GPS, date and time as soon as the visit opens (once); `force` is the retry button.
+    func recordArrival(force: Bool = false) async {
+        guard !locating, !isSealed, force || ArrivalGPS.shouldRecordAutomatically(draft) else { return }
+        locating = true
+        let ok = await ArrivalGPS.record(writer, location: deps.location)
+        locating = false
+        gpsFailed = !ok
+        refresh()
+    }
+
+    var arrivalStatus: ArrivalGPS.Status { ArrivalGPS.status(draft, locating: locating, lastTryFailed: gpsFailed) }
+
+    /// UX-S1: delete an element added by mistake. Returns the problem, or nil when deleted.
+    func remove(_ id: String) -> String? {
+        run { try Removal.remove(id, writer: writer) }.first
+    }
+
+    /// UX-S1: delete a photo or voice note taken by mistake.
+    func removeMedia(_ id: String) -> String? {
+        run { try Removal.removeMedia(id, writer: writer) }.first
+    }
+
+    var isOnline: Bool { app.network.isOnline }
+
     /// Apply one change; returns false and sets `errorMessage` when it fails.
     @discardableResult
     func apply(_ change: VisitChange) -> Bool {
@@ -54,28 +89,32 @@ final class VisitViewModel {
         }
     }
 
-    /// Save a form. Returns the problems to show next to the form (empty = saved).
-    func save<F: RecordForm>(_ form: F, itemIDs: [String] = []) -> [String] {
-        run { _ = try saver.save(form, itemIDs: itemIDs) }
+    /// Save a form. Returns the problems to show next to their fields (empty = saved).
+    func save<F: RecordForm>(_ form: F, itemIDs: [String] = []) -> [FormProblem] {
+        runProblems { _ = try saver.save(form, itemIDs: itemIDs) }
     }
 
-    func save<F: RecordForm & RemembersValues>(_ form: F, itemIDs: [String] = []) -> [String] {
-        run { _ = try saver.save(form, itemIDs: itemIDs, lastUsed: deps.lastUsed) }
+    func save<F: RecordForm & RemembersValues>(_ form: F, itemIDs: [String] = []) -> [FormProblem] {
+        runProblems { _ = try saver.save(form, itemIDs: itemIDs, lastUsed: deps.lastUsed) }
     }
 
-    func saveMeasurement(_ form: MeasurementForm) -> [String] {
-        run { _ = try saver.saveMeasurement(form, itemIDs: ["BLD-3"]) }
+    func saveMeasurement(_ form: MeasurementForm) -> [FormProblem] {
+        runProblems { _ = try saver.saveMeasurement(form, itemIDs: ["BLD-3"]) }
     }
 
-    func run(_ body: () throws -> Void) -> [String] {
+    /// Run a change; the problems as plain messages (IDs turned into names).
+    func run(_ body: () throws -> Void) -> [String] { runProblems(body).map(\.message) }
+
+    /// Run a change; the problems with the field each is about.
+    func runProblems(_ body: () throws -> Void) -> [FormProblem] {
         do {
             try body()
             refresh()
             return []
         } catch let e as FormErrors {
-            return e.messages
+            return e.problems.map { FormProblem(field: $0.field, message: DisplayNames.clean($0.message, in: draft)) }
         } catch {
-            return [Self.message(error)]
+            return [FormProblem(field: "", message: Self.message(error))]
         }
     }
 
@@ -96,17 +135,16 @@ final class VisitViewModel {
 
     var buildingID: String { draft.floorplan.buildings.first?.id ?? "" }
 
-    func wallLabel(_ id: String) -> String {
-        guard let w = draft.floorplan.walls.first(where: { $0.id == id }) else { return id }
-        let rooms = draft.floorplan.rooms.filter { $0.values.wallIDs.contains(id) }.map(\.values.name)
-        let where_ = rooms.isEmpty ? w.values.side.rawValue : rooms.joined(separator: " / ")
-        return "\(id) \(where_), \(Units.feetInches(w.values.lengthFt))"
-    }
+    /// UX-S11: walls by plain name ("Kitchen – north wall, 12' 4\""), never "W-3".
+    func wallLabel(_ id: String) -> String { DisplayNames.wall(id, in: draft) }
+
+    /// Any record, photo or note by plain name.
+    func name(_ id: String) -> String { DisplayNames.element(id, in: draft) }
 
     static func message(_ error: Error) -> String {
         if let e = error as? VisitChangeError {
             switch e {
-            case .visitSealed: return "This visit is sealed and can't change. Start a correction instead."
+            case .visitSealed: return "This visit is finished and locked. Start a correction (Visits tab) to change it."
             case .badProjectNumber: return "Project numbers have 10 digits."
             case .removalNeedsSource: return "A wall to be removed needs the scope text or plan sheet that says so."
             case .endBeforeStart: return "The end time is before the start time. Check the iPad's date and time."
