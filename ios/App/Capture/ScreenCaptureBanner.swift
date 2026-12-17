@@ -27,7 +27,7 @@ struct ScreenCaptureBanner: View {
                     .foregroundStyle(.white)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color.red, in: RoundedRectangle(cornerRadius: 8))
+                    .background(Brand.error, in: RoundedRectangle(cornerRadius: 8))
                     .accessibilityIdentifier("screen-capture-warning")
             }
         }

@@ -68,6 +68,37 @@ final class VisitDraftTests: XCTestCase {
         XCTAssertThrowsError(try VisitChange.addRoomScan(roomID: "R-9").apply(to: &d))
     }
 
+    func testRemovePhotoAndNoteClearsEveryReference() throws {
+        var d = makeDraft()
+        let photo = PhotoMeta(id: "IMG_001", takenAt: "2026-12-18T17:10:00Z", takenBy: "ENG-0007", roomID: nil,
+                              checklistItemIDs: ["ARR-1"], elementIDs: [], wallID: nil, gps: nil, pose: nil,
+                              widthPx: 1, heightPx: 1, nullReasons: ["gps": "No fix", "pose": "Outside a scan"])
+        let note = NoteMeta(id: "NOTE_001", recordedAt: "2026-12-18T17:11:00Z", recordedBy: "ENG-0007", durationS: 3,
+                            roomID: nil, photoID: "IMG_001", checklistItemID: nil, transcript: nil, locale: "en-US",
+                            nullReasons: ["transcript": "Not available"])
+        let ev = Evidence(method: .measured, photos: ["IMG_001"], notes: ["NOTE_001"], recordedBy: "ENG-0007",
+                          recordedAt: "2026-12-18T17:12:00Z")
+        let wall = Record(id: "W-1", values: WallValues(buildingID: "B-1", floorID: .first, start: .init(xFt: 0, yFt: 0),
+                                                        end: .init(xFt: 10, yFt: 0), wallTypeID: nil, thicknessIn: nil,
+                                                        heightFt: 8, side: .exterior), evidence: ev)
+        for c: VisitChange in [.addPhoto(photo), .addNote(note), .upsertWall(wall), .setYard(Yard(photos: ["IMG_001"])),
+                               .setItemProgress(itemID: "ARR-1", progress: .init(status: .done, captures: ["IMG_001"]))] {
+            try c.apply(to: &d)
+        }
+        try VisitChange.removePhoto(id: "IMG_001").apply(to: &d)
+        XCTAssertTrue(d.photos.isEmpty)
+        XCTAssertEqual(d.floorplan.walls[0].evidence.photos, [])
+        XCTAssertEqual(d.site.yard.photos, [])
+        XCTAssertEqual(d.progress["ARR-1"]?.captures, [])
+        XCTAssertNil(d.notes[0].photoID, "the note no longer points at the deleted photo")
+        try VisitChange.removeNote(id: "NOTE_001").apply(to: &d)
+        XCTAssertTrue(d.notes.isEmpty)
+        XCTAssertEqual(d.floorplan.walls[0].evidence.notes, [])
+        // Journals like every change.
+        XCTAssertEqual(try JSONDecoder().decode(VisitChange.self, from: JSONEncoder().encode(VisitChange.removePhoto(id: "IMG_9"))),
+                       .removePhoto(id: "IMG_9"))
+    }
+
     func testLinkProjectLater() throws {
         var d = makeDraft()
         d.project.projectNumber = nil

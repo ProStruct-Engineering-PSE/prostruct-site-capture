@@ -55,7 +55,7 @@ struct VisitScreen: View {
         case .notStarted: return "circle" }
     }
     private func color(_ s: StepState) -> Color {
-        switch s { case .done: return .green; case .inProgress: return .orange; case .notStarted: return .secondary }
+        switch s { case .done: return Brand.success; case .inProgress: return Brand.warning; case .notStarted: return .secondary }
     }
     private func stateText(_ s: StepState) -> String {
         switch s { case .done: return "Done"; case .inProgress: return "In progress"; case .notStarted: return "Not started" }
@@ -72,7 +72,7 @@ struct VisitHeader: View {
             if vm.isSealed { Label("Sealed: read-only", systemImage: "lock.fill").font(.caption) }
             if !vm.isSealed, let warning = StorageAdvice.banner(vm.storageLevel) {
                 Label(warning, systemImage: "externaldrive.badge.exclamationmark")
-                    .font(.caption).foregroundStyle(vm.storageLevel == .critical ? .red : .orange)
+                    .font(.caption).foregroundStyle(vm.storageLevel == .critical ? Brand.error : Brand.warning)
                     .accessibilityIdentifier("storage-warning")
             }
             if let old = vm.draft.replaces {
@@ -80,7 +80,7 @@ struct VisitHeader: View {
                 Text("Correction of \(old): \(c.carried) carried, \(c.new) new").font(.caption)
             }
             if vm.draft.fable.status != .ok {
-                Text(ErrorCode.fableFailed.userMessage).font(.caption).foregroundStyle(.orange)
+                Text(ErrorCode.fableFailed.userMessage).font(.caption).foregroundStyle(Brand.warning)
             }
         }
     }
@@ -168,9 +168,9 @@ struct ChecklistItemRow: View {
             HStack(alignment: .firstTextBaseline) {
                 Group {
                     switch state {
-                    case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    case .done: Image(systemName: "checkmark.circle.fill").foregroundStyle(Brand.success)
                         .accessibilityLabel("Done")
-                    case .closedWithReason: Image(systemName: "xmark.circle").foregroundStyle(.orange)
+                    case .closedWithReason: Image(systemName: "xmark.circle").foregroundStyle(Brand.warning)
                         .accessibilityLabel("Closed with a reason")
                     case .missing: Image(systemName: item.required ? "circle" : "circle.dotted").foregroundStyle(.secondary)
                         .accessibilityLabel("To do")
@@ -186,7 +186,7 @@ struct ChecklistItemRow: View {
             if let w = item.where { Text("Where: \(w)").font(.caption) }
             if let why = item.why { Text("Why: \(why)").font(.caption).foregroundStyle(.secondary) }
             if !item.alsoAskedBy.isEmpty { Text("Also asked by \(item.alsoAskedBy.map(\.rawValue).joined(separator: ", "))").font(.caption) }
-            if case .closedWithReason(let r) = state { Text("Reason: \(r)").font(.caption).foregroundStyle(.orange) }
+            if case .closedWithReason(let r) = state { Text("Reason: \(r)").font(.caption).foregroundStyle(Brand.warning) }
             if !vm.isSealed {
                 // B7: side by side when they fit (iPad), stacked on a narrow iPhone row instead of cut off. Callout
                 // text and the large control size (about 50 pt high) keep them easy to tap.

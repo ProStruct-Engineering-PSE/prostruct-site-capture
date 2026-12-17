@@ -128,6 +128,25 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         self.meshes = []; self.videos = []; self.scanFrames = nil; self.v2Positions = [:]
     }
 
+    /// Take a deleted photo or note ID out of everything that names it.
+    mutating func forgetMedia(_ id: String) {
+        func clean<V>(_ list: inout [Record<V>]) {
+            for i in list.indices {
+                list[i].evidence.photos.removeAll { $0 == id }
+                list[i].evidence.notes.removeAll { $0 == id }
+            }
+        }
+        clean(&floorplan.buildings); clean(&floorplan.floors); clean(&floorplan.wallTypes); clean(&floorplan.walls)
+        clean(&floorplan.openings); clean(&floorplan.rooms); clean(&structure.members); clean(&structure.foundations)
+        clean(&structure.sheathing); clean(&structure.hardware); clean(&structure.chimneys); clean(&structure.roofing)
+        clean(&site.groundSlopes); clean(&site.propertyLines); clean(&site.nearbyStructures); clean(&site.utilities)
+        clean(&measurements.measurements)
+        site.yard.photos.removeAll { $0 == id }
+        for i in answers.indices { answers[i].photos.removeAll { $0 == id } }
+        for k in progress.keys { progress[k]?.captures.removeAll { $0 == id } }
+        for i in notes.indices where notes[i].photoID == id { notes[i].photoID = nil }
+    }
+
     /// Every element ID in the draft (walls, members, ...), for reference checks and pickers.
     public var allElementIDs: Set<String> {
         var s = Set<String>()
@@ -171,6 +190,12 @@ public enum VisitChange: Codable, Equatable, Sendable {
     /// A photo whose image file is already saved in the visit folder.
     case addPhoto(PhotoMeta)
     case addNote(NoteMeta)
+    /// Delete a photo taken by mistake (before sealing). Its ID is also taken out of every record, answer, the yard
+    /// and checklist captures that named it. The image file stays in the visit folder (never deleted silently) but is
+    /// no longer referenced, so it is not packaged.
+    case removePhoto(id: String)
+    /// Delete a voice note recorded by mistake (before sealing), the same way.
+    case removeNote(id: String)
     /// A room scan whose files are already saved; the merged plan comes as upserts.
     case addRoomScan(roomID: String)
     /// Replace the capture bookkeeping (see VisitDraft.captureState).
@@ -247,6 +272,12 @@ public enum VisitChange: Codable, Equatable, Sendable {
             if let i = d.photos.firstIndex(where: { $0.id == p.id }) { d.photos[i] = p } else { d.photos.append(p) }
         case .addNote(let n):
             if let i = d.notes.firstIndex(where: { $0.id == n.id }) { d.notes[i] = n } else { d.notes.append(n) }
+        case .removePhoto(let id):
+            d.photos.removeAll { $0.id == id }
+            d.forgetMedia(id)
+        case .removeNote(let id):
+            d.notes.removeAll { $0.id == id }
+            d.forgetMedia(id)
         case .addRoomScan(let roomID):
             if !d.scannedRooms.contains(roomID) { d.scannedRooms.append(roomID) }
         case .setCaptureState(let v): d.captureState = v

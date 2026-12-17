@@ -282,73 +282,250 @@ struct CameraPreview: UIViewRepresentable {
     func updateUIView(_ uiView: PreviewView, context: Context) {}
 }
 
+/// A photo taken while this camera screen was open (thumbnail strip).
+struct TakenPhoto: Identifiable {
+    let id: String
+    let thumbnail: UIImage?
+    var name: String { CaptureNames.photo(id) }
+
+    /// A small upright copy for the strip (the JPEG's own orientation applied).
+    static func thumbnail(_ jpeg: Data) -> UIImage? {
+        guard let src = CGImageSourceCreateWithData(jpeg as CFData, nil) else { return nil }
+        let opts: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
+                                     kCGImageSourceCreateThumbnailWithTransform: true,
+                                     kCGImageSourceThumbnailMaxPixelSize: 200]
+        return CGImageSourceCreateThumbnailAtIndex(src, 0, opts as CFDictionary).map { UIImage(cgImage: $0) }
+    }
+}
+
 /// Take one or more photos for the given context. `onSaved` is called after each photo is saved in the visit.
+/// UX-C1/C2: the camera stays open for several photos and closes only with Done (`onDone`, or the presenter's dismiss
+/// when nil). Each save shows "Saved", the count and a thumbnail. Camera permission off: the reason and Open Settings.
 public struct PhotoCaptureView: View {
     private let writer: VisitWriter
     private let engineerID: String
     private let context: PhotoContext
     private let onSaved: (PhotoMeta) -> Void
+    private let onDone: (() -> Void)?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @State private var camera = StillCamera()
     @State private var location = PhotoLocation()
     @State private var busy = false
     @State private var message: String?
-    @State private var cameraReady = false
-    @State private var lastSaved: String?
+    @State private var cameraState: CameraState = .starting
+    /// Photos saved while this screen is open, newest last.
+    @State private var taken: [TakenPhoto] = []
+    /// The "Saved" confirmation over the preview; cleared after a moment.
+    @State private var savedBanner: String?
     /// A1: a very dark photo waiting for "Keep" or "Retake".
     @State private var pendingDark: (jpeg: Data, pose: CameraPose?)?
     @ObservedObject private var hub = ARSessionHub.shared
 
+    enum CameraState: Equatable { case starting, ready, notAllowed, unavailable }
+
     public init(writer: VisitWriter, engineerID: String, context: PhotoContext,
-                onSaved: @escaping (PhotoMeta) -> Void) {
+                onSaved: @escaping (PhotoMeta) -> Void, onDone: (() -> Void)? = nil) {
         self.writer = writer; self.engineerID = engineerID; self.context = context; self.onSaved = onSaved
+        self.onDone = onDone
     }
 
     private var inScan: Bool { ActiveScan.shared.arSession != nil || hub.isRunning }
+    private var canShoot: Bool {
+        !busy && pendingDark == nil && !hub.isRecordingVideo && (inScan || cameraState == .ready)
+    }
+
+    /// What the photos are of, in words ("Kitchen"), when the screen that opened the camera named a room.
+    private var subject: String? {
+        context.roomID.map { CaptureNames.room($0, in: writer.draft, state: PlanSender.state(writer)) }
+    }
+
+    private var countText: String {
+        switch taken.count {
+        case 0: return "No photos taken yet"
+        case 1: return "1 photo taken"
+        default: return "\(taken.count) photos taken"
+        }
+    }
 
     public var body: some View {
         VStack(spacing: 12) {
-            ZStack {
-                if hub.isRunning {
-                    Text("3D scan or video running: the photo is taken from its camera, with its position.")
-                        .padding()
-                } else if inScan {
-                    Text("Room scan running: the photo is taken from the scan camera, with its position.")
-                        .padding()
-                } else if cameraReady {
-                    CameraPreview(session: camera.session)
-                } else {
-                    ProgressView("Starting camera…")
+            topBar
+            ZStack(alignment: .top) {
+                preview
+                if let savedBanner {
+                    Label(savedBanner, systemImage: "checkmark.circle.fill")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .background(Brand.success, in: Capsule())
+                        .padding(.top, 12)
+                        .transition(.opacity)
+                        .accessibilityIdentifier("photo-saved")
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black.opacity(0.9))
+            .clipShape(RoundedRectangle(cornerRadius: Brand.cornerRadius))
             ScreenCaptureBanner(area: "photo")
-            if hub.isRecordingVideo { Text(CaptureText.photoBlockedByVideo).font(.footnote).foregroundStyle(.secondary) }
-            if let message { Text(message).font(.footnote).foregroundStyle(.red) }
-            if let lastSaved { Text("Saved \(lastSaved)").font(.footnote) }
-            if pendingDark != nil {
-                Text(PhotoCheck.darkMessage).font(.footnote)
-                HStack {
-                    Button("Keep dark photo") { Task { await keepDark() } }.buttonStyle(.bordered)
-                    Button("Retake") { pendingDark = nil; message = nil }.buttonStyle(.bordered)
+            if hub.isRecordingVideo {
+                Text(CaptureText.photoBlockedByVideo).font(.callout).foregroundStyle(.secondary)
+            }
+            if let message {
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout).foregroundStyle(Brand.error)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if pendingDark != nil { darkChoice }
+            if !taken.isEmpty { strip }
+            if inScan || (cameraState != .notAllowed && cameraState != .unavailable) {
+                Button { Task { await shoot() } } label: {
+                    Label(busy ? "Saving…" : "Take photo", systemImage: "camera.fill").font(.title3.weight(.semibold))
                 }
+                .buttonStyle(.brandPrimary)
+                .disabled(!canShoot)
+                .accessibilityIdentifier("take-photo")
             }
-            Button { Task { await shoot() } } label: {
-                Label(busy ? "Saving…" : "Take photo", systemImage: "camera.circle.fill").font(.title2)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(busy || (!inScan && !cameraReady) || hub.isRecordingVideo)
-            .accessibilityIdentifier("take-photo")
         }
         .padding()
+        .background(Color.black.ignoresSafeArea())
+        // Light text and controls on the black camera background, whatever the app's appearance.
+        .environment(\.colorScheme, .dark)
+        .sensoryFeedback(.success, trigger: taken.count)
+        .animation(.easeInOut(duration: 0.2), value: savedBanner)
         .task {
             location.start()
             guard !inScan else { return }
-            do { try await camera.start(); cameraReady = true } catch {
-                message = "The camera isn't available. Check camera permission in Settings."
+            do {
+                try await camera.start()
+                cameraState = .ready
+            } catch CaptureFailure.notAllowed {
+                cameraState = .notAllowed
+            } catch {
+                cameraState = .unavailable
             }
         }
         .onDisappear { camera.stop(); location.stop() }
+    }
+
+    private var topBar: some View {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(subject.map { "Photos: \($0)" } ?? "Photos").font(.title3.weight(.semibold))
+                Text(countText).font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("photo-count")
+            }
+            .accessibilityElement(children: .combine)
+            Spacer()
+            Button(action: close) {
+                Text("Done").font(.headline)
+                    .padding(.horizontal, 24)
+                    .frame(minHeight: Brand.fieldTapHeight)
+                    .background(.thinMaterial, in: Capsule())
+            }
+            .accessibilityLabel(taken.isEmpty ? "Close camera" : "Done, close camera")
+            .accessibilityIdentifier("photo-done")
+        }
+    }
+
+    @ViewBuilder private var preview: some View {
+        if hub.isRunning {
+            Text("3D scan or video running: the photo is taken from its camera, with its position.")
+                .font(.body).foregroundStyle(.white).multilineTextAlignment(.center).padding()
+        } else if inScan {
+            Text("Room scan running: the photo is taken from the scan camera, with its position.")
+                .font(.body).foregroundStyle(.white).multilineTextAlignment(.center).padding()
+        } else {
+            switch cameraState {
+            case .starting:
+                ProgressView("Starting camera…").foregroundStyle(.white)
+            case .ready:
+                CameraPreview(session: camera.session)
+                    .accessibilityLabel("Camera view")
+            case .notAllowed:
+                cameraProblem(title: "Site Capture can't use the camera",
+                              detail: "Camera access is turned off. Open Settings, turn on Camera for Site Capture, "
+                                + "then come back to the visit.",
+                              showSettings: true)
+            case .unavailable:
+                cameraProblem(title: "The camera isn't available",
+                              detail: "Close this screen and try again. If another app is using the camera, close it "
+                                + "first. Your visit is saved.",
+                              showSettings: false)
+            }
+        }
+    }
+
+    private func cameraProblem(title: String, detail: String, showSettings: Bool) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: "camera.badge.ellipsis").font(.system(size: 44)).foregroundStyle(Brand.warning)
+                .accessibilityHidden(true)
+            Text(title).font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+            Text(detail).font(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if showSettings {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: { Label("Open Settings", systemImage: "gear") }
+                    .buttonStyle(.brandPrimary)
+                    .accessibilityIdentifier("camera-open-settings")
+            }
+            Button("Close", action: close)
+                .font(.headline)
+                .frame(maxWidth: .infinity, minHeight: Brand.fieldTapHeight)
+                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
+        }
+        .foregroundStyle(.white)
+        .padding(24)
+        .frame(maxWidth: 480)
+    }
+
+    private var darkChoice: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(PhotoCheck.darkMessage, systemImage: "moon.fill").font(.callout).foregroundStyle(Brand.warning)
+            HStack(spacing: 12) {
+                Button("Retake") { pendingDark = nil; message = nil }
+                    .frame(maxWidth: .infinity, minHeight: Brand.fieldTapHeight)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
+                Button("Keep dark photo") { Task { await keepDark() } }
+                    .frame(maxWidth: .infinity, minHeight: Brand.fieldTapHeight)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
+            }
+            .font(.headline)
+        }
+    }
+
+    /// Thumbnails of the photos taken while this screen is open, newest on the right.
+    private var strip: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(taken) { p in
+                        VStack(spacing: 4) {
+                            Group {
+                                if let img = p.thumbnail {
+                                    Image(uiImage: img).resizable().scaledToFill()
+                                } else {
+                                    Image(systemName: "photo").font(.title2).foregroundStyle(.secondary)
+                                }
+                            }
+                            .frame(width: 64, height: 64)
+                            .clipShape(RoundedRectangle(cornerRadius: 6))
+                            Text(p.name).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        .id(p.id)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(p.name), saved")
+                    }
+                }
+            }
+            .onChange(of: taken.count) { _, _ in
+                if let last = taken.last { withAnimation { proxy.scrollTo(last.id, anchor: .trailing) } }
+            }
+        }
+        .frame(height: 92)
+    }
+
+    private func close() {
+        if let onDone { onDone() } else { dismiss() }
     }
 
     @MainActor private func shoot() async {
@@ -359,8 +536,9 @@ public struct PhotoCaptureView: View {
             if hub.isRunning {
                 // v2: from the mesh/video session, with scan_pose and position.
                 let meta = try await HubPhoto.take(hub: hub, writer: writer, engineerID: engineerID, context: context)
-                lastSaved = meta.id
                 message = nil
+                taken.append(TakenPhoto(id: meta.id, thumbnail: nil))
+                showSaved(CaptureNames.photo(meta.id))
                 onSaved(meta)
                 return
             }
@@ -395,12 +573,24 @@ public struct PhotoCaptureView: View {
             let meta = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: gps, gpsNullReason: why, writer: writer,
                                            engineerID: engineerID, context: context, allowDark: allowDark, v2: v2)
             pendingDark = nil
-            lastSaved = meta.id
             message = nil
+            taken.append(TakenPhoto(id: meta.id, thumbnail: TakenPhoto.thumbnail(jpeg)))
+            showSaved(CaptureNames.photo(meta.id))
             onSaved(meta)
         } catch PhotoRejected.dark {
             pendingDark = (jpeg, pose)
             throw PhotoRejected.dark
+        }
+    }
+
+    /// "Saved – Photo 4" over the preview for a moment, also read out by VoiceOver.
+    @MainActor private func showSaved(_ name: String) {
+        let text = "Saved – \(name)"
+        savedBanner = text
+        AccessibilityNotification.Announcement("\(name) saved").post()
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(1.5))
+            if savedBanner == text { savedBanner = nil }
         }
     }
 

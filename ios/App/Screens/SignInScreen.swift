@@ -25,6 +25,15 @@ struct SignInScreen: View {
         NavigationStack {
             Form {
                 Section {
+                    VStack(spacing: 8) {
+                        BrandWordmark(height: 48)
+                        Text("Site Capture").font(.title3.weight(.semibold)).foregroundStyle(Brand.teal)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .listRowBackground(Color.clear)
+                }
+                Section {
                     Text("Sign in once with your work email. After that you can start and finish visits with no signal; "
                          + "you only need a connection to download projects and to upload.")
                         .font(.callout).foregroundStyle(.secondary)
@@ -67,7 +76,7 @@ struct SignInScreen: View {
                     Section { Text("Signed in as \(e.name)") }
                 }
                 if busy { ProgressView() }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
+                if let error { Section { Text(error).foregroundStyle(Brand.error) } }
             }
             .navigationTitle("Site Capture")
             .onChange(of: app.serverChoice) { model = nil; step = .email }

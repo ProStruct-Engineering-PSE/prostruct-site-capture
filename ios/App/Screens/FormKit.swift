@@ -41,7 +41,7 @@ struct CantCheckControls: View {
                     .accessibilityLabel("Pick a reason")
                 }
             }
-            .foregroundStyle(ReasonText.isValid(reason) ? Color.primary : Color.red)
+            .foregroundStyle(ReasonText.isValid(reason) ? Color.primary : Brand.error)
         }
     }
 }
@@ -302,7 +302,7 @@ struct FormSheet<Content: View>: View {
                 content()
                 if !problems.isEmpty {
                     Section("Fix these to save") {
-                        ForEach(problems, id: \.self) { Text($0).foregroundStyle(.red) }
+                        ForEach(problems, id: \.self) { Text($0).foregroundStyle(Brand.error) }
                     }
                 }
             }

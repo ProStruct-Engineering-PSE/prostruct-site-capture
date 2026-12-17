@@ -24,6 +24,10 @@ import RoomPlan
 public struct RoomScanScreen: View {
     @StateObject private var model: RoomScanModel
     private let onDone: () -> Void
+    /// UX-C5: leaving ends the AR session; asked first once a room was scanned here.
+    @State private var confirmLeave = false
+    /// Cancel during a scan throws away the room being scanned; asked first.
+    @State private var confirmCancelScan = false
 
     public init(writer: VisitWriter, buildingID: String, floor: FloorID, engineerID: String,
                 onDone: @escaping () -> Void) {
@@ -38,18 +42,33 @@ public struct RoomScanScreen: View {
                 ScreenCaptureBanner(area: "room_scan").padding(.horizontal)
                 content
             }
-                .navigationTitle("Rooms: \(model.floor.rawValue.capitalized) floor")
+                .navigationTitle("Rooms – \(CaptureNames.floor(model.floor))")
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
                         if model.phase != .scanning && model.phase != .processing {
-                            Button("Done") { model.end(); onDone() }
+                            Button("Done") {
+                                if model.hasScannedInThisSession { confirmLeave = true } else { leave() }
+                            }
+                            .font(.headline)
+                            .accessibilityHint("Leaves room scanning")
                         }
                     }
+                }
+                .alert("Leave room scanning?", isPresented: $confirmLeave) {
+                    Button("Leave", role: .destructive) { leave() }
+                    Button("Stay", role: .cancel) {}
+                } message: {
+                    Text("Leaving ends this scanning session. Rooms scanned later must be lined up by hand with two "
+                         + "corners. Leave?" + (model.hasOpenQuestions
+                            ? "\n\nQuestions on this screen stay open: you can answer them next time." : ""))
                 }
                 .sheet(isPresented: $model.showAlignment) { AlignmentSheet(model: model) }
                 .sheet(item: $model.gapToAnswer) { gap in GapAnswerSheet(model: model, gap: gap) }
         }
     }
+
+    private func leave() { model.end(); onDone() }
 
     @ViewBuilder private var content: some View {
         #if canImport(RoomPlan)
@@ -71,47 +90,117 @@ public struct RoomScanScreen: View {
     private var chooser: some View {
         Form {
             if let message = model.message {
-                Section { Text(message).foregroundStyle(model.messageIsError ? .red : .primary) }
-            }
-            Section("Scan a room") {
-                Picker("Room", selection: $model.target) {
-                    ForEach(ScannedRoom.namePickList, id: \.self) { Text("New: \($0)").tag(RoomTarget.new(name: $0)) }
-                    ForEach(model.redoChoices, id: \.id) { r in
-                        Text("Redo \(r.id) (\(r.values.name))").tag(RoomTarget.redo(roomID: r.id, name: r.values.name))
-                    }
+                Section {
+                    Label(message, systemImage: model.messageIsError ? "exclamationmark.triangle.fill"
+                                                                     : "checkmark.circle.fill")
+                        .foregroundStyle(model.messageIsError ? Brand.error : Color.primary)
+                        .accessibilityLabel((model.messageIsError ? "Problem: " : "") + message)
                 }
-                Button(model.hasScannedInThisSession ? "Scan next room" : "Start scan") { model.startScan() }
-                    .buttonStyle(.borderedProminent)
-                Text("Scan connected rooms one after another without leaving this screen, so they line up.")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Text(RoomOverlap.scanHint).font(.footnote).foregroundStyle(.secondary)
             }
+            nextRoom
             checks
             if !model.pendingRooms.isEmpty {
-                Section("Not on the plan yet") {
-                    ForEach(model.pendingRooms, id: \.roomID) { r in Text("\(r.roomID) \(r.name): needs alignment") }
-                    Button("Align with two reference points") { model.showAlignment = true }
-                }
+                Section {
+                    ForEach(model.pendingRooms, id: \.roomID) { r in
+                        Label("\(r.name): scanned in another session, not on the plan yet",
+                              systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Brand.warning)
+                    }
+                    Button("Line up with two corners") { model.showAlignment = true }
+                        .buttonStyle(.brandPrimary)
+                } header: { Text("Not on the plan yet") }
             }
             Section("Plan") {
-                PlanPreview(walls: model.floorWalls, openings: model.floorOpenings)
+                PlanPreview(walls: model.floorWalls, openings: model.floorOpenings, rooms: model.floorRooms)
                     .frame(height: 320)
-                Text(model.foundSummary).font(.footnote)
+                Text(model.foundSummary).font(.callout)
             }
             if !model.floorWalls.isEmpty {
-                Section("Origin and x direction") {
-                    Text("Pick the corner the whole building is measured from. +x runs along the chosen wall.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                Section {
+                    Text("Pick the corner the whole building is measured from. x runs along the wall you pick. "
+                         + "Top, bottom, left and right are as drawn on the plan above.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    let names = model.wallNames
                     ForEach(model.floorWalls, id: \.id) { w in
-                        Menu("\(w.id): \(Units.feetInches(w.values.lengthFt)) \(w.values.side.rawValue)") {
-                            Button("Origin at its start, +x along it") { model.setOrigin(wallID: w.id, end: .start) }
-                            Button("Origin at its end, +x along it") { model.setOrigin(wallID: w.id, end: .end) }
+                        let ends = CaptureNames.ends(of: w.values)
+                        Menu(names[w.id] ?? "A wall") {
+                            Button("Corner at its \(ends.start), x runs "
+                                   + CaptureNames.direction(from: w.values.start, to: w.values.end)) {
+                                model.setOrigin(wallID: w.id, end: .start)
+                            }
+                            Button("Corner at its \(ends.end), x runs "
+                                   + CaptureNames.direction(from: w.values.end, to: w.values.start)) {
+                                model.setOrigin(wallID: w.id, end: .end)
+                            }
                         }
+                        .frame(minHeight: 44)
+                    }
+                } header: { Text("Where the building is measured from") }
+            }
+            if !model.warnings.isEmpty {
+                Section("Check") {
+                    ForEach(model.warnings, id: \.self) {
+                        Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Brand.warning)
                     }
                 }
             }
-            if !model.warnings.isEmpty {
-                Section("Check") { ForEach(model.warnings, id: \.self) { Text($0).font(.footnote) } }
+        }
+    }
+
+    /// UX-C5: the next room's name is chosen for every scan (never a leftover "Kitchen"), from names not used yet on
+    /// this floor or typed. Rooms already scanned can be scanned again.
+    private var nextRoom: some View {
+        Section {
+            let suggestions = model.nameSuggestions
+            Text(model.hasScannedInThisSession ? "Which room next?" : "Which room are you scanning?")
+                .font(.headline)
+            if !suggestions.isEmpty {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8)], spacing: 8) {
+                    ForEach(suggestions, id: \.self) { name in
+                        let chosen = model.newName == name
+                        Button { model.newName = name } label: {
+                            Text(name).frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(chosen ? Brand.accent : Color.secondary)
+                        .overlay {
+                            if chosen {
+                                RoundedRectangle(cornerRadius: 8).stroke(Brand.accent, lineWidth: 2)
+                            }
+                        }
+                        .accessibilityAddTraits(chosen ? .isSelected : [])
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+            TextField("Or type a room name", text: $model.newName)
+                .textInputAutocapitalization(.words)
+                .frame(minHeight: 44)
+            if let problem = model.newNameProblem {
+                Text(problem).font(.callout).foregroundStyle(Brand.error)
+                if let other = model.numberedNewName {
+                    Button("Use “\(other)”") { model.newName = other }.buttonStyle(.bordered)
+                }
+            }
+            Button {
+                model.startNewScan()
+            } label: {
+                Label(model.trimmedNewName.isEmpty ? "Choose a room name first" : "Scan \(model.trimmedNewName)",
+                      systemImage: "camera.metering.matrix")
+            }
+            .buttonStyle(.brandPrimary)
+            .disabled(!model.canStartNewScan)
+            .accessibilityIdentifier("start-room-scan")
+            Text("Scan connected rooms one after another without leaving this screen, so they line up. "
+                 + RoomOverlap.scanHint)
+                .font(.callout).foregroundStyle(.secondary)
+            if !model.redoChoices.isEmpty {
+                DisclosureGroup("Scan a room again") {
+                    ForEach(model.redoChoices, id: \.id) { r in
+                        Button("Rescan \(model.redoLabel(r))") { model.startRedo(r) }
+                            .frame(minHeight: 44)
+                    }
+                }
             }
         }
     }
@@ -121,44 +210,56 @@ public struct RoomScanScreen: View {
         if !model.overlapQuestions.isEmpty {
             Section("Same space?") {
                 ForEach(model.overlapQuestions) { q in
-                    Text(q.question).font(.footnote)
-                    Button("Same open space: one room (\(q.otherName) / \(q.roomName))") { model.answerOverlap(q, .openSpace) }
-                    Button("Redo of \(q.otherRoomID): replace it") { model.answerOverlap(q, .redo) }
-                    Button("Separate rooms") { model.answerOverlap(q, .separate) }
+                    Text("\(q.roomName) covers the same floor as \(q.otherName) (about \(q.percent)% of the smaller "
+                         + "room). Which is it?")
+                    Button("One open space: \(q.otherName) and \(q.roomName) together") { model.answerOverlap(q, .openSpace) }
+                    Button("A rescan of \(q.otherName): replace the old scan") { model.answerOverlap(q, .redo) }
+                    Button("Two separate rooms") { model.answerOverlap(q, .separate) }
                 }
             }
         }
         if !model.openGaps.isEmpty {
-            Section("Room outline not closed") {
-                Text("Never drawn in for you. Rescan, tape it, mark it as an open side, or give a reason.")
-                    .font(.footnote).foregroundStyle(.secondary)
+            Section {
+                Text("A wall is never drawn in for you. Rescan, tape it, mark it as an open side, or give a reason.")
+                    .font(.callout).foregroundStyle(.secondary)
                 ForEach(model.openGaps) { g in
-                    Button("\(g.roomID): \(g.sizeText) \(g.whereText)") { model.gapToAnswer = g }.font(.footnote)
+                    Button { model.gapToAnswer = g } label: {
+                        HStack {
+                            Text(model.gapText(g)).multilineTextAlignment(.leading)
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(.secondary).accessibilityHidden(true)
+                        }
+                    }
+                    .accessibilityHint("Opens the choices for this gap")
                 }
-            }
+            } header: { Text("Room outline not closed") }
         }
         if !model.openFurniture.isEmpty {
             Section("May be furniture") {
                 ForEach(model.openFurniture) { f in
-                    Text(f.question).font(.footnote)
-                    HStack {
-                        Button("Keep") { model.answerFurniture(f, .keep) }.buttonStyle(.bordered)
-                        Button("Remove", role: .destructive) { model.answerFurniture(f, .remove) }.buttonStyle(.bordered)
+                    Text(model.furnitureText(f))
+                    HStack(spacing: 12) {
+                        Button("Keep as a wall") { model.answerFurniture(f, .keep) }
+                            .buttonStyle(.bordered).controlSize(.large)
+                        Button("Remove", role: .destructive) { model.answerFurniture(f, .remove) }
+                            .buttonStyle(.bordered).controlSize(.large)
                     }
                 }
             }
         }
         if !model.originProblems.isEmpty {
-            Section("Origin check") {
-                ForEach(model.originProblems, id: \.self) { Text($0).font(.footnote) }
+            Section("Check where the building is measured from") {
+                ForEach(model.originProblems, id: \.self) {
+                    Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Brand.warning)
+                }
                 if let w = model.setupWords {
-                    Text("Building setup: \(w.origin); x \(w.xAxis); y \(w.yAxis)").font(.footnote)
+                    Text("Building setup: " + model.readable("\(w.origin); x \(w.xAxis); y \(w.yAxis)")).font(.callout)
                 }
                 if let w = model.plannedWords {
-                    Text("Planned before: \(w.origin); x \(w.xAxis)").font(.footnote).foregroundStyle(.secondary)
+                    Text("Planned before: " + model.readable("\(w.origin); x \(w.xAxis)")).font(.callout).foregroundStyle(.secondary)
                 }
-                Text("Move the origin with the walls below if needed, then:").font(.footnote).foregroundStyle(.secondary)
-                Button("The origin on the plan is the building setup corner") { model.confirmOrigin(.matchesBuildingSetup) }
+                Text("Move the corner with the walls below if needed, then:").font(.callout).foregroundStyle(.secondary)
+                Button("The corner on the plan is the building setup corner") { model.confirmOrigin(.matchesBuildingSetup) }
                 Menu("That corner isn't in the scan: use the one on the plan") {
                     Button("x runs the same way as planned") { model.confirmOrigin(.differentCorner(xTurnDeg: 0)) }
                     Button("x is turned 90 degrees left (counter-clockwise)") { model.confirmOrigin(.differentCorner(xTurnDeg: 90)) }
@@ -173,8 +274,14 @@ public struct RoomScanScreen: View {
     private var scanner: some View {
         ZStack(alignment: .bottom) {
             RoomCaptureContainer(controller: model.controller).ignoresSafeArea()
+                .accessibilityLabel("Room scan camera view")
             VStack(spacing: 8) {
-                Text(model.liveSummary).font(.footnote).padding(6).background(.thinMaterial, in: Capsule())
+                Text("Scanning \(model.target.name)").font(.headline)
+                    .padding(.horizontal, 12).padding(.vertical, 6).background(.thinMaterial, in: Capsule())
+                if !model.liveSummary.isEmpty {
+                    Text(model.liveSummary).font(.callout).padding(.horizontal, 12).padding(.vertical, 6)
+                        .background(.thinMaterial, in: Capsule())
+                }
                 if model.phase == .processing {
                     ProgressView("Processing the scan…").padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
                 } else {
@@ -182,17 +289,15 @@ public struct RoomScanScreen: View {
                     // on an iPhone in portrait. Done goes on its own line when needed; large buttons for gloved hands.
                     ViewThatFits(in: .horizontal) {
                         HStack {
-                            Button("Cancel", role: .cancel) { model.cancelScan() }.buttonStyle(.bordered)
-                            Button { model.takePhotoDuringScan() } label: { Label("Photo", systemImage: "camera") }
-                                .buttonStyle(.bordered)
-                            Button("Done scanning \(model.target.name)") { model.finishScan() }.buttonStyle(.borderedProminent)
+                            cancelButton
+                            photoButton
+                            doneButton
                         }
                         VStack(spacing: 8) {
-                            Button("Done scanning \(model.target.name)") { model.finishScan() }.buttonStyle(.borderedProminent)
+                            doneButton
                             HStack {
-                                Button("Cancel", role: .cancel) { model.cancelScan() }.buttonStyle(.bordered)
-                                Button { model.takePhotoDuringScan() } label: { Label("Photo", systemImage: "camera") }
-                                    .buttonStyle(.bordered)
+                                cancelButton
+                                photoButton
                             }
                         }
                     }
@@ -202,11 +307,33 @@ public struct RoomScanScreen: View {
             .padding(.horizontal)
             .padding(.bottom, 24)
         }
+        .confirmationDialog("Stop scanning \(model.target.name)?", isPresented: $confirmCancelScan,
+                            titleVisibility: .visible) {
+            Button("Stop, don't save this scan", role: .destructive) { model.cancelScan() }
+            Button("Keep scanning", role: .cancel) {}
+        } message: {
+            Text("What was scanned of this room so far is thrown away. Photos already taken are kept.")
+        }
+    }
+
+    private var cancelButton: some View {
+        Button("Cancel", role: .cancel) { confirmCancelScan = true }.buttonStyle(.bordered)
+    }
+
+    private var photoButton: some View {
+        Button { model.takePhotoDuringScan() } label: { Label("Photo", systemImage: "camera") }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Take a photo")
+    }
+
+    private var doneButton: some View {
+        Button("Done scanning \(model.target.name)") { model.finishScan() }.buttonStyle(.borderedProminent)
     }
     #else
     private var scanner: some View { EmptyView() }
     #endif
 }
+
 
 enum RoomTarget: Hashable {
     case new(name: String)
@@ -230,7 +357,10 @@ final class RoomScanModel: ObservableObject {
     private var state: CaptureState { PlanSender.state(writer) }
 
     @Published var phase: Phase = .choosing
-    @Published var target: RoomTarget = .new(name: ScannedRoom.namePickList[0])
+    /// The room being scanned (set when a scan starts).
+    @Published private(set) var target: RoomTarget = .new(name: "")
+    /// UX-C5: the name typed or picked for the next new room. Cleared after each saved scan, so every room is named.
+    @Published var newName = ""
     @Published var message: String?
     @Published var messageIsError = false
     @Published var warnings: [String] = []
@@ -280,6 +410,76 @@ final class RoomScanModel: ObservableObject {
         return "\(floorWalls.count) walls, \(o.filter { $0.values.kind == .door }.count) doors, "
             + "\(o.filter { $0.values.kind == .window }.count) windows, "
             + "\(o.filter { $0.values.kind == .opening }.count) openings on this floor"
+    }
+    var floorRooms: [Record<RoomValues>] { redoChoices }
+
+    // MARK: plain names (UX-C7)
+
+    /// Wall names for this floor: "Kitchen – top wall, 12' 4"".
+    var wallNames: [String: String] { CaptureNames.walls(floorWalls, rooms: floorRooms) }
+    func wallName(_ id: String) -> String { wallNames[id] ?? "A wall" }
+    func roomName(_ id: String) -> String { CaptureNames.room(id, in: writer.draft, state: state) }
+
+    /// "Bedroom", or "Bedroom (2nd)" when two rooms on the floor have the same name.
+    func redoLabel(_ r: Record<RoomValues>) -> String {
+        let same = redoChoices.filter { $0.values.name == r.values.name }
+        guard same.count > 1, let i = same.firstIndex(where: { $0.id == r.id }) else { return r.values.name }
+        return "\(r.values.name) (scanned \(Self.ordinal(i + 1)))"
+    }
+    static func ordinal(_ n: Int) -> String {
+        switch n { case 1: return "first"; case 2: return "second"; case 3: return "third"; default: return "#\(n)" }
+    }
+
+    /// A3: "Kitchen: gap of about 3' 2" between Kitchen – top wall, 12' 4" and Kitchen – left wall, 9' 0"."
+    func gapText(_ g: RoomGap) -> String {
+        let room = roomName(g.roomID)
+        let size = g.sizeText.prefix(1).uppercased() + g.sizeText.dropFirst()
+        if let to = g.toWallID {
+            return "\(room): \(size) between \(wallName(g.fromWallID)) and \(wallName(to))."
+        }
+        return "\(room): \(size) at one end of \(wallName(g.fromWallID)); it meets no other wall."
+    }
+
+    /// A3: a short, low scanned piece.
+    func furnitureText(_ f: PossibleFurniture) -> String {
+        let piece = f.wallID.map { wallName($0) } ?? "A scanned piece"
+        return "\(piece) in \(roomName(f.roomID)) is \(Units.feetInches(f.lengthFt)) long and "
+            + "\(Units.feetInches(f.heightFt)) high (the room is \(Units.feetInches(f.roomHeightFt)) high). "
+            + "It may be furniture. Keep it as a wall, or remove it?"
+    }
+
+    /// Something on this screen still waits for an answer.
+    var hasOpenQuestions: Bool {
+        !overlapQuestions.isEmpty || !openGaps.isEmpty || !openFurniture.isEmpty || !originProblems.isEmpty
+            || !pendingRooms.isEmpty
+    }
+
+    // MARK: next room name (UX-C5)
+
+    /// Room names already on this floor of this building (scanned, or waiting to be lined up).
+    var usedNames: [String] {
+        redoChoices.map(\.values.name) + pendingRooms.filter { $0.floor == floor }.map(\.name)
+    }
+    var nameSuggestions: [String] { CaptureNames.roomSuggestions(used: usedNames, floor: floor) }
+    var trimmedNewName: String { newName.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var newNameProblem: String? {
+        guard !trimmedNewName.isEmpty, CaptureNames.isUsed(trimmedNewName, in: usedNames) else { return nil }
+        return "There is already a \(trimmedNewName) on this floor. Use another name, or open “Scan a room again”."
+    }
+    var numberedNewName: String? {
+        newNameProblem == nil ? nil : CaptureNames.numbered(trimmedNewName, used: usedNames)
+    }
+    var canStartNewScan: Bool { !trimmedNewName.isEmpty && newNameProblem == nil }
+
+    func startNewScan() {
+        guard canStartNewScan else { return }
+        target = .new(name: trimmedNewName)
+        startScan()
+    }
+
+    func startRedo(_ r: Record<RoomValues>) {
+        target = .redo(roomID: r.id, name: r.values.name)
+        startScan()
     }
 
     // MARK: scanning
@@ -334,7 +534,8 @@ final class RoomScanModel: ObservableObject {
                 let (stats, exif) = PhotoJPEG.stats(jpeg)
                 let dark = PhotoCheck.evaluate(stats, exif: exif) == .dark
                 if dark { CaptureEvents.record(.capturePhotoDarkWarned, ["path": "scan", "kept": "true"]) }
-                liveSummary = (dark ? "Photo \(saved.id) saved, very dark. " : "Photo saved. ") + liveSummary
+                let name = CaptureNames.photo(saved.id)
+                liveSummary = (dark ? "\(name) saved, very dark. " : "\(name) saved. ") + liveSummary
             } catch PhotoRejected.blank {
                 // Shown on the scanner itself (the message area is only on the room chooser).
                 liveSummary = "No picture: the camera gave a black frame. Not saved. " + liveSummary
@@ -403,6 +604,7 @@ final class RoomScanModel: ObservableObject {
                                                              engineerID: engineerID, recordedAt: CaptureClock.now())
         sessionRooms[roomID] = room
         hasScannedInThisSession = true
+        newName = ""
         CaptureEvents.record(.captureScanSaved, [
             "room_id": roomID, "floor_id": floor.rawValue, "walls": "\(room.walls.count)",
             "doors": "\(room.doors.count)", "windows": "\(room.windows.count)", "openings": "\(room.openings.count)",
@@ -410,9 +612,12 @@ final class RoomScanModel: ObservableObject {
         ])
         // 3. Send. Until the new session is aligned, the room's previous scan (if any) stays on the plan.
         try send(plan)
-        message = aligned ? "\(roomID) saved: \(RoomPlanAdapter.summary(room))."
-            : "\(roomID) saved. It was scanned in a new session: align it to put it on the plan."
-        if let q = plan.overlaps.first { message = (message ?? "") + " " + q.question + " Answer it below." }
+        let name = target.name
+        message = aligned ? "\(name) saved: \(RoomPlanAdapter.summary(room))."
+            : "\(name) saved. It was scanned in a new session: line it up with two corners to put it on the plan."
+        if let q = plan.overlaps.first {
+            message = (message ?? "") + " \(q.roomName) covers the same floor as \(q.otherName): answer below."
+        }
         messageIsError = false
         revision += 1
         Task { await exportFloorModel() }
@@ -446,9 +651,30 @@ final class RoomScanModel: ObservableObject {
 
     private func send(_ plan: CapturePlanner.Plan) throws {
         try PlanSender.send(plan, writer: writer)
-        warnings = plan.warnings.map(\.message)
-            + plan.scaleWarnings.map { "Tape check \($0) is over the limit after the new scan. Check it." }
         revision += 1
+        warnings = plan.warnings.map(warningText) + plan.scaleWarnings.map(tapeCheckText)
+    }
+
+    /// MergeWarning.message names rooms and walls by ID; the same sentences with names.
+    private func warningText(_ w: MergeWarning) -> String {
+        switch w {
+        case .roomNotAligned(let r, _):
+            return "\(roomName(r)) was scanned in another session and isn't lined up yet. Line it up with two corners."
+        case .wallTooShort(let r, _): return "A very short wall piece in \(roomName(r)) was ignored as scan noise."
+        case .openingWithoutWall(let r, _):
+            return "A door or window in \(roomName(r)) isn't on any wall and was left out."
+        case .openingPastWallEnd(_, let wall):
+            return "A door or window runs past the end of \(wallName(wall)). Check the scan."
+        }
+    }
+
+    private func tapeCheckText(_ id: String) -> String {
+        guard let m = writer.draft.measurements.measurements.first(where: { $0.id == id }) else {
+            return "A tape check no longer matches the plan after the new scan. Check it."
+        }
+        let length = m.values.lengthFt.map { " (\(Units.feetInches($0)))" } ?? ""
+        return "The tape check from \(m.values.from) to \(m.values.to)\(length) no longer matches the plan after the "
+            + "new scan. Check it."
     }
 
     // MARK: first device test checks (A2-A4); logic in FloorPlan
@@ -478,14 +704,38 @@ final class RoomScanModel: ObservableObject {
     }
     var plannedWords: OriginWords? { state.buildings[buildingID]?.plannedWords }
 
+    /// Plain wall names for every floor of this building, keyed by wall ID.
+    var buildingWallNames: [String: String] {
+        let walls = writer.draft.floorplan.walls.filter { $0.values.buildingID == buildingID }
+        let rooms = writer.draft.floorplan.rooms.filter { state.roomBuildings[$0.id] == buildingID }
+        var names: [String: String] = [:]
+        for f in FloorID.allCases {
+            names.merge(CaptureNames.walls(walls.filter { $0.values.floorID == f },
+                                           rooms: rooms.filter { $0.values.floorID == f })) { a, _ in a }
+        }
+        return names
+    }
+
+    /// Display-only: the saved words keep wall IDs (plan gen reads them); the screen shows wall names.
+    func readable(_ text: String) -> String {
+        var out = text
+        // Longest IDs first so "W-12" is not caught by "W-1".
+        for (id, name) in buildingWallNames.sorted(by: { $0.key.count > $1.key.count }) {
+            out = out.replacingOccurrences(of: "of wall \(id)", with: "of the \(name)")
+                     .replacingOccurrences(of: "Along wall \(id)", with: "Along the \(name)")
+                     .replacingOccurrences(of: "wall \(id)", with: name)
+        }
+        return out
+    }
+
     func answerOverlap(_ q: RoomOverlap.Question, _ decision: RoomOverlap.Decision) {
         do {
             try send(try CapturePlanner.resolveOverlap(roomID: q.roomID, otherRoomID: q.otherRoomID, decision: decision,
                                                        in: writer.draft, engineerID: engineerID,
                                                        recordedAt: CaptureClock.now()))
             switch decision {
-            case .openSpace: message = "\(q.roomID) is now part of \(q.otherRoomID): one room."
-            case .redo: message = "\(q.otherRoomID) replaced by the new scan."
+            case .openSpace: message = "\(q.roomName) is now part of \(q.otherName): one room."
+            case .redo: message = "The old scan of \(q.otherName) was replaced by the new scan."
             case .separate: message = "Kept as separate rooms."
             }
             messageIsError = false
@@ -521,8 +771,8 @@ final class RoomScanModel: ObservableObject {
         do {
             try send(try CapturePlanner.confirmOrigin(c, buildingID: buildingID, in: writer.draft,
                                                       engineerID: engineerID, recordedAt: CaptureClock.now()))
-            message = c == .matchesBuildingSetup ? "Origin confirmed: it is the building setup corner."
-                : "Origin saved in words on the building, with a note that it differs from the planned corner."
+            message = c == .matchesBuildingSetup ? "Confirmed: the building is measured from the building setup corner."
+                : "Saved in words on the building, with a note that it differs from the planned corner."
             messageIsError = false
         } catch MergeError.noBuildingSetup {
             show(error: "Set up the building first (origin words), then confirm the origin.")
@@ -547,18 +797,22 @@ final class RoomScanModel: ObservableObject {
             try send(try CapturePlanner.setOrigin(.points(origin: reference(o), xToward: reference(x)),
                                                   buildingID: buildingID, in: writer.draft, engineerID: engineerID,
                                                   recordedAt: CaptureClock.now()))
-            message = "Origin moved to the \(end.rawValue) of \(wallID). Every floor of the building now uses it. "
-                + "Now say in Origin check whether this is the building setup corner."
+            let ends = CaptureNames.ends(of: w.values)
+            message = "The building is now measured from the \(end == .start ? ends.start : ends.end) of "
+                + "\(wallName(wallID)). Every floor of the building uses it. If asked below, say whether this is the "
+                + "building setup corner."
             messageIsError = false
         } catch {
-            show(error: "The origin couldn't be moved. \(error)")
+            show(error: "That corner couldn't be used. Try another wall, or scan again.")
         }
     }
 
     // MARK: alignment (B-02)
 
     struct Corner: Hashable, Identifiable {
-        var id: String { label }
+        /// Wall ID and end (never shown).
+        var id: String
+        /// What the engineer reads: "First floor: Kitchen – top wall, 12' 4", left end".
         var label: String
         var point: Vec2
     }
@@ -569,9 +823,13 @@ final class RoomScanModel: ObservableObject {
               let t = try? FloorPlanMerger.originTransform(origin, rooms: Array(state.rooms.values),
                                                            referenceFrame: building.referenceFrame,
                                                            frameTransforms: state.frameTransforms) else { return [] }
-        return writer.draft.floorplan.walls.filter { $0.values.buildingID == buildingID }.flatMap { w in
-            [(w.values.start, "start"), (w.values.end, "end")].map { p, e in
-                Corner(label: "\(w.values.floorID.rawValue) \(w.id) \(e)",
+        let walls = writer.draft.floorplan.walls.filter { $0.values.buildingID == buildingID }
+        let names = buildingWallNames
+        return walls.flatMap { w in
+            let ends = CaptureNames.ends(of: w.values)
+            return [(w.values.start, ends.start, "start"), (w.values.end, ends.end, "end")].map { p, words, e in
+                Corner(id: "\(w.id)|\(e)",
+                       label: "\(CaptureNames.floor(w.values.floorID)): \(names[w.id] ?? "a wall"), \(words)",
                        point: t.inverse.apply(Vec2(WorldTransform.metres(fromFeet: p.xFt),
                                                    WorldTransform.metres(fromFeet: p.yFt))))
             }
@@ -582,8 +840,11 @@ final class RoomScanModel: ObservableObject {
     func pendingCorners(frame: String) -> [Corner] {
         pendingRooms.filter { $0.frame == frame }.flatMap { r in
             r.walls.enumerated().flatMap { i, w in
-                [Corner(label: "\(r.roomID) wall \(i + 1) start", point: w.start),
-                 Corner(label: "\(r.roomID) wall \(i + 1) end", point: w.end)]
+                let length = Units.feetInches(WorldTransform.feet(fromMetres: w.segment.length))
+                return [Corner(id: "\(r.roomID)|\(i)|start", label: "\(r.name): wall \(i + 1) (\(length)), first end",
+                               point: w.start),
+                        Corner(id: "\(r.roomID)|\(i)|end", label: "\(r.name): wall \(i + 1) (\(length)), second end",
+                               point: w.end)]
             }
         }
     }
@@ -597,7 +858,7 @@ final class RoomScanModel: ObservableObject {
             try send(try CapturePlanner.aligned(frame: frame, transform: fit.transform, buildingID: buildingID,
                                                 in: writer.draft, engineerID: engineerID,
                                                 recordedAt: CaptureClock.now()))
-            message = "Aligned: reference points agree within \(Units.inchesText(fit.maxResidualIn)). "
+            message = "Lined up: the two corners agree within \(Units.inchesText(fit.maxResidualIn)). "
                 + "Check the plan against a tape measurement."
             messageIsError = false
             return nil
@@ -616,33 +877,37 @@ struct GapAnswerSheet: View {
     @ObservedObject var model: RoomScanModel
     let gap: RoomGap
     @Environment(\.dismiss) private var dismiss
-    @State private var taped = ""
+    @State private var tapedFt: Double?
     @State private var reason = "Furniture in the way"
     @State private var error: String?
 
     var body: some View {
         NavigationStack {
             Form {
-                Section { Text("\(gap.roomID): \(gap.sizeText) \(gap.whereText).").font(.footnote) }
+                Section { Text(model.gapText(gap)) }
                 Section {
-                    Button("I'll rescan this room") { answer(.rescan) }
-                    Button("Open side: there is no wall here") { answer(.openSide) }
+                    Button("I'll rescan this room") { answer(.rescan) }.frame(minHeight: 44)
+                    Button("Open side: there is no wall here") { answer(.openSide) }.frame(minHeight: 44)
                 }
                 Section("Taped length") {
-                    TextField("7' 0\"", text: $taped)
+                    FeetInchesField("Length of the gap", value: $tapedFt)
                     Button("Save taped length") {
-                        if let ft = Units.parseFeet(taped), ft > 0 { answer(.taped(lengthFt: ft)) } else {
-                            error = "Type a length like 7' 1/2\"."
+                        if let ft = tapedFt, ft > 0 { answer(.taped(lengthFt: ft)) } else {
+                            error = "Type the taped length first, like 7' 1/2\"."
                         }
                     }
+                    .frame(minHeight: 44)
                 }
                 Section("Reason") {
                     TextField("Why it can't be captured", text: $reason, axis: .vertical)
-                    Button("Save reason") { answer(.reason(reason)) }
+                    Button("Save reason") { answer(.reason(reason)) }.frame(minHeight: 44)
                 }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
+                if let error {
+                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Brand.error) }
+                }
             }
             .navigationTitle("Gap in the outline")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
@@ -669,42 +934,54 @@ struct AlignmentSheet: View {
                 Section {
                     Text("Choose two corners you can find on both: for example two outside corners of the house, "
                          + "far apart. Pick each on the plan and on the new scan.")
-                        .font(.footnote)
                 }
-                Picker("Scan session", selection: $frame) {
-                    ForEach(model.pendingFrames, id: \.self) { f in Text(roomsLabel(f)).tag(f) }
+                if model.pendingFrames.count > 1 {
+                    Picker("Rooms to line up", selection: $frame) {
+                        ForEach(model.pendingFrames, id: \.self) { f in Text(roomsLabel(f)).tag(f) }
+                    }
+                } else {
+                    Section("Rooms to line up") { Text(roomsLabel(frame)) }
                 }
-                Section("First point") {
+                Section("First corner") {
                     cornerPicker("On the plan", model.referenceCorners, $ref1)
                     cornerPicker("On the new scan", model.pendingCorners(frame: frame), $other1)
                 }
-                Section("Second point") {
+                Section("Second corner") {
                     cornerPicker("On the plan", model.referenceCorners, $ref2)
                     cornerPicker("On the new scan", model.pendingCorners(frame: frame), $other2)
                 }
-                if let error { Section { Text(error).foregroundStyle(.red) } }
-                Button("Align") { align() }.disabled([ref1, ref2, other1, other2].contains(""))
+                if let error {
+                    Section { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Brand.error) }
+                }
+                Section {
+                    Button("Line up") { align() }
+                        .buttonStyle(.brandPrimary)
+                        .disabled([ref1, ref2, other1, other2].contains(""))
+                }
             }
-            .navigationTitle("Align a scan")
+            .navigationTitle("Line up a scan")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .onAppear { frame = model.pendingFrames.first ?? "" }
+            .onChange(of: frame) { _, _ in other1 = ""; other2 = "" }
         }
     }
 
     private func roomsLabel(_ f: String) -> String {
-        model.pendingRooms.filter { $0.frame == f }.map { "\($0.roomID) \($0.name)" }.joined(separator: ", ")
+        model.pendingRooms.filter { $0.frame == f }.map(\.name).joined(separator: ", ")
     }
 
     private func cornerPicker(_ title: String, _ corners: [RoomScanModel.Corner], _ sel: Binding<String>) -> some View {
         Picker(title, selection: sel) {
             Text("Choose").tag("")
-            ForEach(corners) { Text($0.label).tag($0.label) }
+            ForEach(corners) { Text($0.label).tag($0.id) }
         }
+        .pickerStyle(.navigationLink)
     }
 
     private func align() {
-        let refs = Dictionary(model.referenceCorners.map { ($0.label, $0.point) }, uniquingKeysWith: { a, _ in a })
-        let others = Dictionary(model.pendingCorners(frame: frame).map { ($0.label, $0.point) },
+        let refs = Dictionary(model.referenceCorners.map { ($0.id, $0.point) }, uniquingKeysWith: { a, _ in a })
+        let others = Dictionary(model.pendingCorners(frame: frame).map { ($0.id, $0.point) },
                                 uniquingKeysWith: { a, _ in a })
         guard let r1 = refs[ref1], let r2 = refs[ref2], let o1 = others[other1], let o2 = others[other2] else { return }
         let pairs = [ReferencePair(label: "Point 1", reference: r1, other: o1),

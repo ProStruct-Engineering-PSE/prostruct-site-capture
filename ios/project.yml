@@ -45,6 +45,9 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.prostructengineering.sitecapture
         PRODUCT_NAME: Site Capture
         INFOPLIST_FILE: App/Resources/Info.plist
+        # ProStruct theme: app icon and the PM Hub's emerald green as the accent (App/Resources/Assets.xcassets).
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
         # Set DEVELOPMENT_TEAM in Xcode (Signing & Capabilities) to your personal team for device runs.

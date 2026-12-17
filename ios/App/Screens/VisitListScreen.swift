@@ -46,7 +46,7 @@ struct VisitListScreen: View {
                     .padding(.vertical, 4)
                 }
                 if hidden > 0 { Text(VisitList.hiddenText(hidden)).font(.footnote).foregroundStyle(.secondary) }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Brand.error) }
             }
             .navigationTitle("Visits on this iPad")
             .refreshable { reload() }
@@ -145,9 +145,9 @@ struct UploadStatusLabel: View {
     private var color: Color {
         switch phase.tone {
         case .neutral: return .secondary
-        case .progress: return .blue
-        case .good: return .green
-        case .attention: return .orange
+        case .progress: return Brand.accent
+        case .good: return Brand.success
+        case .attention: return Brand.warning
         }
     }
 }
@@ -167,7 +167,7 @@ struct LinkProjectSheet: View {
                 Section("Design Hub project number (10 digits)") {
                     TextField("0000000000", text: $number).keyboardType(.numberPad)
                 }
-                if let error { Text(error).foregroundStyle(.red) }
+                if let error { Text(error).foregroundStyle(Brand.error) }
             }
             .navigationTitle("Link to project")
             .toolbar {
