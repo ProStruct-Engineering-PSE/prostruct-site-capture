@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import type { FileStream, HubAuth, HubClient, HubFile, HubProject, HubTokens } from "./types.js";
-import { HubUnauthorizedError, HubUnavailableError } from "./types.js";
+import { hubProjectNumber, HubUnauthorizedError, HubUnavailableError } from "./types.js";
 
 export type FetchFn = typeof fetch;
 
@@ -165,15 +165,17 @@ export class HubHttpClient implements HubClient, HubAuth {
   }
 
   /** Found in projects_v2 (not Hub's project/:id, which reads another source and can disagree with the list). */
-  async getProject(t: HubTokens, projectId: string): Promise<HubProject | null> {
-    const p = (await this.projectsFor(t)).find((x) => String(x.projectId ?? "").trim() === projectId);
+  async getProject(t: HubTokens, projectNumber: string): Promise<HubProject | null> {
+    const p = (await this.projectsFor(t)).find((x) => hubProjectNumber(x) === projectNumber);
     return p ? structuredClone(p) : null;
   }
 
   /** Hub's all-files has no check that the caller is on the project, so ours comes first: not in projects_v2 -> []. */
-  async listFiles(t: HubTokens, projectId: string): Promise<HubFile[]> {
-    if (!(await this.getProject(t, projectId))) return [];
-    const r = await this.get(`/v1/cp/all-files/${encodeURIComponent(projectId)}`, t);
+  async listFiles(t: HubTokens, projectNumber: string): Promise<HubFile[]> {
+    const p = await this.getProject(t, projectNumber);
+    const hubId = String(p?.projectId ?? "").trim(); // all-files takes HubSpot's record ID, not the project number
+    if (!hubId) return [];
+    const r = await this.get(`/v1/cp/all-files/${encodeURIComponent(hubId)}`, t);
     if (r.status === 404) return [];
     if (r.status !== 200) throw new HubUnavailableError(`all-files: HTTP ${r.status}`);
     const files = (r.json as { data?: { files?: unknown } })?.data?.files;
@@ -185,8 +187,8 @@ export class HubHttpClient implements HubClient, HubAuth {
    * (src/services/common/generateSignedUrls.ts:32). We never hand that URL to the app: our server fetches the bytes
    * (a plain GET) and streams them through its own 15-minute signed URL.
    */
-  async openFile(t: HubTokens, projectId: string, fileId: string): Promise<FileStream | null> {
-    const file = (await this.listFiles(t, projectId)).find((f) => f.id === fileId);
+  async openFile(t: HubTokens, projectNumber: string, fileId: string): Promise<FileStream | null> {
+    const file = (await this.listFiles(t, projectNumber)).find((f) => f.id === fileId);
     if (!file) return null;
     if (typeof file.downloadUrl !== "string" || !file.downloadUrl) throw new HubUnavailableError("file has no download URL");
     // Our server fetches this URL, so it must be https on an expected host (never an internal address).

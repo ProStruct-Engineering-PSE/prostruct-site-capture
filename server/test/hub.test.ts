@@ -8,16 +8,17 @@ import type { HubAuth, HubClient, HubFile, HubProject, HubTokens, FileStream } f
 import { HubUnauthorizedError, HubUnavailableError } from "../src/hub/types.js";
 import { ENG1, harness } from "./helpers.js";
 
-/** A Hub project as projects_v2 returns it, with the fields we must never pass on. Made up. */
+/** A Hub project as projects_v2 returns it, with the fields we must never pass on. Made up. `projectId` is HubSpot's
+ *  long record ID; the 10-digit project number is in `recordId` (Hub src/services/cp/projectServices.ts:557). */
 const HUB_PROJECT: HubProject = {
-  projectId: "1234567890",
+  projectId: "58734311753",
   projectName: "Doe Residence Remodel (made-up client name)",
   projectAddress: "500 Example Street, Sampletown, CA 90000",
   projectType: "Garage Conversion",
   serviceScope: "Convert garage to a bedroom (made up)",
   projectManagerName: "Made Up PM",
   projectManagerEmail: "pm@example.invalid",
-  recordId: "999",
+  recordId: "1234567890",
   cpfeedback: "client said call 555-123-4567",
 };
 
@@ -43,7 +44,9 @@ test("job type: Hub field wins; ambiguous or missing service type -> null/unknow
   assert.equal(amb.job_type, null);
   assert.equal(amb.job_type_source, "unknown");
   assert.equal(toSummary({ ...HUB_PROJECT, projectType: "N/A" })!.job_type_source, "unknown");
-  assert.equal(toSummary({ ...HUB_PROJECT, projectId: "58734311753" }), null);
+  assert.equal(toSummary({ ...HUB_PROJECT, recordId: "102312313214" }), null);
+  // No project number in Hub yet: never offer HubSpot's own ID as one, even when it happens to have 10 digits.
+  assert.equal(toSummary({ ...HUB_PROJECT, projectId: "5873431175", recordId: null }), null);
   assert.equal(jobTypeFromServiceType("Detached ADU"), "adu");
   assert.equal(jobTypeFromServiceType("Room Addition"), "addition");
   assert.equal(jobTypeFromServiceType("Kitchen Remodel"), "remodel");
@@ -214,7 +217,7 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
     if (mode === "500") return new Response("x", { status: 500 });
     if (mode === "401") return Response.json({ error: "Invalid or expired token" }, { status: 401 });
     if (u.endsWith("/v1/cp/projects_v2")) return Response.json({ success: true, data: [HUB_PROJECT] });
-    if (u.endsWith("/v1/cp/all-files/1234567890")) {
+    if (u.endsWith("/v1/cp/all-files/58734311753")) { // Hub looks files up by its own ID, not the project number
       return Response.json({ success: true, data: { files: [{ id: "f1", classification: "As-Builts", downloadUrl: "https://storage.example.invalid/f1?sig=1", mimeType: "application/pdf", size: 3 }] } });
     }
     if (u.startsWith("https://storage.example.invalid/f1")) return new Response("PDF", { headers: { "content-type": "application/pdf", "content-length": "3" } });
@@ -222,7 +225,7 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
   }) as typeof fetch;
   const c: HubClient = new HubHttpClient("https://hub.example.invalid", 1000, fake, ["storage.example.invalid"]);
   const t = { accessToken: "HUBTOKEN", refreshToken: "R", hubUserId: "1" };
-  assert.equal((await c.listProjects(t))[0].projectId, "1234567890");
+  assert.equal((await c.listProjects(t))[0].recordId, "1234567890");
   assert.equal((await c.getProject(t, "1234567890"))!.projectType, "Garage Conversion");
   assert.equal(await c.getProject(t, "0000000009"), null);
   assert.equal((await c.listFiles(t, "1234567890"))[0].id, "f1");

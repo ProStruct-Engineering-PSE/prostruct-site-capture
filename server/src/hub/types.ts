@@ -42,13 +42,25 @@ export interface HubAuth {
 
 /** One project as Hub's projects_v2 returns it. Only the fields we read are typed. */
 export interface HubProject {
+  /** HubSpot's record ID (11 digits or so). Hub's all-files takes this one. NOT the project number. */
   projectId: string;
+  /** The 10-digit project number (HubSpot property `address`), or null. Missing only in the stand-in's records. */
+  recordId?: string | null;
   projectAddress?: string | null;
   projectType?: string | null; // Hub's service_type text
   serviceScope?: string | null;
   /** Future Hub field for the job type (request H-3). Used when present. */
   jobType?: string | null;
   [k: string]: unknown;
+}
+
+/**
+ * The 10-digit project number the app, the packages and psdraft use, or null when Hub has none (or a malformed one).
+ * When Hub sends `recordId`, only that counts: its own ID is never used as a project number.
+ */
+export function hubProjectNumber(p: HubProject): string | null {
+  const n = String((p.recordId !== undefined ? p.recordId : p.projectId) ?? "").trim();
+  return /^[0-9]{10}$/.test(n) ? n : null;
 }
 
 /** One file as Hub's all-files returns it. originalName is never passed on. */
@@ -75,10 +87,10 @@ export interface HubClient {
   /** "hub_projects" when this is the stand-in, else null. */
   readonly standIn: string | null;
   listProjects(t: HubTokens): Promise<HubProject[]>;
-  /** The project from listProjects(); null = not one of this engineer's projects. */
-  getProject(t: HubTokens, projectId: string): Promise<HubProject | null>;
+  /** The project from listProjects() with this 10-digit number; null = not one of this engineer's projects. */
+  getProject(t: HubTokens, projectNumber: string): Promise<HubProject | null>;
   /** [] when the project is not one of this engineer's projects (Hub is then not asked for its files). */
-  listFiles(t: HubTokens, projectId: string): Promise<HubFile[]>;
+  listFiles(t: HubTokens, projectNumber: string): Promise<HubFile[]>;
   /** The bytes of one project file; null = not found (or not this engineer's project). Throws HubUnavailableError when it can't be fetched. */
-  openFile(t: HubTokens, projectId: string, fileId: string): Promise<FileStream | null>;
+  openFile(t: HubTokens, projectNumber: string, fileId: string): Promise<FileStream | null>;
 }

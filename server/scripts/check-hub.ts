@@ -3,7 +3,7 @@
 //   2. Optional, with CHECK_HUB_ACCESS_TOKEN (a Hub access token from one manual engineer sign-in): auth/me and
 //      projects_v2 with that token. Prints counts only, never names or addresses.
 import { HubHttpClient } from "../src/hub/http.js";
-import { HubUnauthorizedError, HubUnavailableError } from "../src/hub/types.js";
+import { hubProjectNumber, HubUnauthorizedError, HubUnavailableError } from "../src/hub/types.js";
 import { done, errKind, fail, info, ok, requireSettings } from "./lib.js";
 
 const C = "check:hub";
@@ -31,7 +31,7 @@ if (!token) {
     if (!me) fail(C, "Hub refused CHECK_HUB_ACCESS_TOKEN (expired or wrong token)");
     ok("auth/me accepts the token");
     const projects = await client.listProjects(t);
-    const numbered = projects.filter((p) => /^[0-9]{10}$/.test(String(p.projectId ?? "").trim())).length;
+    const numbered = projects.filter((p) => hubProjectNumber(p) !== null).length;
     ok(`projects_v2: ${projects.length} projects, ${numbered} with a 10-digit project number (the ones the app shows)`);
     if (projects.length === 0) info("no projects: check the engineer's Hub role / cpTypes (request H-2)");
   } catch (e) {

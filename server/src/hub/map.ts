@@ -1,5 +1,5 @@
 // Hub records -> our API shapes. Client names, Hub file names and contact fields are never passed on.
-import type { HubFile, HubProject } from "./types.js";
+import { hubProjectNumber, type HubFile, type HubProject } from "./types.js";
 
 export type JobType = "adu" | "garage_conversion" | "addition" | "remodel";
 export const JOB_TYPES: readonly JobType[] = ["adu", "garage_conversion", "addition", "remodel"];
@@ -28,8 +28,6 @@ export interface ProjectFile {
 export interface ProjectDetail extends ProjectSummary {
   files: ProjectFile[];
 }
-
-const PROJECT_NUMBER = /^[0-9]{10}$/;
 
 /** Hub's service_type text -> our job type. Ambiguous text (e.g. "Addition/Remodel") -> null; the engineer picks. */
 export function jobTypeFromServiceType(text: string | null | undefined): JobType | null {
@@ -74,10 +72,10 @@ function normalizeJobType(v: unknown): JobType | null {
   return (JOB_TYPES as readonly string[]).includes(k) ? (k as JobType) : null;
 }
 
-/** null when Hub's project id is not a 10-digit project number (the project is then not offered). */
+/** null when the Hub project has no 10-digit project number (the project is then not offered). */
 export function toSummary(p: HubProject): ProjectSummary | null {
-  const projectNumber = String(p.projectId ?? "").trim();
-  if (!PROJECT_NUMBER.test(projectNumber)) return null;
+  const projectNumber = hubProjectNumber(p);
+  if (!projectNumber) return null;
   const hubJob = normalizeJobType(p.jobType);
   const mapped = hubJob ? null : jobTypeFromServiceType(p.projectType);
   const address = typeof p.projectAddress === "string" && p.projectAddress !== "N/A" ? p.projectAddress.trim() : "";
