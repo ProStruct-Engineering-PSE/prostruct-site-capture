@@ -78,6 +78,18 @@ final class StepTasksTests: XCTestCase {
         }
     }
 
+    func testArrivalKeepsItsTime() throws {
+        let w = MemoryVisitWriter(emptyDraft())
+        try Arrive.record(w, fix: GPSFix(lat: 37, lon: -122, accuracyM: 5), now: Timestamps.date("2026-12-18T17:05:00Z")!)
+        XCTAssertEqual(w.draft.arrivalAt, "2026-12-18T17:05:00Z")
+        // A draft saved by an older build has no arrival time and must still open.
+        var o = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(w.draft)) as? [String: Any])
+        o.removeValue(forKey: "arrivalAt")
+        let old = try JSONDecoder().decode(VisitDraft.self, from: JSONSerialization.data(withJSONObject: o))
+        XCTAssertNil(old.arrivalAt)
+        XCTAssertEqual(old.arrivalGPS, w.draft.arrivalGPS)
+    }
+
     func testShortCorner() {
         XCTAssertEqual(DisplayNames.shortCorner(OriginPresets.corners[0]), "Front-left corner")
         XCTAssertEqual(DisplayNames.shortCorner("by the gate"), "by the gate")

@@ -56,6 +56,8 @@ struct TaskCard: View {
     var busy = false
     /// More than one thing can be added: the button asks which.
     var choices: [TaskChoice] = []
+    /// More entries for the ⋯ menu.
+    var extras: [TaskChoice] = []
     let onTap: () -> Void
     let onSkip: (() -> Void)?
     let onReopen: (() -> Void)?
@@ -66,7 +68,7 @@ struct TaskCard: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 main
-                if !vm.isSealed, task.blocked == nil || onReopen != nil, onSkip != nil || onReopen != nil { more }
+                if !vm.isSealed, task.blocked == nil || onReopen != nil, onSkip != nil || onReopen != nil || !extras.isEmpty { more }
             }
             .padding(14)
             if !photoIDs.isEmpty {
@@ -174,6 +176,7 @@ struct TaskCard: View {
 
     private var more: some View {
         Menu {
+            ForEach(extras) { e in Button(e.title, action: e.run) }
             if let onSkip { Button("Can't do this", systemImage: "minus.circle", action: onSkip) }
             if let onReopen { Button("Undo skip", systemImage: "arrow.uturn.backward", action: onReopen) }
         } label: {

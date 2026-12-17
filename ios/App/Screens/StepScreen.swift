@@ -8,6 +8,7 @@ struct StepScreen: View {
     let vm: VisitViewModel
     let step: VisitStep
     @Environment(\.openCamera) private var openCamera
+    @Environment(\.openURL) private var openURL
 
     var body: some View {
         let groups = StepTasks.groups(step, in: vm.draft)
@@ -66,8 +67,9 @@ struct StepScreen: View {
             busy = s == .locating
             switch s {
             case .locating: t.detail = "Finding your position…"
-            case .recorded(let m): t.detail = "Recorded, within about \(m) m"
-            case .noGPS(let r): t.status = .skipped(r)
+            case .recorded(let m): t.detail = [arrivalTime, arrivalPlace.map { "\($0) (within \(m) m)" }]
+                .compactMap { $0 }.joined(separator: "\n")
+            case .noGPS(let r): t.status = .skipped([r, arrivalTime].compactMap { $0 }.joined(separator: " · "))
             case .failed: t.status = .partly("No position yet. Step outside and try again.")
             case .waiting: break
             }
@@ -83,13 +85,35 @@ struct StepScreen: View {
                             onSkip: t.status.isOpen ? { vm.sheet = .skipQuestion(key) } : nil, onReopen: nil)
                 .accessibilityIdentifier("task-\(t.id)")
         }
-        return TaskCard(vm: vm, task: t, busy: busy, choices: choices(t),
+        return TaskCard(vm: vm, task: t, busy: busy, choices: choices(t), extras: t.action == .gps ? gpsExtras : [],
                         onTap: { run(t) },
                         onSkip: skippable.isEmpty ? nil : { vm.sheet = .skip(title: t.title, items: skippable) },
                         onReopen: closed.isEmpty ? nil : {
                             vm.run { for i in closed { try ReviewModel.reopen(i.id, writer: vm.writer) } }.forEach { vm.show($0) }
                         })
             .accessibilityIdentifier("task-\(t.id)")
+    }
+
+    /// "17 Dec 2026 at 11:32 PM", in the device's own format. Visits from older builds: when the visit started.
+    private var arrivalTime: String? {
+        Timestamps.date(vm.draft.arrivalAt ?? vm.draft.startedAt)?.formatted(date: .abbreviated, time: .shortened)
+    }
+
+    /// "37.00000, -122.00000"
+    private var arrivalPlace: String? {
+        vm.draft.arrivalGPS.map { String(format: "%.5f, %.5f", $0.lat, $0.lon) }
+    }
+
+    /// Check the position on a map, or record it again (both only once there is one).
+    private var gpsExtras: [TaskChoice] {
+        guard let g = vm.draft.arrivalGPS, vm.arrivalStatus != .locating else { return [] }
+        return [
+            TaskChoice(title: "Show on map") {
+                let at = String(format: "%.6f,%.6f", g.lat, g.lon)
+                if let url = URL(string: "maps://?ll=\(at)&q=Arrival") { openURL(url) }
+            },
+            TaskChoice(title: "Record again") { Task { await vm.recordArrival(force: true) } },
+        ]
     }
 
     private func run(_ t: StepTask) {
