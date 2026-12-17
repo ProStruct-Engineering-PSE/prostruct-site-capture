@@ -24,6 +24,10 @@ targets:
   SiteCapture:
     type: application
     platform: iOS
+    # The shared scheme also runs the screenshot tour (UITests/), used only by .github/workflows/screenshots.yml.
+    scheme:
+      testTargets:
+        - SiteCaptureUITests
     sources:
       - path: App
         excludes: ["**/*.md"]
@@ -75,3 +79,16 @@ targets:
             fi
           fi
         basedOnDependencyAnalysis: false
+  SiteCaptureUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: SiteCapture
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.prostructengineering.sitecapture.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: SiteCapture
+        CODE_SIGN_STYLE: Automatic

@@ -38,7 +38,7 @@ struct SignInScreen: View {
                          + "you only need a connection to download projects and to upload.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                if AppDependencies.isDebugBuild {
+                if AppDependencies.isDebugBuild && !AppDependencies.screenshotMode {
                     Section("Server (test builds only)") {
                         Picker("Server", selection: $app.serverChoice) {
                             Text("Demo server (STAND-IN, made up)").tag(ServerChoice.demo)
@@ -63,6 +63,8 @@ struct SignInScreen: View {
                         TextField("name@company.com", text: $email)
                             .keyboardType(.emailAddress).textContentType(.emailAddress)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .submitLabel(.send)
+                            .onSubmit { if !busy && !email.isEmpty { Task { await send() } } }
                         Button("Send me a code") { Task { await send() } }
                             .buttonStyle(.brandPrimary)
                             .disabled(busy || email.isEmpty)
@@ -71,6 +73,18 @@ struct SignInScreen: View {
                     Section("Code sent to \(sentTo)") {
                         TextField("Code from the email", text: $code)
                             .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            // The number pad hides the Sign in button on an iPhone: all 6 digits sign in by themselves,
+                            // and the keypad has its own Sign in button.
+                            .onChange(of: code) { _, new in
+                                if new.filter(\.isNumber).count == 6, !busy { Task { await verify() } }
+                            }
+                            .toolbar {
+                                ToolbarItemGroup(placement: .keyboard) {
+                                    Spacer()
+                                    Button("Sign in") { Task { await verify() } }
+                                        .disabled(busy || code.isEmpty)
+                                }
+                            }
                         Button("Sign in") { Task { await verify() } }
                             .buttonStyle(.brandPrimary)
                             .disabled(busy || code.isEmpty)

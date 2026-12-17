@@ -24,6 +24,7 @@ struct SettingsScreen: View {
                 Section("This app") {
                     ForEach(info.rows) { r in LabeledContent(r.label, value: r.value) }
                 }
+                if !info.standins.isEmpty && !AppDependencies.screenshotMode {
                 Section {
                     ForEach(info.standins) { s in
                         VStack(alignment: .leading) {
@@ -33,6 +34,7 @@ struct SettingsScreen: View {
                     }
                 } header: { Text("Stand-ins active (\(info.standins.count))") } footer: {
                     Text("A stand-in is a placeholder for something we don't have yet. Release builds are blocked while any is active.")
+                }
                 }
                 // UX-S17: the low-storage limits, explained once.
                 Section("Space on this iPad") {

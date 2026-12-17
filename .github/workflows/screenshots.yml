@@ -1,0 +1,93 @@
+# Screenshots of the app on the iOS simulator, with the made-up demo server (no real data, no network services).
+# Runs only when the pushed commit's message contains "[screenshots]" (or by hand). Free while the repo is public.
+# The pictures are committed back to the same branch under docs/screenshots/<branch>/ so they can be read without
+# signing in to GitHub. A commit made with the workflow token does not start other workflows.
+name: screenshots
+on:
+  push:
+    branches: ["claude/site-capture-v1", "claude/site-capture-v2"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  tour:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screenshots]')
+    # On the job, not the workflow: a push without [screenshots] must not replace a waiting screenshot run.
+    concurrency:
+      group: screenshots-${{ github.ref }}
+      cancel-in-progress: false
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app || sudo xcode-select -s /Applications/Xcode.app
+      - name: Generate the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate
+      - name: Build for testing (simulator)
+        run: |
+          cd ios
+          xcodebuild -project SiteCapture.xcodeproj -scheme SiteCapture -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd CODE_SIGNING_ALLOWED=NO \
+            build-for-testing > build.log 2>&1 || status=$?
+          grep -E "^/.*:[0-9]+:([0-9]+:)? (error|fatal error): " build.log | sort -u | head -50 | while IFS= read -r line; do
+            file=$(echo "$line" | cut -d: -f1 | sed "s#^$GITHUB_WORKSPACE/##"); ln=$(echo "$line" | cut -d: -f2)
+            msg=$(echo "$line" | sed -E 's/^[^:]*:[0-9]+:([0-9]+:)? //')
+            echo "::error file=$file,line=$ln::$msg"
+          done || true
+          tail -30 build.log
+          exit ${status:-0}
+      - name: Run the tour (iPhone light, iPhone dark, iPad light)
+        run: |
+          cd ios
+          OUT="$GITHUB_WORKSPACE/shots"; mkdir -p "$OUT"
+          pick() { xcrun simctl list devices available | grep -E "^ +$1 \(" | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/'; }
+          PHONE=$(pick "iPhone 16 Pro Max"); [ -n "$PHONE" ] || PHONE=$(pick "iPhone [0-9]+ Pro Max")
+          PAD=$(pick "iPad Pro 13-inch \(M4\)"); [ -n "$PAD" ] || PAD=$(pick "iPad Pro [^(]*")
+          echo "iPhone: $PHONE  iPad: $PAD"
+          run() {  # udid appearance prefix
+            xcrun simctl boot "$1" 2>/dev/null || true
+            xcrun simctl bootstatus "$1" -b
+            xcrun simctl ui "$1" appearance "$2"
+            xcrun simctl uninstall "$1" com.prostructengineering.sitecapture 2>/dev/null || true
+            for p in location microphone camera photos; do
+              xcrun simctl privacy "$1" grant $p com.prostructengineering.sitecapture 2>/dev/null || true
+            done
+            TEST_RUNNER_SCREENSHOT_DIR="$OUT" TEST_RUNNER_SCREENSHOT_PREFIX="$3" \
+              xcodebuild -project SiteCapture.xcodeproj -scheme SiteCapture -configuration Debug \
+              -destination "id=$1" -derivedDataPath dd CODE_SIGNING_ALLOWED=NO \
+              -resultBundlePath "$GITHUB_WORKSPACE/result-$3.xcresult" \
+              test-without-building -only-testing:SiteCaptureUITests/ScreenshotTour > "test-$3.log" 2>&1 || true
+            tail -15 "test-$3.log"
+            # Fallback: the pictures kept as test attachments, if writing to the folder didn't work.
+            if ! ls "$OUT"/$3-*.png >/dev/null 2>&1; then
+              mkdir -p "att-$3"
+              xcrun xcresulttool export attachments --path "$GITHUB_WORKSPACE/result-$3.xcresult" --output-path "att-$3" || true
+              find "att-$3" -name "*.png" -exec cp {} "$OUT"/ \; || true
+            fi
+            xcrun simctl shutdown "$1" || true
+          }
+          [ -n "$PHONE" ] && run "$PHONE" light iphone
+          [ -n "$PHONE" ] && run "$PHONE" dark iphone-dark
+          [ -n "$PAD" ] && run "$PAD" light ipad
+          ls -la "$OUT"
+      - name: Commit the screenshots to this branch
+        run: |
+          BRANCH="${GITHUB_REF_NAME}"
+          DEST="docs/screenshots/${BRANCH##*/}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Each try starts from the branch as it is now and replaces the folder, so pictures from another run never
+          # clash (shots/ is not tracked, so the reset keeps it).
+          for i in 1 2 3 4; do
+            git fetch -q origin "$BRANCH" && git reset -q --hard "origin/$BRANCH"
+            rm -rf "$DEST"; mkdir -p "$DEST"
+            for f in shots/*.png; do [ -e "$f" ] || continue; sips -Z 1100 "$f" --out "$DEST/$(basename "$f")" >/dev/null; done
+            n=$(ls "$DEST" | wc -l | tr -d ' ')
+            [ "$n" -gt 0 ] || { echo "::error::no screenshots were taken"; exit 1; }
+            git add -A "$DEST"
+            git commit -q -m "Screenshots from the iOS simulator, demo data ($n pictures)" || exit 0
+            git push origin "HEAD:$BRANCH" && exit 0
+            sleep $((i * 10))
+          done
+          exit 1

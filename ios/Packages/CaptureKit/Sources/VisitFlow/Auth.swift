@@ -96,6 +96,10 @@ public enum UploadAccess: Equatable, Sendable {
 public enum SignInText {
     public static let signInToUpload = "Sign in to upload. Your visits are safe on this iPad."
     public static let noConnection = "No connection. Signing in needs the internet once; after that the app works offline."
+    /// The code was right but the sign-in couldn't be stored on the iPad (e.g. the Keychain refused). Not a network
+    /// problem, so it doesn't say "no connection".
+    public static let couldNotSave = "Your code was right, but this iPad couldn't save the sign-in. Try again. If it "
+        + "keeps happening, close the app and open it again."
 }
 
 public extension Notification.Name {
@@ -240,12 +244,18 @@ public final class SignInModel {
         }
         isBusy = true; errorMessage = nil
         defer { isBusy = false }
+        let t: SessionTokens
         do {
-            let t = try await api.verifyCode(email: email, code: code, deviceID: deviceID)
+            t = try await api.verifyCode(email: email, code: code, deviceID: deviceID)
+        } catch {
+            errorMessage = Self.message(for: error)
+            return
+        }
+        do {
             try keeper.completeSignIn(t, email: email, server: server)
             step = .signedIn(t.engineer)
         } catch {
-            errorMessage = Self.message(for: error)
+            errorMessage = SignInText.couldNotSave
         }
     }
 
