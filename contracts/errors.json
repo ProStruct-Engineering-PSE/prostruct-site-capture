@@ -13,7 +13,7 @@
       "retry": "never",
       "alert": "none",
       "alert_after": null,
-      "user_message": "This email isn't set up for site visits. Ask Talha to add you."
+      "user_message": "This email isn't set up for site visits. Ask your office to add you."
     },
     "AUTH_SESSION_EXPIRED": {
       "http": 401,
@@ -90,7 +90,7 @@
       "retry": "never",
       "alert": "talha",
       "alert_after": null,
-      "user_message": "The server doesn't know this visit. Contact Talha."
+      "user_message": "The server doesn't know this visit. Contact your office."
     },
     "VISIT_WRONG_ENGINEER": {
       "http": 403,
@@ -139,14 +139,14 @@
       "retry": "never",
       "alert": "talha",
       "alert_after": null,
-      "user_message": "A file is too large to send. Contact Talha."
+      "user_message": "A file is too large to send. Contact your office."
     },
     "PACKAGE_INVALID": {
       "http": 422,
       "retry": "never",
       "alert": "talha",
       "alert_after": null,
-      "user_message": "This visit can't be sent because of a data problem. Contact Talha."
+      "user_message": "This visit can't be sent because of a data problem. Contact your office."
     },
     "MANIFEST_EXISTS": {
       "http": 409,
@@ -209,7 +209,7 @@
       "retry": "never",
       "alert": "talha",
       "alert_after": null,
-      "user_message": "Something went wrong. Contact Talha with the reference."
+      "user_message": "Something went wrong. Contact your office and quote the reference."
     },
     "SERVER_ERROR": {
       "http": 500,
