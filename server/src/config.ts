@@ -145,6 +145,50 @@ export function questionsSettings(env: NodeJS.ProcessEnv): { mode: string; urlTe
   };
 }
 
+export const DEFAULT_FABLE_CACHE_MAX = 2000;
+export const DEFAULT_FABLE_WARMUP_MAX = 20;
+export const DEFAULT_FABLE_RETRY_AFTER_SEC = 300;
+
+export interface FableOnceSettings {
+  /** FABLE_CACHE_MAX: most projects whose Fable items are kept; the oldest are dropped past this. */
+  cacheMax: number;
+  /** FABLE_WARMUP: start Fable in the background when a project list is loaded. */
+  warmup: boolean;
+  /** FABLE_WARMUP_MAX: most projects one list load may start (a cost guard for long lists). */
+  warmupMax: number;
+  /** FABLE_RETRY_AFTER_SEC: after a failed call, wait this long before asking Fable again for that project. */
+  retryAfterMs: number;
+  /** Bad values, in plain words (the default is used for each). */
+  problems: string[];
+}
+
+/**
+ * The "Fable once per project" settings. One reader for the start-up check (loadConfig) and the checklist provider.
+ */
+export function fableOnceSettings(env: NodeJS.ProcessEnv): FableOnceSettings {
+  const problems: string[] = [];
+  const int = (key: string, dflt: number, min: number, max: number): number => {
+    const v = (env[key] ?? "").trim();
+    if (v === "") return dflt;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      problems.push(`${key} must be a whole number from ${min} to ${max}`);
+      return dflt;
+    }
+    return n;
+  };
+  const warm = (env.FABLE_WARMUP ?? "").trim().toLowerCase() || "on";
+  if (warm !== "on" && warm !== "off") problems.push("FABLE_WARMUP must be one of: on, off");
+  return {
+    cacheMax: int("FABLE_CACHE_MAX", DEFAULT_FABLE_CACHE_MAX, 1, 20_000),
+    // A bad value turns the warm-up off rather than on: it is the part that spends money without a request.
+    warmup: warm === "on",
+    warmupMax: int("FABLE_WARMUP_MAX", DEFAULT_FABLE_WARMUP_MAX, 0, 200),
+    retryAfterMs: int("FABLE_RETRY_AFTER_SEC", DEFAULT_FABLE_RETRY_AFTER_SEC, 0, 24 * 3600) * 1000,
+    problems,
+  };
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const problems: string[] = [];
   const nodeEnv = (env.NODE_ENV ?? "").trim().toLowerCase() || "production";
@@ -255,6 +299,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const fableMode = mode("FABLE_MODE", ["standin", "bedrock"] as const, "standin");
+  problems.push(...fableOnceSettings(env).problems);
   const qs = questionsSettings(env);
   let questionsMode: QuestionsMode = "sample";
   if (qs.mode === "sample" || qs.mode === "http") questionsMode = qs.mode;

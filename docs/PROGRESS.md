@@ -226,3 +226,4 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   names the type in the project list and shows a plain note on a "not set up" project (deck, retaining wall, new
   home, civil, inspections) while still letting the visit start. Demo server has a made-up deck project. Steps that
   change with the project type wait for Q-14 (new job types change the package format). Swift 410, server 176.
+- 2026-12-17: Fable once per project (server): Fable's items stored per project number + job type in `state.json` (`fableCache`, fingerprints only, no scope text), reused until the input, prompt, schema or model changes; failures never stored, 5-minute wait per project; one shared call for simultaneous requests; warm-up from `GET /projects` (background, 2 at a time, `FABLE_WARMUP`, `FABLE_WARMUP_MAX`, `FABLE_CACHE_MAX`, `FABLE_RETRY_AFTER_SEC`). No contract change. Fake client only, never run against Bedrock. Server 196 tests, `make test` green.

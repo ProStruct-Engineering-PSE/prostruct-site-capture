@@ -60,13 +60,15 @@ async function main(): Promise<void> {
 
   // Standard list + plan gen questions (stand-in source unless QUESTIONS_SOURCE=http) + Fable (stand-in unless
   // FABLE_MODE=bedrock). Reads its FABLE_* / QUESTIONS_* details from the environment.
-  const checklist: ChecklistProvider = createChecklistProvider({ env: process.env });
+  // Fable's items are kept in the store (generated once per project, reused; FABLE_CACHE_MAX, FABLE_WARMUP).
+  const store = new JsonFileStore(resolve(config.dataDir, "state.json"));
+  const checklist: ChecklistProvider = createChecklistProvider({ env: process.env, store, clock: systemClock });
 
   const alertSink = buildAlertSink(config);
   const created = createApp({
     config,
     clock: systemClock,
-    store: new JsonFileStore(resolve(config.dataDir, "state.json")),
+    store,
     hubAuth,
     hub,
     storage,

@@ -140,6 +140,12 @@ Seen while reading Hub's code (read-only clone). Our server works around each on
 | AWS credentials | an IAM role on the host (preferred), or `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`, or `AWS_PROFILE`. Needs `bedrock:InvokeModel` on that model only |
 | optional | `FABLE_EFFORT` (`medium`), `FABLE_MAX_TOKENS`, `FABLE_TIMEOUT_MS`, `FABLE_PRICE_INPUT_PER_MTOK`, `FABLE_PRICE_OUTPUT_PER_MTOK`, `FABLE_PRICE_CACHE_READ_PER_MTOK` (from the AWS Bedrock price page; we don't fill prices in) |
 
+| once per project | `FABLE_CACHE_MAX` (`2000`: projects whose Fable items are kept), `FABLE_WARMUP` (`on` / `off`: start Fable in the background when a project list is loaded), `FABLE_WARMUP_MAX` (`20`: most projects one list load may start; `0` = none), `FABLE_RETRY_AFTER_SEC` (`300`: wait after a failed call before asking again for that project) |
+
+- Fable is called once per project and job type, then its items are reused from `state.json` until the scope, city,
+  file kinds, questions, prompt or model change (`docs/ARCHITECTURE.md` §8). **Cost note:** with `FABLE_WARMUP=on` a
+  project list load can start up to `FABLE_WARMUP_MAX` billed calls for projects never generated before, including
+  projects the engineer never opens. Set `FABLE_WARMUP=off` to call Fable only when a project is downloaded.
 - Stand-in now: no extra checklist items; the checklist says `fable.status: "standin"`.
 - Check: `npm run check:fable`. Makes **one billed Bedrock call** with a made-up project through the server's own
   code, then checks the answer against our schema (this also confirms Bedrock accepts our JSON schema, still

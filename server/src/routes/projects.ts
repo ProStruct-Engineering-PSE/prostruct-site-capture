@@ -8,7 +8,7 @@ import { ah, ctxOf, logCtx, PROJECT_NUMBER } from "../http.js";
 import type { HubTokenVault } from "../auth/sessions.js";
 import type { ChecklistProvider } from "../checklistProvider.js";
 import { cityOf, JOB_TYPES, toFiles, toSummary, type JobType } from "../hub/map.js";
-import { HubUnauthorizedError, HubUnavailableError, type HubAuth, type HubClient, type HubTokens } from "../hub/types.js";
+import { HubUnauthorizedError, HubUnavailableError, type HubAuth, type HubClient, type HubFile, type HubTokens } from "../hub/types.js";
 import { log } from "../log.js";
 import type { Response } from "express";
 
@@ -24,6 +24,9 @@ export interface ProjectDeps {
   /** Our list, then the remembered Hub CPs (SessionService.engineerById). */
   engineerById: (id: string) => Promise<EngineerEntry | undefined>;
 }
+
+/** The kinds of a project's files (e.g. "architectural_plans"), each once. Never file names. */
+const fileKinds = (files: HubFile[]): string[] => [...new Set(toFiles(files).map((f) => f.kind))];
 
 const FILE_ID = /^[A-Za-z0-9_\-]{1,100}$/;
 export const DOWNLOAD_ROUTE = "/v1/_files";
@@ -86,6 +89,24 @@ export function projectRoutes(d: ProjectDeps): Router {
       d.remember?.(engineer.engineer_id, projects.map((p) => p.project_number));
       log("info", "hub.projects_listed", logCtx(res), { count: projects.length, skipped_not_ten_digits: raw.length - projects.length, standin: d.hub.standIn });
       res.json({ projects });
+      // Warm-up: Fable's extra items are generated in the background (never awaited, never fails this request), so
+      // they are usually ready when the engineer downloads a project. Only projects whose job type is known.
+      try {
+        d.checklist.warm?.(
+          projects.flatMap((p) => {
+            const city = cityOf(p.address);
+            return p.job_type ? [{ project_number: p.project_number, job_type: p.job_type, scope_summary: p.scope_summary, ...(city ? { address_city: city } : {}) }] : [];
+          }),
+          async (n) => {
+            const tokens = await d.vault.get(engineer.engineer_id);
+            if (!tokens) throw new Error("no Hub session");
+            return fileKinds(await d.hub.listFiles(tokens, n));
+          },
+          { request_id: ctxOf(res).request_id },
+        );
+      } catch {
+        // The list is already sent; the checklist request generates the items itself if the warm-up didn't.
+      }
     }),
   );
 
@@ -141,7 +162,7 @@ export function projectRoutes(d: ProjectDeps): Router {
       const body = await d.checklist.build(
         n,
         jobType as JobType,
-        { scope_summary: summary.scope_summary, ...(city ? { address_city: city } : {}), file_kinds: [...new Set(toFiles(files).map((f) => f.kind))] },
+        { scope_summary: summary.scope_summary, ...(city ? { address_city: city } : {}), file_kinds: fileKinds(files) },
         { request_id: ctxOf(res).request_id },
       );
       res.json(body);

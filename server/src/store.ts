@@ -86,6 +86,36 @@ export interface RememberedEngineer {
   last_seen_at: string;
 }
 
+/**
+ * Fable's extra checklist items for one project and job type, kept so Fable is asked once and not on every download
+ * (server/src/checklist/fableCache.ts). Holds Fable's items (already checked against
+ * contracts/checklist-output.schema.json) and a little about how they were made. The scope of work, the city and the
+ * file list are NOT stored: only SHA-256 fingerprints of what Fable was sent.
+ */
+export interface FableCacheEntry {
+  project_number: string;
+  job_type: string;
+  /** SHA-256 over everything Fable was sent except the plan gen questions (scope, city, file kinds, job type,
+   *  standard list, prompt, schema, model, effort). A different value = generate again. */
+  fingerprint: string;
+  /** The part of `fingerprint` known from the project list alone (no file kinds): the warm-up's quick check. */
+  list_fingerprint: string;
+  /** SHA-256 of the plan gen site questions Fable was sent. */
+  questions_sha256: string;
+  generated_at: string;
+  model_id: string;
+  schema_version: string;
+  items: {
+    title: string;
+    where: string;
+    how: "scan" | "photo" | "measurement" | "note" | "form";
+    values: string[];
+    why: string;
+    required: boolean;
+    duplicates_standard_id: string | null;
+  }[];
+}
+
 export interface StoreData {
   version: 1;
   visits: Record<string, VisitRecord>;
@@ -97,6 +127,8 @@ export interface StoreData {
   appQueue: Record<string, AppQueueReport>;
   /** engineer_id -> a Hub CP who signed in (missing in data written before ENGINEER_ACCESS existed). */
   engineers: Record<string, RememberedEngineer>;
+  /** "<project number>|<job type>" -> Fable's items (missing in data written before the Fable cache existed). */
+  fableCache: Record<string, FableCacheEntry>;
 }
 
 export function emptyData(): StoreData {
@@ -109,6 +141,7 @@ export function emptyData(): StoreData {
     alerts: { sent: {}, recent: [], digest: [], occurrences: {} },
     appQueue: {},
     engineers: {},
+    fableCache: {},
   };
 }
 
