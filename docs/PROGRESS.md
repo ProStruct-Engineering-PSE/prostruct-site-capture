@@ -253,3 +253,8 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   uploads) and merged the latest v1. Status: WAITING FOR DEVICE TEST.
 - 2026-12-17 00:16 UTC: Safety-net session checked: Parts A, B and C done and independently reviewed; CI green on both
   branches (v1 `196ff7c`, ios-build green at `8cb62f1`; v2 `9b6776b`, all checks green). Marked ROUND 2 STATUS: ALL PARTS COMPLETE.
+- 2026-12-17: Low-storage warnings wired into the app (spec "warns before storage runs low"): StorageGuard
+  thresholds were tested but no screen used them. Now: under 3 GB a warning with the photo count before a visit
+  starts ("Start anyway" / "Cancel"); under 1 GB an orange banner on the visit; under 300 MB a red banner and photos
+  and room scans refused with the reason (voice notes and typed values still work, so the visit can be sealed).
+  `VisitFlow/StorageAdvice.swift` + 5 tests; app wiring NEEDS DEVICE TEST (`docs/DEVICE_TEST.md` L-1..L-3).

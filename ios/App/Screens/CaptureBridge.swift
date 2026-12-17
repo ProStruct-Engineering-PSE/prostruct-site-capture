@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import SwiftUI
 import VisitFlow
@@ -19,13 +20,18 @@ struct TakePhotoButton: View {
     var onNewPhotos: ([String]) -> Void = { _ in }
     @State private var showing = false
     @State private var before: Set<String> = []
+    @State private var blocked: String?
 
     var body: some View {
         Button {
+            if let why = vm.storageBlock(.photo) { blocked = why; return }
             before = Set(vm.draft.photos.map(\.id))
             showing = true
         } label: { Label(title, systemImage: "camera") }
         .disabled(vm.isSealed)
+        .alert("Not enough space", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
+            Button("OK", role: .cancel) { blocked = nil }
+        } message: { Text(blocked ?? "") }
         .fullScreenCover(isPresented: $showing, onDismiss: { onNewPhotos(vm.newPhotoIDs(since: before)) }) {
             PhotoCaptureView(writer: vm.writer, engineerID: vm.engineerID,
                              context: PhotoContext(roomID: roomID, checklistItemIDs: checklistItemIDs,
@@ -59,11 +65,18 @@ struct RoomScanLauncher: View {
     let vm: VisitViewModel
     let floor: FloorID
     @State private var showing = false
+    @State private var blocked: String?
 
     var body: some View {
-        Button { showing = true } label: { Label("Scan a room", systemImage: "camera.metering.matrix") }
+        Button {
+            if let why = vm.storageBlock(.scan) { blocked = why; return }
+            showing = true
+        } label: { Label("Scan a room", systemImage: "camera.metering.matrix") }
             .buttonStyle(.borderedProminent)
             .disabled(vm.isSealed || vm.buildingID.isEmpty)
+            .alert("Not enough space", isPresented: Binding(get: { blocked != nil }, set: { if !$0 { blocked = nil } })) {
+                Button("OK", role: .cancel) { blocked = nil }
+            } message: { Text(blocked ?? "") }
             .fullScreenCover(isPresented: $showing, onDismiss: { vm.refresh() }) {
                 RoomScanScreen(writer: vm.writer, buildingID: vm.buildingID, floor: floor, engineerID: vm.engineerID,
                                onDone: { showing = false })

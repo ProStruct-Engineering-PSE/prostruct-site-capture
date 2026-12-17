@@ -316,3 +316,13 @@ For each V-T step: OK or what happened, plus the written-down values: the video 
 `width_px`/`height_px`/`fps_nominal`/`frame_count` and the pose line count (step 17), relocalisation time (step 22),
 the fit text (step 25), when the heat message appeared (step 27), upload percentages before/after the Wi-Fi drop (step
 32). Screenshots of anything odd. If the app crashes, copy the red line from Xcode.
+## Low-storage warnings (added 2026-12-17, NEEDS DEVICE TEST)
+
+Optional, only if you can safely fill the phone (e.g. a large video you then delete). Free space is what
+**Settings → General → iPhone Storage** shows.
+
+- **L-1:** with less than 3 GB free, tap **Start visit**. Expect a "Low storage" message saying how many photos fit,
+  with **Start anyway** and **Cancel**.
+- **L-2:** with less than 1 GB free, open a visit. Expect an orange warning under the visit header.
+- **L-3:** with less than 300 MB free: the warning turns red; **Take photo** and **Scan a room** show "Not enough
+  space" and don't open the camera; a voice note and typed values still save, and the visit can be sealed.

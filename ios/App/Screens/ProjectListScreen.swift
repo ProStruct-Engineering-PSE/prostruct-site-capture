@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import SwiftUI
 import VisitFlow
@@ -80,7 +81,15 @@ struct StartFromAddressSheet: View {
     @State private var address = ""
     @State private var jobType: JobType = .remodel
     @State private var error: String?
+    @State private var storageWarning: String?
     @Environment(\.dismiss) private var dismiss
+
+    private func startNow() {
+        do {
+            try app.startVisit(origin: .address(address), jobType: jobType, projectAddress: nil)
+            dismiss()
+        } catch { self.error = VisitViewModel.message(error) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -100,14 +109,18 @@ struct StartFromAddressSheet: View {
                 if let error { Text(error).foregroundStyle(.red) }
             }
             .navigationTitle("New visit")
+            .alert("Low storage", isPresented: Binding(get: { storageWarning != nil },
+                                                       set: { if !$0 { storageWarning = nil } })) {
+                Button("Start anyway") { storageWarning = nil; startNow() }
+                Button("Cancel", role: .cancel) { storageWarning = nil }
+            } message: {
+                Text(storageWarning ?? "")
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") {
-                        do {
-                            try app.startVisit(origin: .address(address), jobType: jobType, projectAddress: nil)
-                            dismiss()
-                        } catch { self.error = VisitViewModel.message(error) }
+                        if let w = app.storageWarningBeforeVisit() { storageWarning = w } else { startNow() }
                     }
                 }
             }

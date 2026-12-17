@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import Foundation
 import VisitFlow
@@ -39,6 +40,8 @@ struct AppDependencies {
     let device: Manifest.Device
     /// v2: "Upload video on cellular" for one visit (UploadQueue.allowCellularVideo). Nil in previews.
     var allowCellularVideo: ((String) async throws -> Void)? = nil
+    /// Low-storage warnings (CaptureCore StorageGuard on the device's free space). Nil in previews: never warns.
+    var storage: StorageChecking? = nil
 
     static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }

@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import Foundation
 import Observation
@@ -81,6 +82,12 @@ final class AppModel {
     }
 
     /// Start a visit. Works offline.
+    /// Less than 3 GB free: what to tell the engineer before a visit starts (they may still start). nil = fine.
+    func storageWarningBeforeVisit() -> String? {
+        guard let s = deps.storage else { return nil }
+        return StorageAdvice.startVisitWarning(s.startVisitCheck())
+    }
+
     func startVisit(origin: VisitOrigin, jobType: JobType, projectAddress: String?) throws {
         let w = try starter.start(origin: origin, jobType: jobType, signedIn: signedIn, repository: deps.repository,
                                   projectAddress: projectAddress)
