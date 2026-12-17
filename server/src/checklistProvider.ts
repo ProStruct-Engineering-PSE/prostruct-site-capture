@@ -32,6 +32,16 @@ export interface ChecklistProvider {
     project: { scope_summary: string; address_city?: string; file_kinds: string[] },
     ctx: { request_id: string },
   ): Promise<ChecklistResponseBody>;
+  /**
+   * Optional warm-up, called when a project list is loaded: start generating the Fable items in the background for
+   * projects that have none stored for their current scope, city and job type. Returns at once; never throws.
+   * `fileKinds` reads one project's file kinds (a Hub read with the engineer's Hub session).
+   */
+  warm?(
+    projects: { project_number: string; job_type: JobType; scope_summary: string; address_city?: string }[],
+    fileKinds: (projectNumber: string) => Promise<string[]>,
+    ctx: { request_id: string },
+  ): void;
   /** Optional: stand-ins this provider is using right now (e.g. question_source, fable_checklist), for /health. */
   standIns?(): string[];
 }
