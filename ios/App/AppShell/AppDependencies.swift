@@ -52,6 +52,16 @@ struct AppDependencies {
         #endif
     }
 
+    /// Test builds only: `-screenshotMode` hides the test-build bar and the server picker, so screenshots show what
+    /// an engineer sees in the real app (still with the made-up demo projects). Always false in Release builds.
+    static var screenshotMode: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-screenshotMode")
+        #else
+        return false
+        #endif
+    }
+
     /// A random per-install ID (not a hardware ID), kept in the app container.
     static func installID(at url: URL) -> String {
         if let s = try? String(contentsOf: url, encoding: .utf8), !s.isEmpty { return s }

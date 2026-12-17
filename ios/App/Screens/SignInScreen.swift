@@ -38,7 +38,7 @@ struct SignInScreen: View {
                          + "you only need a connection to download projects and to upload.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
-                if AppDependencies.isDebugBuild {
+                if AppDependencies.isDebugBuild && !AppDependencies.screenshotMode {
                     Section("Server (test builds only)") {
                         Picker("Server", selection: $app.serverChoice) {
                             Text("Demo server (STAND-IN, made up)").tag(ServerChoice.demo)

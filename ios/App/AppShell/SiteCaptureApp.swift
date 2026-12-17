@@ -22,7 +22,9 @@ struct RootView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            StandInBanner(rows: app.standins, demoServer: app.isDemoServer)
+            if !AppDependencies.screenshotMode {
+                StandInBanner(rows: app.standins, demoServer: app.isDemoServer)
+            }
             OfflineBanner(isOnline: app.network.isOnline)
             if let vm = app.openVisit {
                 VisitScreen(vm: vm)
@@ -32,6 +34,7 @@ struct RootView: View {
                 HomeScreen(app: app)
             }
         }
+        .onAppear { if AppDependencies.screenshotMode { app.serverChoice = .demo } }
     }
 }
 

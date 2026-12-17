@@ -13,6 +13,8 @@ final class ScreenshotTour: XCTestCase {
     override func setUp() {
         continueAfterFailure = true
         app = XCUIApplication()
+        // Hides the test-build bar and the server picker: the pictures show the app as an engineer sees it.
+        app.launchArguments = ["-screenshotMode"]
         let env = ProcessInfo.processInfo.environment
         prefix = env["SCREENSHOT_PREFIX"] ?? (isPad ? "ipad" : "iphone")
         // Location, microphone and camera prompts: allow, so the tour isn't stopped by a system alert.
@@ -108,7 +110,6 @@ final class ScreenshotTour: XCTestCase {
         if code.waitForExistence(timeout: 10) {
             code.tap()
             code.typeText("12345")
-            shot("sign-in-code")
             code.typeText("6")  // the sixth digit signs in by itself
             sleep(3)
             if code.exists { tapIfExists(app.buttons["Sign in"].firstMatch, wait: 2) }
