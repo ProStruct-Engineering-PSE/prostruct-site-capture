@@ -250,7 +250,7 @@ public struct QuestionFormModel: Equatable, Sendable {
         for id in elementIDs {
             guard let o = ElementLookup.json(id, in: draft)?.objectValue else { continue }
             for (k, v) in ans where !v.isNull {
-                if let ev = o[k], !ev.isNull, ev != v { out.append("\(id) \(QuestionText.label(k))") }
+                if let ev = o[k], !ev.isNull, ev != v { out.append("\(DisplayNames.element(id, in: draft)): \(QuestionText.label(k))") }
             }
         }
         return out.sorted()
@@ -286,10 +286,11 @@ public enum ElementLookup {
     public static func options(for q: SiteQuestion, in d: VisitDraft) -> [ElementOption] {
         var out: [ElementOption] = []
         let fields = Set(q.answerFields)
-        func add<V>(_ list: [Record<V>], _ label: (Record<V>) -> String) {
+        func add<V>(_ list: [Record<V>], _ label: (Record<V>) -> String = { _ in "" }) {
             for r in list {
                 let keys = (try? PackageJSON.tree(r))?.objectValue.map { Set($0.keys) } ?? []
-                out.append(ElementOption(id: r.id, label: "\(r.id) \(label(r))",
+                // UX-S11: by plain name, never the ID.
+                out.append(ElementOption(id: r.id, label: DisplayNames.element(r.id, in: d),
                                          suggested: !fields.intersection(keys).subtracting(["value"]).isEmpty))
             }
         }
