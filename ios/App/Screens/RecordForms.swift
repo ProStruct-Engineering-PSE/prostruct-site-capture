@@ -139,8 +139,11 @@ struct CornerPicker: View {
     var body: some View {
         VStack(spacing: 8) {
             GeometryReader { geo in
-                let w = min(geo.size.width - 150, 260.0), h = 130.0
-                let house = CGRect(x: (geo.size.width - w) / 2, y: 34, width: w, height: h)
+                // CGFloat spelled out: Xcode 16 finds the mixed Double/CGFloat version ambiguous.
+                let w: CGFloat = min(geo.size.width - 150, 260)
+                let h: CGFloat = 130
+                let left: CGFloat = (geo.size.width - w) / 2
+                let house = CGRect(x: left, y: 34, width: w, height: h)
                 RoundedRectangle(cornerRadius: 8).fill(Brand.accent.opacity(0.08))
                     .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Brand.teal, lineWidth: 2))
                     .overlay { Image(systemName: "house.fill").font(.title).foregroundStyle(Brand.teal.opacity(0.35)) }

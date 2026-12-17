@@ -48,6 +48,7 @@ struct StepScreen: View {
             .frame(maxWidth: .infinity)
         }
         .background(Color(.systemGroupedBackground))
+        .task(id: placeKey) { if step == .arrive { await vm.lookUpArrivalPlace() } }
         .navigationTitle("Step \((VisitStep.allCases.firstIndex(of: step) ?? 0) + 1) of \(VisitStep.allCases.count)")
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { StepBar(vm: vm, step: step, ready: open == 0) }
@@ -67,7 +68,7 @@ struct StepScreen: View {
             busy = s == .locating
             switch s {
             case .locating: t.detail = "Finding your position…"
-            case .recorded(let m): t.detail = [arrivalTime, arrivalPlace.map { "\($0) (within \(m) m)" }]
+            case .recorded(let m): t.detail = [arrivalPlace, arrivalPosition.map { "\($0) (within \(m) m)" }, arrivalTime]
                 .compactMap { $0 }.joined(separator: "\n")
             case .noGPS(let r): t.status = .skipped([r, arrivalTime].compactMap { $0 }.joined(separator: " · "))
             case .failed: t.status = .partly("No position yet. Step outside and try again.")
@@ -99,9 +100,25 @@ struct StepScreen: View {
         Timestamps.date(vm.draft.arrivalAt ?? vm.draft.startedAt)?.formatted(date: .abbreviated, time: .shortened)
     }
 
-    /// "37.00000, -122.00000"
-    private var arrivalPlace: String? {
+    /// "37.00000, -122.00000": what was recorded, always shown.
+    private var arrivalPosition: String? {
         vm.draft.arrivalGPS.map { String(format: "%.5f, %.5f", $0.lat, $0.lon) }
+    }
+
+    /// "Near 12 Main Street, Springfield", above the coordinates; no line when the lookup finds no address.
+    private var arrivalPlace: String? {
+        guard vm.draft.arrivalGPS != nil else { return nil }
+        switch vm.arrivalPlace {
+        case .found(let address): return "Near \(address)"
+        case .looking: return "Finding the address…"
+        case .notFound: return nil
+        case nil: return vm.isOnline ? "Finding the address…" : "The address shows when you're online."
+        }
+    }
+
+    /// Look the address up again when the position or the connection changes.
+    private var placeKey: String {
+        "\(vm.draft.arrivalGPS.map { "\($0.lat),\($0.lon)" } ?? "") \(vm.isOnline)"
     }
 
     /// Check the position on a map, or record it again (both only once there is one).
