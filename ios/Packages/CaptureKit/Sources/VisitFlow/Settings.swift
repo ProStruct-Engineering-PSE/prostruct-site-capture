@@ -64,6 +64,13 @@ public struct SettingsInfo: Equatable, Sendable {
 
 /// The banner text shown on every screen while any stand-in is active.
 public enum StandInBannerText {
+    /// UX-S19: one short line; the full list is a tap away.
+    public static func short(_ rows: [StandInRow], demoServer: Bool) -> String? {
+        guard !rows.isEmpty else { return nil }
+        return demoServer ? "Test build · demo server, made-up projects · tap for details"
+                          : "Test build · \(rows.count) stand-in\(rows.count == 1 ? "" : "s") active · tap for details"
+    }
+
     public static func text(_ rows: [StandInRow], demoServer: Bool) -> String? {
         guard !rows.isEmpty else { return nil }
         let lead = demoServer ? "STAND-IN: demo server, made-up projects." : "TEST BUILD: stand-ins active."
