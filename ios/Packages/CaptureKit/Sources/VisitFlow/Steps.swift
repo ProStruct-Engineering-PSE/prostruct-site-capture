@@ -19,8 +19,8 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         case .site: return "Site"
         case .utilities: return "Utilities"
         case .measurements: return "Tape checks"
-        case .questions: return "Plan gen questions"
-        case .review: return "Review and seal"
+        case .questions: return "Office questions"
+        case .review: return "Review and finish"
         }
     }
 
@@ -30,8 +30,8 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         case .arrive:
             return "GPS, date and time are recorded for you. Take a photo of the street front and one of the address number."
         case .building:
-            return "Pick one outside corner as the origin and say which way x and y run. Then the north angle "
-                + "(or why you couldn't get it), and each floor's level and depth."
+            return "\"Main house\" is set up for you. Pick the outside corner every distance is measured from (the origin), "
+                + "which way x and y run, and the north angle (or why you couldn't get it). Then each floor's level and depth."
         case .wallTypes:
             return "Measure each kind of wall once, at a door or window, so the thickness is exact. Say if finishes "
                 + "(drywall, plaster, siding) are included, and the stud size if you can see it."
@@ -49,9 +49,9 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         case .measurements:
             return "Tape at least 2 overall dimensions per building. They check the scan's scale."
         case .questions:
-            return "Questions plan gen asked about this project. Answer each, or say why it can't be answered."
+            return "Questions the office asked about this project. Answer each, or say why it can't be answered."
         case .review:
-            return "Every required item is done or closed with a reason. Sealing makes the visit read-only."
+            return "Fix what is still missing (tap a line to go there). Then finish and lock the visit: nothing can change after that."
         }
     }
 

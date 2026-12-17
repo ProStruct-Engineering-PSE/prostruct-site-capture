@@ -44,7 +44,7 @@ public enum StorageAdvice {
     public static func blocked(_ kind: CaptureKind, at level: StorageLevel) -> String? {
         guard level == .critical, kind == .photo || kind == .scan else { return nil }
         return "Not enough space for \(kind == .photo ? "photos" : "room scans") (under 300 MB free). "
-            + "Voice notes and typed values still work, so you can finish and seal this visit. "
+            + "Voice notes and typed values still work, so you can still finish this visit. "
             + "Free up space to take more."
     }
 

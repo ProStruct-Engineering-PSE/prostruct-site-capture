@@ -88,8 +88,8 @@ public enum QuestionText {
         return words.prefix(1).uppercased() + String(words.dropFirst()) + unit
     }
 
-    public static let noQuestions = "No plan gen questions for this project. Nothing to answer here."
-    public static let recheck = "Your answer differs from what plan gen assumed. Please check it again on site."
+    public static let noQuestions = "The office has no questions for this project. Nothing to answer here."
+    public static let recheck = "Your answer differs from what the office assumed. Please check it again on site."
     public static let noChoiceFits = "None of these fits"
 }
 
