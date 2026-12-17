@@ -75,17 +75,19 @@ jobs:
         run: |
           BRANCH="${GITHUB_REF_NAME}"
           DEST="docs/screenshots/${BRANCH##*/}"
-          rm -rf "$DEST"; mkdir -p "$DEST"
-          for f in shots/*.png; do [ -e "$f" ] || continue; sips -Z 1100 "$f" --out "$DEST/$(basename "$f")" >/dev/null; done
-          n=$(ls "$DEST" | wc -l | tr -d ' ')
-          echo "$n screenshots"
-          [ "$n" -gt 0 ] || { echo "::error::no screenshots were taken"; exit 1; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$DEST"
-          git commit -m "Screenshots from the iOS simulator, demo data ($n pictures)" || exit 0
+          # Each try starts from the branch as it is now and replaces the folder, so pictures from another run never
+          # clash (shots/ is not tracked, so the reset keeps it).
           for i in 1 2 3 4; do
-            git pull --rebase origin "$BRANCH" && git push origin "HEAD:$BRANCH" && exit 0
+            git fetch -q origin "$BRANCH" && git reset -q --hard "origin/$BRANCH"
+            rm -rf "$DEST"; mkdir -p "$DEST"
+            for f in shots/*.png; do [ -e "$f" ] || continue; sips -Z 1100 "$f" --out "$DEST/$(basename "$f")" >/dev/null; done
+            n=$(ls "$DEST" | wc -l | tr -d ' ')
+            [ "$n" -gt 0 ] || { echo "::error::no screenshots were taken"; exit 1; }
+            git add -A "$DEST"
+            git commit -q -m "Screenshots from the iOS simulator, demo data ($n pictures)" || exit 0
+            git push origin "HEAD:$BRANCH" && exit 0
             sleep $((i * 10))
           done
           exit 1
