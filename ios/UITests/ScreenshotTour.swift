@@ -31,6 +31,15 @@ final class ScreenshotTour: XCTestCase {
         signIn()
         shot("projects")
 
+        // A kind of project Site Capture isn't set up for yet (the made-up deck project): the note it shows.
+        let deck = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '15 Sample Court'")).firstMatch
+        if tapIfExists(deck, wait: 3) {
+            sleep(1)
+            shot("project-not-set-up")
+            let backButton = app.navigationBars.buttons.element(boundBy: 0)
+            if backButton.exists { backButton.tap(); sleep(1) }
+        }
+
         // A project from the demo server.
         let firstProject = app.cells.element(boundBy: 0)
         if firstProject.waitForExistence(timeout: 10) {
@@ -57,7 +66,13 @@ final class ScreenshotTour: XCTestCase {
             guard openStep(step) else { continue }
             sleep(2)
             shot("step-" + step.lowercased().replacingOccurrences(of: " ", with: "-"))
-            if step == "Arrive" { app.swipeUp(); shot("step-arrive-lower"); app.swipeDown() }
+            if step == "Arrive" {
+                app.swipeUp(); shot("step-arrive-lower"); app.swipeDown()
+                if tapIfExists(app.buttons["Photos and notes"], wait: 2) {
+                    sleep(1); shot("photos-and-notes")
+                    if !tapIfExists(app.buttons["Done"], wait: 2) { tapIfExists(app.buttons["Close"], wait: 1) }
+                }
+            }
             if step == "Wall types", tapIfExists(app.buttons["Add a wall type"], wait: 2) {
                 sleep(2)
                 shot("form-wall-type")
@@ -66,10 +81,6 @@ final class ScreenshotTour: XCTestCase {
             }
             if step == "Review and finish" { app.swipeUp(); shot("step-review-lower") }
             back()
-        }
-        if tapIfExists(app.buttons["Photos and notes"], wait: 2) {
-            sleep(1); shot("photos-and-notes")
-            tapIfExists(app.buttons["Done"], wait: 2) || tapIfExists(app.buttons["Close"], wait: 1)
         }
 
         // Out of the visit: the other tabs.
@@ -153,7 +164,11 @@ final class ScreenshotTour: XCTestCase {
     @discardableResult
     private func tapIfExists(_ e: XCUIElement, wait: TimeInterval) -> Bool {
         guard e.waitForExistence(timeout: wait) else { return false }
-        if !e.isHittable { app.swipeUp(); sleep(1) }
+        // Long forms: the control (e.g. "Next: …" at the bottom) can be several screens away, in either direction.
+        var tries = 0
+        while !e.isHittable && tries < 8 { app.swipeUp(); tries += 1 }
+        tries = 0
+        while !e.isHittable && tries < 10 { app.swipeDown(); tries += 1 }
         if e.isHittable { e.tap(); return true }
         // Visible but reported as covered (e.g. next to the keyboard): tap where it is drawn.
         let f = e.frame, screen = app.frame

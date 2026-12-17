@@ -28,7 +28,7 @@
 |---|---|---|---|
 | H-1 | OK to call `POST /v1/cp/verify`, `POST /v1/cp/otp/send`, `/v1/cp/otp/verify`, `GET /v1/cp/auth/me` and `POST /v1/cp/auth/refresh` from our server. `otp/*` only for emails `/v1/cp/verify` calls a CP (or on our optional extra list): the same gate the delivery hub's own login page uses | App sign-in without Firebase SDK; any Hub CP can sign in (decided by the product owner) | STAND-IN dev accounts on our server |
 | H-2 | **Answered from Hub's code (please confirm):** site engineers are Hub CPs. `projects_v2` lists the projects the CP's HubSpot contact is associated with under a CP-type label, so projects come from the CRM associations; no extra role or list is needed on our side. Still to confirm: the Hub role (`project_read`) that every CP who does site visits has | Project list | STAND-IN project list with made-up projects |
-| H-3 | A field that says the job type (ADU / garage conversion / addition / remodel) | Pick the standard checklist | Map from `service_type` text; engineer confirms on the iPad |
+| H-3 | A field that says the job type (ADU / garage conversion / addition / remodel) | Pick the standard checklist | Map from `service_type` text (ADU; Addition/Remodel = engineer picks; Load-Bearing Wall Removal = remodel); engineer confirms on the iPad. Hub types with no checklist yet are marked "not set up" (RISKS Q-18) |
 | H-4 | Confirm `GET /v1/cp/all-files/:hsObjectId` returns download URLs for drawings and permits | Offline drawings | Engineer can start without drawings; flagged on screen |
 | H-5 | Later: a way to show "capture package uploaded" on the Hub project | Spec "link back" | `hub_project_link` in the manifest + our server's visit list |
 
@@ -140,6 +140,12 @@ Seen while reading Hub's code (read-only clone). Our server works around each on
 | AWS credentials | an IAM role on the host (preferred), or `AWS_ACCESS_KEY_ID` + `AWS_SECRET_ACCESS_KEY`, or `AWS_PROFILE`. Needs `bedrock:InvokeModel` on that model only |
 | optional | `FABLE_EFFORT` (`medium`), `FABLE_MAX_TOKENS`, `FABLE_TIMEOUT_MS`, `FABLE_PRICE_INPUT_PER_MTOK`, `FABLE_PRICE_OUTPUT_PER_MTOK`, `FABLE_PRICE_CACHE_READ_PER_MTOK` (from the AWS Bedrock price page; we don't fill prices in) |
 
+| once per project | `FABLE_CACHE_MAX` (`2000`: projects whose Fable items are kept), `FABLE_WARMUP` (`on` / `off`: start Fable in the background when a project list is loaded), `FABLE_WARMUP_MAX` (`20`: most projects one list load may start; `0` = none), `FABLE_RETRY_AFTER_SEC` (`300`: wait after a failed call before asking again for that project) |
+
+- Fable is called once per project and job type, then its items are reused from `state.json` until the scope, city,
+  file kinds, questions, prompt or model change (`docs/ARCHITECTURE.md` §8). **Cost note:** with `FABLE_WARMUP=on` a
+  project list load can start up to `FABLE_WARMUP_MAX` billed calls for projects never generated before, including
+  projects the engineer never opens. Set `FABLE_WARMUP=off` to call Fable only when a project is downloaded.
 - Stand-in now: no extra checklist items; the checklist says `fable.status: "standin"`.
 - Check: `npm run check:fable`. Makes **one billed Bedrock call** with a made-up project through the server's own
   code, then checks the answer against our schema (this also confirms Bedrock accepts our JSON schema, still

@@ -81,8 +81,15 @@ final class ProjectDownloadTests: XCTestCase {
         let list = ProjectListModel(api: api, cache: cache)
         await list.refresh()
         XCTAssertFalse(list.isOffline)
-        XCTAssertEqual(list.rows.count, 3)
+        XCTAssertEqual(list.rows.count, 4)
         XCTAssertEqual(list.rows.first { $0.projectNumber == "0000000003" }?.offline, .ready)
+        // A kind of project with no checklist yet: named in the list, with a plain note; set-up kinds have no note.
+        let deck = list.rows.first { $0.projectNumber == "0000000004" }
+        XCTAssertEqual(deck?.typeLine, "Deck/Patio/Porch")
+        XCTAssertEqual(deck?.supportNote?.hasPrefix("Site Capture isn't set up for \"Deck/Patio/Porch\" projects yet."), true)
+        XCTAssertEqual(list.rows.first { $0.projectNumber == "0000000001" }?.typeLine, "Remodel")
+        XCTAssertNil(list.rows.first { $0.projectNumber == "0000000001" }?.supportNote)
+        XCTAssertEqual(list.rows.first { $0.projectNumber == "0000000003" }?.typeLine, "Job type not set")
         XCTAssertEqual(list.rows.first { $0.projectNumber == "0000000001" }?.offline, .notDownloaded)
         XCTAssertNil(list.rows.first { $0.projectNumber == "0000000003" }?.jobType, "engineer must choose")
         try cache.remove("0000000003")
@@ -131,5 +138,19 @@ final class DemoServerTests: XCTestCase {
         XCTAssertNil(c2.questions ?? nil)
         XCTAssertTrue(c2.items.contains { $0.id == "ADU-1" })
         XCTAssertEqual(DemoServerAPI.standardEntries(for: .remodel).filter(\.requiredIfPresent).map(\.id), ["RF-3", "ST-3"])
+    }
+
+    func testProjectTypeAdviceAndOlderServerAnswers() throws {
+        XCTAssertNil(ProjectTypeAdvice.note(hubProjectType: "ADU", support: "set_up"))
+        XCTAssertNil(ProjectTypeAdvice.note(hubProjectType: nil, support: nil), "older server: no note")
+        XCTAssertNil(ProjectTypeAdvice.note(hubProjectType: "", support: "unknown"))
+        XCTAssertEqual(ProjectTypeAdvice.note(hubProjectType: "", support: "not_set_up")?
+            .hasPrefix("Site Capture isn't set up for this kind of project yet."), true)
+        XCTAssertEqual(ProjectTypeAdvice.typeLine(jobType: .adu, hubProjectType: "Deck/Patio/Porch"), "ADU")
+        // A server that doesn't send the two new fields still decodes.
+        let old = #"{"project_number":"0000000009","address":"1 Made Up Road","job_type":null,"job_type_source":"unknown","scope_summary":""}"#
+        let p = try JSONDecoder().decode(ProjectSummary.self, from: Data(old.utf8))
+        XCTAssertNil(p.hubProjectType)
+        XCTAssertNil(p.siteCaptureSupport)
     }
 }

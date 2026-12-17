@@ -30,7 +30,7 @@ docker run --rm -p 8080:8080 --env-file /secure/place/site-capture.env \
 
 - The container listens on `0.0.0.0:8080`. Put HTTPS in front of it: a load balancer or reverse proxy. Then set
   `TRUST_PROXY=1` (or the number of proxies in front) so rate limits see the real client address.
-- **State lives in `/data/state.json`** (visits, sessions, refresh tokens, alert history). Mount a persistent volume
+- **State lives in `/data/state.json`** (visits, sessions, refresh tokens, alert history, stored Fable items). Mount a persistent volume
   there and run **one instance only**: the JSON file store is not shared between instances. Hosts that throw away the
   disk on every start (for example Cloud Run without a volume) lose sessions and upload tracking. Packages
   themselves are safe in the bucket either way.

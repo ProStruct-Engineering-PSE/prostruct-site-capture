@@ -272,3 +272,10 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   pad (6 digits now sign in, keypad button), a failed sign-in save said "no connection", and Arrive listed GPS twice
   (step line + ARR-3): now one line "GPS, date and time" with "Can't do this? Give a reason".
 - 2026-12-17: Hub CP sign-in (server): `ENGINEER_ACCESS=hub_cp` (default with the real Hub) lets any Hub CP sign in via Hub's `POST /v1/cp/verify`; projects from `projects_v2` only (no `project/:id`), files only for a project in that list; access re-checked with Hub at each refresh (Hub down -> allowed). Docs: ARCHITECTURE §4-§5, HANDOFF H-1/H-2/§6.1 + "Found in Hub", RISKS Q-02/Q-03. Server 175 tests, `make test` green. Never run against the real Hub.
+- 2026-12-17: Hub project types. Hub has 12 types, the app 4 job types (RISKS Q-18). Server maps Load-Bearing Wall
+  Removal to remodel and sends two optional fields on every project (`hub_project_type`: our own name for the type,
+  never Hub's text; `site_capture_support`: set_up / not_set_up / unknown; `contracts/api/openapi.yaml`). The app
+  names the type in the project list and shows a plain note on a "not set up" project (deck, retaining wall, new
+  home, civil, inspections) while still letting the visit start. Demo server has a made-up deck project. Steps that
+  change with the project type wait for Q-18 (new job types change the package format). Swift 410, server 176.
+- 2026-12-17: Fable once per project (server): Fable's items stored per project number + job type in `state.json` (`fableCache`, fingerprints only, no scope text), reused until the input, prompt, schema or model changes; failures never stored, 5-minute wait per project; one shared call for simultaneous requests; warm-up from `GET /projects` (background, 2 at a time, `FABLE_WARMUP`, `FABLE_WARMUP_MAX`, `FABLE_CACHE_MAX`, `FABLE_RETRY_AFTER_SEC`). No contract change. Fake client only, never run against Bedrock. Server 196 tests, `make test` green.

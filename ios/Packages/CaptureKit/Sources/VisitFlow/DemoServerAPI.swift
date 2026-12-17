@@ -35,6 +35,11 @@ public struct DemoServerAPI: ServerAPI {
         ProjectSummary(projectNumber: "0000000003", address: "7 Placeholder Lane, Testburg, CA (made up)",
                        jobType: nil, jobTypeSource: "unknown",
                        scopeSummary: "Garage to living space, job type not set in Hub (made up)"),
+        // A kind of project Site Capture has no checklist for yet: the app says so and still lets the visit start.
+        ProjectSummary(projectNumber: "0000000004", address: "15 Sample Court, Demoville, CA (made up)",
+                       jobType: nil, jobTypeSource: "unknown",
+                       scopeSummary: "New deck at the back of the house (made up)",
+                       hubProjectType: "Deck/Patio/Porch", siteCaptureSupport: "not_set_up"),
     ]
 
     public func sendCode(email: String) async throws {
@@ -82,6 +87,8 @@ public struct DemoServerAPI: ServerAPI {
             "project_number": .string(p.projectNumber), "address": .string(p.address),
             "job_type": p.jobType.map { .string($0.rawValue) } ?? .null, "job_type_source": .string(p.jobTypeSource),
             "scope_summary": .string(p.scopeSummary), "files": .array(files),
+            "hub_project_type": .string(p.hubProjectType ?? ""),
+            "site_capture_support": .string(p.siteCaptureSupport ?? "unknown"),
         ])
         return try JSONDecoder().decode(ProjectDetail.self, from: JSONEncoder().encode(json))
     }

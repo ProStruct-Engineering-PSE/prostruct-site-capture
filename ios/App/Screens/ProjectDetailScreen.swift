@@ -23,6 +23,14 @@ struct ProjectDetailScreen: View {
                 Text(entry?.scopeSummary ?? summary?.scopeSummary ?? "").font(.callout).foregroundStyle(.secondary)
                 Text("Project \(projectNumber)").font(.callout).foregroundStyle(.secondary)
             }
+            if let note = summary?.supportNote
+                ?? ProjectTypeAdvice.note(hubProjectType: entry?.hubProjectType, support: entry?.siteCaptureSupport) {
+                Section {
+                    Label(note, systemImage: "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(Brand.warning)
+                        .accessibilityIdentifier("project-type-note")
+                }
+            }
             Section {
                 Picker("Job type", selection: $jobType) {
                     Text("Pick the job type").tag(JobType?.none)

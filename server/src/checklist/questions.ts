@@ -114,7 +114,9 @@ export class HttpQuestionSource implements QuestionSource {
 
 export type QuestionsResult =
   | { status: "ok"; raw: Record<string, unknown>; set: SiteQuestionSet }
-  | { status: "unavailable"; error_code: "CHECKLIST_QUESTIONS_UNAVAILABLE"; detail: string }
+  /** reason "source_error": the source could not be reached (may work again in a minute). "none": it has no
+   *  questions for this project. */
+  | { status: "unavailable"; error_code: "CHECKLIST_QUESTIONS_UNAVAILABLE"; detail: string; reason: "source_error" | "none" }
   | { status: "format"; error_code: "CHECKLIST_QUESTIONS_FORMAT"; detail: string };
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -169,7 +171,7 @@ export async function loadQuestions(source: QuestionSource, projectNumber: strin
     raw = await source.fetch(projectNumber, ctx);
   } catch (e) {
     const r: QuestionsResult = { status: "unavailable", error_code: "CHECKLIST_QUESTIONS_UNAVAILABLE",
-                                 detail: e instanceof Error ? e.message : "source failed" };
+                                 detail: e instanceof Error ? e.message : "source failed", reason: "source_error" };
     log("warn", "checklist.questions_unavailable", lc, { error_code: r.error_code, source: source.name,
                                                        standin: source.standin, reason: "source_error" });
     return r;
@@ -177,7 +179,8 @@ export async function loadQuestions(source: QuestionSource, projectNumber: strin
   if (raw === null || raw === undefined) {
     log("info", "checklist.questions_unavailable", lc, { error_code: "CHECKLIST_QUESTIONS_UNAVAILABLE",
                                                        source: source.name, standin: source.standin, reason: "none" });
-    return { status: "unavailable", error_code: "CHECKLIST_QUESTIONS_UNAVAILABLE", detail: "no questions for this project" };
+    return { status: "unavailable", error_code: "CHECKLIST_QUESTIONS_UNAVAILABLE", detail: "no questions for this project",
+             reason: "none" };
   }
   const r = readQuestions(raw, projectNumber);
   if (r.status !== "ok") {

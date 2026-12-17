@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HubHttpClient } from "../src/hub/http.js";
-import { jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
+import { hubProjectType, jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
 import { StandInHub } from "../src/hub/standin.js";
 import type { HubAuth, HubClient, HubFile, HubProject, HubTokens, FileStream } from "../src/hub/types.js";
 import { HubUnauthorizedError, HubUnavailableError } from "../src/hub/types.js";
@@ -29,6 +29,8 @@ test("toSummary strips projectName and every client/PM field; job type from serv
     job_type: "garage_conversion",
     job_type_source: "mapped_from_service_type",
     scope_summary: "Convert garage to a bedroom (made up)",
+    hub_project_type: "Garage conversion",
+    site_capture_support: "set_up",
   });
   const text = JSON.stringify(s);
   for (const bad of ["Doe", "Made Up PM", "pm@example", "555-123"]) assert.ok(!text.includes(bad), bad);
@@ -238,4 +240,38 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
   await assert.rejects(c.listProjects(t), HubUnavailableError);
   mode = "throw";
   await assert.rejects(c.listProjects(t), HubUnavailableError);
+});
+
+test("Hub's project types: which ones Site Capture has a checklist for", () => {
+  // Names as in the Hub backend's src/data/projectFileTypes.ts.
+  const cases: [string, string, string, string | null][] = [
+    ["ADU", "ADU", "set_up", "adu"],
+    ["Addition/Remodel", "Addition/Remodel", "set_up", null], // the engineer picks addition or remodel
+    ["Load-Bearing Wall Removal(LBWR)", "Load-Bearing Wall Removal", "set_up", "remodel"],
+    ["Deck/Patio/Porch", "Deck/Patio/Porch", "not_set_up", null],
+    ["Outdoor Living Space (Deck/Patio/Porch)", "Deck/Patio/Porch", "not_set_up", null],
+    ["Retaining Wall", "Retaining wall", "not_set_up", null],
+    ["Ground Up Construction", "New home", "not_set_up", null],
+    ["New Custom Home", "New home", "not_set_up", null],
+    ["New Home", "New home", "not_set_up", null],
+    ["Civil Engineering", "Civil engineering", "not_set_up", null],
+    ["OSE (Structural)", "Construction inspection", "not_set_up", null],
+    ["Special Inspection", "Construction inspection", "not_set_up", null],
+    ["", "", "unknown", null],
+    ["Something new (made up)", "", "unknown", null],
+  ];
+  for (const [text, name, support, job] of cases) {
+    assert.deepEqual(hubProjectType(text), { name, support }, text);
+    assert.equal(jobTypeFromServiceType(text), job, text);
+    const s = toSummary({ projectId: "1234567890", projectType: text })!;
+    assert.equal(s.hub_project_type, name, text);
+    assert.equal(s.site_capture_support, support, text);
+    assert.equal(s.job_type, job, text);
+  }
+  // Hub's raw text is never passed on, only our own name for the type.
+  const odd = toSummary({ projectId: "1234567890", projectType: "Deck for Jane Doe (made up)" })!;
+  assert.equal(odd.hub_project_type, "Deck/Patio/Porch");
+  assert.ok(!JSON.stringify(odd).includes("Jane"));
+  // A job type Hub gives directly is always set up.
+  assert.equal(toSummary({ projectId: "1234567890", projectType: "Retaining Wall", jobType: "remodel" })!.site_capture_support, "set_up");
 });

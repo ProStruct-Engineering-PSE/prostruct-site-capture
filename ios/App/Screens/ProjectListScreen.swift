@@ -70,7 +70,7 @@ struct ProjectListScreen: View {
     }
 
     private func detail(_ row: ProjectRow) -> String {
-        "\(row.jobType?.label ?? "Job type not set") · Project \(row.projectNumber)"
+        "\(row.typeLine) · Project \(row.projectNumber)"
     }
 
     private func offlineLabel(_ row: ProjectRow) -> some View {

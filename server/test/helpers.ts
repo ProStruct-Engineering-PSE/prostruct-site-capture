@@ -72,7 +72,12 @@ export interface Harness {
   signIn(email?: string): Promise<{ access_token: string; refresh_token: string; [k: string]: unknown }>;
 }
 
-export async function harness(over: { config?: Partial<Config>; hub?: HubClient; hubAuth?: HubAuth; storage?: (base: string, h: { clock: FakeClock; bucketDir: string; config: Config }) => StorageBackend } = {}): Promise<Harness> {
+export async function harness(over: {
+  config?: Partial<Config>; hub?: HubClient; hubAuth?: HubAuth;
+  storage?: (base: string, h: { clock: FakeClock; bucketDir: string; config: Config }) => StorageBackend;
+  /** A real checklist provider instead of FakeChecklist (it gets the harness store and clock). */
+  checklistProvider?: (h: { store: Store; clock: FakeClock }) => ChecklistProvider;
+} = {}): Promise<Harness> {
   const logs = captureLogs();
   const server: Server = createServer();
   await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
@@ -89,7 +94,7 @@ export async function harness(over: { config?: Partial<Config>; hub?: HubClient;
   const hubAuth = over.hubAuth ?? new StandInHubAuth(config.devSigninCode, config.engineers);
   const alerts = new MemoryAlertSink();
   const checklist = new FakeChecklist();
-  const created = createApp({ config, clock, store, hubAuth, hub, storage, checklist, alertSink: alerts });
+  const created = createApp({ config, clock, store, hubAuth, hub, storage, checklist: over.checklistProvider?.({ store, clock }) ?? checklist, alertSink: alerts });
   server.on("request", created.app);
 
   const req: Harness["req"] = async (method, path, opts = {}) => {

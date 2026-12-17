@@ -39,6 +39,7 @@
 | Q-15 | Video without sound (D-26): OK, or do engineers need audio in the video? | Aakash |
 | Q-16 | Mesh export: we send USDZ + PLY (spec allows PLY or E57). Does psdraft or anyone downstream want E57, or a point cloud instead of a mesh? | Utsav |
 | Q-17 | Is the photo/note `position` (plan feet, height above the first floor, heading) what psdraft wants, or does it need the full 4x4 only? | Utsav |
+| Q-18 | Hub has 12 project types (Hub backend `src/data/projectFileTypes.ts`); the app and the package know 4 job types (`adu`, `garage_conversion`, `addition`, `remodel`). Mapped now: ADU; Addition/Remodel (engineer picks); Load-Bearing Wall Removal -> remodel. **Not set up** (the app says so and lets the visit start with the closest job type): Deck/Patio/Porch and Outdoor Living Space, Retaining Wall, New Home / New Custom Home / Ground Up Construction, Civil Engineering, OSE (Structural), Special Inspection. Which of these should Site Capture cover, in what order? Each needs its own checklist (approved, Q-07), steps that fit (an empty lot has no rooms to scan), and a new `job_type` value in the package, which is a format change for plan gen. Should construction inspections stay in Hub's field-inspection tool? | Talha / Aakash (which types), Utsav (new `job_type` values) |
 | Q-12 | The repo was made public to attach it. It holds company code (no secrets). Switch back to private once the Claude app is installed? | Talha |
 
 ## Risks
