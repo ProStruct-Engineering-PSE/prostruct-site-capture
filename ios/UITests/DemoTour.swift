@@ -140,7 +140,7 @@ final class DemoTour: XCTestCase {
 
     /// Wait until this part's narration is over (plus a short breath).
     private func endCue() {
-        let left = cueLength + 0.6 - Date().timeIntervalSince(cueStart)
+        let left = cueLength + 0.3 - Date().timeIntervalSince(cueStart)
         if left > 0 { Thread.sleep(forTimeInterval: left) }
     }
 
@@ -168,14 +168,14 @@ final class DemoTour: XCTestCase {
     /// Tap "Next: <title> →" at the bottom of the current step (scrolling down to it), or the step's row in the list.
     private func next(_ title: String) {
         let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Next: \(title)")).firstMatch
-        if find(button) { button.tap(); pause(1.0); return }
+        if find(button) { button.tap(); pause(0.6); return }
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        if find(row) { row.tap(); pause(1.0) }
+        if find(row) { row.tap(); pause(0.6) }
     }
 
     /// Scroll until the control is on screen (lists only create the rows that are visible).
     private func find(_ e: XCUIElement) -> Bool {
-        if e.waitForExistence(timeout: 1.5), e.isHittable { return true }
+        if e.waitForExistence(timeout: 0.6), e.isHittable { return true }
         for _ in 0..<7 {
             app.swipeUp()
             if e.exists, e.isHittable { return true }

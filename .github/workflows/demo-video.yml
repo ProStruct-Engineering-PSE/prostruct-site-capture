@@ -53,7 +53,10 @@ jobs:
             xcrun simctl bootstatus "$1" -b
             xcrun simctl ui "$1" appearance light
             xcrun simctl uninstall "$1" com.prostructengineering.sitecapture 2>/dev/null || true
-            for p in location microphone camera photos; do
+            # Install first, then allow location: a permission given before the app is installed does not stick,
+            # and the system's question would sit on top of the Arrive step.
+            xcrun simctl install "$1" "dd/Build/Products/Debug-iphonesimulator/Site Capture.app" || true
+            for p in location location-always microphone camera photos; do
               xcrun simctl privacy "$1" grant $p com.prostructengineering.sitecapture 2>/dev/null || true
             done
             # A made-up spot for the arrival GPS (Apple's sample location).
