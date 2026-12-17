@@ -17,7 +17,9 @@ final class LiveSystem {
     /// Free space on this iPad against the low-storage thresholds (3 GB / 1 GB / 300 MB).
     let storageGuard: StorageGuard
     let store: VisitStore
-    let keychain = KeychainTokenStore()
+    /// The sign-in tokens: the Keychain. Screenshot mode (test builds only) keeps them in memory, because the
+    /// unsigned simulator builds used for screenshots can't use the Keychain.
+    let keychain: TokenStore = AppDependencies.screenshotMode ? ScreenshotTokenStore() : KeychainTokenStore()
     let records: FileEngineerRecordStore
     let tokens: TokenProvider
     let transport: ResolvingUploadTransport
@@ -132,6 +134,14 @@ extension AppDependencies {
             device: DeviceInfo.current(),
             storage: sys.storageGuard)
     }
+}
+
+/// Screenshot mode only (test builds): sign-in tokens in memory, gone when the app closes.
+final class ScreenshotTokenStore: TokenStore, @unchecked Sendable {
+    private var tokens: SessionTokens?
+    func loadTokens() throws -> SessionTokens? { tokens }
+    func saveTokens(_ tokens: SessionTokens) throws { self.tokens = tokens }
+    func clearTokens() throws { tokens = nil }
 }
 
 /// The Keychain store (Platform) as VisitFlow's token store.
