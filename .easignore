@@ -1,7 +1,11 @@
 # What is NOT uploaded to Expo. This file replaces .gitignore there, so everything .gitignore keeps out is here too.
 .build/
 .swiftpm/
-*.xcodeproj/
+# The Xcode project IS uploaded (only its per-user data is not): Expo's command line treats the app as a native app
+# only when it finds ios/SiteCapture.xcodeproj. `make expo-preview` regenerates it first; the cloud build regenerates
+# it again from ios/project.yml (.eas/build/site-capture.yml), so the uploaded copy is never what gets built.
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
 xcuserdata/
 DerivedData/
 node_modules/

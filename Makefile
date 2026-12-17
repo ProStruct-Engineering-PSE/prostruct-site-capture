@@ -1,7 +1,7 @@
 # Everything that runs on Linux. `make test` before every commit.
 SWIFT ?= swift
 
-.PHONY: test test-contracts test-validator test-tools test-swift test-server samples schemas
+.PHONY: test test-contracts test-validator test-tools test-swift test-server samples schemas xcodeproj expo-preview expo-production
 
 test: test-contracts test-validator test-tools test-swift test-server
 
@@ -33,3 +33,14 @@ schemas:
 
 samples: schemas
 	python3 tools/samples/make_samples.py
+
+# Expo builds (docs/EXPO.md). The Xcode project is made fresh first: Expo's command line needs to see it to know this
+# is a native app. Apple key settings (EXPO_ASC_*) come from your Terminal, never from a file.
+xcodeproj:
+	cd ios && xcodegen generate
+
+expo-preview: xcodeproj
+	npx eas-cli@latest build --platform ios --profile preview
+
+expo-production: xcodeproj
+	npx eas-cli@latest build --platform ios --profile production --auto-submit

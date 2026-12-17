@@ -28,7 +28,16 @@ Run these in the repo folder. Passwords are typed by you, never put in a file.
 
 | Build | Command | Result |
 |---|---|---|
-| Test app | `npx eas-cli@latest build --platform ios --profile preview` | An install link. Shows the stand-in bar. Installs next to the one put on the phone from the Mac; visits are not shared between them |
-| TestFlight | `npx eas-cli@latest build --platform ios --profile production --auto-submit` | **Stops on purpose** while any stand-in in `contracts/standins.json` is active, and until the server has an https address |
+| Test app | `make expo-preview` | An install link. Shows the stand-in bar. Installs next to the one put on the phone from the Mac; visits are not shared between them |
+| TestFlight | `make expo-production` | **Stops on purpose** while any stand-in in `contracts/standins.json` is active, and until the server has an https address |
 
 The first build asks for the company's Apple team. Let Expo manage the certificates.
+
+Always build with `make`: it makes the Xcode project first (`ios/SiteCapture.xcodeproj`, not in git). Expo's command
+line looks for that project to know this is a native app; without it, it fails with "Cannot find
+'expo-modules-autolinking'". The cloud makes the project again from `ios/project.yml`, so the uploaded copy is not used.
+
+Apple sign-in for Expo is an App Store Connect **Team API key** (Admin), not an Apple ID password. Set these in the
+Terminal before `make expo-preview` (the `.p8` file stays on your Mac, never in the repository or a chat):
+`EXPO_ASC_API_KEY_PATH`, `EXPO_ASC_KEY_ID`, `EXPO_ASC_ISSUER_ID`, `EXPO_APPLE_TEAM_ID=G2BZQ33T4C`,
+`EXPO_APPLE_TEAM_TYPE=COMPANY_OR_ORGANIZATION`.
