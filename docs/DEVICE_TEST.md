@@ -165,3 +165,14 @@ Do these in a new visit, with nothing mirroring the screen, in about 20 minutes.
 
 For each step: OK or what happened. Screenshots of anything odd. If the app crashes, Xcode shows where; copy the red
 line. Also try the layout on the iPhone (it's built for iPad first): note any screen that's hard to use.
+
+## Low-storage warnings (added 2026-12-17, NEEDS DEVICE TEST)
+
+Optional, only if you can safely fill the phone (e.g. a large video you then delete). Free space is what
+**Settings → General → iPhone Storage** shows.
+
+- **L-1:** with less than 3 GB free, tap **Start visit**. Expect a "Low storage" message saying how many photos fit,
+  with **Start anyway** and **Cancel**.
+- **L-2:** with less than 1 GB free, open a visit. Expect an orange warning under the visit header.
+- **L-3:** with less than 300 MB free: the warning turns red; **Take photo** and **Scan a room** show "Not enough
+  space" and don't open the camera; a voice note and typed values still save, and the visit can be sealed.

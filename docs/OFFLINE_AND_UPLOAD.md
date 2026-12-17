@@ -54,9 +54,13 @@ and alerts (see `docs/OBSERVABILITY.md`). One upload run per visit at a time: a 
 
 ## 4. Low storage
 
-Before starting a visit: need at least 3 GB free (v1, no video), or a warning that names how many photos fit.
-During a visit: check free space every capture; warn at 1 GB; at 300 MB only notes and typed values are allowed (no
-new photos or scans), so the visit can still be finished and sealed.
+Before starting a visit: need at least 3 GB free (v1, no video), or a warning that names how many photos fit, with
+"Start anyway" or "Cancel" (project screen and "start from an address").
+During a visit: free space is checked on the visit screen and before every photo and room scan; under 1 GB an orange
+banner warns; under 300 MB the banner turns red and photos and room scans are refused with the reason, while voice
+notes and typed values still work, so the visit can still be finished and sealed. If the free space can't be read,
+nothing is blocked. Code: `CaptureCore/StorageGuard.swift` (thresholds), `VisitFlow/StorageAdvice.swift` (messages,
+tested), wired in `ios/App` (NEEDS DEVICE TEST). v2 3D scans and video have their own stop rules (`Capture3D`).
 
 ## 5. When local data may be deleted
 

@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import Foundation
 import VisitFlow
@@ -37,6 +38,8 @@ struct AppDependencies {
     let diagnostics: DiagnosticsSource?
     let lastUsed: LastUsedStore
     let device: Manifest.Device
+    /// Low-storage warnings (CaptureCore StorageGuard on the device's free space). Nil in previews: never warns.
+    var storage: StorageChecking? = nil
 
     static var appVersion: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
     static var appBuild: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "0" }

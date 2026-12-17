@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import SwiftUI
 import VisitFlow
@@ -13,6 +14,7 @@ struct ProjectDetailScreen: View {
     @State private var entry: CachedProject?
     @State private var error: String?
     @State private var downloading = false
+    @State private var storageWarning: String?
 
     var body: some View {
         Form {
@@ -68,6 +70,12 @@ struct ProjectDetailScreen: View {
             if let error { Section { Text(error).foregroundStyle(.red) } }
         }
         .navigationTitle("Project")
+        .alert("Low storage", isPresented: Binding(get: { storageWarning != nil }, set: { if !$0 { storageWarning = nil } })) {
+            Button("Start anyway") { storageWarning = nil; startNow() }
+            Button("Cancel", role: .cancel) { storageWarning = nil }
+        } message: {
+            Text(storageWarning ?? "")
+        }
         .onAppear(perform: load)
     }
 
@@ -93,6 +101,11 @@ struct ProjectDetailScreen: View {
     }
 
     private func start() {
+        if let w = app.storageWarningBeforeVisit() { storageWarning = w; return }
+        startNow()
+    }
+
+    private func startNow() {
         guard let jt = jobType else { return }
         do {
             try app.startVisit(origin: .project(projectNumber: projectNumber), jobType: jt,

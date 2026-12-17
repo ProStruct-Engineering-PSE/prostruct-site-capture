@@ -14,6 +14,8 @@ final class LiveSystem {
 
     let paths: AppDependencies.Paths
     let appLog: AppLog
+    /// Free space on this iPad against the low-storage thresholds (3 GB / 1 GB / 300 MB).
+    let storageGuard: StorageGuard
     let store: VisitStore
     let keychain = KeychainTokenStore()
     let records: FileEngineerRecordStore
@@ -33,6 +35,7 @@ final class LiveSystem {
         // so background uploads work while locked; excluded from backup. New files inherit the folder's class.
         for dir in [root, paths.visits, paths.projects, root.appendingPathComponent("Logs")] { Self.protectFolder(dir) }
         appLog = AppLog(directory: root.appendingPathComponent("Logs"))
+        storageGuard = StorageGuard(source: DeviceFreeSpace(), log: appLog)
         store = VisitStore(root: paths.visits, log: appLog)
         records = FileEngineerRecordStore(url: paths.engineerRecord)
         let records = self.records
@@ -126,7 +129,8 @@ extension AppDependencies {
             location: CoreLocationProvider(),
             diagnostics: LiveDiagnostics(log: sys.appLog, stamp: CrashReportStamp(url: sys.paths.lastCrashReport)),
             lastUsed: FileLastUsedStore(url: sys.paths.lastUsed),
-            device: DeviceInfo.current())
+            device: DeviceInfo.current(),
+            storage: sys.storageGuard)
     }
 }
 

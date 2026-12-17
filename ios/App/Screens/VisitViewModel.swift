@@ -24,6 +24,14 @@ final class VisitViewModel {
 
     var engineerID: String { draft.engineer.engineerID }
     var isSealed: Bool { draft.state == .sealed }
+
+    /// Free space right now against the thresholds (logs store.space_low / _critical when it gets worse).
+    var storageLevel: StorageLevel {
+        deps.storage?.currentLevel(visitID: draft.visitID, projectNumber: draft.project.projectNumber) ?? .ok
+    }
+
+    /// Why a photo or scan can't start (almost no space), or nil.
+    func storageBlock(_ kind: CaptureKind) -> String? { StorageAdvice.blocked(kind, at: storageLevel) }
     var deps: AppDependencies { app.deps }
     var saver: FormSaver { FormSaver(writer: writer, engineerID: engineerID, log: deps.log) }
 

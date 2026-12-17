@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import SwiftUI
 import VisitFlow
@@ -69,6 +70,11 @@ struct VisitHeader: View {
             Text(vm.draft.project.address).font(.callout)
             Text("\(vm.draft.project.jobType.label) · \(vm.draft.visitID)").font(.caption).foregroundStyle(.secondary)
             if vm.isSealed { Label("Sealed: read-only", systemImage: "lock.fill").font(.caption) }
+            if !vm.isSealed, let warning = StorageAdvice.banner(vm.storageLevel) {
+                Label(warning, systemImage: "externaldrive.badge.exclamationmark")
+                    .font(.caption).foregroundStyle(vm.storageLevel == .critical ? .red : .orange)
+                    .accessibilityIdentifier("storage-warning")
+            }
             if let old = vm.draft.replaces {
                 let c = Correction.carriedCounts(vm.draft)
                 Text("Correction of \(old): \(c.carried) carried, \(c.new) new").font(.caption)
