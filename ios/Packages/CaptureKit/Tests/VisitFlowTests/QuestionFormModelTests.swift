@@ -163,7 +163,9 @@ final class QuestionFormModelTests: XCTestCase {
         m.fields[5].cantCheck = true; m.fields[5].reason = "No grade stamp visible"; m.photos = ["IMG_1"]
         XCTAssertEqual(m.mismatches(in: d), [])
         m.fields[2].number = 24
-        XCTAssertEqual(m.mismatches(in: d), ["J-1 Spacing (in)"])
+        XCTAssertEqual(m.mismatches(in: d).count, 1)
+        XCTAssertTrue(m.mismatches(in: d)[0].hasSuffix(": Spacing (in)"))
+        XCTAssertFalse(m.mismatches(in: d)[0].contains("J-1"), "no internal IDs")
     }
 
     func testQuestionTextLabels() {

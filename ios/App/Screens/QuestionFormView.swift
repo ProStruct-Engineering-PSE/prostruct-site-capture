@@ -2,76 +2,59 @@ import CaptureModels
 import SwiftUI
 import VisitFlow
 
-/// C-06 One plan gen question. The exact question text is shown and returned. `assumed_now` (plan gen's current
-/// guess) stays hidden until the engineer has saved an answer; then it shows, and a differing answer asks for a
-/// re-check (the answer is never changed to match it).
+/// C-06 One question from the office (plan gen). The exact question text is shown and returned. `assumed_now` (the
+/// office's current guess) stays hidden until the engineer has saved an answer; then it shows, and a differing answer
+/// asks for a re-check (the answer is never changed to match it).
 struct QuestionFormView: View {
     let vm: VisitViewModel
     @State var model: QuestionFormModel
-    @State private var problems: [String] = []
-    @Environment(\.dismiss) private var dismiss
+    @State private var problems: [FormProblem] = []
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Section("Question from plan gen") {
-                    Text(model.question.question).font(.headline)
-                    if let step = model.question.stepName { Text(step).font(.caption).foregroundStyle(.secondary) }
-                    if model.isUnknownType {
-                        Text("This answer type is new to the app. Answer in words.").font(.caption).foregroundStyle(Brand.warning)
-                    }
-                }
-                if let assumed = model.assumedNowVisible {
-                    Section("Plan gen assumed") {
-                        Text(assumed)
-                        if model.needsRecheck {
-                            Text(QuestionText.recheck).foregroundStyle(Brand.warning)
-                            Button("I checked again: my answer stands") { model.recheckConfirmed = true }
-                        }
-                    }
-                }
-                Section {
-                    Toggle("Can't answer this question", isOn: $model.wholeNull)
-                        .disabled(model.noChoiceFits)
-                }
-                if model.wholeNull || model.noChoiceFits {
-                    Section("Why it can't be answered (required)") {
-                        TextField("e.g. footing is below grade, not dug out", text: $model.wholeNullReason, axis: .vertical)
-                    }
-                } else {
-                    answerSection
-                    Section("How you found it") {
-                        Picker("Method", selection: $model.method) {
-                            ForEach(CaptureModels.Method.allCases, id: \.self) { m in Text(m.label).tag(Optional(m)) }
-                        }
-                    }
-                }
-                elementsSection
-                Section(model.photoRequired ? "Photo (required)" : "Photos") {
-                    TakePhotoButton(vm: vm, checklistItemIDs: itemIDs, elementIDs: model.elementIDs) { ids in
-                        model.photos.append(contentsOf: ids.filter { !model.photos.contains($0) })
-                    }
-                    if !model.photos.isEmpty { Text(model.photos.joined(separator: ", ")).font(.caption) }
-                    if model.photoRequired && model.photos.isEmpty {
-                        TextField("No photo? Say why", text: $model.photoNullReason)
-                    }
-                }
-                Section("Note") { TextField("Optional", text: $model.note, axis: .vertical) }
-                if !problems.isEmpty {
-                    Section("Fix these to save") { ForEach(problems, id: \.self) { Text($0).foregroundStyle(Brand.error) } }
+        FormSheet(vm: vm, title: "Office question", problems: $problems, value: model, media: model.photos,
+                  saveTitle: model.saved == nil ? "Save answer" : "Save again", onSave: save) {
+            Section("Question from the office") {
+                Text(model.question.question).font(.headline)
+                if let step = model.question.stepName { Text(step).font(.callout).foregroundStyle(.secondary) }
+                if model.isUnknownType {
+                    Text("This answer type is new to the app. Answer in words.").font(.callout).foregroundStyle(Brand.warning)
                 }
             }
-            .disabled(vm.isSealed)
-            .navigationTitle(model.question.key)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(vm.isSealed ? "Close" : "Cancel") { dismiss() } }
-                if !vm.isSealed {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button(model.saved == nil ? "Save answer" : "Save again") { save() }
+            if let assumed = model.assumedNowVisible {
+                Section("The office assumed") {
+                    Text(assumed)
+                    if model.needsRecheck {
+                        Text(QuestionText.recheck).foregroundStyle(Brand.warning)
+                        Button("I checked again: my answer stands") { model.recheckConfirmed = true }
+                            .frame(minHeight: 44)
                     }
                 }
             }
+            Section {
+                Toggle("Can't answer this question", isOn: $model.wholeNull)
+                    .disabled(model.noChoiceFits)
+                    .frame(minHeight: 44)
+            }
+            if model.wholeNull || model.noChoiceFits {
+                Section("Why it can't be answered (required)") {
+                    TextField("e.g. footing is below grade, not dug out", text: $model.wholeNullReason, axis: .vertical)
+                        .frame(minHeight: 44)
+                }
+            } else {
+                answerSection
+                MethodSection(method: $model.method)
+            }
+            elementsSection
+            Section(model.photoRequired ? "Photo (required)" : "Photos") {
+                TakePhotoButton(vm: vm, checklistItemIDs: itemIDs, elementIDs: model.elementIDs) { ids in
+                    model.photos.append(contentsOf: ids.filter { !model.photos.contains($0) })
+                }
+                MediaStrip(vm: vm, photoIDs: model.photos) { removed in model.photos.removeAll { $0 == removed } }
+                if model.photoRequired && model.photos.isEmpty {
+                    TextField("No photo? Say why", text: $model.photoNullReason).frame(minHeight: 44)
+                }
+            }
+            Section("Note") { TextField("Optional", text: $model.note, axis: .vertical).frame(minHeight: 44) }
         }
     }
 
@@ -95,8 +78,8 @@ struct QuestionFormView: View {
                 ForEach($model.fields) { $f in QuestionFieldRow(field: $f) }
                 let mismatches = model.mismatches(in: vm.draft)
                 if !mismatches.isEmpty {
-                    Text("Differs from the element you picked: \(mismatches.joined(separator: ", ")). Saving writes the "
-                         + "answer to the element too, so both match.").font(.caption).foregroundStyle(Brand.warning)
+                    Text("Differs from what you picked below: \(mismatches.joined(separator: "; ")). "
+                         + "Saving writes the answer there too, so both match.").font(.callout).foregroundStyle(Brand.warning)
                 }
             }
         }
@@ -113,23 +96,24 @@ struct QuestionFormView: View {
                         model.elementIDs.removeAll { $0 == o.id }
                     }
                 })) {
-                    Text(o.label).font(o.suggested ? .body : .callout).foregroundStyle(o.suggested ? .primary : .secondary)
+                    Text(o.label)
+                        .foregroundStyle(o.suggested ? .primary : .secondary)
                 }
+                .frame(minHeight: 44)
             }
         }
     }
 
-    private func save() {
+    /// Saves; stays open when the office assumed something different (the engineer is asked to re-check).
+    private func save() -> Bool {
         var m = model
-        problems = vm.run {
+        problems = vm.runProblems {
             try QuestionSaver(writer: vm.writer, recorder: vm.deps.answerRecorder, engineerID: vm.engineerID,
                               log: vm.deps.log).save(&m)
         }
-        if problems.isEmpty {
-            model = m
-            // Stay open when plan gen assumed something different: the engineer is asked to re-check.
-            if !model.needsRecheck { dismiss() }
-        }
+        guard problems.isEmpty else { return false }
+        model = m
+        return !model.needsRecheck
     }
 }
 
@@ -154,6 +138,7 @@ struct QuestionFieldRow: View {
             }
             CantCheckControls(cantCheck: $field.cantCheck, reason: $field.reason, method: $field.method,
                               presets: field.name == "species_grade" ? [MemberForm.noStamp] : [])
+            FieldProblem(field: field.name)
         }
     }
 

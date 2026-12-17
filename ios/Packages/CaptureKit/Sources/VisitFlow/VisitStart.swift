@@ -97,11 +97,14 @@ public struct VisitStarter {
             if fable.status == .standin { standinsActive.insert(StandIn.fableChecklist.rawValue) }
         }
 
-        let draft = VisitDraft(visitID: visitID,
+        var draft = VisitDraft(visitID: visitID,
                                project: ProjectRef(projectNumber: projectNumber, address: address, jobType: jobType),
                                engineer: engineer, startedAt: Timestamps.string(now), device: device,
                                standinsActive: standinsActive.sorted(), checklist: items,
                                standardListVersion: version, fable: fable, questions: questions)
+        // UX-S5: the building exists from the start, so scanning and the site forms work at once. Its origin, axes
+        // and north angle stay empty for the engineer: nothing is guessed, and the review asks for them.
+        draft.floorplan.buildings = [BuildingSetup.starter(engineerID: engineer.engineerID, now: now)]
         var fields = ["visit_id": visitID, "job_type": jobType.rawValue]
         if let pn = projectNumber { fields["project_number"] = pn }
         log.log(.visitStarted, fields)
@@ -125,6 +128,32 @@ public struct VisitStarter {
                                   visitID: visitID ?? Identifiers.newVisitID(date: now), now: now,
                                   projectAddress: projectAddress)
         return try repository.create(draft)
+    }
+}
+
+/// UX-S5: the building every visit starts with.
+public enum BuildingSetup {
+    public static let starterName = "Main house"
+    public static let starterID = "B-1"
+
+    /// "Main house" with the first floor. Origin, x, y and north are left empty: the engineer fills them in.
+    public static func starter(engineerID: String, now: Date) -> Record<BuildingValues> {
+        Record(id: starterID,
+               values: BuildingValues(name: starterName, origin: "", xAxis: "", yAxis: "", northAngleDeg: nil,
+                                      floorIDs: [.first], tapeCheckIDs: []),
+               evidence: Evidence(method: nil, recordedBy: engineerID, recordedAt: Timestamps.string(now)))
+    }
+
+    /// The origin corner and both directions are written down.
+    public static func hasOriginWords(_ b: Record<BuildingValues>) -> Bool {
+        [b.values.origin, b.values.xAxis, b.values.yAxis].allSatisfy { $0.nonEmpty != nil }
+    }
+
+    /// "Main house: pick the origin corner and the x and y directions (Building setup)." for each building missing them.
+    public static func missingOrigin(_ d: VisitDraft) -> [String] {
+        d.floorplan.buildings.filter { !hasOriginWords($0) }.map {
+            "\($0.values.name): pick the origin corner and the x and y directions (Building setup)."
+        }
     }
 }
 

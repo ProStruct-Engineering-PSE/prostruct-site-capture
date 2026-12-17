@@ -252,7 +252,7 @@ final class ResolvingUploadTransport: UploadTransport, ResumableTransport, @unch
     func status(visitID: String) async throws -> RemoteVisitStatus { try await resolve().status(visitID: visitID) }
 }
 
-/// Agent E: bundled standard lists + merge with the plan gen questions (Fable items only come from the server).
+/// Agent E: bundled standard lists + merge with the office (plan gen) questions (extra items only come from the server).
 struct AgentEChecklists: ChecklistProviding {
     func checklist(for jobType: JobType, questions: SiteQuestionSet?) throws -> (version: String, items: [ChecklistEntry]) {
         let std = try StandardChecklists.list(for: jobType)
@@ -263,7 +263,13 @@ struct AgentEChecklists: ChecklistProviding {
 struct AgentEReviewGate: ReviewGating {
     func evaluate(_ draft: VisitDraft) -> ReviewOutcome {
         let r = ReviewGate.evaluate(draft)
-        return ReviewOutcome(canSeal: r.canSeal, blocking: r.blocking.map(\.message), warnings: r.warnings.map(\.message))
+        // UX-S10: keep what each message is about, so the review can open its step.
+        var targets: [String: ReviewTarget] = [:]
+        for i in r.blocking where targets[i.message] == nil {
+            targets[i.message] = ReviewTarget(itemID: i.itemID, elementID: i.elementID)
+        }
+        return ReviewOutcome(canSeal: r.canSeal, blocking: r.blocking.map(\.message), warnings: r.warnings.map(\.message),
+                             targets: targets)
     }
 }
 

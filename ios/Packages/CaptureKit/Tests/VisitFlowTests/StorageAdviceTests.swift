@@ -21,7 +21,7 @@ final class StorageAdviceTests: XCTestCase {
         space.bytes = 2_100_000_000
         let w = StorageAdvice.startVisitWarning(guard_.startVisitCheck())
         // (2.1 GB - 300 MB reserve) / 5 MB per photo = 360 photos.
-        XCTAssertEqual(w?.hasPrefix("Only 2.1 GB free on this iPad: about 360 photos fit."), true, w ?? "nil")
+        XCTAssertEqual(w?.hasPrefix("Only 2.1 GB free on this iPad: about 360 photos fit (a visit should start with 3 GB free)."), true, w ?? "nil")
         XCTAssertTrue(w?.contains("start anyway") ?? false)
     }
 
@@ -30,10 +30,12 @@ final class StorageAdviceTests: XCTestCase {
         let g = StorageGuard(source: space)
         XCTAssertNil(StorageAdvice.banner(g.currentLevel(visitID: nil, projectNumber: nil)))
         space.bytes = 900_000_000
-        XCTAssertEqual(StorageAdvice.banner(g.currentLevel(visitID: nil, projectNumber: nil)), ErrorCode.storageLow.userMessage)
+        XCTAssertEqual(StorageAdvice.banner(g.currentLevel(visitID: nil, projectNumber: nil))?.hasPrefix("Less than 1 GB free"), true)
         space.bytes = 200_000_000
-        XCTAssertEqual(StorageAdvice.banner(g.currentLevel(visitID: nil, projectNumber: nil)),
-                       ErrorCode.storageCritical.userMessage)
+        XCTAssertEqual(StorageAdvice.banner(g.currentLevel(visitID: nil, projectNumber: nil))?.hasPrefix("Less than 300 MB free"), true)
+        // UX-S17: every message names its limit the same way, and one explanation covers all three.
+        for limit in ["3 GB", "1 GB", "300 MB"] { XCTAssertTrue(StorageAdvice.explanation.contains(limit)) }
+        XCTAssertTrue(StorageAdvice.blocked(.photo, at: .critical)!.contains("300 MB"))
     }
 
     func testCriticalBlocksPhotosAndScansButNotNotesOrTypedValues() {

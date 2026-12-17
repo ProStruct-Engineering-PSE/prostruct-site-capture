@@ -74,8 +74,8 @@ time it runs on a real phone. Write down what you see at each step (OK / what we
     - **Wall types**: **Add a wall type**, measured at a door opening.
     - **Structure, Site, Utilities, Tape checks**: fill a few forms; use "can't check" with a reason for some.
     - Photos from a form (T-08) and a **voice note** with the hold-to-talk button (T-09).
-    - **Plan gen questions**: the "assumed" value must only appear AFTER you answer.
-    - **Review and seal**: it must refuse while required items are missing.
+    - **Office questions**: the "assumed" value must only appear AFTER you answer.
+    - **Review and finish**: it must refuse while required items are missing.
 12. With the demo server nothing is uploaded: the visit stays "Saved on iPad". That is expected.
 
 ## R. Short retest list for the fixes from the first test (do these first)
@@ -123,9 +123,9 @@ Do these in a new visit, with nothing mirroring the screen, in about 20 minutes.
 - **S-2 Kill mid-photo (T-11).** Tap **Take photo** and immediately swipe the app away. Reopen: the visit opens, every
   earlier photo is there. The next photo gets a new number (a photo saved just before the kill is kept, never
   overwritten).
-- **S-3 Seal quickly (fast path, test builds only).** In **Review and seal**, tap **TEST: Close all remaining with
+- **S-3 Seal quickly (fast path, test builds only).** In **Review and finish**, tap **TEST: Close all remaining with
   a reason**. Every open item is closed with "TEST BUILD: closed in bulk ...". Answer the "Origin check" if still
-  listed, then **Seal visit** → **Seal**. This button does not exist in a Release build.
+  listed, then **Finish & lock visit** → **Finish & lock**. This button does not exist in a Release build.
 - **S-4 Upload (T-10)**: section D below.
 - **S-5 Background upload**: step 16 below.
 - **S-6 Scan accuracy against a tape.** Pick 5 walls; tape each length and type them as tape checks (or write them
@@ -326,3 +326,29 @@ Optional, only if you can safely fill the phone (e.g. a large video you then del
 - **L-2:** with less than 1 GB free, open a visit. Expect an orange warning under the visit header.
 - **L-3:** with less than 300 MB free: the warning turns red; **Take photo** and **Scan a room** show "Not enough
   space" and don't open the camera; a voice note and typed values still save, and the visit can be sealed.
+
+## Easier screens and ProStruct look (added 2026-12-17, NEEDS DEVICE TEST)
+
+The app now uses the ProStruct green and logo, and many screens changed. Nothing below has run on a phone yet.
+
+- **U-1 Look:** the app icon is the ProStruct house mark; sign-in shows the ProStruct wordmark. Switch the phone to
+  dark mode (Settings → Display & Brightness): text on green buttons must still be easy to read.
+- **U-2 Start:** a new visit already has **Main house**. The GPS status fills in by itself when the visit opens (no
+  button). In a basement or with Location off, expect **Try again** and **Save without GPS**.
+- **U-3 Next step:** each step ends with a green **Next: …** button and "Step n of 10". Walk the whole visit with it.
+- **U-4 Photos:** **Take photo** keeps the camera open: take 3 photos in a row; each shows "Saved – Photo N" and a
+  thumbnail; **Done** closes. With camera access turned off for the app, expect **Open Settings**.
+- **U-5 Voice note:** tap once to start (red, with a timer), tap again to save. Holding and releasing also works.
+  Play a saved note back from **Photos and notes**.
+- **U-6 Delete by mistake:** swipe left on a record in a list → **Delete** asks first. Delete a photo from **Photos and
+  notes**: it says where the photo is used. A wall from a scan can't be deleted and says why.
+- **U-7 Forms:** type a length and tap **Save** straight away, without closing the keyboard: the value must be kept.
+  Swipe a form down after typing: it must not close; **Cancel** asks "Discard changes?". The keyboard has **Done** and
+  the ' " ½ ¼ ¾ keys on length fields.
+- **U-8 Room scan:** after a scan, the room-name chooser offers names not used yet. The building corner text uses
+  wall names (e.g. "Kitchen – north wall"), not codes like W-2.
+- **U-9 Review:** **Still to do** is at the top; tapping a line opens its step.
+- **U-10 Offline and upload:** in airplane mode a line "Offline · you can keep working…" shows at the top. Finish a
+  visit: it says "Locked – …" with the reason it is waiting, and **Upload now** works when back online.
+- **U-11 v2 only:** on the 3D scan screen the map says "N gaps to fill" in words (no point or cell counts).
+

@@ -47,8 +47,62 @@ public enum UploadDisplayPhase: Equatable, Sendable {
     }
 }
 
+/// UX-S15: what a finished visit's upload status means for the engineer, and whether "Upload now" helps.
+public struct UploadAdvice: Equatable, Sendable {
+    public var title: String
+    public var detail: String?
+    public var tone: UploadDisplayPhase.Tone
+    /// Show "Upload now" (a sealed visit waiting, with a connection).
+    public var offersUploadNow: Bool
+    /// Show "Link to project".
+    public var offersLink: Bool
+
+    public static func of(_ phase: UploadDisplayPhase, online: Bool, demoServer: Bool = false) -> UploadAdvice {
+        let offline = "No connection right now. It uploads by itself when you're back online; the visit is safe on this iPad."
+        switch phase {
+        case .notFinished:
+            return UploadAdvice(title: "Not finished", detail: "Saved on this iPad. Open it to carry on.",
+                                tone: .neutral, offersUploadNow: false, offersLink: false)
+        case .savedOnDevice:
+            if demoServer {
+                return UploadAdvice(title: "Finished and locked", detail: "Test build on the demo server: nothing is uploaded.",
+                                    tone: .neutral, offersUploadNow: false, offersLink: false)
+            }
+            return UploadAdvice(title: "Waiting to upload",
+                                detail: online ? "It starts by itself. Tap Upload now if it hasn't started." : offline,
+                                tone: online ? .progress : .attention, offersUploadNow: online, offersLink: false)
+        case .uploading(let p):
+            return UploadAdvice(title: "Uploading \(max(0, min(100, p)))%",
+                                detail: online ? "Keep the app open if you can; it also carries on in the background."
+                                               : "Paused: " + offline.prefix(1).lowercased() + offline.dropFirst(),
+                                tone: .progress, offersUploadNow: false, offersLink: false)
+        case .uploaded:
+            return UploadAdvice(title: "Uploaded", detail: "The office has every file.", tone: .good,
+                                offersUploadNow: false, offersLink: false)
+        case .spaceFreed:
+            return UploadAdvice(title: "Uploaded", detail: "Photos and scans were removed from this iPad to free space.",
+                                tone: .good, offersUploadNow: false, offersLink: false)
+        case .needsSignIn:
+            return UploadAdvice(title: "Waiting to upload: sign in",
+                                detail: "Your sign-in has run out. Sign in again (Settings) and it uploads by itself. "
+                                    + "The visit is safe on this iPad.",
+                                tone: .attention, offersUploadNow: false, offersLink: false)
+        case .blocked(.visitNotLinked):
+            return UploadAdvice(title: "Waiting to upload: link it to a project",
+                                detail: "This visit was started from an address. Link it to its Design Hub project and it uploads.",
+                                tone: .attention, offersUploadNow: false, offersLink: true)
+        case .blocked(let code):
+            let m = code.userMessage
+            return UploadAdvice(title: "Waiting to upload", detail: m.isEmpty ? (online ? nil : offline) : m,
+                                tone: .attention, offersUploadNow: online && code.retry != .never, offersLink: false)
+        }
+    }
+}
+
 /// Upload state per visit, from CaptureCore's upload queue and storage guard (Agent A).
 public protocol UploadStatusSource: AnyObject {
+    /// UX-S15: try every waiting upload now (ignoring the retry wait). Default: nothing.
+    func uploadNow()
     func phase(for visitID: String) -> UploadDisplayPhase
     /// True only when the server confirmed every file and the deletion rules allow it (StorageGuard).
     func canFreeSpace(visitID: String) -> Bool
@@ -60,6 +114,10 @@ public protocol UploadStatusSource: AnyObject {
 
 extension UploadStatusSource {
     public func waitingForWiFiBytes(visitID: String) -> Int64 { 0 }
+}
+
+extension UploadStatusSource {
+    public func uploadNow() {}
 }
 
 /// A fixed status for previews and tests.
@@ -106,6 +164,11 @@ public struct VisitRow: Equatable, Sendable, Identifiable {
     /// A sealed visit can be corrected (a new visit that replaces it).
     public var canCorrect: Bool { sealed }
     public var title: String { projectNumber.map { "Project \($0)" } ?? "No project yet" }
+    /// UX-S18: lists lead with the street address; the project number is a detail under it.
+    public var headline: String { address.isEmpty ? title : address }
+    public var detailLine: String {
+        [projectNumber.map { "Project \($0)" } ?? "Not linked to a project yet", jobType.label].joined(separator: " · ")
+    }
 }
 
 public enum VisitList {

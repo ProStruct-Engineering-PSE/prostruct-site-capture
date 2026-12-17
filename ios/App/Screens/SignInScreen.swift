@@ -46,14 +46,14 @@ struct SignInScreen: View {
                         }
                         .disabled(app.deps.liveServer == nil)
                         if app.isDemoServer {
-                            Text("Demo: any email works. Any 6-digit code works except 000000.").font(.caption)
+                            Text("Demo: any email works. Any 6-digit code works except 000000.").font(.callout)
                         } else {
                             // The dev server runs on Talha's Mac: type its address (server/README.md).
                             TextField("http://<your Mac's IP>:8080/v1", text: devServerURL)
                                 .keyboardType(.URL)
                                 .textInputAutocapitalization(.never)
                                 .autocorrectionDisabled()
-                            Text("The Mac and this phone must be on the same Wi-Fi.").font(.caption)
+                            Text("The Mac and this phone must be on the same Wi-Fi.").font(.callout)
                         }
                     }
                 }
@@ -63,19 +63,23 @@ struct SignInScreen: View {
                         TextField("name@company.com", text: $email)
                             .keyboardType(.emailAddress).textContentType(.emailAddress)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
-                        Button("Send me a code") { Task { await send() } }.disabled(busy || email.isEmpty)
+                        Button("Send me a code") { Task { await send() } }
+                            .buttonStyle(.brandPrimary)
+                            .disabled(busy || email.isEmpty)
                     }
                 case .code(let sentTo):
                     Section("Code sent to \(sentTo)") {
                         TextField("Code from the email", text: $code)
                             .keyboardType(.numberPad).textContentType(.oneTimeCode)
-                        Button("Sign in") { Task { await verify() } }.disabled(busy || code.isEmpty)
+                        Button("Sign in") { Task { await verify() } }
+                            .buttonStyle(.brandPrimary)
+                            .disabled(busy || code.isEmpty)
                         Button("Use a different email") { model?.startOver(); sync() }
                     }
                 case .signedIn(let e):
                     Section { Text("Signed in as \(e.name)") }
                 }
-                if busy { ProgressView() }
+                if busy { ProgressView("Please wait…") }
                 if let error { Section { Text(error).foregroundStyle(Brand.error) } }
             }
             .navigationTitle("Site Capture")
