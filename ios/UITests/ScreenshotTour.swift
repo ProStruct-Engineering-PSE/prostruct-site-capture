@@ -48,7 +48,6 @@ final class ScreenshotTour: XCTestCase {
 
         // The visit: the step list, then each step.
         sleep(3)
-        app.tap()  // lets the alert monitor answer a location prompt
         shot("visit-steps")
         let steps = ["Arrive", "Building setup", "Rooms", "Wall types", "Structure", "Site", "Utilities",
                      "Tape checks", "Office questions", "Review and finish"]
@@ -90,6 +89,18 @@ final class ScreenshotTour: XCTestCase {
         guard email.waitForExistence(timeout: 15) else { return }
         sleep(1)
         shot("sign-in")
+        // Debug builds may open on the dev server: switch to the made-up demo server.
+        if !app.staticTexts["Demo: any email works. Any 6-digit code works except 000000."].exists {
+            let server = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Server'")).firstMatch
+            if tapIfExists(server, wait: 2) {
+                let demo = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Demo server'")).firstMatch
+                if !tapIfExists(demo, wait: 2) {
+                    tapIfExists(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Demo server'")).firstMatch,
+                                wait: 1)
+                }
+                sleep(1)
+            }
+        }
         email.tap()
         email.typeText("engineer@example.com")
         tapIfExists(app.buttons["Send me a code"], wait: 2)
