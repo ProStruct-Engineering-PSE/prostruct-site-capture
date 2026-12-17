@@ -329,6 +329,16 @@ public struct ProjectRow: Equatable, Sendable, Identifiable {
     public var scopeSummary: String
     public var offline: OfflineStatus
     public var id: String { projectNumber }
+    /// UX-S18: the list leads with the street address.
+    public var headline: String { address.isEmpty ? "Project \(projectNumber)" : address }
+
+    /// Search by street, number, project number or scope (case and spaces ignored).
+    public func matches(_ query: String) -> Bool {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace)
+        guard !words.isEmpty else { return true }
+        let hay = [address, projectNumber, scopeSummary, jobType?.label ?? ""].joined(separator: " ").lowercased()
+        return words.allSatisfy { hay.contains($0) }
+    }
 }
 
 /// The project list screen: from the server when online, from the cache when not.
