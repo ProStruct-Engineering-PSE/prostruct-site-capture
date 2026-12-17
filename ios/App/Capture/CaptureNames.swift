@@ -43,6 +43,53 @@ enum CaptureNames {
         return mx >= 0 ? "right" : "left"
     }
 
+    /// The two ends of a wall in words, as drawn on the plan: ("left end", "right end") or ("bottom end", "top end").
+    static func ends(of w: WallValues) -> (start: String, end: String) {
+        let dx = w.end.xFt - w.start.xFt, dy = w.end.yFt - w.start.yFt
+        if abs(dx) >= abs(dy) { return dx >= 0 ? ("left end", "right end") : ("right end", "left end") }
+        return dy >= 0 ? ("bottom end", "top end") : ("top end", "bottom end")
+    }
+
+    /// Which way the plan's x would run from `a` toward `b`: "to the right", "to the left", "up", "down".
+    static func direction(from a: PlanPoint, to b: PlanPoint) -> String {
+        let dx = b.xFt - a.xFt, dy = b.yFt - a.yFt
+        if abs(dx) >= abs(dy) { return dx >= 0 ? "to the right" : "to the left" }
+        return dy >= 0 ? "up" : "down"
+    }
+
+    // MARK: room names (UX-C5)
+
+    /// Names a house often has more than one of: offered again as "Bedroom 2", "Bedroom 3".
+    static let repeatableRoomNames: Set<String> = ["Bedroom", "Bathroom", "Hallway", "Office", "Laundry", "Other"]
+
+    /// True when `name` is already a room on this floor (case and spaces ignored).
+    static func isUsed(_ name: String, in used: [String]) -> Bool {
+        let n = name.trimmingCharacters(in: .whitespaces).lowercased()
+        return used.contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == n }
+    }
+
+    /// "Bedroom 2" when "Bedroom" is taken (then 3, 4 ...).
+    static func numbered(_ name: String, used: [String]) -> String {
+        let base = name.trimmingCharacters(in: .whitespaces)
+        var i = 2
+        while isUsed("\(base) \(i)", in: used) { i += 1 }
+        return "\(base) \(i)"
+    }
+
+    /// Names to offer for the next room: the usual list without the ones already used on this floor (a used
+    /// Bedroom comes back as "Bedroom 2"). Basement and Attic only on those floors; "Other" is the typed name.
+    static func roomSuggestions(used: [String], floor: FloorID) -> [String] {
+        var out: [String] = []
+        for name in ScannedRoom.namePickList where name != "Other" {
+            if name == "Basement" && floor != .basement { continue }
+            if name == "Attic" && floor != .attic { continue }
+            if !isUsed(name, in: used) { out.append(name) } else if repeatableRoomNames.contains(name) {
+                out.append(numbered(name, used: used))
+            }
+        }
+        return out
+    }
+
     /// Plain names for walls: "Kitchen – top wall, 12' 4"", "Wall between Kitchen and Hallway, 9' 0"",
     /// "Outside wall, 30' 0"". Two walls that would read the same get "(1)", "(2)". Keyed by wall ID.
     static func walls(_ walls: [Record<WallValues>], rooms: [Record<RoomValues>]) -> [String: String] {
