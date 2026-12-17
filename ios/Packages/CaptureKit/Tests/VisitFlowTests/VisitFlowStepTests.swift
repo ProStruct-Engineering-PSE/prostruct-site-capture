@@ -29,6 +29,17 @@ final class VisitStepTests: XCTestCase {
         XCTAssertEqual(VisitStep.allCases.last, .review)
     }
 
+    func testArriveShowsGPSOnceWithItsChecklistItem() throws {
+        let d = emptyDraft()
+        XCTAssertTrue(d.checklist.contains { $0.id == Arrive.gpsItem })
+        let todo = StepItems.todo(.arrive, in: d)
+        let gps = todo.filter { $0.text.contains("GPS") }
+        XCTAssertEqual(gps.count, 1, "\(todo.map(\.text))")
+        XCTAssertEqual(todo.first?.text, "GPS, date and time")
+        XCTAssertEqual(todo.first?.itemID, Arrive.gpsItem, "so it keeps \"Can't do this? Give a reason\"")
+        XCTAssertEqual(VisitSteps.progress(of: .arrive, in: d).missing.filter { $0.contains("GPS") }.count, 1)
+    }
+
     func testArriveStep() throws {
         let w = MemoryVisitWriter(emptyDraft())
         var p = VisitSteps.progress(of: .arrive, in: w.draft)

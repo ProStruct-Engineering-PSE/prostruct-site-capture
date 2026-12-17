@@ -119,7 +119,7 @@ public enum StepItems {
         // Items listed in full below ("Checklist for this step") are not repeated here.
         let listedBelow = Set(uncovered(step, in: d).map(\.id))
         return p.missing.compactMap { text in
-            let item = missingItems.first { $0.title == text }
+            let item = missingItems.first { $0.title == text || (text == Arrive.gpsText && $0.id == Arrive.gpsItem) }
             if let item, listedBelow.contains(item.id) { return nil }
             return StepTodo(text: DisplayNames.clean(text, in: d), itemID: item?.id)
         }

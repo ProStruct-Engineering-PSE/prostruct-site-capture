@@ -215,3 +215,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   Lead: error messages without "Fable"/"plan gen", removal log events, dark-mode contrast, wall/room IDs off the
   room-scan screen. v1 merged into v2; v2 3D scan/video screens themed, coverage in words (UX-P8). Swift 407 (v1) /
   485 (v2), server 161 / 170, all pass. All screen changes NEEDS DEVICE TEST (U-1..U-11).
+- 2026-12-17: Simulator screenshots (`docs/screenshots/`, workflow `screenshots.yml`, commit message `[screenshots]`;
+  test builds' `-screenshotMode` hides the test-build bar). Found and fixed: Sign in hidden behind the iPhone number
+  pad (6 digits now sign in, keypad button), a failed sign-in save said "no connection", and Arrive listed GPS twice
+  (step line + ARR-3): now one line "GPS, date and time" with "Can't do this? Give a reason".

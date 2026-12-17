@@ -141,8 +141,15 @@ public enum VisitSteps {
         let fp = d.floorplan
         switch step {
         case .arrive:
-            if d.arrivalGPS != nil || d.arrivalGPSNullReason != nil { started = true } else {
-                missing.insert("GPS, date and time", at: 0)
+            if d.arrivalGPS != nil || d.arrivalGPSNullReason != nil { started = true } else if
+                let gps = items.first(where: { $0.id == Arrive.gpsItem }) {
+                // One line, not two: the checklist's GPS item stands for it, first in the list.
+                if let at = missing.firstIndex(of: gps.title) {
+                    missing.remove(at: at)
+                    missing.insert(Arrive.gpsText, at: 0)
+                }
+            } else {
+                missing.insert(Arrive.gpsText, at: 0)
             }
         case .building:
             if fp.buildings.isEmpty { missing.insert("Building origin and x/y directions", at: 0) }
@@ -300,6 +307,10 @@ public protocol LocationProviding {
 public enum Arrive {
     public static let streetFrontItem = "ARR-1"
     public static let addressNumberItem = "ARR-2"
+    /// The standard item for GPS, date and time (completed by `record`).
+    public static let gpsItem = "ARR-3"
+    /// How that line reads on screen.
+    public static let gpsText = "GPS, date and time"
     public static let noFixReason = "No GPS fix at arrival"
 
     /// Record the arrival. With no GPS fix, a reason is written instead (never a guessed position).
