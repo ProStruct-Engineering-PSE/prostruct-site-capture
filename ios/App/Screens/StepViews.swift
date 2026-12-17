@@ -484,7 +484,7 @@ struct Scans3DRow: View {
             Text(title)
             if let detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
             Text(placement).font(.caption)
-                .foregroundStyle(placement == Scans3DStepModel.placedText ? Color.secondary : Color.orange)
+                .foregroundStyle(placement == Scans3DStepModel.placedText ? Color.secondary : Brand.warning)
             if canPlace, let frameID, !vm.isSealed, Scans3DSupport.isSupported {
                 PlaceInBuildingLauncher(vm: vm, frameID: frameID)
             }

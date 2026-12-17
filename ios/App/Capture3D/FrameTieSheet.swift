@@ -195,7 +195,7 @@ struct FrameTieSheet: View {
             Form {
                 if let via = model.placedVia {
                     Section {
-                        Label(CaptureText.placed(sameAs: via), systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+                        Label(CaptureText.placed(sameAs: via), systemImage: "checkmark.seal.fill").foregroundStyle(Brand.success)
                         Button("Done", action: onFinished).buttonStyle(.borderedProminent)
                     }
                 } else {
@@ -206,7 +206,7 @@ struct FrameTieSheet: View {
                     case .points: pointsSections
                     }
                 }
-                if let p = model.problem { Section { Text(p).foregroundStyle(.red) } }
+                if let p = model.problem { Section { Text(p).foregroundStyle(Brand.error) } }
             }
             .navigationTitle("Place in building")
             .navigationBarTitleDisplayMode(.inline)
@@ -235,7 +235,7 @@ struct FrameTieSheet: View {
         Section("Reference points") {
             Text("Tap a point you can also find on the plan").font(.callout)
             if model.tappedPoint != nil {
-                Label("Point tapped", systemImage: "scope").foregroundStyle(.green)
+                Label("Point tapped", systemImage: "scope").foregroundStyle(Brand.success)
                 Picker("Pick the same point on the plan", selection: $model.selectedEnd) {
                     Text("Choose…").tag("")
                     ForEach(model.wallEnds) { Text($0.label).tag($0.id) }
@@ -257,7 +257,7 @@ struct FrameTieSheet: View {
                 Text("No point tapped yet.").font(.footnote).foregroundStyle(.secondary)
             }
             if model.wallEnds.isEmpty {
-                Text("The plan has no walls yet. Scan a room first, or Skip.").font(.footnote).foregroundStyle(.orange)
+                Text("The plan has no walls yet. Scan a room first, or Skip.").font(.footnote).foregroundStyle(Brand.warning)
             }
         }
         if !model.pairs.isEmpty {
@@ -270,7 +270,7 @@ struct FrameTieSheet: View {
             Section {
                 Button("Check fit") { model.checkFit() }
                 if let text = model.fitText {
-                    Text(text).foregroundStyle(model.fit == nil ? .red : .primary)
+                    Text(text).foregroundStyle(model.fit == nil ? Brand.error : .primary)
                 }
                 Button("Save placement") { if model.savePlacement() { onFinished() } }
                     .buttonStyle(.borderedProminent)
@@ -302,7 +302,7 @@ struct PlaceInBuildingScreen: View {
                     ScreenCaptureBanner(area: "place_in_building")
                     if let chip = model.chip {
                         Text(chip).font(.callout.weight(.semibold)).padding(8)
-                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
                     }
                 }
                 .padding()

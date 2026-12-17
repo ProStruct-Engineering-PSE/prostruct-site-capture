@@ -58,7 +58,7 @@ struct VideoRecorderScreen: View {
                     if let line = model.formatLine {
                         Text(line).font(.callout.weight(.semibold)).padding(8)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+                            .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
                     }
                     ViewThatFits(in: .horizontal) {
                         HStack { chipViews }
@@ -68,8 +68,8 @@ struct VideoRecorderScreen: View {
                     if let m = model.message {
                         Text(m).font(.callout.weight(.semibold)).foregroundStyle(.white).padding(10)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background((model.messageIsError ? Color.red : Color.blue).opacity(0.9),
-                                        in: RoundedRectangle(cornerRadius: 8))
+                            .background((model.messageIsError ? Brand.error : Brand.accent).opacity(0.9),
+                                        in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
                     }
                     Spacer()
                     controls
@@ -82,7 +82,7 @@ struct VideoRecorderScreen: View {
     @ViewBuilder private var chipViews: some View {
         Chip(text: model.placementChip, systemImage: "mappin.and.ellipse")
         if let left = model.minutesLeftText { Chip(text: left, systemImage: "internaldrive") }
-        ForEach(model.warnings, id: \.self) { Chip(text: $0, systemImage: "exclamationmark.triangle.fill", tint: .orange) }
+        ForEach(model.warnings, id: \.self) { Chip(text: $0, systemImage: "exclamationmark.triangle.fill", tint: Brand.warning) }
     }
 
     private var controls: some View {
@@ -91,7 +91,7 @@ struct VideoRecorderScreen: View {
                 Text(model.timerText).font(.title2.monospacedDigit())
                 if model.partNumber > 1 { Text("Part \(model.partNumber)").font(.headline) }
                 if model.status.tracking != .normal && model.phase == .recording {
-                    Text(CaptureText.movingSlowly).foregroundStyle(.orange)
+                    Text(CaptureText.movingSlowly).foregroundStyle(Brand.warning)
                 }
             }
             HStack(spacing: 12) {
@@ -103,7 +103,7 @@ struct VideoRecorderScreen: View {
                     Button("Done") { Task { await model.end(); onDone() } }.buttonStyle(.bordered)
                 case .recording:
                     Button("Stop recording") { Task { await model.stopRecording() } }
-                        .buttonStyle(.borderedProminent).tint(.red)
+                        .buttonStyle(.borderedProminent).tint(Brand.error)
                 case .interrupted:
                     Button("Continue video") { model.continueVideo() }.buttonStyle(.borderedProminent)
                     Button("Done") { Task { await model.end(); onDone() } }.buttonStyle(.bordered)

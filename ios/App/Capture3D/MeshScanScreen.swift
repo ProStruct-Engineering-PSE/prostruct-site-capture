@@ -69,8 +69,8 @@ struct MeshScanScreen: View {
                     .ignoresSafeArea(edges: .bottom)
                 VStack(spacing: 8) {
                     chips
-                    if model.isLarge { banner(CaptureText.largeScan, color: .orange) }
-                    if let m = model.message { banner(m, color: model.messageIsError ? .red : .blue) }
+                    if model.isLarge { banner(CaptureText.largeScan, color: Brand.warning) }
+                    if let m = model.message { banner(m, color: model.messageIsError ? Brand.error : Brand.accent) }
                     Spacer()
                     HStack(alignment: .bottom) {
                         guidance
@@ -94,7 +94,7 @@ struct MeshScanScreen: View {
 
     @ViewBuilder private var chipViews: some View {
         Chip(text: model.placementChip, systemImage: "mappin.and.ellipse")
-        ForEach(model.warnings, id: \.self) { Chip(text: $0, systemImage: "exclamationmark.triangle.fill", tint: .orange) }
+        ForEach(model.warnings, id: \.self) { Chip(text: $0, systemImage: "exclamationmark.triangle.fill", tint: Brand.warning) }
         if let free = model.freeSpaceText { Chip(text: free, systemImage: "internaldrive") }
     }
 
@@ -102,14 +102,13 @@ struct MeshScanScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             if model.phase == .scanning || model.phase == .ready {
                 Text(model.rangeText).font(.headline)
-                if model.status.tracking != .normal { Text(CaptureText.movingSlowly).font(.headline).foregroundStyle(.orange) }
-                Text("\(model.status.vertexCount) points").font(.caption)
+                if model.status.tracking != .normal { Text(CaptureText.movingSlowly).font(.headline).foregroundStyle(Brand.warning) }
             }
             if model.phase == .ready { Text(CaptureText.crashWarning).font(.caption) }
             if let p = model.lastPhoto { Text(p).font(.caption) }
         }
         .padding(8)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
     }
 
     private var buttons: some View {
@@ -141,7 +140,7 @@ struct MeshScanScreen: View {
     private func banner(_ text: String, color: Color) -> some View {
         Text(text).font(.callout.weight(.semibold)).foregroundStyle(.white).padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(color.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
+            .background(color.opacity(0.9), in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
     }
 }
 
@@ -157,7 +156,7 @@ struct Chip: View {
     }
 }
 
-/// Plan-view coverage: covered cells green, holes orange, and "Covered: N cells · Holes: M" (CoverageGrid).
+/// Plan-view coverage: scanned cells green, gaps orange, and how many gaps are left, in words (CoverageGrid).
 struct CoverageMiniMap: View {
     let grid: CoverageGrid
 
@@ -174,15 +173,18 @@ struct CoverageMiniMap: View {
                 func rect(_ c: GridCell) -> CGRect {
                     CGRect(x: CGFloat(c.ix - minX) * cell, y: CGFloat(c.iz - minZ) * cell, width: cell, height: cell)
                 }
-                for c in covered { ctx.fill(Path(rect(c)), with: .color(.green)) }
-                for c in holes { ctx.fill(Path(rect(c)), with: .color(.orange)) }
+                for c in covered { ctx.fill(Path(rect(c)), with: .color(Brand.success)) }
+                for c in holes { ctx.fill(Path(rect(c)), with: .color(Brand.warning)) }
             }
             .frame(width: 140, height: 140)
             .background(Color.black.opacity(0.4))
-            Text("Covered: \(covered.count) cells · Holes: \(holes.count)").font(.caption2)
+            Text("Green: scanned · Orange: gaps").font(.caption2)
+            Text(holes.isEmpty ? (covered.isEmpty ? "Nothing scanned yet" : "No gaps seen")
+                 : holes.count == 1 ? "1 gap to fill: walk over it" : "\(holes.count) gaps to fill: walk over them")
+                .font(.caption.weight(.semibold))
         }
         .padding(6)
-        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
         .accessibilityElement(children: .combine)
     }
 }
