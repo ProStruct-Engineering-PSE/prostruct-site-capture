@@ -45,12 +45,15 @@ const json = (res: ServerResponse, status: number, body: unknown) => {
 
 // MARK: (1) Hub
 
-test("Hub: only the allow-listed endpoints can be called (4 sign-in calls, 3 project reads)", () => {
+test("Hub: only the allow-listed endpoints can be called (CP check + 4 sign-in calls, 2 project reads; never project/:id)", () => {
   for (const [m, p] of [
+    ["POST", "/v1/cp/verify"],
     ["POST", "/v1/cp/otp/send"], ["POST", "/v1/cp/otp/verify"], ["GET", "/v1/cp/auth/me"], ["POST", "/v1/cp/auth/refresh"],
-    ["GET", "/v1/cp/projects_v2"], ["GET", "/v1/cp/project/1234567890"], ["GET", "/v1/cp/all-files/1234567890"],
+    ["GET", "/v1/cp/projects_v2"], ["GET", "/v1/cp/all-files/1234567890"],
   ] as const) assert.ok(hubEndpointAllowed(m, p), `${m} ${p}`);
   for (const [m, p] of [
+    // project/:id reads another source than projects_v2 and can disagree with it: the project is found in projects_v2.
+    ["GET", "/v1/cp/project/1234567890"], ["GET", "/v1/cp/verify"], ["POST", "/v1/cp/verify/x"],
     ["POST", "/v1/cp/projects_v2"], ["GET", "/v1/cp/otp/send"], ["DELETE", "/v1/cp/project/1"], ["GET", "/v1/cp/project/1/files"],
     ["GET", "/v1/cp/users"], ["PUT", "/v1/cp/auth/me"], ["GET", "/v1/cp/project/../users"], ["GET", "/v1/pm/files"],
   ] as const) assert.ok(!hubEndpointAllowed(m, p), `${m} ${p} must be refused`);
@@ -61,6 +64,7 @@ test("Hub: a project file URL outside HUB_FILE_HOSTS (or not https) is never fet
   const fake = (async (url: string | URL) => {
     const u = String(url);
     fetched.push(u);
+    if (u.endsWith("/v1/cp/projects_v2")) return Response.json({ success: true, data: [{ projectId: "1234567890" }] });
     if (u.endsWith("/v1/cp/all-files/1234567890")) {
       return Response.json({ success: true, data: { files: [
         { id: "meta", classification: "As-Builts", downloadUrl: "http://169.254.169.254/latest/meta-data/" },

@@ -54,7 +54,7 @@ export function createApp(deps: AppDeps): CreatedApp {
     [deps.hubAuth.standIn, deps.hub.standIn, deps.storage.standIn, ...(deps.checklist.standIns?.() ?? [])].filter((s): s is string => !!s);
   const standInsActive = () => standInsInUse(runtimeStandIns());
 
-  const sessions = new SessionService(config, store, clock);
+  const sessions = new SessionService(config, store, clock, deps.hubAuth);
   const vault = new HubTokenVault(config.sessionSecret, store, clock);
   const alerts = new Alerts(store, deps.alertSink, clock);
   const monitor = new Monitor(store, alerts, clock);
@@ -80,7 +80,16 @@ export function createApp(deps: AppDeps): CreatedApp {
     }
   };
   const visits = new VisitService(config, store, deps.storage, clock, alerts, canUseProject);
-  const projectDeps = { config, clock, hub: deps.hub, hubAuth: deps.hubAuth, vault, checklist: deps.checklist, remember };
+  const projectDeps = {
+    config,
+    clock,
+    hub: deps.hub,
+    hubAuth: deps.hubAuth,
+    vault,
+    checklist: deps.checklist,
+    remember,
+    engineerById: (id: string) => sessions.engineerById(id),
+  };
 
   const app = express();
   app.disable("x-powered-by");

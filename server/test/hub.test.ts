@@ -155,6 +155,9 @@ test("Hub 401 -> one Hub refresh, then retry; refresh refused -> AUTH_SESSION_EX
   const hub = new ExpiringHub();
   const hubAuth: HubAuth = {
     standIn: "hub_auth",
+    async isCp() {
+      return false;
+    },
     async sendCode() {},
     async verifyCode(email) {
       return email === ENG1 ? { accessToken: "standin-old", refreshToken: "r", hubUserId: "1" } : null;
@@ -209,8 +212,6 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
     if (mode === "500") return new Response("x", { status: 500 });
     if (mode === "401") return Response.json({ error: "Invalid or expired token" }, { status: 401 });
     if (u.endsWith("/v1/cp/projects_v2")) return Response.json({ success: true, data: [HUB_PROJECT] });
-    if (u.endsWith("/v1/cp/project/1234567890")) return Response.json({ success: true, data: HUB_PROJECT });
-    if (u.endsWith("/v1/cp/project/0000000009")) return Response.json({ success: false }, { status: 404 });
     if (u.endsWith("/v1/cp/all-files/1234567890")) {
       return Response.json({ success: true, data: { files: [{ id: "f1", classification: "As-Builts", downloadUrl: "https://storage.example.invalid/f1?sig=1", mimeType: "application/pdf", size: 3 }] } });
     }
@@ -229,6 +230,7 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
   assert.equal(body, "PDF");
   assert.equal(f.bytes, 3);
   assert.ok(seen.every((s) => s.startsWith("GET ")), "reads are GET only");
+  assert.ok(!seen.some((s) => s.includes("/v1/cp/project/")), "a project is found in projects_v2, never via project/:id");
   assert.ok(seen.filter((s) => s.includes("/v1/cp/")).every((s) => s.endsWith("Bearer HUBTOKEN")));
   mode = "401";
   await assert.rejects(c.listProjects(t), HubUnauthorizedError);

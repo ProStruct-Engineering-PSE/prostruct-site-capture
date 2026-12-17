@@ -3,7 +3,8 @@
 Our small backend between the iPad app, Design Hub (read-only) and our package bucket. Node 22 + TypeScript +
 Express. Contract: `contracts/api/openapi.yaml` (base path `/v1`). Design: `docs/ARCHITECTURE.md` §3-§7.
 
-What it does: email-code sign-in relayed to Hub for allow-listed engineers, its own sessions, the engineer's Hub
+What it does: email-code sign-in relayed to Hub for any Hub CP (`ENGINEER_ACCESS=hub_cp`, with the real Hub) or
+for allow-listed engineers (`allow_list`, the dev default), its own sessions, the engineer's Hub
 projects with client fields stripped, project file downloads, the checklist endpoint (provider from
 `src/checklist/`), visit registration, signed upload URLs, verify, finalize (writes `manifest.json` last, never
 overwrites), stuck-visit monitoring with alerts, and app log intake.
@@ -75,8 +76,8 @@ active (contract list or this server's own parts).
 
 | Stand-in | What it does now | Real one | Switch (details: `docs/HANDOFF.md` §6) | Check |
 |---|---|---|---|---|
-| `hub_auth` | No Hub call. Allow-listed emails sign in with `DEV_SIGNIN_CODE` (printed on the dev console only) | Hub `POST /v1/cp/otp/send` + `/otp/verify`, then `GET /v1/cp/auth/me` | `HUB_AUTH_MODE=http`, `HUB_BASE_URL` | `npm run check:hub` |
-| `hub_projects` | Four made-up projects ("… Example Street … (made up)"); `0000000001` is the remodel the samples belong to; three made-up PDF files each | Hub `GET /v1/cp/projects_v2`, `/project/:id`, `/all-files/:id` | `HUB_MODE=http`, `HUB_BASE_URL` | `npm run check:hub` |
+| `hub_auth` | No Hub call. Allow-listed emails sign in with `DEV_SIGNIN_CODE` (printed on the dev console only) | Hub `POST /v1/cp/verify` (is this a CP?), `POST /v1/cp/otp/send` + `/otp/verify`, then `GET /v1/cp/auth/me` | `HUB_AUTH_MODE=http`, `HUB_BASE_URL` | `npm run check:hub` |
+| `hub_projects` | Four made-up projects ("… Example Street … (made up)"); `0000000001` is the remodel the samples belong to; three made-up PDF files each | Hub `GET /v1/cp/projects_v2` (the project is found there), `/all-files/:id` (only for a project in that list) | `HUB_MODE=http`, `HUB_BASE_URL` | `npm run check:hub` |
 | `storage_bucket` | Folder `server/.data/bucket/`. The server hands out its own signed PUT/GET URLs (15 min) and enforces the GCS rules: signed headers, `Content-MD5` (400 `BadDigest`), `x-goog-if-generation-match: 0` (412 if the object exists) | Our GCS bucket (`docs/HANDOFF.md` §4) | `STORAGE_MODE=gcs`, `CAPTURE_BUCKET`, `GCP_PROJECT_ID` | `npm run check:gcs` |
 | `question_source` | Utsav's sample file for project `0000000001` | Utsav's export (0.2-draft) over HTTP | `QUESTIONS_SOURCE=http`, `QUESTIONS_URL_TEMPLATE` | `npm run check:questions -- <n>` |
 | `fable_checklist` | No Fable items (`fable.status: "standin"`) | Fable 5.2 on AWS Bedrock | `FABLE_MODE=bedrock`, `FABLE_MODEL_ID`, `FABLE_AWS_REGION`, AWS credentials | `npm run check:fable` (one billed call) |
@@ -90,12 +91,13 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `NODE_ENV` | none = production (fail closed); `npm run dev` sets `development` | `production` needs `SESSION_SECRET`, an allow-list, and no stand-ins |
+| `NODE_ENV` | none = production (fail closed); `npm run dev` sets `development` | `production` needs `SESSION_SECRET`, no stand-ins, and an allow-list when `ENGINEER_ACCESS=allow_list` |
 | `HOST` | `127.0.0.1` | Listen address. `0.0.0.0` for phone tests on the same Wi-Fi |
 | `PORT` | `8080` | Listen port |
 | `PUBLIC_BASE_URL` | `http://<HOST>:<PORT>` | Base URL the app reaches the server at; signed URLs point here |
 | `SESSION_SECRET` | random per start (dev) | Key for our access tokens, our signed URLs and the Hub-token encryption (32+ chars) |
-| `ENGINEERS_JSON` / `ENGINEERS_FILE` | one made-up dev engineer | Allow-list: `[{"email","engineer_id":"ENG-XXXX","name"}]` |
+| `ENGINEER_ACCESS` | `hub_cp` when `HUB_AUTH_MODE=http`, else `allow_list` | `hub_cp`: any Hub CP (Hub `POST /v1/cp/verify`) plus the optional list; engineer_id `ENG-<Hub user id>`, re-checked with Hub at each refresh. `allow_list`: the list only |
+| `ENGINEERS_JSON` / `ENGINEERS_FILE` | one made-up dev engineer (`hub_cp` with real Hub: none) | `[{"email","engineer_id":"ENG-XXXX","name"}]`. `allow_list`: who may sign in. `hub_cp`: optional extra people who are not CPs |
 | `HUB_AUTH_MODE` | `standin` | `standin` or `http` |
 | `HUB_MODE` | `standin` | `standin` or `http` |
 | `HUB_BASE_URL` | - | Hub backend base URL (http modes) |

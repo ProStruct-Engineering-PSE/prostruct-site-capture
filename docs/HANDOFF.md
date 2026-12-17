@@ -26,8 +26,8 @@
 
 | # | Request | Why | Our fallback until then |
 |---|---|---|---|
-| H-1 | OK to call `POST /v1/cp/otp/send`, `/v1/cp/otp/verify`, `GET /v1/cp/auth/me` and `POST /v1/cp/auth/refresh` from our server for allow-listed engineers | App sign-in without Firebase SDK | STAND-IN dev accounts on our server |
-| H-2 | Confirm which Hub role/`cpTypes` site-visit engineers have, so `projects_v2` lists their projects | Project list | STAND-IN project list with made-up projects |
+| H-1 | OK to call `POST /v1/cp/verify`, `POST /v1/cp/otp/send`, `/v1/cp/otp/verify`, `GET /v1/cp/auth/me` and `POST /v1/cp/auth/refresh` from our server. `otp/*` only for emails `/v1/cp/verify` calls a CP (or on our optional extra list): the same gate the delivery hub's own login page uses | App sign-in without Firebase SDK; any Hub CP can sign in (decided by the product owner) | STAND-IN dev accounts on our server |
+| H-2 | **Answered from Hub's code (please confirm):** site engineers are Hub CPs. `projects_v2` lists the projects the CP's HubSpot contact is associated with under a CP-type label, so projects come from the CRM associations; no extra role or list is needed on our side. Still to confirm: the Hub role (`project_read`) that every CP who does site visits has | Project list | STAND-IN project list with made-up projects |
 | H-3 | A field that says the job type (ADU / garage conversion / addition / remodel) | Pick the standard checklist | Map from `service_type` text; engineer confirms on the iPad |
 | H-4 | Confirm `GET /v1/cp/all-files/:hsObjectId` returns download URLs for drawings and permits | Offline drawings | Engineer can start without drawings; flagged on screen |
 | H-5 | Later: a way to show "capture package uploaded" on the Hub project | Spec "link back" | `hub_project_link` in the manifest + our server's visit list |
@@ -54,7 +54,7 @@ quote prices.
 |---|---|---|
 | Real site question export | Utsav | sample file `samples/site_questions_SAMPLE_v2.json` |
 | AWS Bedrock access for Fable (key or role, region, model ID) | Aakash / whoever runs plancheck's AWS | Fable stand-in: no extra items |
-| Hub sign-in OK (H-1) and engineer accounts | Aakash / Hub owner | dev accounts |
+| Hub sign-in OK (H-1); engineers are Hub CPs (H-2) | Aakash / Hub owner | dev accounts |
 | Bucket (§4) | Talha | local folder storage on the server |
 | Apple Developer team (TestFlight, signing) | Aakash | free personal team for device runs |
 | Approval of standard checklists | Aakash + a US engineer | DRAFT lists |
@@ -81,16 +81,37 @@ reason, and never prints secrets, tokens, names or addresses. Inside the server 
 | `HUB_BASE_URL` | Hub backend base URL, https (without `/v1/cp`) |
 | `HUB_TIMEOUT_MS` | optional, default `10000` |
 | `HUB_FILE_HOSTS` | optional, default `storage.googleapis.com`: hosts Hub's file download URLs may use |
-| `ENGINEERS_FILE` / `ENGINEERS_JSON` | the real allow-list (Hub is only ever called for these emails) |
+| `ENGINEER_ACCESS` | optional. `hub_cp` (default when `HUB_AUTH_MODE=http`): any Hub CP can sign in; `allow_list`: only the list below (default with the stand-in sign-in) |
+| `ENGINEERS_FILE` / `ENGINEERS_JSON` | `hub_cp`: optional extra people who are not CPs (e.g. office staff; they still need a Hub account). `allow_list`: the list, required in production |
 | `CHECK_HUB_ACCESS_TOKEN` | check only, optional: a Hub access token from one manual engineer sign-in |
 
 - Stand-in now: no Hub call. Allow-listed emails sign in with the dev code; four made-up projects.
-- Calls made, and only these (the client refuses anything else): `POST /v1/cp/otp/send`, `POST /v1/cp/otp/verify`,
-  `GET /v1/cp/auth/me`, `POST /v1/cp/auth/refresh`, `GET /v1/cp/projects_v2`, `GET /v1/cp/project/:id`,
-  `GET /v1/cp/all-files/:id`.
+- Calls made, and only these (the client refuses anything else): `POST /v1/cp/verify`, `POST /v1/cp/otp/send`,
+  `POST /v1/cp/otp/verify`, `GET /v1/cp/auth/me`, `POST /v1/cp/auth/refresh`, `GET /v1/cp/projects_v2`,
+  `GET /v1/cp/all-files/:id`. Not `GET /v1/cp/project/:id` (it reads another source and can disagree with
+  `projects_v2`); a project is found in `projects_v2`. `all-files` is only called for a project in the engineer's
+  `projects_v2` list.
+- With `hub_cp`, sign-in asks `/v1/cp/verify` for every email typed in the app that is not on the extra list, and
+  re-asks on each hourly refresh. A CP whom Hub no longer calls a CP loses all sessions at their next refresh. If Hub
+  is down at a refresh, the engineer keeps working.
 - Check: `npm run check:hub`. Read-only: calls `auth/me` without a token (Hub must refuse it). With
   `CHECK_HUB_ACCESS_TOKEN` it also calls `auth/me` and `projects_v2` and prints only counts. It never calls
   `otp/send`, because that sends an email.
+
+### 6.1.1 Found in Hub (for its owner; we change nothing)
+
+Seen while reading Hub's code (read-only clone). Our server works around each one; Hub itself is unchanged.
+
+- `GET /v1/cp/all-files/:hsObjectId` does not check that the caller is associated with the project
+  (`src/controllers/cp/projectController.ts:822`): any signed-in CP with a read role can list any project's files and
+  get their download URLs. Our server only asks for a project in the caller's `projects_v2` list.
+- `POST /v1/cp/otp/verify` logs the submitted code in plain text (`src/controllers/cp/otpController.ts:66`,
+  `provided OTP: ...`), and `/v1/cp/verify` logs every email typed at login.
+- The OTP store is in process memory (`src/services/otpService.ts`, `otpStore`): codes are lost on a restart, and with
+  more than one Hub instance a code sent by one is not known to another.
+- `POST /v1/cp/auth/refresh` (and `otp/verify` for an "additional email" without a Contact row) can create a HubSpot
+  contact through `ensureHubSpotContact` (`src/services/cp/auth.ts:35`, `src/controllers/cp/otpController.ts:100`).
+  Our server only relays sign-in for emails `/v1/cp/verify` said yes to, and refreshes only tokens Hub issued.
 
 ### 6.2 Package bucket on Google Cloud Storage: Talha (after §4)
 

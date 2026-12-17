@@ -1,13 +1,19 @@
-// Real Hub client. GET endpoints only, plus Hub's sign-in endpoints (otp send/verify, auth refresh).
+// Real Hub client. GET endpoints only, plus Hub's sign-in endpoints (CP check, otp send/verify, auth refresh).
 // Verified against the Hub backend (read-only clone):
+//   POST /v1/cp/verify {email}         src/routes/cp/index.ts:27, src/controllers/cp/verifyController.ts; no auth,
+//                                      read-only, {success: true|false} (the delivery hub's own "is this a CP?" gate)
 //   GET  /v1/cp/projects_v2            src/routes/cp/projectRoutes.ts:40, response {success, data: Project[]}
-//   GET  /v1/cp/project/:projectId     src/routes/cp/projectRoutes.ts:61, response {success, data: Project}; 404 if not the CP's
-//   GET  /v1/cp/all-files/:hsObjectId  src/routes/cp/projectRoutes.ts:111, response {success, data: {files: [...]}}
+//   GET  /v1/cp/all-files/:hsObjectId  src/routes/cp/projectRoutes.ts:111, response {success, data: {files: [...]}}.
+//                                      Hub does NOT check that the caller is on the project, so we only call it for a
+//                                      project in the caller's projects_v2 list.
+// GET /v1/cp/project/:projectId is not used: it reads another source (Contact.associatedProjects) and can 404 for a
+// project that projects_v2 lists. A project is looked up in projects_v2 instead.
 //   POST /v1/cp/otp/send {email}       src/controllers/cp/otpController.ts:9
 //   POST /v1/cp/otp/verify {email,otp} src/controllers/cp/otpController.ts:51, response {data: {userId, email, accessToken, refreshToken}}
 //   GET  /v1/cp/auth/me                src/controllers/cp/authController.ts:50, response {userId, email, ...}
 //   POST /v1/cp/auth/refresh {refreshToken} src/controllers/cp/authController.ts:211, response {accessToken, refreshToken}
 // Hub tokens are Bearer HS256 JWTs (src/utils/jwt.ts). They are never logged.
+import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import type { FileStream, HubAuth, HubClient, HubFile, HubProject, HubTokens } from "./types.js";
 import { HubUnauthorizedError, HubUnavailableError } from "./types.js";
@@ -17,12 +23,12 @@ export type FetchFn = typeof fetch;
 /** The only Hub endpoints this server may call (docs/HANDOFF.md section 3, H-1/H-2/H-4). Anything else is refused
  *  before a request is made, so a coding mistake can't write to Hub. */
 const HUB_ENDPOINTS: readonly [string, RegExp][] = [
+  ["POST", /^\/v1\/cp\/verify$/],
   ["POST", /^\/v1\/cp\/otp\/send$/],
   ["POST", /^\/v1\/cp\/otp\/verify$/],
   ["GET", /^\/v1\/cp\/auth\/me$/],
   ["POST", /^\/v1\/cp\/auth\/refresh$/],
   ["GET", /^\/v1\/cp\/projects_v2$/],
-  ["GET", /^\/v1\/cp\/project\/[A-Za-z0-9_%-]+$/],
   ["GET", /^\/v1\/cp\/all-files\/[A-Za-z0-9_%-]+$/],
 ];
 export function hubEndpointAllowed(method: string, path: string): boolean {
@@ -32,14 +38,21 @@ export function hubEndpointAllowed(method: string, path: string): boolean {
 /** Hosts Hub's project-file download URLs may point at (Hub signs GCS URLs). HUB_FILE_HOSTS overrides. */
 export const DEFAULT_HUB_FILE_HOSTS = ["storage.googleapis.com"];
 
+/** How long a projects_v2 answer is reused to check that a project is the engineer's before reading its files. */
+export const PROJECT_LIST_REUSE_MS = 30_000;
+const PROJECT_LIST_CACHE_MAX = 500;
+
 export class HubHttpClient implements HubClient, HubAuth {
   readonly standIn = null;
   private readonly fileHosts: Set<string>;
+  /** sha256(Hub access token) -> the last projects_v2 answer for it (membership checks only; GET /projects is always fresh). */
+  private readonly projectLists = new Map<string, { at: number; projects: HubProject[] }>();
   constructor(
     private readonly baseUrl: string,
     private readonly timeoutMs: number,
     private readonly fetchFn: FetchFn = fetch,
     fileHosts: readonly string[] = DEFAULT_HUB_FILE_HOSTS,
+    private readonly now: () => number = Date.now,
   ) {
     this.fileHosts = new Set(fileHosts.map((h) => h.trim().toLowerCase()).filter(Boolean));
   }
@@ -73,6 +86,17 @@ export class HubHttpClient implements HubClient, HubAuth {
   }
 
   // ---- sign-in
+
+  async isCp(email: string): Promise<boolean> {
+    // Only {email}: Hub's "from" then defaults to "delivery hub" (the CP check, never the admin-hub list).
+    const r = await this.call("POST", "/v1/cp/verify", { body: { email } });
+    if (r.status === 400) return false; // Hub found the email malformed
+    if (r.status !== 200) throw new HubUnavailableError(`cp/verify: HTTP ${r.status}`);
+    const success = (r.json as { success?: unknown } | null)?.success;
+    if (success === true) return true;
+    if (success === false) return false;
+    throw new HubUnavailableError("cp/verify: unexpected response");
+  }
 
   async sendCode(email: string): Promise<void> {
     const r = await this.call("POST", "/v1/cp/otp/send", { body: { email } });
@@ -116,22 +140,39 @@ export class HubHttpClient implements HubClient, HubAuth {
     return r;
   }
 
+  /** Always asks Hub (the engineer's list, as Hub has it now from the CRM associations). */
   async listProjects(t: HubTokens): Promise<HubProject[]> {
     const r = await this.get("/v1/cp/projects_v2", t);
     if (r.status !== 200) throw new HubUnavailableError(`projects_v2: HTTP ${r.status}`);
     const data = (r.json as { data?: unknown })?.data;
-    return Array.isArray(data) ? (data as HubProject[]) : [];
+    const projects = Array.isArray(data) ? (data.filter((p) => p && typeof p === "object") as HubProject[]) : [];
+    this.rememberList(t, projects);
+    return projects;
   }
 
+  private rememberList(t: HubTokens, projects: HubProject[]): void {
+    const now = this.now();
+    for (const [k, v] of this.projectLists) if (now - v.at > PROJECT_LIST_REUSE_MS) this.projectLists.delete(k);
+    if (this.projectLists.size >= PROJECT_LIST_CACHE_MAX) this.projectLists.delete(this.projectLists.keys().next().value!);
+    this.projectLists.set(tokenKey(t), { at: now, projects });
+  }
+
+  /** The engineer's project list, reusing an answer from the last PROJECT_LIST_REUSE_MS. */
+  private async projectsFor(t: HubTokens): Promise<HubProject[]> {
+    const hit = this.projectLists.get(tokenKey(t));
+    if (hit && this.now() - hit.at <= PROJECT_LIST_REUSE_MS) return hit.projects;
+    return this.listProjects(t);
+  }
+
+  /** Found in projects_v2 (not Hub's project/:id, which reads another source and can disagree with the list). */
   async getProject(t: HubTokens, projectId: string): Promise<HubProject | null> {
-    const r = await this.get(`/v1/cp/project/${encodeURIComponent(projectId)}`, t);
-    if (r.status === 404) return null;
-    if (r.status !== 200) throw new HubUnavailableError(`project: HTTP ${r.status}`);
-    const data = (r.json as { data?: unknown })?.data;
-    return data && typeof data === "object" ? (data as HubProject) : null;
+    const p = (await this.projectsFor(t)).find((x) => String(x.projectId ?? "").trim() === projectId);
+    return p ? structuredClone(p) : null;
   }
 
+  /** Hub's all-files has no check that the caller is on the project, so ours comes first: not in projects_v2 -> []. */
   async listFiles(t: HubTokens, projectId: string): Promise<HubFile[]> {
+    if (!(await this.getProject(t, projectId))) return [];
     const r = await this.get(`/v1/cp/all-files/${encodeURIComponent(projectId)}`, t);
     if (r.status === 404) return [];
     if (r.status !== 200) throw new HubUnavailableError(`all-files: HTTP ${r.status}`);
@@ -172,6 +213,8 @@ export class HubHttpClient implements HubClient, HubAuth {
     };
   }
 }
+
+const tokenKey = (t: HubTokens): string => createHash("sha256").update(t.accessToken).digest("hex");
 
 /** Path without ids, for error messages that may be logged. */
 function routeOf(path: string): string {
