@@ -71,6 +71,8 @@ final class AppModel {
     func signOut() {
         try? keeper.signOut()
         openVisit = nil
+        // A build made for a real test server goes back to it (also after trying the demo server).
+        if let url = AppDependencies.builtInDevServerURL, !AppDependencies.screenshotMode { serverChoice = .live(baseURL: url) }
         refreshSignedIn()
     }
 

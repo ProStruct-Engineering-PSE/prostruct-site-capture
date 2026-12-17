@@ -14,6 +14,9 @@ settings:
     SWIFT_VERSION: "5.10"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+    # Debug builds only: the test server's address, so nobody has to type it on the sign-in screen. Given on the command
+    # line, never committed: xcodebuild ... SC_DEV_SERVER_URL=http://<mac name>.local:8080/v1
+    SC_DEV_SERVER_URL: ""
     # Debug: iPad + iPhone, so dev builds run on an iPhone 14 Pro Max. Release: iPad only (the product).
   configs:
     Debug:

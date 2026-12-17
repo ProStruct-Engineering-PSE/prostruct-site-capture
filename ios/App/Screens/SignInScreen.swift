@@ -34,28 +34,8 @@ struct SignInScreen: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
-                    Text("Sign in once with your work email. After that you can start and finish visits with no signal; "
-                         + "you only need a connection to download projects and to upload.")
+                    Text("Use the same email as in Delivery Hub. We'll send you a code.")
                         .font(.callout).foregroundStyle(.secondary)
-                }
-                if AppDependencies.isDebugBuild && !AppDependencies.screenshotMode {
-                    Section("Server (test builds only)") {
-                        Picker("Server", selection: $app.serverChoice) {
-                            Text("Demo server (STAND-IN, made up)").tag(ServerChoice.demo)
-                            Text("Dev server").tag(ServerChoice.live(baseURL: devServerURL.wrappedValue))
-                        }
-                        .disabled(app.deps.liveServer == nil)
-                        if app.isDemoServer {
-                            Text("Demo: any email works. Any 6-digit code works except 000000.").font(.callout)
-                        } else {
-                            // The dev server runs on Talha's Mac: type its address (server/README.md).
-                            TextField("http://<your Mac's IP>:8080/v1", text: devServerURL)
-                                .keyboardType(.URL)
-                                .textInputAutocapitalization(.never)
-                                .autocorrectionDisabled()
-                            Text("The Mac and this phone must be on the same Wi-Fi.").font(.callout)
-                        }
-                    }
                 }
                 switch step {
                 case .email:
@@ -95,6 +75,27 @@ struct SignInScreen: View {
                 }
                 if busy { ProgressView("Please wait…") }
                 if let error { Section { Text(error).foregroundStyle(Brand.error) } }
+                if AppDependencies.isDebugBuild && !AppDependencies.screenshotMode {
+                    Section {
+                        DisclosureGroup("Test options") {
+                            Picker("Server", selection: $app.serverChoice) {
+                                Text("Demo server (STAND-IN, made up)").tag(ServerChoice.demo)
+                                Text("Dev server").tag(ServerChoice.live(baseURL: devServerURL.wrappedValue))
+                            }
+                            .disabled(app.deps.liveServer == nil)
+                            if app.isDemoServer {
+                                Text("Demo: any email works. Any 6-digit code works except 000000.").font(.callout)
+                            } else {
+                                // The dev server runs on Talha's Mac: type its address (server/README.md).
+                                TextField("http://<your Mac's IP>:8080/v1", text: devServerURL)
+                                    .keyboardType(.URL)
+                                    .textInputAutocapitalization(.never)
+                                    .autocorrectionDisabled()
+                                Text("The Mac and this phone must be on the same Wi-Fi.").font(.callout)
+                            }
+                        }
+                    }
+                }
             }
             .navigationTitle("Site Capture")
             .onChange(of: app.serverChoice) { model = nil; step = .email }
