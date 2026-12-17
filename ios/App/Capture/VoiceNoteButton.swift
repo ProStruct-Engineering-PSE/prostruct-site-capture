@@ -4,10 +4,11 @@ import CaptureModels
 import FloorPlan
 import Speech
 import SwiftUI
+import UIKit
 
-// B-07: hold-to-talk voice notes. NEEDS DEVICE TEST: microphone, recording quality, on-device speech recognition.
+// B-07: voice notes (tap to start and stop, or hold to talk). NEEDS DEVICE TEST: microphone, recording quality, on-device speech recognition.
 //
-// Hold: record AAC (.m4a) to a temp file. Release: move it into the visit (notes/NOTE_nnn.m4a), save the note with
+// Start: record AAC (.m4a) to a temp file. Stop: move it into the visit (notes/NOTE_nnn.m4a), save the note with
 // transcript null ("Transcription did not finish"), then transcribe the saved file ON DEVICE only
 // (requiresOnDeviceRecognition) and save the note again with the text, or null + the reason. The transcript is
 // package data only: it is never logged (capture.transcript_failed carries the note ID and a reason code).
@@ -25,22 +26,32 @@ public struct NoteContext: Equatable, Sendable {
 @MainActor
 final class VoiceNoteRecorder: ObservableObject {
     @Published var recording = false
+    /// Asking for the microphone or setting up; the button shows "Starting…".
+    @Published private(set) var starting = false
     @Published var status: String?
+    /// The microphone permission is off: the screen offers Open Settings.
+    @Published private(set) var micDenied = false
+    /// When the recording started (for the time shown while recording).
+    @Published private(set) var startedAt = Date()
     private var recorder: AVAudioRecorder?
     private var tempURL: URL?
-    private var startedAt = Date()
-    /// The button is held. Checked again after the permission prompt, so a quick tap never leaves the mic on.
-    private var held = false
-
+    /// The engineer still wants to record. Checked again after the permission prompt, so a stop tapped (or a hold
+    /// released) while the prompt was up never leaves the mic on.
+    private var wanted = false
 
     func begin() async {
-        held = true
-        guard !recording else { return }
+        wanted = true
+        guard !recording, !starting else { return }
+        starting = true
+        defer { starting = false }
         guard await AVAudioApplication.requestRecordPermission() else {
-            status = "Microphone permission is off. Turn it on in Settings to record notes."
+            micDenied = true
+            status = "Microphone access is off. Open Settings and turn on Microphone for Site Capture to record notes."
+            wanted = false
             return
         }
-        guard held else { return }
+        micDenied = false
+        guard wanted else { return }
         do {
             let audio = AVAudioSession.sharedInstance()
             try audio.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .allowBluetooth])
@@ -54,16 +65,17 @@ final class VoiceNoteRecorder: ObservableObject {
             ]
             let r = try AVAudioRecorder(url: url, settings: settings)
             guard r.record() else { throw CaptureFailure.noImage }
-            recorder = r; tempURL = url; startedAt = Date(); recording = true; status = "Recording… release to save"
+            recorder = r; tempURL = url; startedAt = Date(); recording = true; status = nil
         } catch {
-            status = "Couldn't start recording."
+            wanted = false
+            status = "Couldn't start recording. Try again."
         }
     }
 
     /// Stop, then check the finished file (A1): its own length, not the recorder clock, and whether it holds any sound.
     /// Returns the temp file and the file's length, or nil (with `status` saying why) when it must not be saved.
     func end() -> (URL, Double)? {
-        held = false
+        wanted = false
         guard recording, let r = recorder, let url = tempURL else { return nil }
         let heldS = Date().timeIntervalSince(startedAt)
         r.stop()
@@ -155,8 +167,9 @@ enum OnDeviceTranscriber {
     }
 }
 
-/// Hold to talk. On release the note is saved in the visit and `onSaved` gets its tags (again once the transcript is
-/// ready).
+/// Voice note. UX-C6: tap to start, tap again to stop and save (works with gloves and VoiceOver); holding and
+/// releasing still works (hold to talk). The note is saved in the visit and `onSaved` gets its tags (again once the
+/// transcript is ready).
 public struct VoiceNoteButton: View {
     private let writer: VisitWriter
     private let engineerID: String
@@ -164,38 +177,113 @@ public struct VoiceNoteButton: View {
     private let onSaved: (NoteMeta) -> Void
     @StateObject private var recorder = VoiceNoteRecorder()
     @GestureState private var pressing = false
+    @Environment(\.openURL) private var openURL
+    /// When the finger went down, and whether a recording was already running then (so this touch is a "stop").
+    @State private var pressedAt: Date?
+    @State private var stopOnRelease = false
+
+    /// A press at least this long is "hold to talk": releasing it stops and saves. A shorter one is a tap.
+    private static let holdSeconds: TimeInterval = 0.6
 
     public init(writer: VisitWriter, engineerID: String, context: NoteContext, onSaved: @escaping (NoteMeta) -> Void) {
         self.writer = writer; self.engineerID = engineerID; self.context = context; self.onSaved = onSaved
     }
 
     public var body: some View {
-        VStack(spacing: 6) {
-            Label(recorder.recording ? "Recording…" : "Hold to talk",
-                  systemImage: recorder.recording ? "waveform.circle.fill" : "mic.circle.fill")
-                .font(.title2)
-                .padding(.horizontal, 18).padding(.vertical, 12)
-                .background(recorder.recording ? Brand.error.opacity(0.9) : Brand.accent,
-                            in: Capsule())
-                .foregroundStyle(.white)
+        VStack(alignment: .leading, spacing: 8) {
+            control
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .updating($pressing) { _, state, _ in state = true }
                 )
-                .onChange(of: pressing) { _, isDown in
-                    if isDown { Task { await recorder.begin() } } else { stopAndSave() }
-                }
-                .accessibilityLabel("Voice note. Hold to record, release to save.")
+                .onChange(of: pressing) { _, isDown in isDown ? pressDown() : pressUp() }
+                .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel(recorder.recording ? "Stop and save voice note" : "Record voice note")
+                .accessibilityValue(recorder.recording ? "Recording" : "")
+                .accessibilityHint(recorder.recording ? "Double-tap to stop and save."
+                                   : "Double-tap to start recording, double-tap again to stop and save.")
+                .accessibilityAction { toggle() }
                 .accessibilityIdentifier("voice-note")
             ScreenCaptureBanner(area: "voice_note")
-            if let s = recorder.status { Text(s).font(.footnote).foregroundStyle(.secondary) }
+            if let s = recorder.status {
+                Text(s).font(.callout).foregroundStyle(recorder.micDenied ? Brand.error : .secondary)
+            }
+            if recorder.micDenied {
+                Button {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                } label: { Label("Open Settings", systemImage: "gear") }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+            }
         }
+        // Leaving the screen while recording saves what was said instead of leaving the microphone on.
+        .onDisappear { if recorder.recording { stopAndSave() } }
+    }
+
+    /// The big button: idle, starting, or recording with a red dot, the time and "Tap to stop".
+    @ViewBuilder private var control: some View {
+        HStack(spacing: 12) {
+            if recorder.recording {
+                Circle().fill(.white).frame(width: 14, height: 14)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 0) {
+                    TimelineView(.periodic(from: recorder.startedAt, by: 1)) { ctx in
+                        Text("Recording \(Self.clock(ctx.date.timeIntervalSince(recorder.startedAt)))")
+                            .font(.headline.monospacedDigit())
+                    }
+                    Text("Tap to stop and save").font(.callout)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "stop.circle.fill").font(.title)
+            } else {
+                Image(systemName: recorder.starting ? "hourglass" : "mic.fill").font(.title2)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(recorder.starting ? "Starting…" : "Voice note").font(.headline)
+                    Text("Tap to start, or hold to talk").font(.callout).opacity(0.9)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .frame(minHeight: Brand.fieldTapHeight + 6)
+        .frame(maxWidth: 420)
+        .background(recorder.recording ? Brand.error : Brand.accent, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
+        .contentShape(RoundedRectangle(cornerRadius: Brand.cornerRadius))
+    }
+
+    /// "0:07", "1:23".
+    static func clock(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds))
+        return "\(s / 60):" + String(format: "%02d", s % 60)
+    }
+
+    private func pressDown() {
+        pressedAt = Date()
+        stopOnRelease = recorder.recording
+        if !recorder.recording { Task { await recorder.begin() } }
+    }
+
+    /// A tap leaves a new recording running (tap again to stop). A tap on a running recording, or the release of a
+    /// hold, stops and saves.
+    private func pressUp() {
+        let held = pressedAt.map { Date().timeIntervalSince($0) } ?? 0
+        pressedAt = nil
+        if stopOnRelease || held >= Self.holdSeconds { stopAndSave() }
+        stopOnRelease = false
+    }
+
+    /// VoiceOver and other assistive activation: start, or stop and save.
+    private func toggle() {
+        if recorder.recording { stopAndSave() } else { Task { await recorder.begin() } }
     }
 
     private func stopAndSave() {
         guard let (url, duration) = recorder.end() else { return }
         let id = CaptureMeta.nextNoteID(in: writer.draft, fileExists: { FileManager.default.fileExists(atPath: writer.fileURL($0).path) })
         let path = PackageFormat.noteAudio(id)
+        let name = CaptureNames.note(id)
         let locale = Locale.current
         let localeID = locale.identifier.replacingOccurrences(of: "_", with: "-")
         let recordedAt = CaptureClock.now()
@@ -211,7 +299,7 @@ public struct VoiceNoteButton: View {
             let first = try meta(nil, "Transcription did not finish")
             try writer.apply(.addNote(first))
             onSaved(first)
-            recorder.status = "Saved \(id). Transcribing on this device…"
+            recorder.status = "\(name) saved. Writing out the words on this device…"
         } catch {
             CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "voice_note"])
             recorder.status = ErrorCode.storeWriteFailed.userMessage
@@ -233,10 +321,12 @@ public struct VoiceNoteButton: View {
                     "note_id": id, "duration_s": "\(final.durationS)",
                     "has_transcript": final.transcript == nil ? "false" : "true",
                 ])
-                recorder.status = final.transcript == nil ? "Saved \(id) (no transcript)." : "Saved \(id)."
+                recorder.status = final.transcript == nil
+                    ? "\(name) saved. The words couldn't be written out; the recording is kept."
+                    : "\(name) saved with its text."
                 onSaved(final)
             } catch {
-                recorder.status = "Saved \(id); the transcript couldn't be saved."
+                recorder.status = "\(name) saved. Its text couldn't be saved; the recording is kept."
             }
         }
     }
