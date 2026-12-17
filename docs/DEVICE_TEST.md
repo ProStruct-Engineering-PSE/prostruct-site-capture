@@ -78,6 +78,19 @@ Older lines in this guide may use the old names. On every step there is now **on
 - **N-3 Camera and scan.** Both open from a card and come back to the same step.
 - **N-4 Review.** One row per step with how much is left. The number is the same as on the step.
 
+## New scan camera and result screen (2026-12-18, NEEDS DEVICE TEST)
+
+Checked on a simulator with a made-up room only. On the phone (LiDAR), in **Rooms**, **Start scan**:
+
+- **P-1 Camera.** Full screen; white outlines appear on walls; no second set of Apple's hints under ours.
+- **P-2 Live outline** (bottom right). Walls appear as you walk, the yellow arrow is you and points the way you look, parts
+  not scanned are red and dashed. The phone taps lightly when a wall is found.
+- **P-3 Tips.** Move fast: "Move slower". Cover the camera for a moment: "Lost its place...". They go away again.
+- **P-4 Flashlight** turns on and off during the scan, and goes off when the scan ends.
+- **P-5 Finish early.** It asks "The room isn't complete yet". **Finish anyway** shows the missing part in red.
+- **P-6 Result.** Turn and zoom the room; **From above**; the sizes are about right against a tape (nearest inch).
+- **P-7 Scan again** replaces the scan: one room on the Rooms step, not two. **Looks good** goes to the next room.
+
 ## C. Walk-through with the demo server (no server needed)
 
 9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Send me a code** → any 6 digits

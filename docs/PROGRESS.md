@@ -22,6 +22,13 @@ question now answers it with the reason (before, it stayed open). Walls get thei
 extras (REM-, ADU-, GC-, ADD-) show on Structure or Site instead of only on Review. Not updated yet: the screenshots, the
 recorded demo and its narration. v2 still has the old screens.
 
+## Scan camera and result screen (branch `claude/site-capture-scan-screen`, NEEDS DEVICE TEST)
+
+Full-screen scan camera with one tip at a time, a live outline with gaps in red, flashlight and one finish button; then the
+room in 3D with sizes, what is missing, **Scan again** or **Looks good**. Logic in `FloorPlan/RoomShape.swift` (tested);
+Apple's own small model and coaching are switched off. Debug builds started with `-fakeScan` walk through it on a simulator
+(`testScanARoom`). Lengths now read 18' 0 9/16", not 18' 9/16". Not built: colouring scanned surfaces (blue grid).
+
 ## Status by task
 
 | ID | Status | Note |
