@@ -42,9 +42,12 @@ COPY --from=deps /app/server/node_modules ./server/node_modules
 COPY --from=build /app/server/dist ./server/dist
 # Server state (state.json: visits, sessions, alert history) lives in /data: mount a persistent volume there.
 RUN mkdir -p /data && chown node:node /data
-USER node
+COPY --chmod=755 server/docker-entrypoint.sh /usr/local/bin/site-capture-entrypoint
+# The container starts as root only so the entrypoint can make a host-mounted /data writable; the server itself always
+# runs as "node" (the entrypoint drops root before starting it). Hosts that start containers as another user skip that.
 WORKDIR /app/server
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+ENTRYPOINT ["site-capture-entrypoint"]
 CMD ["node", "dist/src/index.js"]

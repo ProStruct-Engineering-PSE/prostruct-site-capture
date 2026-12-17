@@ -263,9 +263,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const devSigninCode = env.DEV_SIGNIN_CODE || String(randomInt(100000, 1000000));
   if (!/^[0-9]{6}$/.test(devSigninCode)) problems.push("DEV_SIGNIN_CODE must be 6 digits");
 
-  const publicBaseUrl = (text("PUBLIC_BASE_URL") || `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`).replace(/\/+$/, "");
+  // On Render, RENDER_EXTERNAL_URL is the service's own https address (docs/RENDER.md): no need to type it.
+  const publicBaseUrl = (text("PUBLIC_BASE_URL") || text("RENDER_EXTERNAL_URL") || `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`).replace(/\/+$/, "");
   if (!isUrl(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an http(s) URL");
-  else if (production && !text("PUBLIC_BASE_URL")) problems.push("PUBLIC_BASE_URL is required in production (the https address the app uses)");
+  else if (production && !text("PUBLIC_BASE_URL") && !text("RENDER_EXTERNAL_URL")) problems.push("PUBLIC_BASE_URL is required in production (the https address the app uses)");
   else if (production && !isHttps(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be https in production");
 
   let trustProxy: false | number = false;

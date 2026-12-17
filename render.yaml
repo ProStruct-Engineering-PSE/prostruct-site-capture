@@ -1,0 +1,43 @@
+# Render Blueprint for the Site Capture TEST server (docs/RENDER.md). It signs in with the real Hub (any Hub CP, by
+# email code) and keeps files on its own disk. Checklist AI, office questions and alert emails are still stand-ins,
+# so it runs in development mode: it is for testing, not for real site visits. No secrets live in this file.
+services:
+  - type: web
+    name: site-capture-test
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: .
+    branch: claude/site-capture-render
+    region: oregon
+    plan: starter
+    numInstances: 1 # state lives in one file on the disk: never more than one copy
+    healthCheckPath: /ready
+    disk:
+      name: site-capture-data
+      mountPath: /data
+      sizeGB: 5
+    envVars:
+      - key: NODE_ENV
+        value: development
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: HUB_AUTH_MODE
+        value: http
+      - key: HUB_MODE
+        value: http
+      - key: HUB_BASE_URL
+        value: https://pse-affiliate-hub.onrender.com
+      - key: HUB_TIMEOUT_MS
+        value: "30000"
+      - key: ENGINEER_ACCESS
+        value: hub_cp
+      - key: STORAGE_MODE
+        value: local
+      - key: QUESTIONS_SOURCE
+        value: sample
+      - key: FABLE_MODE
+        value: standin
+      - key: ALERT_MODE
+        value: log

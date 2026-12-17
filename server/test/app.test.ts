@@ -101,6 +101,13 @@ test("log context keeps error codes but drops anything else under `code`", () =>
   });
 });
 
+test("config: on Render the service's own address is used when PUBLIC_BASE_URL is not set", () => {
+  const onRender = loadConfig({ NODE_ENV: "development", RENDER_EXTERNAL_URL: "https://site-capture-test.onrender.com" });
+  assert.equal(onRender.publicBaseUrl, "https://site-capture-test.onrender.com");
+  const typed = loadConfig({ NODE_ENV: "development", PUBLIC_BASE_URL: "https://typed.example.invalid/", RENDER_EXTERNAL_URL: "https://x.onrender.com" });
+  assert.equal(typed.publicBaseUrl, "https://typed.example.invalid", "a typed address wins");
+});
+
 test("config: defaults for dev, strict for production, engineers validated", () => {
   const dev = loadConfig({ NODE_ENV: "development", HOST: "0.0.0.0", PORT: "8080", PUBLIC_BASE_URL: "http://192.168.1.20:8080/" });
   assert.equal(dev.host, "0.0.0.0");
