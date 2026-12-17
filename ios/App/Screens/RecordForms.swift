@@ -53,6 +53,18 @@ enum EditTarget: Identifiable {
     }
 }
 
+
+/// A form's photos and voice notes (new ones are offered for deletion when the form is cancelled).
+extension EvidenceInput {
+    var media: [String] { photos + notes }
+}
+
+/// Two values compared together (a form plus a choice kept outside it).
+struct Both<A: Equatable, B: Equatable>: Equatable {
+    let a: A
+    let b: B
+}
+
 struct FormRouter: View {
     let vm: VisitViewModel
     let target: EditTarget
@@ -95,38 +107,112 @@ struct FormRouter: View {
     }
 }
 
+/// Big tap targets for ready-made words, with a tick on the one picked.
+struct PresetButtons: View {
+    let options: [String]
+    @Binding var text: String
+    var body: some View {
+        ForEach(options, id: \.self) { o in
+            Button { text = o } label: {
+                HStack {
+                    Image(systemName: text == o ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(text == o ? Brand.accent : Color.secondary)
+                    Text(o).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            }
+            .accessibilityAddTraits(text == o ? .isSelected : [])
+        }
+    }
+}
+
+/// UX-S12: a small drawing of the origin and the x and y directions (one example), instead of jargon.
+struct OriginDiagram: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Canvas { ctx, size in
+                let house = CGRect(x: 40, y: 12, width: max(80, min(220, size.width - 80)), height: size.height - 44)
+                ctx.stroke(Path(roundedRect: house, cornerRadius: 4), with: .color(Brand.teal), lineWidth: 2)
+                let o = CGPoint(x: house.minX, y: house.maxY)
+                func arrow(to end: CGPoint, label: String, labelAt: CGPoint) {
+                    var p = Path()
+                    p.move(to: o); p.addLine(to: end)
+                    let dx = end.x - o.x, dy = end.y - o.y, len = max(1, hypot(dx, dy))
+                    let ux = dx / len, uy = dy / len
+                    p.move(to: end); p.addLine(to: CGPoint(x: end.x - 10 * ux - 6 * uy, y: end.y - 10 * uy + 6 * ux))
+                    p.move(to: end); p.addLine(to: CGPoint(x: end.x - 10 * ux + 6 * uy, y: end.y - 10 * uy - 6 * ux))
+                    ctx.stroke(p, with: .color(Brand.accent), lineWidth: 3)
+                    ctx.draw(Text(label).font(.headline).foregroundColor(Brand.accent), at: labelAt)
+                }
+                arrow(to: CGPoint(x: o.x + house.width * 0.7, y: o.y), label: "x",
+                      labelAt: CGPoint(x: o.x + house.width * 0.7 + 12, y: o.y - 10))
+                arrow(to: CGPoint(x: o.x, y: o.y - house.height * 0.7), label: "y",
+                      labelAt: CGPoint(x: o.x - 14, y: o.y - house.height * 0.7))
+                ctx.fill(Path(ellipseIn: CGRect(x: o.x - 7, y: o.y - 7, width: 14, height: 14)), with: .color(Brand.error))
+                ctx.draw(Text("origin").font(.footnote), at: CGPoint(x: o.x - 4, y: o.y + 14))
+                ctx.draw(Text("Street").font(.footnote.weight(.semibold)),
+                         at: CGPoint(x: house.midX, y: size.height - 8))
+            }
+            .frame(height: 160)
+            Text("Example: origin at the front-left corner (seen from the street); x runs along the front wall to "
+                 + "the right; y runs along the side wall toward the back.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Example: origin at the front-left corner seen from the street. x runs along the front "
+                            + "wall to the right. y runs along the side wall toward the back.")
+    }
+}
+
 struct BuildingFormView: View {
     let vm: VisitViewModel
     @State var form: BuildingForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Building setup", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Building setup", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
                   onSave: { problems = vm.save(form, itemIDs: ["BLD-1"]); return problems.isEmpty }) {
-            Section { Text(BuildingForm.help).font(.caption) }
-            Section("Building") { TextField("Name", text: $form.name) }
-            Section("Origin (0, 0)") {
-                TextField("Where the origin is", text: $form.origin, axis: .vertical)
-                Menu("Pick a corner") { ForEach(OriginPresets.corners, id: \.self) { c in Button(c) { form.origin = c } } }
+            Section { Text(BuildingForm.help).font(.callout) }
+            Section("Building name") {
+                TextField("Name", text: $form.name).frame(minHeight: 44)
+                FieldProblem(field: "name")
             }
-            Section("x direction") {
-                TextField("Which way x runs", text: $form.xAxis, axis: .vertical)
-                Menu("Pick") { ForEach(OriginPresets.xAxes, id: \.self) { c in Button(c) { form.xAxis = c } } }
+            Section {
+                OriginDiagram()
+                PresetButtons(options: OriginPresets.corners, text: $form.origin)
+                TextField("Or describe the corner in your words", text: $form.origin, axis: .vertical)
+                    .frame(minHeight: 44)
+                FieldProblem(field: "origin").fieldID("origin")
+            } header: { Text("Origin: the corner every distance is measured from") }
+            Section {
+                PresetButtons(options: OriginPresets.xAxes, text: $form.xAxis)
+                TextField("Or describe it", text: $form.xAxis, axis: .vertical).frame(minHeight: 44)
+                FieldProblem(field: "x_axis").fieldID("x_axis")
+            } header: { Text("Which way x runs from the origin") } footer: {
+                Text("Pick a wall you can see from the origin. x runs along it.")
             }
-            Section("y direction") {
-                TextField("Which way y runs", text: $form.yAxis, axis: .vertical)
-                Menu("Pick") { ForEach(OriginPresets.yAxes, id: \.self) { c in Button(c) { form.yAxis = c } } }
+            Section {
+                PresetButtons(options: OriginPresets.yAxes, text: $form.yAxis)
+                TextField("Or describe it", text: $form.yAxis, axis: .vertical).frame(minHeight: 44)
+                FieldProblem(field: "y_axis").fieldID("y_axis")
+            } header: { Text("Which way y runs from the origin") } footer: {
+                Text("y runs along the other wall at the origin. Seen from the street: if x runs to the right, y runs "
+                     + "toward the back; if x runs to the left, y runs toward the street.")
             }
             Section("North") {
                 NumberRow(label: "North angle", input: $form.northAngleDeg, unit: "°",
-                          help: "Angle from the x direction to true north, counter-clockwise (compass).",
-                          presets: OriginPresets.northReasons)
+                          help: "Stand at the origin, face the way x runs, and read the compass heading (0 to 359). "
+                              + "That number is the north angle.",
+                          presets: OriginPresets.northReasons, field: "north_angle_deg")
             }
             Section("Floors in this building") {
                 ForEach(FloorID.allCases, id: \.self) { f in
                     Toggle(f.label, isOn: Binding(get: { form.floorIDs.contains(f) }, set: { on in
                         if on { form.floorIDs.append(f) } else { form.floorIDs.removeAll { $0 == f } }
                     }))
+                    .frame(minHeight: 44)
                 }
+                FieldProblem(field: "floor_ids")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["BLD-1"])
         }
@@ -136,16 +222,20 @@ struct BuildingFormView: View {
 struct FloorFormView: View {
     let vm: VisitViewModel
     @State var form: FloorForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: form.floor.label, readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.floor.label, problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["FL-1"]); return problems.isEmpty }) {
             Section {
-                FeetRow(label: "Level", input: $form.levelFt, help: FloorForm.help["level_ft"])
-                FeetRow(label: "Ceiling height", input: $form.ceilingHeightFt)
-                InchesRow(label: "Floor depth", input: $form.floorDepthIn, help: FloorForm.help["floor_depth_in"])
+                FeetRow(label: "Level", input: $form.levelFt, help: FloorForm.help["level_ft"], field: "level_ft")
+                FeetRow(label: "Ceiling height", input: $form.ceilingHeightFt, field: "ceiling_height_ft")
+                InchesRow(label: "Floor depth", input: $form.floorDepthIn, help: FloorForm.help["floor_depth_in"],
+                          field: "floor_depth_in")
                 NumberRow(label: "Roof slope", input: $form.roofSlopeInPerFt, unit: "in per ft",
-                          help: FloorForm.help["roof_slope_in_per_ft"], presets: [FloorForm.noRoofAbove])
+                          help: FloorForm.help["roof_slope_in_per_ft"], presets: [FloorForm.noRoofAbove],
+                          field: "roof_slope_in_per_ft")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["FL-1", "RF-2"])
         }
@@ -155,30 +245,38 @@ struct FloorFormView: View {
 struct WallTypeFormView: View {
     let vm: VisitViewModel
     @State var form: WallTypeForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Wall type", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.original.map { DisplayNames.wallType($0) } ?? "New wall type", problems: $problems,
+                  value: form, media: form.evidence.media, method: $form.evidence.method,
+                  deleteID: form.original?.id, cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["WT-1"]); return problems.isEmpty }) {
-            Section { Text(WallTypeForm.help).font(.caption) }
+            Section { Text(WallTypeForm.help).font(.callout) }
             Section("Where you measured") {
-                WallPicker(vm: vm, label: "Wall", wallID: $form.measuredAtWallID)
-                Picker("Opening", selection: $form.measuredAtOpeningID) {
+                WallPicker(vm: vm, label: "Wall", wallID: $form.measuredAtWallID, field: "measured_at_wall_id")
+                Picker("At the door or window", selection: $form.measuredAtOpeningID) {
                     Text("None").tag(String?.none)
                     ForEach(vm.draft.floorplan.openings.filter { $0.values.wallID == form.measuredAtWallID }, id: \.id) { o in
-                        Text("\(o.id) \(o.values.kind.rawValue)").tag(Optional(o.id))
+                        Text("\(o.values.kind.label), \(o.values.widthFt.map(Units.feetInches) ?? "width not taped") wide")
+                            .tag(Optional(o.id))
                     }
                 }
+                .frame(minHeight: 44)
             }
             Section("Thickness") {
-                InchesRow(label: "Total thickness", input: $form.thicknessIn)
-                YesNoRow(label: "Includes finishes (drywall, plaster, siding)?", input: $form.includesFinishes)
+                InchesRow(label: "Total thickness", input: $form.thicknessIn, field: "thickness_in")
+                YesNoRow(label: "Includes finishes (drywall, plaster, siding)?", input: $form.includesFinishes,
+                         field: "includes_finishes")
             }
             Section("Studs (if visible)") {
                 Menu("Fill from a nominal size") {
                     ForEach(["2x3", "2x4", "2x6", "2x8"], id: \.self) { n in Button(n) { form.fillStuds(nominal: n) } }
                 }
-                InchesRow(label: "Stud width", input: $form.studWidthIn, presets: [WallTypeForm.studNotVisible])
-                InchesRow(label: "Stud depth", input: $form.studDepthIn, presets: [WallTypeForm.studNotVisible])
+                .frame(minHeight: 44)
+                InchesRow(label: "Stud width", input: $form.studWidthIn, presets: [WallTypeForm.studNotVisible],
+                          field: "stud_width_in")
+                InchesRow(label: "Stud depth", input: $form.studDepthIn, presets: [WallTypeForm.studNotVisible],
+                          field: "stud_depth_in")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["WT-1"], wallID: form.measuredAtWallID)
         }
@@ -188,9 +286,9 @@ struct WallTypeFormView: View {
 struct WallFormView: View {
     let vm: VisitViewModel
     @State var form: WallForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     @State private var notConfirmedReason = WallForm.notConfirmedReason
-    /// A5: the side (exterior/interior) as the engineer sets it. Kept by later scan merges.
+    /// A5: the side (outside/inside) as the engineer sets it. UX-S14: applied only on Save.
     @State private var side: WallSide?
 
     private var bearingChoice: Binding<Int> {
@@ -201,19 +299,36 @@ struct WallFormView: View {
         })
     }
 
+    private func save() -> Bool {
+        problems = vm.save(form)
+        guard problems.isEmpty else { return false }
+        guard let id = form.original?.id, let newSide = side, newSide != form.original?.values.side else { return true }
+        problems = vm.runProblems {
+            for c in try CapturePlanner.setWallSide(newSide, wallID: id, in: vm.writer.draft, engineerID: vm.engineerID,
+                                                    recordedAt: Timestamps.string(Date())) {
+                try vm.writer.apply(c)
+            }
+        }
+        return problems.isEmpty
+    }
+
     var body: some View {
-        FormSheet(title: form.original.map { vm.wallLabel($0.id) } ?? "Wall", readOnly: vm.isSealed, problems: $problems,
-                  onSave: { problems = vm.save(form); return problems.isEmpty }) {
-            Section { Text(WallForm.help).font(.caption) }
+        FormSheet(vm: vm, title: form.original.map { vm.wallLabel($0.id) } ?? "Wall", problems: $problems,
+                  value: Both(a: form, b: side), media: form.evidence.media, method: $form.evidence.method,
+                  onSave: save) {
+            Section { Text(WallForm.help).font(.callout) }
             Section("Wall type") {
-                ChoiceRow(label: "Type", options: vm.draft.floorplan.wallTypes.map(\.id), title: { id in
-                    let t = vm.draft.floorplan.wallTypes.first { $0.id == id }
-                    return "\(id) \(t?.values.thicknessIn.map(Units.inchesText) ?? "")"
-                }, input: $form.wallTypeID, help: "Thickness comes from the type.", presets: ["Not sure which type"])
-                FeetRow(label: "Height", input: $form.heightFt)
+                ChoiceRow(label: "Type", options: vm.draft.floorplan.wallTypes.map(\.id),
+                          title: { DisplayNames.wallType($0, in: vm.draft) },
+                          input: $form.wallTypeID, help: "Thickness comes from the type.",
+                          presets: ["Not sure which type"], field: "wall_type_id")
+                if vm.draft.floorplan.wallTypes.isEmpty {
+                    Text("No wall types yet: add one in Wall types first.").font(.callout).foregroundStyle(Brand.warning)
+                }
+                FeetRow(label: "Height", input: $form.heightFt, field: "height_ft")
             }
             Section("To be removed?") {
-                Toggle("This wall is to be removed", isOn: $form.toBeRemoved)
+                Toggle("This wall is to be removed", isOn: $form.toBeRemoved).frame(minHeight: 44)
                 if form.toBeRemoved {
                     Picker("Says so in", selection: $form.removalKind) {
                         Text("Scope of work text").tag(RemovalSource.Kind.scopeText)
@@ -221,41 +336,39 @@ struct WallFormView: View {
                     }
                     TextField(form.removalKind == .planSheet ? "Sheet and keynote, e.g. A2.1 keynote 3" : "The scope sentence",
                               text: $form.removalRef, axis: .vertical)
+                        .frame(minHeight: 44)
+                    FieldProblem(field: "removal_source").fieldID("removal_source")
                 }
             }
-            if let id = form.original?.id {
+            if form.original != nil {
                 Section {
                     Picker("Side", selection: Binding(get: { side ?? form.original?.values.side ?? .exterior },
-                                                      set: { newSide in
-                        side = newSide
-                        let errors = vm.run {
-                            for c in try CapturePlanner.setWallSide(newSide, wallID: id, in: vm.writer.draft,
-                                                                    engineerID: vm.engineerID,
-                                                                    recordedAt: Timestamps.string(Date())) {
-                                try vm.writer.apply(c)
-                            }
-                        }
-                        if let e = errors.first { vm.errorMessage = e }
-                    })) {
-                        Text("Exterior").tag(WallSide.exterior)
-                        Text("Interior").tag(WallSide.interior)
+                                                      set: { side = $0 })) {
+                        Text("Outside wall").tag(WallSide.exterior)
+                        Text("Inside wall").tag(WallSide.interior)
                     }
                     .pickerStyle(.segmented)
-                } header: { Text("Side") } footer: {
+                    .frame(minHeight: 44)
+                } header: { Text("Outside or inside") } footer: {
                     Text("Set by the scan. Change it if the scan got it wrong; later scans keep your choice.")
                 }
             }
             Section("Bearing (carries load from above)") {
                 Picker("Bearing", selection: bearingChoice) {
-                    Text("Confirmed bearing").tag(0)
-                    Text("Confirmed not bearing").tag(1)
+                    Text("Bearing").tag(0)
+                    Text("Not bearing").tag(1)
                     Text("Not confirmed").tag(2)
                 }
                 .pickerStyle(.segmented)
+                .frame(minHeight: 44)
+                Text("Pick \"Bearing\" or \"Not bearing\" only if you confirmed it on site.").font(.callout)
+                    .foregroundStyle(.secondary)
                 if case .notConfirmed = form.bearing {
                     TextField("Why not confirmed?", text: $notConfirmedReason)
+                        .frame(minHeight: 44)
                         .onChange(of: notConfirmedReason) { form.bearing = .notConfirmed(reason: notConfirmedReason) }
                 }
+                FieldProblem(field: "bearing")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, elementID: form.original?.id, wallID: form.original?.id)
         }
@@ -266,20 +379,23 @@ struct WallFormView: View {
 struct OpeningFormView: View {
     let vm: VisitViewModel
     @State var form: OpeningForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: form.kind.rawValue.capitalized, readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.kind.label, problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["RM-3"]); return problems.isEmpty }) {
             Section {
                 Picker("Kind", selection: $form.kind) {
-                    Text("Door").tag(OpeningKind.door); Text("Window").tag(OpeningKind.window)
-                    Text("Opening").tag(OpeningKind.opening)
+                    ForEach([OpeningKind.door, .window, .opening], id: \.self) { Text($0.label).tag($0) }
                 }
-                WallPicker(vm: vm, label: "In wall", wallID: $form.wallID)
-                FeetRow(label: "Offset", input: $form.offsetFt, help: OpeningForm.help["offset_ft"])
-                FeetRow(label: "Width", input: $form.widthFt)
-                FeetRow(label: "Height", input: $form.heightFt)
-                FeetRow(label: "Sill height", input: $form.sillHeightFt, help: OpeningForm.help["sill_height_ft"])
+                .frame(minHeight: 44)
+                WallPicker(vm: vm, label: "In wall", wallID: $form.wallID, field: "wall_id")
+                FeetRow(label: "Offset", input: $form.offsetFt, help: OpeningForm.help["offset_ft"], field: "offset_ft")
+                FeetRow(label: "Width", input: $form.widthFt, field: "width_ft")
+                FeetRow(label: "Height", input: $form.heightFt, field: "height_ft")
+                FeetRow(label: "Sill height", input: $form.sillHeightFt, help: OpeningForm.help["sill_height_ft"],
+                        field: "sill_height_ft")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["RM-3"], wallID: form.wallID)
         }
@@ -289,18 +405,22 @@ struct OpeningFormView: View {
 struct RoomFormView: View {
     let vm: VisitViewModel
     @State var form: RoomForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Room", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.name.isEmpty ? "Room" : form.name, problems: $problems, value: form,
+                  media: form.evidence.media, method: $form.evidence.method,
                   onSave: { problems = vm.save(form, itemIDs: ["RM-2"]); return problems.isEmpty }) {
             Section {
                 Picker("Name", selection: $form.name) {
                     if !RoomNames.pickList.contains(form.name) { Text(form.name.isEmpty ? "Pick" : form.name).tag(form.name) }
                     ForEach(RoomNames.pickList, id: \.self) { Text($0).tag($0) }
                 }
-                TextField("Or type a name", text: $form.name)
+                .frame(minHeight: 44)
+                TextField("Or type a name", text: $form.name).frame(minHeight: 44)
+                FieldProblem(field: "name")
                 Picker("Floor", selection: $form.floorID) { ForEach(FloorID.allCases, id: \.self) { Text($0.label).tag($0) } }
-                FeetRow(label: "Ceiling height", input: $form.ceilingHeightFt)
+                    .frame(minHeight: 44)
+                FeetRow(label: "Ceiling height", input: $form.ceilingHeightFt, field: "ceiling_height_ft")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, roomID: form.original?.id, checklistItemIDs: ["RM-2"])
         }
@@ -310,7 +430,7 @@ struct RoomFormView: View {
 struct MemberFormView: View {
     let vm: VisitViewModel
     @State var form: MemberForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
 
     var itemID: String {
         switch form.type {
@@ -321,20 +441,25 @@ struct MemberFormView: View {
     }
 
     var body: some View {
-        FormSheet(title: form.type.label, readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.type.label, problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: [itemID]); return problems.isEmpty }) {
             Section {
-                Text(form.type.help).font(.caption)
-                TextField("Where (e.g. over the kitchen)", text: $form.location)
+                Text(form.type.help).font(.callout)
+                TextField("Where (e.g. over the kitchen)", text: $form.location).frame(minHeight: 44)
+                FieldProblem(field: "location")
                 Picker("Room", selection: $form.roomID) {
                     Text("None").tag(String?.none)
-                    ForEach(vm.draft.floorplan.rooms, id: \.id) { r in Text("\(r.id) \(r.values.name)").tag(Optional(r.id)) }
+                    ForEach(vm.draft.floorplan.rooms, id: \.id) { r in Text(DisplayNames.room(r, in: vm.draft)).tag(Optional(r.id)) }
                 }
+                .frame(minHeight: 44)
             }
             Section("Size") {
                 VStack(alignment: .leading) {
-                    TextValueRow(label: "Nominal size (e.g. 2x8)", input: $form.nominal, help: MemberForm.help["nominal"])
-                    // B7: seven size buttons don't fit one iPhone row: two rows when needed, each about 44 pt high.
+                    TextValueRow(label: "Nominal size (e.g. 2x8)", input: $form.nominal, help: MemberForm.help["nominal"],
+                                 field: "nominal")
+                    // Seven size buttons don't fit one iPhone row: two rows when needed, each about 44 pt high.
                     ViewThatFits(in: .horizontal) {
                         HStack { nominalButtons(["2x4", "2x6", "2x8", "2x10", "2x12", "4x4", "4x6"]) }
                         VStack(alignment: .leading) {
@@ -344,22 +469,23 @@ struct MemberFormView: View {
                     }
                     .buttonStyle(.bordered).font(.callout)
                 }
-                InchesRow(label: "Actual width (measured)", input: $form.widthIn)
-                InchesRow(label: "Actual depth (measured)", input: $form.depthIn)
-                IntRow(label: "Plies (pieces in a built-up member)", input: $form.plies)
+                InchesRow(label: "Actual width (measured)", input: $form.widthIn, field: "width_in")
+                InchesRow(label: "Actual depth (measured)", input: $form.depthIn, field: "depth_in")
+                IntRow(label: "Plies (pieces in a built-up member)", input: $form.plies, field: "plies")
             }
             Section("Layout") {
                 InchesRow(label: "Spacing", input: $form.spacingIn, help: MemberForm.help["spacing_in"],
-                          presets: [MemberForm.singleMember])
-                FeetRow(label: "Span", input: $form.spanFt, help: MemberForm.help["span_ft"])
-                DirectionRow(label: "Direction", input: $form.direction, help: MemberForm.help["direction"])
+                          presets: [MemberForm.singleMember], field: "spacing_in")
+                FeetRow(label: "Span", input: $form.spanFt, help: MemberForm.help["span_ft"], field: "span_ft")
+                DirectionRow(label: "Which way it runs", input: $form.direction, field: "direction")
             }
             Section("Grade and condition") {
                 TextValueRow(label: "Species and grade (stamp)", input: $form.speciesGrade,
-                             help: MemberForm.help["species_grade"], presets: [MemberForm.noStamp])
-                ChoiceRow(label: "Condition", options: Condition.allCases, title: { $0.rawValue.capitalized },
-                          input: $form.condition)
+                             help: MemberForm.help["species_grade"], presets: [MemberForm.noStamp], field: "species_grade")
+                ChoiceRow(label: "Condition", options: Condition.allCases, title: { $0.label },
+                          input: $form.condition, field: "condition")
                 TextField("Condition note (rot, cracks, notches)", text: $form.conditionNote, axis: .vertical)
+                    .frame(minHeight: 44)
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, roomID: form.roomID, checklistItemIDs: [itemID],
                             elementID: form.original?.id)
@@ -368,10 +494,10 @@ struct MemberFormView: View {
 }
 
 extension MemberFormView {
-    /// One button per nominal size; the label is about 44 pt high with the bordered padding.
+    /// One button per nominal size; about 44 pt high with the bordered padding.
     func nominalButtons(_ sizes: [String]) -> some View {
         ForEach(sizes, id: \.self) { n in
-            Button { form.setNominal(n) } label: { Text(n).frame(minWidth: 30, minHeight: 30) }
+            Button { form.setNominal(n) } label: { Text(n).frame(minWidth: 32, minHeight: 32) }
         }
     }
 }
@@ -379,37 +505,52 @@ extension MemberFormView {
 struct FoundationFormView: View {
     let vm: VisitViewModel
     @State var form: FoundationForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     private let below = [FoundationForm.belowGrade, "No access"]
     var body: some View {
-        FormSheet(title: "Foundation", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Foundation", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["FN-1", "FN-2", "FN-3"]); return problems.isEmpty }) {
             Section {
-                Picker("Type", selection: Binding(get: { form.type.value }, set: { if let t = $0 { form.setType(t) } })) {
-                    Text("Pick one").tag(FoundationType?.none)
-                    ForEach(FoundationType.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+                VStack(alignment: .leading, spacing: 6) {
+                    Picker("Type", selection: Binding(get: { form.type.value }, set: { if let t = $0 { form.setType(t) } })) {
+                        Text("Pick one").tag(FoundationType?.none)
+                        ForEach(FoundationType.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+                    }
+                    .frame(minHeight: 44)
+                    CantCheckControls(cantCheck: $form.type.cantCheck, reason: $form.type.reason, method: $form.type.method,
+                                      complete: form.type.isComplete)
+                    FieldProblem(field: "type")
                 }
-                CantCheckControls(cantCheck: $form.type.cantCheck, reason: $form.type.reason, method: $form.type.method)
-                TextField("Where (e.g. under the north wall)", text: $form.location)
+                .fieldID("type")
+                TextField("Where (e.g. under the north wall)", text: $form.location).frame(minHeight: 44)
+                FieldProblem(field: "location")
                 MultiWallPicker(vm: vm, label: "Walls above it", wallIDs: $form.wallIDs)
+                FieldProblem(field: "wall_ids")
             }
             Section("Footing and stem wall") {
-                InchesRow(label: "Footing width", input: $form.footingWidthIn, presets: below)
-                InchesRow(label: "Footing depth", input: $form.footingDepthIn, presets: below)
-                InchesRow(label: "Stem wall height", input: $form.stemWallHeightIn, help: FoundationForm.help["stem_wall_height_in"], presets: below)
-                InchesRow(label: "Stem wall thickness", input: $form.stemWallThicknessIn, presets: below)
+                InchesRow(label: "Footing width", input: $form.footingWidthIn, presets: below, field: "footing_width_in")
+                InchesRow(label: "Footing depth", input: $form.footingDepthIn, presets: below, field: "footing_depth_in")
+                InchesRow(label: "Stem wall height", input: $form.stemWallHeightIn,
+                          help: FoundationForm.help["stem_wall_height_in"], presets: below, field: "stem_wall_height_in")
+                InchesRow(label: "Stem wall thickness", input: $form.stemWallThicknessIn, presets: below,
+                          field: "stem_wall_thickness_in")
             }
             Section("Crawl space and slab") {
-                InchesRow(label: "Crawl space height", input: $form.crawlSpaceHeightIn, presets: ["No crawl space"])
-                InchesRow(label: "Slab thickness", input: $form.slabThicknessIn, presets: ["No slab", "Slab edge not visible"])
+                InchesRow(label: "Crawl space height", input: $form.crawlSpaceHeightIn, presets: ["No crawl space"],
+                          field: "crawl_space_height_in")
+                InchesRow(label: "Slab thickness", input: $form.slabThicknessIn, presets: ["No slab", "Slab edge not visible"],
+                          field: "slab_thickness_in")
             }
             Section("Sill plate and anchor bolts") {
-                InchesRow(label: "Sill plate width", input: $form.sillPlateWidthIn, help: FoundationForm.help["sill_plate_width_in"])
-                InchesRow(label: "Sill plate depth", input: $form.sillPlateDepthIn)
-                InchesRow(label: "Anchor bolt diameter", input: $form.anchorBoltDiameterIn)
-                InchesRow(label: "Anchor bolt spacing", input: $form.anchorBoltSpacingIn)
+                InchesRow(label: "Sill plate width", input: $form.sillPlateWidthIn,
+                          help: FoundationForm.help["sill_plate_width_in"], field: "sill_plate_width_in")
+                InchesRow(label: "Sill plate depth", input: $form.sillPlateDepthIn, field: "sill_plate_depth_in")
+                InchesRow(label: "Anchor bolt diameter", input: $form.anchorBoltDiameterIn, field: "anchor_bolt_diameter_in")
+                InchesRow(label: "Anchor bolt spacing", input: $form.anchorBoltSpacingIn, field: "anchor_bolt_spacing_in")
                 InchesRow(label: "Anchor bolt edge distance", input: $form.anchorBoltEdgeDistanceIn,
-                          help: FoundationForm.help["anchor_bolt_edge_distance_in"])
+                          help: FoundationForm.help["anchor_bolt_edge_distance_in"], field: "anchor_bolt_edge_distance_in")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["FN-1", "FN-2", "FN-3"],
                             elementID: form.original?.id)
@@ -420,17 +561,21 @@ struct FoundationFormView: View {
 struct SheathingFormView: View {
     let vm: VisitViewModel
     @State var form: SheathingForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Wall sheathing", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Wall sheathing", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["LT-1"]); return problems.isEmpty }) {
             Section {
-                Text(SheathingForm.help).font(.caption)
+                Text(SheathingForm.help).font(.callout)
                 MultiWallPicker(vm: vm, label: "Walls", wallIDs: $form.wallIDs)
-                ChoiceRow(label: "Material", options: SheathingMaterial.allCases,
-                          title: { $0.rawValue.replacingOccurrences(of: "_", with: " ") }, input: $form.material)
-                InchesRow(label: "Thickness", input: $form.thicknessIn)
-                TextField("Where you saw it", text: $form.seenAt)
+                FieldProblem(field: "wall_ids")
+                ChoiceRow(label: "Material", options: SheathingMaterial.allCases, title: { $0.label },
+                          input: $form.material, field: "material")
+                InchesRow(label: "Thickness", input: $form.thicknessIn, field: "thickness_in")
+                TextField("Where you saw it", text: $form.seenAt).frame(minHeight: 44)
+                FieldProblem(field: "seen_at")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["LT-1"], elementID: form.original?.id)
         }
@@ -440,16 +585,19 @@ struct SheathingFormView: View {
 struct HardwareFormView: View {
     let vm: VisitViewModel
     @State var form: HardwareForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Hardware", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.kind.label, problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
                   onSave: { problems = vm.save(form, itemIDs: ["LT-2"]); return problems.isEmpty }) {
             Section {
-                Text(HardwareForm.help).font(.caption)
-                Picker("Kind", selection: $form.kind) { ForEach(HardwareKind.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                TextValueRow(label: "Stamp (e.g. HDU5)", input: $form.label, presets: [HardwareForm.noStamp])
-                WallPicker(vm: vm, label: "Wall", wallID: $form.wallID)
-                TextField("Where", text: $form.location)
+                Text(HardwareForm.help).font(.callout)
+                Picker("Kind", selection: $form.kind) { ForEach(HardwareKind.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    .frame(minHeight: 44)
+                TextValueRow(label: "Stamp (e.g. HDU5)", input: $form.label, presets: [HardwareForm.noStamp], field: "label")
+                WallPicker(vm: vm, label: "Wall", wallID: $form.wallID, field: "wall_id")
+                TextField("Where", text: $form.location).frame(minHeight: 44)
+                FieldProblem(field: "location")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["LT-2"], wallID: form.wallID)
         }
@@ -459,18 +607,21 @@ struct HardwareFormView: View {
 struct ChimneyFormView: View {
     let vm: VisitViewModel
     @State var form: ChimneyForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Chimney", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Chimney", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["RF-3"]); return problems.isEmpty }) {
             Section {
-                ChoiceRow(label: "Material", options: ChimneyMaterial.allCases,
-                          title: { $0.rawValue.replacingOccurrences(of: "_", with: " ") }, input: $form.material)
-                FeetRow(label: "Width in plan", input: $form.planWidthFt)
-                FeetRow(label: "Depth in plan", input: $form.planDepthFt)
-                FeetRow(label: "Height above the roof", input: $form.heightAboveRoofFt)
-                ChoiceRow(label: "Condition", options: Condition.allCases, title: { $0.rawValue.capitalized }, input: $form.condition)
-                WallPicker(vm: vm, label: "Wall it's on", wallID: $form.wallID)
+                ChoiceRow(label: "Material", options: ChimneyMaterial.allCases, title: { $0.label },
+                          input: $form.material, field: "material")
+                FeetRow(label: "Width in plan", input: $form.planWidthFt, field: "plan_width_ft")
+                FeetRow(label: "Depth in plan", input: $form.planDepthFt, field: "plan_depth_ft")
+                FeetRow(label: "Height above the roof", input: $form.heightAboveRoofFt, field: "height_above_roof_ft")
+                ChoiceRow(label: "Condition", options: Condition.allCases, title: { $0.label }, input: $form.condition,
+                          field: "condition")
+                WallPicker(vm: vm, label: "Wall it's on", wallID: $form.wallID, field: "wall_id")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["RF-3"], wallID: form.wallID)
         }
@@ -480,18 +631,19 @@ struct ChimneyFormView: View {
 struct RoofingFormView: View {
     let vm: VisitViewModel
     @State var form: RoofingForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Roofing", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Roofing", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["RF-1"]); return problems.isEmpty }) {
             Section {
-                Text(RoofingForm.help).font(.caption)
-                ChoiceRow(label: "Roof covering", options: RoofingMaterial.allCases,
-                          title: { $0.rawValue.replacingOccurrences(of: "_", with: " ") }, input: $form.material)
-                IntRow(label: "Layers", input: $form.layers)
-                ChoiceRow(label: "Roof sheathing", options: RoofSheathing.allCases,
-                          title: { $0.rawValue.replacingOccurrences(of: "_", with: " ") }, input: $form.roofSheathing,
-                          presets: ["No attic access"])
+                Text(RoofingForm.help).font(.callout)
+                ChoiceRow(label: "Roof covering", options: RoofingMaterial.allCases, title: { $0.label },
+                          input: $form.material, field: "material")
+                IntRow(label: "Layers", input: $form.layers, field: "layers")
+                ChoiceRow(label: "Roof sheathing", options: RoofSheathing.allCases, title: { $0.label },
+                          input: $form.roofSheathing, presets: ["No attic access"], field: "roof_sheathing")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["RF-1"], elementID: form.original?.id)
         }
@@ -501,16 +653,18 @@ struct RoofingFormView: View {
 struct GroundSlopeFormView: View {
     let vm: VisitViewModel
     @State var form: GroundSlopeForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Ground slope", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Ground slope", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
                   onSave: { problems = vm.save(form, itemIDs: ["ST-1"]); return problems.isEmpty }) {
             Section {
-                Text(GroundSlopeForm.help).font(.caption)
-                WallPicker(vm: vm, label: "Next to wall", wallID: $form.nearWallID)
-                DirectionRow(label: "Downhill direction", input: $form.direction)
-                FeetRow(label: "Drop", input: $form.dropFt)
-                FeetRow(label: "Over a taped distance of", input: $form.overDistanceFt)
+                Text(GroundSlopeForm.help).font(.callout)
+                WallPicker(vm: vm, label: "Next to wall", wallID: $form.nearWallID, field: "near_wall_id")
+                DirectionRow(label: "Downhill direction", input: $form.direction, field: "direction")
+                FeetRow(label: "Drop", input: $form.dropFt, field: "drop_ft")
+                FeetRow(label: "Over a taped distance of", input: $form.overDistanceFt, field: "over_distance_ft")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["ST-1"], wallID: form.nearWallID)
         }
@@ -520,20 +674,25 @@ struct GroundSlopeFormView: View {
 struct PropertyLineFormView: View {
     let vm: VisitViewModel
     @State var form: PropertyLineForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Property line: \(form.side.rawValue)", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Property line, \(form.side.label.lowercased())", problems: $problems, value: form,
+                  media: form.evidence.media, method: $form.evidence.method, deleteID: form.original?.id,
                   onSave: { problems = vm.save(form, itemIDs: ["ST-2"]); return problems.isEmpty }) {
             Section {
-                Text(PropertyLineForm.help).font(.caption)
-                Picker("Side", selection: $form.side) { ForEach(PropertyLineSide.allCases, id: \.self) { Text($0.rawValue.capitalized).tag($0) } }
-                WallPicker(vm: vm, label: "Taped from wall", wallID: $form.fromWallID)
-                FeetRow(label: "Distance to the line", input: $form.distanceFt)
+                Text(PropertyLineForm.help).font(.callout)
+                Picker("Side", selection: $form.side) { ForEach(PropertyLineSide.allCases, id: \.self) { Text($0.label).tag($0) } }
+                    .frame(minHeight: 44)
+                WallPicker(vm: vm, label: "Taped from wall", wallID: $form.fromWallID, field: "from_wall_id")
+                FeetRow(label: "Distance to the line", input: $form.distanceFt, field: "distance_ft")
                 Picker("How you know where the line is", selection: $form.identifiedBy) {
                     Text("Pick one").tag(LineIdentifiedBy?.none)
                     ForEach(LineIdentifiedBy.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
                 }
-                TextField("Note (e.g. which marker)", text: $form.identifiedNote, axis: .vertical)
+                .frame(minHeight: 44)
+                FieldProblem(field: "identified_by")
+                TextField("Note (e.g. which marker)", text: $form.identifiedNote, axis: .vertical).frame(minHeight: 44)
+                FieldProblem(field: "identified_note")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["ST-2"], wallID: form.fromWallID)
         }
@@ -543,19 +702,22 @@ struct PropertyLineFormView: View {
 struct NearbyFormView: View {
     let vm: VisitViewModel
     @State var form: NearbyStructureForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Nearby structure", readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: "Nearby structure", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
                   onSave: { problems = vm.save(form, itemIDs: ["ST-3"]); return problems.isEmpty }) {
             Section {
-                Text(NearbyStructureForm.help).font(.caption)
+                Text(NearbyStructureForm.help).font(.callout)
                 Picker("What", selection: $form.kind) {
                     Text("Pick").tag("")
                     ForEach(NearbyStructureForm.kinds, id: \.self) { Text($0).tag($0) }
                 }
-                TextField("Description", text: $form.description)
-                WallPicker(vm: vm, label: "Taped from wall", wallID: $form.fromWallID)
-                FeetRow(label: "Distance", input: $form.distanceFt)
+                .frame(minHeight: 44)
+                FieldProblem(field: "kind")
+                TextField("Description", text: $form.description).frame(minHeight: 44)
+                WallPicker(vm: vm, label: "Taped from wall", wallID: $form.fromWallID, field: "from_wall_id")
+                FeetRow(label: "Distance", input: $form.distanceFt, field: "distance_ft")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["ST-3"], wallID: form.fromWallID)
         }
@@ -565,13 +727,14 @@ struct NearbyFormView: View {
 struct UtilityFormView: View {
     let vm: VisitViewModel
     @State var form: UtilityForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: form.kind.label, readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.kind.label, problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
                   onSave: { problems = vm.save(form, itemIDs: [form.kind.checklistItemID]); return problems.isEmpty }) {
             Section {
-                Text(form.kind.help).font(.caption)
-                WallValueRow(vm: vm, label: "Wall it's on", input: $form.wallID)
+                Text(form.kind.help).font(.callout)
+                WallValueRow(vm: vm, label: "Wall it's on", input: $form.wallID, field: "wall_id")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: [form.kind.checklistItemID],
                             wallID: form.wallID.value)
@@ -582,27 +745,39 @@ struct UtilityFormView: View {
 struct MeasurementFormView: View {
     let vm: VisitViewModel
     @State var form: MeasurementForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: form.kind.label, readOnly: vm.isSealed, problems: $problems,
+        FormSheet(vm: vm, title: form.kind == .tapeCheck ? "Tape check" : form.kind.label, problems: $problems,
+                  value: form, media: form.evidence.media, method: $form.evidence.method,
+                  deleteID: form.original?.id,
                   onSave: { problems = vm.saveMeasurement(form); return problems.isEmpty }) {
             Section {
-                if form.kind == .tapeCheck { Text(MeasurementForm.help).font(.caption) }
+                if form.kind == .tapeCheck { Text(MeasurementForm.help).font(.callout) }
                 TextField("From (e.g. outside face, front-left corner)", text: $form.from, axis: .vertical)
-                TextField("To", text: $form.to, axis: .vertical)
-                FeetRow(label: "Taped length", input: $form.lengthFt)
+                    .frame(minHeight: 44)
+                FieldProblem(field: "from")
+                TextField("To", text: $form.to, axis: .vertical).frame(minHeight: 44)
+                FieldProblem(field: "to")
+                FeetRow(label: "Taped length", input: $form.lengthFt, field: "length_ft")
                 Picker("Along wall", selection: Binding(get: { form.wallID }, set: { id in
                     if let id, let w = vm.draft.floorplan.walls.first(where: { $0.id == id }), form.kind == .tapeCheck {
                         form.usePlanLength(of: w)
                     } else { form.wallID = id }
                 })) {
                     Text("None").tag(String?.none)
-                    ForEach(vm.draft.floorplan.walls, id: \.id) { w in Text(vm.wallLabel(w.id)).tag(Optional(w.id)) }
+                    ForEach(WallBulk.groups(vm.draft)) { g in
+                        Section(g.title) {
+                            ForEach(g.wallIDs, id: \.self) { id in Text(vm.wallLabel(id)).tag(Optional(id)) }
+                        }
+                    }
                 }
+                .frame(minHeight: 44)
+                FieldProblem(field: "wall_id")
             }
             if form.kind == .tapeCheck {
                 Section("Same distance on the scanned plan") {
-                    FeetRow(label: "Plan length", input: $form.planLengthFt, presets: [MeasurementForm.noPlan])
+                    FeetRow(label: "Plan length", input: $form.planLengthFt, presets: [MeasurementForm.noPlan],
+                            field: "plan_length_ft")
                     if let d = form.differenceIn { Text("Tape minus plan: \(Units.inchesText(d))") }
                     if let w = form.scaleWarning { Text(w).foregroundStyle(Brand.warning) }
                 }
@@ -616,16 +791,18 @@ struct MeasurementFormView: View {
 struct YardFormView: View {
     let vm: VisitViewModel
     @State var form: YardForm
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
     var body: some View {
-        FormSheet(title: "Yard", readOnly: vm.isSealed, problems: $problems,
-                  onSave: { problems = vm.run { try vm.saver.saveYard(form) }; return problems.isEmpty }) {
+        FormSheet(vm: vm, title: "Yard", problems: $problems, value: form, media: form.photos,
+                  onSave: { problems = vm.runProblems { try vm.saver.saveYard(form) }; return problems.isEmpty }) {
             Section {
                 TakePhotoButton(vm: vm, title: "Take a yard photo", checklistItemIDs: ["ST-4"]) { ids in
-                    form.photos.append(contentsOf: ids)
+                    form.photos.append(contentsOf: ids.filter { !form.photos.contains($0) })
                 }
-                if !form.photos.isEmpty { Text("Photos: \(form.photos.joined(separator: ", "))").font(.caption) }
+                MediaStrip(vm: vm, photoIDs: form.photos) { removed in form.photos.removeAll { $0 == removed } }
+                FieldProblem(field: "photos")
                 TextField("Note (slope, trees, access for equipment)", text: $form.note, axis: .vertical)
+                    .frame(minHeight: 44)
             }
         }
     }

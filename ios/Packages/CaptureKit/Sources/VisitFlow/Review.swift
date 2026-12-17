@@ -11,8 +11,21 @@ public struct ReviewOutcome: Equatable, Sendable {
     public var canSeal: Bool
     public var blocking: [String]
     public var warnings: [String]
-    public init(canSeal: Bool, blocking: [String], warnings: [String]) {
-        self.canSeal = canSeal; self.blocking = blocking; self.warnings = warnings
+    /// UX-S10: where a blocking message points (its checklist item, element or step), keyed by the message, so the
+    /// review can open the right step. Messages with no target stay on the review.
+    public var targets: [String: ReviewTarget]
+    public init(canSeal: Bool, blocking: [String], warnings: [String], targets: [String: ReviewTarget] = [:]) {
+        self.canSeal = canSeal; self.blocking = blocking; self.warnings = warnings; self.targets = targets
+    }
+}
+
+/// What a review message is about.
+public struct ReviewTarget: Equatable, Sendable {
+    public var itemID: String?
+    public var elementID: String?
+    public var step: VisitStep?
+    public init(itemID: String? = nil, elementID: String? = nil, step: VisitStep? = nil) {
+        self.itemID = itemID; self.elementID = elementID; self.step = step
     }
 }
 
@@ -27,25 +40,36 @@ public struct BasicReviewGate: ReviewGating {
     public func evaluate(_ d: VisitDraft) -> ReviewOutcome {
         var blocking: [String] = []
         var warnings: [String] = []
+        var targets: [String: ReviewTarget] = [:]
         for i in d.checklist where i.required && ItemState.of(i, in: d) == .missing {
             blocking.append("Missing: \(i.title)")
+            targets[blocking.last!] = ReviewTarget(itemID: i.id)
         }
         for q in d.questions?.siteVisitQuestions ?? [] {
             if let a = d.answers.first(where: { $0.key == q.key }) {
-                for p in a.problems(for: q) { blocking.append("Question \(q.key): \(p)") }
+                for p in a.problems(for: q) {
+                    blocking.append("\(q.question): \(p)")
+                    targets[blocking.last!] = ReviewTarget(itemID: d.checklist.first { $0.questionKey == q.key }?.id,
+                                                           step: .questions)
+                }
             }
         }
-        blocking += Self.recordProblems(d)
+        for (id, m) in Self.recordProblemsByElement(d) {
+            blocking.append(m)
+            targets[m] = ReviewTarget(elementID: id)
+        }
         if d.project.projectNumber == nil {
             warnings.append("This visit has no project. Link it now; it can't be uploaded until it is linked.")
         }
         if d.fable.status != .ok { warnings.append(ErrorCode.fableFailed.userMessage) }
-        return ReviewOutcome(canSeal: blocking.isEmpty, blocking: blocking, warnings: warnings)
+        return ReviewOutcome(canSeal: blocking.isEmpty, blocking: blocking, warnings: warnings, targets: targets)
     }
 
-    static func recordProblems(_ d: VisitDraft) -> [String] {
-        var out: [String] = []
-        func check<V>(_ list: [Record<V>]) { for r in list { out += r.evidenceProblems() } }
+    static func recordProblems(_ d: VisitDraft) -> [String] { recordProblemsByElement(d).map(\.1) }
+
+    static func recordProblemsByElement(_ d: VisitDraft) -> [(String, String)] {
+        var out: [(String, String)] = []
+        func check<V>(_ list: [Record<V>]) { for r in list { out += r.evidenceProblems().map { (r.id, $0) } } }
         check(d.floorplan.buildings); check(d.floorplan.floors); check(d.floorplan.wallTypes); check(d.floorplan.walls)
         check(d.floorplan.openings); check(d.floorplan.rooms); check(d.structure.members)
         check(d.structure.foundations); check(d.structure.sheathing); check(d.structure.hardware)

@@ -19,15 +19,19 @@ struct SettingsScreen: View {
                 Section {
                     ForEach(info.standins) { s in
                         VStack(alignment: .leading) {
-                            Text(s.name).font(.body.monospaced())
-                            Text(s.replaces).font(.caption).foregroundStyle(.secondary)
+                            Text(s.replaces)
+                            Text(s.name).font(.footnote.monospaced()).foregroundStyle(.secondary)
                         }
                     }
                 } header: { Text("Stand-ins active (\(info.standins.count))") } footer: {
                     Text("A stand-in is a placeholder for something we don't have yet. Release builds are blocked while any is active.")
                 }
+                // UX-S17: the low-storage limits, explained once.
+                Section("Space on this iPad") {
+                    Text(StorageAdvice.explanation).font(.callout)
+                }
                 Section {
-                    Button("Sign out", role: .destructive) { confirmSignOut = true }
+                    Button("Sign out", role: .destructive) { confirmSignOut = true }.frame(minHeight: 44)
                 } footer: { Text("Visits stay on this iPad. You need a connection to sign in again.") }
             }
             .navigationTitle("Settings")

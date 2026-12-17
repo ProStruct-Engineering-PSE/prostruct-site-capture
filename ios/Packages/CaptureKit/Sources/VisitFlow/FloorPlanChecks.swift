@@ -36,7 +36,7 @@ public enum FloorPlanChecks {
 
     /// Blocking problems the review gate adds (origin words vs numbers).
     public static func sealBlockers(_ d: VisitDraft) -> [String] {
-        OriginCheck.problems(in: d)
+        BuildingSetup.missingOrigin(d) + OriginCheck.problems(in: d)
     }
 }
 
@@ -45,6 +45,9 @@ extension ReviewOutcome {
     public func addingFloorPlanChecks(_ d: VisitDraft) -> ReviewOutcome {
         let extra = FloorPlanChecks.sealBlockers(d).filter { !blocking.contains($0) }
         guard !extra.isEmpty else { return self }
-        return ReviewOutcome(canSeal: false, blocking: blocking + extra, warnings: warnings)
+        var t = targets
+        let originWords = Set(BuildingSetup.missingOrigin(d))
+        for m in extra { t[m] = ReviewTarget(step: originWords.contains(m) ? .building : .rooms) }
+        return ReviewOutcome(canSeal: false, blocking: blocking + extra, warnings: warnings, targets: t)
     }
 }

@@ -35,7 +35,7 @@ extension MemberType {
     public var isSingle: Bool { [.beam, .header, .girder, .post].contains(self) }
 }
 
-public struct MemberForm: RecordForm, RemembersValues {
+public struct MemberForm: RecordForm, RemembersValues, Equatable {
     public typealias Values = MemberValues
     public var original: Record<MemberValues>?
     public var type: MemberType
@@ -157,7 +157,7 @@ extension FoundationType {
     }
 }
 
-public struct FoundationForm: RecordForm {
+public struct FoundationForm: RecordForm, Equatable {
     public typealias Values = FoundationValues
     public var original: Record<FoundationValues>?
     public var type: FieldInput<FoundationType>
@@ -251,7 +251,7 @@ public struct FoundationForm: RecordForm {
     public static func change(_ r: Record<FoundationValues>) -> VisitChange { .upsertFoundation(r) }
 }
 
-public struct SheathingForm: RecordForm {
+public struct SheathingForm: RecordForm, Equatable {
     public typealias Values = SheathingValues
     public var original: Record<SheathingValues>?
     public var wallIDs: [String]
@@ -291,7 +291,7 @@ public struct SheathingForm: RecordForm {
     public static func change(_ r: Record<SheathingValues>) -> VisitChange { .upsertSheathing(r) }
 }
 
-public struct HardwareForm: RecordForm {
+public struct HardwareForm: RecordForm, Equatable {
     public typealias Values = HardwareValues
     public var original: Record<HardwareValues>?
     public var kind: HardwareKind
@@ -329,7 +329,7 @@ public struct HardwareForm: RecordForm {
     public static func change(_ r: Record<HardwareValues>) -> VisitChange { .upsertHardware(r) }
 }
 
-public struct ChimneyForm: RecordForm {
+public struct ChimneyForm: RecordForm, Equatable {
     public typealias Values = ChimneyValues
     public var original: Record<ChimneyValues>?
     public var material: FieldInput<ChimneyMaterial>
@@ -373,7 +373,7 @@ public struct ChimneyForm: RecordForm {
     public static func change(_ r: Record<ChimneyValues>) -> VisitChange { .upsertChimney(r) }
 }
 
-public struct RoofingForm: RecordForm {
+public struct RoofingForm: RecordForm, Equatable {
     public typealias Values = RoofingValues
     public var original: Record<RoofingValues>?
     public var buildingID: String

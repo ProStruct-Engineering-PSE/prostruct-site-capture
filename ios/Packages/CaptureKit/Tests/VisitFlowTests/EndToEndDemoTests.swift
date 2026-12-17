@@ -40,7 +40,9 @@ final class EndToEndDemoTests: XCTestCase {
         try w.apply(.addPhoto(photo("IMG_002", items: ["ARR-2"])))
 
         // Building + floor.
-        var b = BuildingForm(); b.northAngleDeg.value = 90
+        // The visit starts with "Main house" (UX-S5): the engineer fills in its origin and north.
+        XCTAssertEqual(w.draft.floorplan.buildings.map(\.values.name), ["Main house"])
+        var b = BuildingForm(editing: w.draft.floorplan.buildings[0]); b.fillOriginForTest(); b.northAngleDeg.value = 90
         try saver.save(b)
         var f = FloorForm(floor: .first, buildingID: "B-1")
         f.ceilingHeightFt.value = 8.1; f.floorDepthIn = .cantCheck("Slab on grade"); f.roofSlopeInPerFt.value = 4

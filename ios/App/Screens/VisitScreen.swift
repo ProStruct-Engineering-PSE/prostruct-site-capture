@@ -3,104 +3,156 @@ import CaptureModels
 import SwiftUI
 import VisitFlow
 
-/// C-04 The visit: steps on the left (or a list on iPhone), the step on the right. A voice note button is always in
-/// the toolbar. Steps are a guide: any step can be opened at any time.
+/// C-04 The visit: steps on the left (or a list on iPhone), the step on the right. A voice note button is under every
+/// step. Steps are a guide: any step can be opened at any time; "Next: …" at the bottom of each step is the main way
+/// forward (on an iPhone the step list is hidden behind Back).
 struct VisitScreen: View {
     @Bindable var vm: VisitViewModel
+    @State private var showingMedia = false
 
     var body: some View {
+        let steps = vm.steps
         NavigationSplitView {
             List(selection: $vm.selectedStep) {
                 Section {
                     VisitHeader(vm: vm)
                 }
-                Section("Steps") {
-                    ForEach(vm.steps) { p in
+                Section {
+                    ForEach(steps) { p in
                         NavigationLink(value: p.step) {
-                            HStack {
-                                Image(systemName: icon(p.state)).foregroundStyle(color(p.state))
-                                    .accessibilityLabel(stateText(p.state))
-                                VStack(alignment: .leading) {
+                            HStack(spacing: 12) {
+                                Image(systemName: StepStyle.icon(p.state)).foregroundStyle(StepStyle.color(p.state))
+                                    .font(.title3)
+                                    .accessibilityLabel(StepStyle.text(p.state))
+                                VStack(alignment: .leading, spacing: 2) {
                                     Text(p.step.title)
-                                    if !p.missing.isEmpty {
-                                        Text("\(p.missing.count) to do").font(.caption).foregroundStyle(.secondary)
+                                    if !p.missing.isEmpty && p.state != .done {
+                                        Text("\(p.missing.count) to do").font(.callout).foregroundStyle(.secondary)
                                     }
                                 }
                             }
+                            .frame(minHeight: 44)
                         }
                     }
+                } header: {
+                    Text(VisitSteps.headline(steps))
                 }
             }
             .navigationTitle("Visit")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { vm.app.closeVisit() } }
+                ToolbarItem(placement: .cancellationAction) {
+                    Button { vm.app.closeVisit() } label: { Label("Visits", systemImage: "chevron.backward") }
+                        .labelStyle(.titleAndIcon)
+                        .accessibilityLabel("Close this visit and go back to the visit list. Everything is saved.")
+                }
             }
         } detail: {
             NavigationStack {
                 if let step = vm.selectedStep {
                     StepContainer(vm: vm, step: step)
+                        .toolbar {
+                            ToolbarItem(placement: .primaryAction) {
+                                Button { showingMedia = true } label: {
+                                    Label("Photos and notes", systemImage: "photo.on.rectangle")
+                                }
+                            }
+                        }
                 } else {
-                    Text("Pick a step").foregroundStyle(.secondary)
+                    ContentUnavailableView("Pick a step", systemImage: "list.bullet",
+                                           description: Text("Start with Arrive, then tap Next at the bottom of each step."))
                 }
             }
         }
-        .alert("Couldn't save", isPresented: Binding(get: { vm.errorMessage != nil }, set: { if !$0 { vm.errorMessage = nil } })) {
+        .tint(Brand.accent)
+        .sheet(isPresented: $showingMedia, onDismiss: { vm.refresh() }) { MediaLibrarySheet(vm: vm) }
+        .alert(vm.errorTitle, isPresented: Binding(get: { vm.errorMessage != nil }, set: { if !$0 { vm.errorMessage = nil } })) {
             Button("OK") { vm.errorMessage = nil }
         } message: { Text(vm.errorMessage ?? "") }
         .onAppear { vm.refresh() }
+        // UX-S4: GPS, date and time are recorded as soon as the visit opens (once).
+        .task { await vm.recordArrival() }
     }
+}
 
-    private func icon(_ s: StepState) -> String {
+enum StepStyle {
+    static func icon(_ s: StepState) -> String {
         switch s { case .done: return "checkmark.circle.fill"; case .inProgress: return "circle.lefthalf.filled"
         case .notStarted: return "circle" }
     }
-    private func color(_ s: StepState) -> Color {
+    static func color(_ s: StepState) -> Color {
         switch s { case .done: return Brand.success; case .inProgress: return Brand.warning; case .notStarted: return .secondary }
     }
-    private func stateText(_ s: StepState) -> String {
+    static func text(_ s: StepState) -> String {
         switch s { case .done: return "Done"; case .inProgress: return "In progress"; case .notStarted: return "Not started" }
     }
 }
 
+/// The visit at the top of the step list: the address first; IDs only in a small details line for support.
 struct VisitHeader: View {
     let vm: VisitViewModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(vm.draft.project.projectNumber.map { "Project \($0)" } ?? "No project yet").font(.headline)
-            Text(vm.draft.project.address).font(.callout)
-            Text("\(vm.draft.project.jobType.label) · \(vm.draft.visitID)").font(.caption).foregroundStyle(.secondary)
-            if vm.isSealed { Label("Sealed: read-only", systemImage: "lock.fill").font(.caption) }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(vm.draft.project.address.isEmpty ? "Visit" : vm.draft.project.address).font(.headline)
+            Text([vm.draft.project.jobType.label,
+                  vm.draft.project.projectNumber.map { "Project \($0)" } ?? "Not linked to a project yet"]
+                .joined(separator: " · "))
+                .font(.callout).foregroundStyle(.secondary)
+            if vm.isSealed {
+                Label("Finished and locked", systemImage: "lock.fill").font(.callout.weight(.semibold))
+            }
             if !vm.isSealed, let warning = StorageAdvice.banner(vm.storageLevel) {
                 Label(warning, systemImage: "externaldrive.badge.exclamationmark")
-                    .font(.caption).foregroundStyle(vm.storageLevel == .critical ? Brand.error : Brand.warning)
+                    .font(.callout).foregroundStyle(vm.storageLevel == .critical ? Brand.error : Brand.warning)
                     .accessibilityIdentifier("storage-warning")
             }
-            if let old = vm.draft.replaces {
+            if vm.draft.replaces != nil {
                 let c = Correction.carriedCounts(vm.draft)
-                Text("Correction of \(old): \(c.carried) carried, \(c.new) new").font(.caption)
+                Text("Correction of an earlier visit: \(c.carried) carried over, \(c.new) new").font(.callout)
             }
-            if vm.draft.fable.status != .ok {
-                Text(ErrorCode.fableFailed.userMessage).font(.caption).foregroundStyle(Brand.warning)
+            if let extra = DisplayNames.extraItemsMissing(vm.draft.fable.status) {
+                Text(extra).font(.callout).foregroundStyle(Brand.warning)
             }
+            Text("Visit \(vm.draft.visitID)").font(.footnote).foregroundStyle(.secondary)
+                .accessibilityLabel("Visit reference for support: \(vm.draft.visitID)")
         }
+        .padding(.vertical, 4)
     }
 }
 
-/// The frame around every step: explanation, what is missing, the step itself, and a voice note button.
+/// The frame around every step: where you are, what is still to do, the step itself, and Next.
 struct StepContainer: View {
     let vm: VisitViewModel
     let step: VisitStep
+    @State private var closing: ChecklistEntry?
 
     var body: some View {
-        let p = VisitSteps.progress(of: step, in: vm.draft, review: step == .review ? vm.reviewOutcome : nil)
+        let steps = vm.steps
+        let position = (VisitStep.allCases.firstIndex(of: step) ?? 0) + 1
+        let todo = step == .review ? [] : StepItems.todo(step, in: vm.draft, review: nil)
         Form {
             Section {
-                Text(step.help).font(.callout)
-                if !p.missing.isEmpty && step != .review {
-                    DisclosureGroup("Still to do (\(p.missing.count))") {
-                        ForEach(p.missing, id: \.self) { Text($0).font(.callout) }
-                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Step \(position) of \(VisitStep.allCases.count) · \(VisitSteps.headline(steps))")
+                        .font(.callout.weight(.semibold)).foregroundStyle(Brand.teal)
+                    ProgressView(value: Double(steps.filter { $0.state == .done }.count),
+                                 total: Double(max(1, steps.count)))
+                        .tint(Brand.accent)
+                    Text(step.help).font(.callout)
                 }
+                .listRowBackground(Brand.tintPanel)
+            }
+            if !todo.isEmpty && !vm.isSealed {
+                Section {
+                    ForEach(todo) { t in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Label(t.text, systemImage: "circle").font(.body)
+                            if let id = t.itemID, let item = vm.draft.checklist.first(where: { $0.id == id }) {
+                                Button("Can't do this? Give a reason") { closing = item }
+                                    .buttonStyle(.bordered).font(.callout).frame(minHeight: 44)
+                            }
+                        }
+                    }
+                } header: { Text("Still to do (\(todo.count))") }
             }
             switch step {
             case .arrive: ArriveStepView(vm: vm)
@@ -115,10 +167,23 @@ struct StepContainer: View {
             case .review: ReviewStepView(vm: vm)
             }
             OtherItemsSection(vm: vm, step: step)
+            // UX-S9: the main way forward, on every step (on iPhone the step list is hidden).
+            if let next = step.next {
+                Section {
+                    Button { vm.selectedStep = next } label: { Text("Next: \(next.title) →") }
+                        .buttonStyle(.brandPrimary)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                } footer: {
+                    Text("You can come back to any step later.")
+                }
+            }
         }
         .navigationTitle(step.title)
-        // B7: the voice note sits under every step, full width, instead of in the navigation bar, where its status
-        // line and the screen-capture warning were cut off (and the capsule crowded the title on iPhone).
+        .sheet(item: Binding(get: { closing.map(IdentifiedEntry.init) }, set: { closing = $0?.entry })) { e in
+            CloseItemSheet(vm: vm, item: e.entry)
+        }
+        // The voice note sits under every step, full width (in the navigation bar its status line was cut off).
         .safeAreaInset(edge: .bottom) {
             VoiceNote(vm: vm)
                 .frame(maxWidth: .infinity)
@@ -129,16 +194,17 @@ struct StepContainer: View {
     }
 }
 
-/// Checklist items of this step that no form covers (e.g. Fable's), with "done" and "close with a reason".
+/// UX-S13: checklist items of this step that no form on the step covers (damage photos, job-type extras, extra
+/// checklist items), with "Mark done" and "Close with a reason". Items a form covers are not listed twice.
 struct OtherItemsSection: View {
     let vm: VisitViewModel
     let step: VisitStep
     @State private var closing: ChecklistEntry?
 
     var body: some View {
-        let items = vm.draft.checklist.filter { VisitStep.step(for: $0) == step && $0.source != .planGen }
-        if !items.isEmpty && step != .review {
-            Section("Checklist for this step") {
+        let items = StepItems.uncovered(step, in: vm.draft)
+        if !items.isEmpty {
+            Section("Also on the checklist for this step") {
                 ForEach(items, id: \.id) { i in
                     ChecklistItemRow(vm: vm, item: i) { closing = i }
                 }
@@ -162,8 +228,7 @@ struct ChecklistItemRow: View {
 
     var body: some View {
         let state = ItemState.of(item, in: vm.draft)
-        VStack(alignment: .leading, spacing: 4) {
-            // B7: the "Required" label sits under the title, so a long title keeps the full row width on iPhone.
+        VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Group {
                     switch state {
@@ -178,17 +243,21 @@ struct ChecklistItemRow: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
                     Text(item.required ? (item.requiredIfPresent ? "Required if present" : "Required") : "Nice to have")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(.callout).foregroundStyle(.secondary)
                 }
             }
-            if let note = ItemEvidence.progressNote(item.id, in: vm.draft) { Text(note).font(.caption).bold() }
-            if let w = item.where { Text("Where: \(w)").font(.caption) }
-            if let why = item.why { Text("Why: \(why)").font(.caption).foregroundStyle(.secondary) }
-            if !item.alsoAskedBy.isEmpty { Text("Also asked by \(item.alsoAskedBy.map(\.rawValue).joined(separator: ", "))").font(.caption) }
-            if case .closedWithReason(let r) = state { Text("Reason: \(r)").font(.caption).foregroundStyle(Brand.warning) }
+            if let note = ItemEvidence.progressNote(item.id, in: vm.draft) { Text(note).font(.callout).bold() }
+            if let w = item.where { Text("Where: \(w)").font(.callout) }
+            if let why = item.why { Text("Why: \(why)").font(.callout).foregroundStyle(.secondary) }
+            if item.source != .standard {
+                Text("From: \(DisplayNames.source(item.source))").font(.callout).foregroundStyle(.secondary)
+            }
+            if !item.alsoAskedBy.isEmpty {
+                Text("Also asked for in: \(item.alsoAskedBy.map(DisplayNames.source).joined(separator: ", "))").font(.callout)
+            }
+            if case .closedWithReason(let r) = state { Text("Reason: \(r)").font(.callout).foregroundStyle(Brand.warning) }
             if !vm.isSealed {
-                // B7: side by side when they fit (iPad), stacked on a narrow iPhone row instead of cut off. Callout
-                // text and the large control size (about 50 pt high) keep them easy to tap.
+                // Side by side when they fit (iPad), stacked on a narrow iPhone row instead of cut off.
                 ViewThatFits(in: .horizontal) {
                     HStack { itemActions(state) }
                     VStack(alignment: .leading) { itemActions(state) }
@@ -202,10 +271,15 @@ struct ChecklistItemRow: View {
 extension ChecklistItemRow {
     @ViewBuilder func itemActions(_ state: ItemState) -> some View {
         if state == .missing {
-            Button("Mark done") { vm.run { try ReviewModel.markDone(item.id, writer: vm.writer) } .forEach { vm.errorMessage = $0 } }
+            Button("Mark done") {
+                // UX-S13: say why it can't be marked done yet, not "Couldn't save".
+                if let why = vm.run({ try ReviewModel.markDone(item.id, writer: vm.writer) }).first {
+                    vm.show(why, title: "Can't mark done yet")
+                }
+            }
             Button("Close with a reason", action: onClose)
         } else {
-            Button("Reopen") { vm.run { try ReviewModel.reopen(item.id, writer: vm.writer) } .forEach { vm.errorMessage = $0 } }
+            Button("Reopen") { vm.run { try ReviewModel.reopen(item.id, writer: vm.writer) }.forEach { vm.show($0) } }
         }
         if item.how == .photo {
             TakePhotoButton(vm: vm, checklistItemIDs: [item.id]) { _ in vm.refresh() }
@@ -218,17 +292,29 @@ struct CloseItemSheet: View {
     let vm: VisitViewModel
     let item: ChecklistEntry
     @State private var reason = ""
-    @State private var problems: [String] = []
+    @State private var problems: [FormProblem] = []
 
     var body: some View {
         let presets = ReviewModel.Row(item: item, state: .missing, captureCount: 0).reasonPresets
-        FormSheet(title: "Close with a reason", readOnly: vm.isSealed, problems: $problems, onSave: {
-            problems = vm.run { try ReviewModel.close(item.id, reason: reason, writer: vm.writer) }
-            return problems.isEmpty
-        }) {
-            Section(item.title) {
-                TextField("Why can't this be captured?", text: $reason, axis: .vertical)
-                ForEach(presets, id: \.self) { p in Button(p) { reason = p } }
+        FormSheet(vm: vm, title: "Close with a reason", problems: $problems, value: reason, saveTitle: "Close item",
+                  onSave: {
+                      problems = vm.runProblems { try ReviewModel.close(item.id, reason: reason, writer: vm.writer) }
+                      return problems.isEmpty
+                  }) {
+            Section {
+                TextField("Why can't this be captured?", text: $reason, axis: .vertical).frame(minHeight: 44)
+                FieldProblem(field: "reason")
+            } header: { Text(item.title) }
+            Section("Pick a reason") {
+                ForEach(presets, id: \.self) { p in
+                    Button { reason = p } label: {
+                        HStack {
+                            Image(systemName: reason == p ? "checkmark.circle.fill" : "circle")
+                            Text(p).foregroundStyle(.primary)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    }
+                }
             }
         }
     }

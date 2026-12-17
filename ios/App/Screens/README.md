@@ -10,11 +10,12 @@ iOS 17, iPad first, also runs on an iPhone in Debug builds.
 | `ProjectListScreen.swift` | C-02 project list with "Ready offline"; start a visit from an address |
 | `ProjectDetailScreen.swift` | C-02 confirm job type, download for offline use, files, start visit |
 | `DrawingViewer.swift` | C-03 PDFKit for PDFs, Quick Look for other files |
-| `VisitScreen.swift` | C-04 steps (split view), step frame, checklist item rows, close with a reason |
-| `StepViews.swift` | C-04 each step's content; C-07 review and seal |
-| `RecordForms.swift` | C-05 every structured form sheet |
-| `FormKit.swift` | Value rows: value or "can't check" + reason, per-field method, wall pickers, evidence |
-| `QuestionFormView.swift` | C-06 plan gen question form |
+| `VisitScreen.swift` | C-04 steps (split view), "Step n of 10" header, Still to do, Next button, checklist item rows, close with a reason |
+| `StepViews.swift` | C-04 each step's content (records by plain name, swipe to delete, bulk wall types); C-07 review and finish & lock |
+| `RecordForms.swift` | C-05 every structured form sheet (origin diagram, Delete, Can't check the rest) |
+| `FormKit.swift` | Value rows: value or "can't check" + reason, "Needed", per-field method behind More, problems under fields, wall pickers by room, FormSheet (discard confirm, Done key, end editing before Save) |
+| `MediaViews.swift` | Photo thumbnails and detail, voice notes that play, delete with where-used; Photos and notes sheet |
+| `QuestionFormView.swift` | C-06 office (plan gen) question form |
 | `VisitListScreen.swift` | C-08 upload status, free up space; C-09 start a correction; link to a project |
 | `SettingsScreen.swift` | Version, engineer, stand-ins, server (Debug only), log and crash info |
 | `VisitViewModel.swift` | The open visit for SwiftUI (wraps the visit writer) |
@@ -24,5 +25,9 @@ iOS 17, iPad first, also runs on an iPhone in Debug builds.
 Wiring to the other modules is in `AppShell/AppWiring.swift` (the only file naming CaptureCore / Checklist /
 Platform types).
 
-NEEDS DEVICE TEST: sign-in against the dev server, offline after download (airplane mode), drawings viewer, GPS fix,
+UX (UX-S1 to S20): words on screen come from VisitFlow's `DisplayNames` (no internal IDs, raw values or "plan gen",
+"Fable", "seal"); text to read is `.body`/`.callout`; tap targets at least 44 pt; colours only from `Brand`.
+
+NEEDS DEVICE TEST: automatic GPS on visit open, photo thumbnails, voice note playback, offline line (airplane mode),
+keyboard Done key on iPhone, swipe to delete, sign-in against the dev server, offline after download (airplane mode), drawings viewer, GPS fix,
 camera and voice note buttons (Agent B views), RoomPlan launch, upload status from the real queue, iPhone layout.

@@ -18,7 +18,7 @@ public enum Correction {
 
         public var message: String {
             switch self {
-            case .notSealed: return "Only a finished (sealed) visit can be corrected. Keep editing this one instead."
+            case .notSealed: return "Only a finished, locked visit can be corrected. Keep editing this one instead."
             case .wrongResult: return "The correction couldn't be set up. The original visit is unchanged."
             }
         }

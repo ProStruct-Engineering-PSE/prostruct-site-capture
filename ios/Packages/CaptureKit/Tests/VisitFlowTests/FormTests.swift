@@ -26,9 +26,17 @@ func sampleDraft(questions: SiteQuestionSet? = nil) -> VisitDraft {
             wallTypeID: nil, thicknessIn: nil, heightFt: 8.1, side: .exterior), evidence: ev))
     }
     var b = BuildingForm()
+    b.fillOriginForTest()
     b.northAngleDeg.value = 90
     d.floorplan.buildings.append(try! b.build(id: "B-1", stamp: stamp))
     return d
+}
+
+extension BuildingForm {
+    /// The ready-made words a test engineer would pick (a new form starts empty: nothing is guessed).
+    mutating func fillOriginForTest() {
+        origin = OriginPresets.corners[0]; xAxis = OriginPresets.xAxes[0]; yAxis = OriginPresets.yAxes[0]
+    }
 }
 
 func problems(_ f: () throws -> Void) -> [String] {
@@ -79,6 +87,9 @@ final class FieldInputTests: XCTestCase {
 final class FloorplanFormTests: XCTestCase {
     func testBuilding() throws {
         var f = BuildingForm()
+        XCTAssertEqual(f.origin, "", "a new building's origin is never guessed")
+        XCTAssertEqual(problems { _ = try f.build(id: "B-1", stamp: stamp) }.count, 4, "origin, x, y, north")
+        f.fillOriginForTest()
         f.northAngleDeg = .cantCheck(OriginPresets.northReasons[0])
         let r = try f.build(id: "B-1", stamp: stamp)
         XCTAssertEqual(r.evidenceProblems(), [])

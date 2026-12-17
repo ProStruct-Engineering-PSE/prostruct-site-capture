@@ -132,6 +132,11 @@ public final class UploadCoordinator: UploadStatusSource, @unchecked Sendable {
         return Self.map(s.uploadPhase)
     }
 
+    /// UX-S15 "Upload now": run the queue now, ignoring the retry wait.
+    public func uploadNow() {
+        if let kick = onQueued { kick() } else { Task { await self.runAll(ignoringBackoff: true) } }
+    }
+
     public func canFreeSpace(visitID: String) -> Bool {
         DeletionPolicy.canDeleteLocal(visitID: visitID, in: store, serverStatus: remoteStatus(visitID),
                                       engineerConfirmed: true).allowed

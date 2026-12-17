@@ -19,6 +19,8 @@ final class AppModel {
     var openVisit: VisitViewModel?
     /// Bumped after anything that changes the visit list (sealed, uploaded, corrected).
     var visitsRevision = 0
+    /// UX-S15: connection right now (offline line in the header, upload status).
+    let network = NetworkStatus()
 
     init(deps: AppDependencies) {
         self.deps = deps
@@ -33,6 +35,7 @@ final class AppModel {
         serverChoice = record?.server ?? (AppDependencies.isDebugBuild && deps.liveServer == nil ? .demo
                                           : .live(baseURL: deps.defaultServerURL))
         deps.log.log(.appLaunched, ["app_version": AppDependencies.appVersion])
+        network.start()
         for s in standins where StandIn(rawValue: s.name) != nil {
             deps.log.log(.appStandinActive, ["standin": s.name])
         }
@@ -81,13 +84,13 @@ final class AppModel {
                           log: deps.log)
     }
 
-    /// Start a visit. Works offline.
     /// Less than 3 GB free: what to tell the engineer before a visit starts (they may still start). nil = fine.
     func storageWarningBeforeVisit() -> String? {
         guard let s = deps.storage else { return nil }
         return StorageAdvice.startVisitWarning(s.startVisitCheck())
     }
 
+    /// Start a visit. Works offline.
     func startVisit(origin: VisitOrigin, jobType: JobType, projectAddress: String?) throws {
         let w = try starter.start(origin: origin, jobType: jobType, signedIn: signedIn, repository: deps.repository,
                                   projectAddress: projectAddress)
@@ -108,6 +111,12 @@ final class AppModel {
 
     func closeVisit() {
         openVisit = nil
+        visitsRevision += 1
+    }
+
+    /// UX-S15: try every waiting upload now.
+    func uploadNow() {
+        deps.uploads.uploadNow()
         visitsRevision += 1
     }
 }
