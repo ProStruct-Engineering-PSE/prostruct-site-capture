@@ -107,9 +107,11 @@ final class ScreenshotTour: XCTestCase {
         let code = app.textFields["Code from the email"]
         if code.waitForExistence(timeout: 10) {
             code.tap()
-            code.typeText("123456")
+            code.typeText("12345")
             shot("sign-in-code")
-            tapIfExists(app.buttons["Sign in"], wait: 2)
+            code.typeText("6")  // the sixth digit signs in by itself
+            sleep(3)
+            if code.exists { tapIfExists(app.buttons["Sign in"].firstMatch, wait: 2) }
         }
         sleep(3)
     }
@@ -150,9 +152,12 @@ final class ScreenshotTour: XCTestCase {
     @discardableResult
     private func tapIfExists(_ e: XCUIElement, wait: TimeInterval) -> Bool {
         guard e.waitForExistence(timeout: wait) else { return false }
-        if !e.isHittable { app.swipeUp() }
-        guard e.isHittable else { return false }
-        e.tap()
+        if !e.isHittable { app.swipeUp(); sleep(1) }
+        if e.isHittable { e.tap(); return true }
+        // Visible but reported as covered (e.g. next to the keyboard): tap where it is drawn.
+        let f = e.frame, screen = app.frame
+        guard !f.isEmpty, screen.contains(CGPoint(x: f.midX, y: f.midY)) else { return false }
+        e.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         return true
     }
 
