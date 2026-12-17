@@ -140,6 +140,8 @@ final class ScreenshotTour: XCTestCase {
 
     /// Opens a step from the visit's step list (iPhone: the list is the first screen; iPad: it sits on the left).
     private func openStep(_ title: String) -> Bool {
+        // Already open (a new visit opens on Arrive): nothing to tap.
+        if app.navigationBars[title].exists || app.navigationBars.staticTexts[title].exists { return true }
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         if tapIfExists(row, wait: 2) { return true }
         // Lists and forms only create the rows on screen: scroll down looking for the row (or the step's

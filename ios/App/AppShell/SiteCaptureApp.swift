@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         LiveSystem.shared.start()
+        #if DEBUG
+        if AppDependencies.screenshotMode { TouchDots.install() }  // demo recordings show where the screen is touched
+        #endif
         return true
     }
 

@@ -227,3 +227,10 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   home, civil, inspections) while still letting the visit start. Demo server has a made-up deck project. Steps that
   change with the project type wait for Q-18 (new job types change the package format). Swift 410, server 176.
 - 2026-12-17: Fable once per project (server): Fable's items stored per project number + job type in `state.json` (`fableCache`, fingerprints only, no scope text), reused until the input, prompt, schema or model changes; failures never stored, 5-minute wait per project; one shared call for simultaneous requests; warm-up from `GET /projects` (background, 2 at a time, `FABLE_WARMUP`, `FABLE_WARMUP_MAX`, `FABLE_CACHE_MAX`, `FABLE_RETRY_AFTER_SEC`). No contract change. Fake client only, never run against Bedrock. Server 196 tests, `make test` green.
+- 2026-12-17: Demo video pipeline. `ios/UITests/DemoTour.swift` uses the app on the simulator (demo server, made-up
+  projects) paced to a narration (`tools/demo/narration.json`, audio by Piper with the LibriTTS voice, CC BY 4.0, free,
+  made on our side: `tools/demo/make_narration.py`); `.github/workflows/demo-video.yml` records the screen on iPhone
+  and iPad, `tools/demo/mux_demo.py` lays the voice over it; videos go to the branch `claude/demo-media`. Commit
+  message tag `[demo-video]`. Test builds' screenshot mode now shows a dot where the screen is touched
+  (`AppShell/TouchDots.swift`, not in Release). Camera and LiDAR can't run on a simulator: narrated, not shown.
+

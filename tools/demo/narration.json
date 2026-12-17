@@ -1,0 +1,25 @@
+{
+  "_note": "Narration for the demo video, one entry per part of the walk-through (ios/UITests/DemoTour.swift uses the same ids). Plain words, made-up projects only. Audio is made by tools/demo/make_narration.py.",
+  "voice": {"model": "piper en-us-libritts-high", "speaker": 6, "licence": "LibriTTS, CC BY 4.0"},
+  "cues": [
+    {"id": "c01_intro", "text": "This is Site Capture, the app engineers use on a site visit. Sign in with the same email you use for the delivery hub."},
+    {"id": "c02_code", "text": "A six digit code arrives by email. You only sign in once. After that, the app keeps working, even with no signal."},
+    {"id": "c03_projects", "text": "These are your projects. Any project you are assigned to in HubSpot shows up here automatically, with its address, scope of work and job type."},
+    {"id": "c04_project", "text": "Open the project the day before your visit. Check the job type, because it decides which checklist you get."},
+    {"id": "c05_download", "text": "Then tap Download for offline use. The drawings, the checklist and the office's questions are saved on the device, so everything works on site without internet."},
+    {"id": "c06_start", "text": "On site, tap Start visit. The visit has ten steps, and the Next button at the bottom of each step takes you to the following one."},
+    {"id": "c07_arrive", "text": "Step one is Arrive. The app records the location, date and time by itself. You take a photo of the street front, and a photo of the address number."},
+    {"id": "c08_voice", "text": "On every step you can take photos and record voice notes. Tap the green button, say what you see, and the app writes out your words."},
+    {"id": "c09_building", "text": "Step two is Building setup. You say which corner of the house all measurements start from, and which way is north, so the office can place everything correctly."},
+    {"id": "c10_rooms", "text": "Step three is Rooms. You scan each room with the LiDAR sensor by walking around it, and pick the room's name. The app joins the rooms into one floor plan. A simulator has no LiDAR, so the scan itself is not shown in this recording."},
+    {"id": "c11_walls", "text": "Step four is Wall types. You describe what the walls are made of, and measure their thickness at a door or window."},
+    {"id": "c12_structure", "text": "Step five is Structure. The foundation, the framing, beams and posts, the roof, and any damage or cracks. Each one is a short form with photos."},
+    {"id": "c13_site", "text": "Step six is Site. The yard, the slope of the ground, property lines and nearby structures."},
+    {"id": "c14_utilities", "text": "Step seven is Utilities. The electrical panel and its label, the water heater and the gas meter."},
+    {"id": "c15_tape", "text": "Step eight is Tape checks. You measure two or three walls with a tape and type the lengths. The app compares them with the scan, to make sure the scan's scale is right."},
+    {"id": "c16_questions", "text": "Step nine is Office questions. These are the things the office needs to know about this project. Answer each one with a value and a photo, or say why it can't be checked."},
+    {"id": "c17_review", "text": "The last step is Review and finish. Anything still to do is listed first. You can't finish while a required item is missing, unless you give a reason, such as no attic access. That is how we avoid a second visit."},
+    {"id": "c18_upload", "text": "When you finish, the visit is locked, and it uploads by itself as soon as there is a connection. Your visits and their status are always in the Visits tab."},
+    {"id": "c19_end", "text": "That is a site visit with Site Capture. This recording uses made-up projects on a simulator. The camera, LiDAR scans and uploads are tested on a real device next."}
+  ]
+}
