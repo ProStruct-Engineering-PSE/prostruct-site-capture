@@ -119,9 +119,10 @@ public struct RoomScanScreen: View {
                     Text("Pick the corner the whole building is measured from. x runs along the wall you pick. "
                          + "Top, bottom, left and right are as drawn on the plan above.")
                         .font(.callout).foregroundStyle(.secondary)
+                    let names = model.wallNames
                     ForEach(model.floorWalls, id: \.id) { w in
                         let ends = CaptureNames.ends(of: w.values)
-                        Menu(model.wallName(w.id)) {
+                        Menu(names[w.id] ?? "A wall") {
                             Button("Corner at its \(ends.start), x runs "
                                    + CaptureNames.direction(from: w.values.start, to: w.values.end)) {
                                 model.setOrigin(wallID: w.id, end: .start)
