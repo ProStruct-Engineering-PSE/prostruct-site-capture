@@ -23,7 +23,7 @@ public enum OriginPresets {
                                       "No compass on this device"]
 }
 
-public struct BuildingForm: RecordForm {
+public struct BuildingForm: RecordForm, Equatable {
     public typealias Values = BuildingValues
     public var original: Record<BuildingValues>?
     public var name: String
@@ -72,7 +72,7 @@ public struct BuildingForm: RecordForm {
     public static func change(_ r: Record<BuildingValues>) -> VisitChange { .upsertBuilding(r) }
 }
 
-public struct FloorForm: RecordForm {
+public struct FloorForm: RecordForm, Equatable {
     public typealias Values = FloorValues
     public var original: Record<FloorValues>?
     public var floor: FloorID
@@ -130,7 +130,7 @@ public struct FloorForm: RecordForm {
     public static func change(_ r: Record<FloorValues>) -> VisitChange { .upsertFloor(r) }
 }
 
-public struct WallTypeForm: RecordForm, RemembersValues {
+public struct WallTypeForm: RecordForm, RemembersValues, Equatable {
     public typealias Values = WallTypeValues
     public var original: Record<WallTypeValues>?
     /// Total wall thickness in inches, measured at an opening (door or window jamb).
@@ -197,7 +197,7 @@ public struct WallTypeForm: RecordForm, RemembersValues {
 }
 
 /// Editing a wall found by the scan: its type, height, whether it is to be removed, and bearing.
-public struct WallForm: RecordForm {
+public struct WallForm: RecordForm, Equatable {
     public typealias Values = WallValues
     public enum Bearing: Equatable, Sendable {
         case confirmedBearing, confirmedNotBearing
@@ -286,7 +286,7 @@ public struct WallForm: RecordForm {
     public static func change(_ r: Record<WallValues>) -> VisitChange { .upsertWall(r) }
 }
 
-public struct OpeningForm: RecordForm {
+public struct OpeningForm: RecordForm, Equatable {
     public typealias Values = OpeningValues
     public var original: Record<OpeningValues>?
     public var kind: OpeningKind
@@ -345,7 +345,7 @@ public enum RoomNames {
                                   "Porch", "Other"]
 }
 
-public struct RoomForm: RecordForm {
+public struct RoomForm: RecordForm, Equatable {
     public typealias Values = RoomValues
     public var original: Record<RoomValues>?
     public var name: String

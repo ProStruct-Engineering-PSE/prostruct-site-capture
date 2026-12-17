@@ -4,7 +4,7 @@ import Foundation
 // Forms for site.json and measurements.json: ground slope, property lines, nearby structures, utilities, yard,
 // tape measurements.
 
-public struct GroundSlopeForm: RecordForm {
+public struct GroundSlopeForm: RecordForm, Equatable {
     public typealias Values = GroundSlopeValues
     public var original: Record<GroundSlopeValues>?
     public var buildingID: String
@@ -62,7 +62,7 @@ extension LineIdentifiedBy {
     }
 }
 
-public struct PropertyLineForm: RecordForm {
+public struct PropertyLineForm: RecordForm, Equatable {
     public typealias Values = PropertyLineValues
     public var original: Record<PropertyLineValues>?
     public var side: PropertyLineSide
@@ -108,7 +108,7 @@ public struct PropertyLineForm: RecordForm {
     public static func change(_ r: Record<PropertyLineValues>) -> VisitChange { .upsertPropertyLine(r) }
 }
 
-public struct NearbyStructureForm: RecordForm {
+public struct NearbyStructureForm: RecordForm, Equatable {
     public typealias Values = NearbyStructureValues
     public static let kinds = ["Detached garage", "Shed", "Neighbor's house", "Pool", "Retaining wall", "Tree",
                                "Other"]
@@ -177,7 +177,7 @@ extension UtilityKind {
 }
 
 /// Electrical panel, water heater, gas meter: photo, note, and the wall it is on.
-public struct UtilityForm: RecordForm {
+public struct UtilityForm: RecordForm, Equatable {
     public typealias Values = UtilityValues
     public var original: Record<UtilityValues>?
     public var kind: UtilityKind
@@ -232,7 +232,7 @@ extension MeasurementKind {
 }
 
 /// A typed tape measurement. Tape checks compare the taped length with the same distance on the scanned plan.
-public struct MeasurementForm: RecordForm, RemembersValues {
+public struct MeasurementForm: RecordForm, RemembersValues, Equatable {
     public typealias Values = MeasurementValues
     public var original: Record<MeasurementValues>?
     public var kind: MeasurementKind
