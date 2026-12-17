@@ -44,14 +44,21 @@ public struct ProjectSummary: Codable, Equatable, Sendable, Identifiable {
     public var jobType: JobType?
     public var jobTypeSource: String
     public var scopeSummary: String
+    /// Our server's name for Hub's project type ("Deck/Patio/Porch"); nil or "" when not known.
+    public var hubProjectType: String?
+    /// "set_up", "not_set_up" (no checklist for this kind of project yet) or "unknown"; nil from older servers.
+    public var siteCaptureSupport: String?
     public var id: String { projectNumber }
-    public init(projectNumber: String, address: String, jobType: JobType?, jobTypeSource: String, scopeSummary: String) {
+    public init(projectNumber: String, address: String, jobType: JobType?, jobTypeSource: String, scopeSummary: String,
+                hubProjectType: String? = nil, siteCaptureSupport: String? = nil) {
         self.projectNumber = projectNumber; self.address = address; self.jobType = jobType
         self.jobTypeSource = jobTypeSource; self.scopeSummary = scopeSummary
+        self.hubProjectType = hubProjectType; self.siteCaptureSupport = siteCaptureSupport
     }
     enum CodingKeys: String, CodingKey {
         case projectNumber = "project_number", address, jobType = "job_type", jobTypeSource = "job_type_source"
-        case scopeSummary = "scope_summary"
+        case scopeSummary = "scope_summary", hubProjectType = "hub_project_type"
+        case siteCaptureSupport = "site_capture_support"
     }
 }
 
@@ -70,9 +77,10 @@ public struct ProjectFile: Codable, Equatable, Sendable, Identifiable {
 
 public struct ProjectDetail: Codable, Equatable, Sendable {
     public init(projectNumber: String, address: String, jobType: JobType?, jobTypeSource: String, scopeSummary: String,
-                files: [ProjectFile]) {
+                files: [ProjectFile], hubProjectType: String? = nil, siteCaptureSupport: String? = nil) {
         self.projectNumber = projectNumber; self.address = address; self.jobType = jobType
         self.jobTypeSource = jobTypeSource; self.scopeSummary = scopeSummary; self.files = files
+        self.hubProjectType = hubProjectType; self.siteCaptureSupport = siteCaptureSupport
     }
     public var projectNumber: String
     public var address: String
@@ -80,9 +88,12 @@ public struct ProjectDetail: Codable, Equatable, Sendable {
     public var jobTypeSource: String
     public var scopeSummary: String
     public var files: [ProjectFile]
+    public var hubProjectType: String?
+    public var siteCaptureSupport: String?
     enum CodingKeys: String, CodingKey {
         case projectNumber = "project_number", address, jobType = "job_type", jobTypeSource = "job_type_source"
-        case scopeSummary = "scope_summary", files
+        case scopeSummary = "scope_summary", files, hubProjectType = "hub_project_type"
+        case siteCaptureSupport = "site_capture_support"
     }
 }
 

@@ -44,6 +44,9 @@ public struct CachedProject: Codable, Equatable, Sendable {
     public var files: [CachedFile]
     public var questions: QuestionsStatus
     public var fableStatus: ChecklistFile.FableStatus
+    /// Hub's project type and whether Site Capture has a checklist for it (nil in projects downloaded before this).
+    public var hubProjectType: String? = nil
+    public var siteCaptureSupport: String? = nil
     public var missingFiles: Int { files.filter { !$0.downloaded }.count }
 }
 
@@ -291,7 +294,9 @@ public final class ProjectDownloader {
             let entry = CachedProject(projectNumber: projectNumber, address: detail.address, jobType: detail.jobType,
                                       checklistJobType: jobType, scopeSummary: detail.scopeSummary,
                                       downloadedAt: Timestamps.string(now()), files: files, questions: qs,
-                                      fableStatus: checklist.fable.status)
+                                      fableStatus: checklist.fable.status,
+                                      hubProjectType: detail.hubProjectType,
+                                      siteCaptureSupport: detail.siteCaptureSupport)
             try cache.commitPartial(entry)
             log.log(.projectDownloadDone, ctx.merging(["files": "\(files.count)",
                                                        "files_missing": "\(entry.missingFiles)"]) { a, _ in a })
@@ -328,9 +333,15 @@ public struct ProjectRow: Equatable, Sendable, Identifiable {
     public var jobType: JobType?
     public var scopeSummary: String
     public var offline: OfflineStatus
+    public var hubProjectType: String? = nil
+    public var siteCaptureSupport: String? = nil
     public var id: String { projectNumber }
     /// UX-S18: the list leads with the street address.
     public var headline: String { address.isEmpty ? "Project \(projectNumber)" : address }
+    /// "Remodel", or Hub's kind of project when no job type is set ("Deck/Patio/Porch"), or "Job type not set".
+    public var typeLine: String { ProjectTypeAdvice.typeLine(jobType: jobType, hubProjectType: hubProjectType) }
+    /// Set when Site Capture has no checklist for this kind of project yet.
+    public var supportNote: String? { ProjectTypeAdvice.note(hubProjectType: hubProjectType, support: siteCaptureSupport) }
 
     /// Search by street, number, project number or scope (case and spaces ignored).
     public func matches(_ query: String) -> Bool {
@@ -361,7 +372,8 @@ public final class ProjectListModel {
     func cachedRows() -> [ProjectRow] {
         cache.index().projects.values.sorted { $0.projectNumber < $1.projectNumber }.map {
             ProjectRow(projectNumber: $0.projectNumber, address: $0.address, jobType: $0.jobType,
-                       scopeSummary: $0.scopeSummary, offline: cache.status($0.projectNumber))
+                       scopeSummary: $0.scopeSummary, offline: cache.status($0.projectNumber),
+                       hubProjectType: $0.hubProjectType, siteCaptureSupport: $0.siteCaptureSupport)
         }
     }
 
@@ -370,7 +382,8 @@ public final class ProjectListModel {
             let list = try await api.projects()
             var out = list.map {
                 ProjectRow(projectNumber: $0.projectNumber, address: $0.address, jobType: $0.jobType,
-                           scopeSummary: $0.scopeSummary, offline: cache.status($0.projectNumber))
+                           scopeSummary: $0.scopeSummary, offline: cache.status($0.projectNumber),
+                           hubProjectType: $0.hubProjectType, siteCaptureSupport: $0.siteCaptureSupport)
             }
             // Downloaded projects the server no longer lists stay visible (their visits may still be open).
             let listed = Set(out.map(\.projectNumber))
@@ -398,5 +411,25 @@ public final class ProjectListModel {
     /// After a download finished or failed, read the cache again.
     public func reloadStatus(_ projectNumber: String) {
         setStatus(projectNumber, cache.status(projectNumber))
+    }
+}
+
+/// What the app says about Hub's kind of project. Site Capture's checklists cover work on an existing building
+/// (remodel, addition, ADU, garage conversion). For other kinds (decks, retaining walls, new homes, civil work,
+/// inspections) the engineer is told plainly and can still do a visit with the closest job type.
+public enum ProjectTypeAdvice {
+    public static func typeLine(jobType: JobType?, hubProjectType: String?) -> String {
+        if let jobType { return jobType.label }
+        let kind = (hubProjectType ?? "").trimmingCharacters(in: .whitespaces)
+        return kind.isEmpty ? "Job type not set" : kind
+    }
+
+    /// nil when there is a checklist for this kind of project, or the kind isn't known.
+    public static func note(hubProjectType: String?, support: String?) -> String? {
+        guard support == "not_set_up" else { return nil }
+        let kind = (hubProjectType ?? "").trimmingCharacters(in: .whitespaces)
+        let what = kind.isEmpty ? "this kind of project" : "\"\(kind)\" projects"
+        return "Site Capture isn't set up for \(what) yet. You can still do the visit: pick the closest job type "
+            + "below. The checklist won't cover everything, so add photos and voice notes for what it misses."
     }
 }

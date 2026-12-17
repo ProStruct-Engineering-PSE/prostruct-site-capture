@@ -90,6 +90,12 @@ components:
         job_type: {oneOf: [{$ref: '#/components/schemas/JobType'}, {type: 'null'}]}
         job_type_source: {enum: [hub_field, mapped_from_service_type, unknown]}
         scope_summary: {type: string}
+        hub_project_type:
+          type: string
+          description: Our own name for Hub's project type (e.g. "Deck/Patio/Porch"), "" when not recognised. Optional. Never Hub's raw text.
+        site_capture_support:
+          enum: [set_up, not_set_up, unknown]
+          description: not_set_up = Site Capture has no checklist for this kind of project yet; the app says so. Optional.
     ProjectDetail:
       allOf:
         - $ref: '#/components/schemas/ProjectSummary'

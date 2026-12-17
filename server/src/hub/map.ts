@@ -5,12 +5,18 @@ export type JobType = "adu" | "garage_conversion" | "addition" | "remodel";
 export const JOB_TYPES: readonly JobType[] = ["adu", "garage_conversion", "addition", "remodel"];
 export type FileKind = "architectural_plans" | "existing_drawings" | "permit" | "client_photo" | "plan_gen_draft" | "other";
 
+/** Whether Site Capture has a checklist for this kind of Hub project. */
+export type CaptureSupport = "set_up" | "not_set_up" | "unknown";
+
 export interface ProjectSummary {
   project_number: string;
   address: string;
   job_type: JobType | null;
   job_type_source: "hub_field" | "mapped_from_service_type" | "unknown";
   scope_summary: string;
+  /** Our own name for Hub's project type ("Deck/Patio/Porch"), or "" when not recognised. Never Hub's raw text. */
+  hub_project_type: string;
+  site_capture_support: CaptureSupport;
 }
 export interface ProjectFile {
   file_id: string;
@@ -34,7 +40,32 @@ export function jobTypeFromServiceType(text: string | null | undefined): JobType
   if (/garage/.test(t) && /conver/.test(t)) hits.add("garage_conversion");
   if (/\baddition\b/.test(t)) hits.add("addition");
   if (/remodel|renovat/.test(t)) hits.add("remodel");
+  // Hub's "Load-Bearing Wall Removal(LBWR)": work inside an existing house, our remodel list (walls to be removed).
+  if (/load[- ]?bearing wall|\blbwr\b/.test(t)) hits.add("remodel");
   return hits.size === 1 ? [...hits][0] : null;
+}
+
+/**
+ * Hub's project types (Hub backend src/data/projectFileTypes.ts, read-only) under our own names, and whether Site
+ * Capture has a checklist for them. First match wins. The app's four job types cover work on an existing building;
+ * the rest (decks, retaining walls, new homes on empty lots, civil work, inspections during construction) are
+ * "not_set_up": the engineer is told, and can still do a visit with the closest job type (docs/RISKS_AND_QUESTIONS.md).
+ */
+const HUB_PROJECT_TYPES: readonly { name: string; match: RegExp; support: CaptureSupport }[] = [
+  { name: "ADU", match: /\badu\b|accessory dwelling|\bjadu\b/, support: "set_up" },
+  { name: "Garage conversion", match: /garage.*conver/, support: "set_up" },
+  { name: "Load-Bearing Wall Removal", match: /load[- ]?bearing wall|\blbwr\b/, support: "set_up" },
+  { name: "Deck/Patio/Porch", match: /\bdeck|patio|porch|outdoor living/, support: "not_set_up" },
+  { name: "Retaining wall", match: /retaining wall/, support: "not_set_up" },
+  { name: "New home", match: /ground[- ]?up|new (custom )?home|new construction/, support: "not_set_up" },
+  { name: "Civil engineering", match: /\bcivil\b/, support: "not_set_up" },
+  { name: "Construction inspection", match: /\bose\b|special inspection/, support: "not_set_up" },
+  { name: "Addition/Remodel", match: /addition|remodel|renovat/, support: "set_up" },
+];
+export function hubProjectType(text: string | null | undefined): { name: string; support: CaptureSupport } {
+  const t = (text ?? "").toLowerCase();
+  for (const k of HUB_PROJECT_TYPES) if (k.match.test(t)) return { name: k.name, support: k.support };
+  return { name: "", support: "unknown" };
 }
 
 function normalizeJobType(v: unknown): JobType | null {
@@ -50,12 +81,16 @@ export function toSummary(p: HubProject): ProjectSummary | null {
   const hubJob = normalizeJobType(p.jobType);
   const mapped = hubJob ? null : jobTypeFromServiceType(p.projectType);
   const address = typeof p.projectAddress === "string" && p.projectAddress !== "N/A" ? p.projectAddress.trim() : "";
+  const kind = hubProjectType(p.projectType);
   return {
     project_number: projectNumber,
     address,
     job_type: hubJob ?? mapped,
     job_type_source: hubJob ? "hub_field" : mapped ? "mapped_from_service_type" : "unknown",
     scope_summary: typeof p.serviceScope === "string" ? p.serviceScope.trim() : "",
+    hub_project_type: kind.name,
+    // A job type Hub or the mapping settled on is always set up, whatever the type text says.
+    site_capture_support: hubJob || mapped ? "set_up" : kind.support,
   };
 }
 
