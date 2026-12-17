@@ -15,6 +15,11 @@ class RecordingHubAuth implements HubAuth {
   verified: string[] = [];
   down = false;
   meEmail: string | null = null;
+  cpChecks = 0;
+  async isCp(_email: string) {
+    this.cpChecks++; // allow_list mode (these tests) never asks
+    return true;
+  }
   async sendCode(email: string) {
     if (this.down) throw new HubUnavailableError("down");
     this.sent.push(email);
@@ -42,6 +47,7 @@ test("code/send answers 202 for allow-listed and unknown emails alike; only allo
     assert.equal(b.status, 202);
     assert.deepEqual(a.json, b.json);
     assert.deepEqual(hubAuth.sent, [ENG1]);
+    assert.equal(hubAuth.cpChecks, 0, "allow_list mode never asks Hub whether an email is a CP");
     hubAuth.down = true;
     const c = await h.req("POST", "/v1/auth/code/send", { body: { email: ENG1 } });
     assert.equal(c.status, 202, "Hub down still answers 202 (no probing)");
@@ -80,6 +86,7 @@ test("code/verify: unknown email is refused before Hub is called; wrong code 401
     assert.equal(denied.status, 401);
     assert.equal(denied.json.error.code, "AUTH_CODE_INVALID");
     assert.deepEqual(hubAuth.verified, [], "Hub verify never called for an unknown email");
+    assert.equal(hubAuth.cpChecks, 0, "allow_list mode: a Hub CP who is not on the list is refused without asking Hub");
 
     const wrong = await h.req("POST", "/v1/auth/code/verify", { body: { email: ENG1, code: "000000", device_id: "d" } });
     assert.equal(wrong.status, 401);

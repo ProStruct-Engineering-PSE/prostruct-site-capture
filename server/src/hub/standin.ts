@@ -15,6 +15,10 @@ export class StandInHubAuth implements HubAuth {
     private readonly devCode: string,
     private readonly engineers: EngineerEntry[],
   ) {}
+  /** Only the dev allow-list emails count as CPs here. */
+  async isCp(email: string): Promise<boolean> {
+    return this.engineers.some((x) => x.email === email);
+  }
   async sendCode(_email: string): Promise<void> {}
   async verifyCode(email: string, code: string): Promise<HubTokens | null> {
     const a = Buffer.from(code.trim());

@@ -78,7 +78,7 @@ async function main(): Promise<void> {
   if (isProduction() && runtime.length) throw new Error(`refusing to start in production: this server is configured with stand-ins: ${runtime.join(", ")}`);
 
   const server = created.app.listen(config.port, config.host, () => {
-    log("info", "server.started", {}, { host: config.host, port: config.port, version: config.version, env: config.nodeEnv });
+    log("info", "server.started", {}, { host: config.host, port: config.port, version: config.version, env: config.nodeEnv, engineer_access: config.engineerAccess, listed_engineers: config.engineers.length });
     for (const s of created.standInsActive()) log("warn", "server.standin_active", {}, { standin: s });
     if (alertSink.standIn && !created.standInsActive().includes(alertSink.standIn)) log("warn", "server.standin_active", {}, { standin: alertSink.standIn });
     if (config.fableMode === "bedrock" && !fableCredentialsPresent(process.env)) {
@@ -89,6 +89,7 @@ async function main(): Promise<void> {
       process.stderr.write(
         `\n  STAND-IN hub_auth: sign in with an allow-listed email and code ${config.devSigninCode}\n` +
           `  allow-listed engineers: ${config.engineers.map((e) => e.engineer_id).join(", ")} (emails: see ENGINEERS_JSON / README)\n` +
+          `  ENGINEER_ACCESS=${config.engineerAccess}${config.engineerAccess === "hub_cp" ? " (the stand-in counts only the allow-listed emails as CPs)" : ""}\n` +
           `  app server URL: ${config.publicBaseUrl}/v1\n\n`,
       );
     }

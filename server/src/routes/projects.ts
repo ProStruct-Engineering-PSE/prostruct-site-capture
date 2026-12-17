@@ -21,6 +21,8 @@ export interface ProjectDeps {
   checklist: ChecklistProvider;
   /** Record the projects an engineer was shown (used to allow visits on them later). */
   remember?: (engineerId: string, projectNumbers: string[]) => void;
+  /** Our list, then the remembered Hub CPs (SessionService.engineerById). */
+  engineerById: (id: string) => Promise<EngineerEntry | undefined>;
 }
 
 const FILE_ID = /^[A-Za-z0-9_\-]{1,100}$/;
@@ -112,8 +114,9 @@ export function projectRoutes(d: ProjectDeps): Router {
       const fileId = req.params.fileId;
       if (!FILE_ID.test(fileId)) throw new AppError("BAD_REQUEST", "file id format");
       const engineer = ctxOf(res).engineer!;
-      const files = await withHub(d, res, engineer, (t) => d.hub.listFiles(t, n));
-      if (!toFiles(files).some((f) => f.file_id === fileId)) throw new AppError("HUB_FILE_UNAVAILABLE", "no such file for this project");
+      // Only a project in the engineer's Hub list (Hub's all-files does not check this itself).
+      const files = await withHub(d, res, engineer, async (t) => ((await d.hub.getProject(t, n)) ? d.hub.listFiles(t, n) : []));
+      if (!toFiles(files).some((f) => f.file_id === fileId)) throw new AppError("HUB_FILE_UNAVAILABLE", "no such file for this engineer's project");
       const exp = Math.floor(d.clock.now().getTime() / 1000) + d.config.signedUrlTtlSec;
       const token = signDownload({ e: engineer.engineer_id, p: n, f: fileId, x: exp });
       log("info", "hub.file_url_issued", logCtx(res), { expires_in_sec: d.config.signedUrlTtlSec });
@@ -161,7 +164,7 @@ export function downloadRoute(d: ProjectDeps): Router {
       if (!body || got.length !== want.length || !timingSafeEqual(got, want)) throw new AppError("DOWNLOAD_URL_EXPIRED", "bad signature");
       const c = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as DownloadClaims;
       if (c.x * 1000 <= d.clock.now().getTime()) throw new AppError("DOWNLOAD_URL_EXPIRED", "download URL expired");
-      const engineer = d.config.engineers.find((e) => e.engineer_id === c.e);
+      const engineer = await d.engineerById(c.e);
       if (!engineer) throw new AppError("AUTH_SESSION_EXPIRED");
       ctxOf(res).engineer = engineer;
       ctxOf(res).project_number = c.p;
