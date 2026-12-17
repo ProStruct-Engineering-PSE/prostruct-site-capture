@@ -141,9 +141,18 @@ final class ScreenshotTour: XCTestCase {
     /// Opens a step from the visit's step list (iPhone: the list is the first screen; iPad: it sits on the left).
     private func openStep(_ title: String) -> Bool {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
-        if tapIfExists(row, wait: 3) { return true }
-        let text = app.staticTexts[title].firstMatch
-        return tapIfExists(text, wait: 2)
+        if tapIfExists(row, wait: 2) { return true }
+        // Lists and forms only create the rows on screen: scroll down looking for the row (or the step's
+        // "Next: …" button at the end of a long form), then back up.
+        for _ in 0..<8 {
+            app.swipeUp()
+            if row.exists, tapIfExists(row, wait: 1) { return true }
+        }
+        for _ in 0..<8 {
+            app.swipeDown()
+            if row.exists, tapIfExists(row, wait: 1) { return true }
+        }
+        return false
     }
 
     /// iPhone: back from a step to the step list. Never the "close this visit" button.
