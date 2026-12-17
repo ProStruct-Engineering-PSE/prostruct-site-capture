@@ -36,7 +36,7 @@ public enum FloorPlanChecks {
 
     /// Blocking problems the review gate adds (origin words vs numbers).
     public static func sealBlockers(_ d: VisitDraft) -> [String] {
-        OriginCheck.problems(in: d)
+        BuildingSetup.missingOrigin(d) + OriginCheck.problems(in: d)
     }
 }
 

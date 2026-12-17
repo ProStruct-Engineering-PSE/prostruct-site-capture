@@ -42,8 +42,8 @@ public struct BuildingForm: RecordForm {
         + "x and y say which way distances are measured from it."
 
     public init(name: String = "Main house") {
-        self.name = name; origin = OriginPresets.corners[0]; xAxis = OriginPresets.xAxes[0]
-        yAxis = OriginPresets.yAxes[0]; northAngleDeg = FieldInput(); floorIDs = [.first]
+        // UX-S5: start empty. The engineer picks a corner and directions; nothing is filled in for them.
+        self.name = name; origin = ""; xAxis = ""; yAxis = ""; northAngleDeg = FieldInput(); floorIDs = [.first]
         evidence = EvidenceInput(method: .measured)
     }
 

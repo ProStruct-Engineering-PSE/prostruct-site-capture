@@ -145,8 +145,9 @@ public enum VisitSteps {
                 missing.insert("GPS, date and time", at: 0)
             }
         case .building:
-            if fp.buildings.isEmpty { missing.insert("Building origin and x/y directions", at: 0) } else { started = true }
+            if fp.buildings.isEmpty { missing.insert("Building origin and x/y directions", at: 0) }
             for b in fp.buildings {
+                if BuildingSetup.hasOriginWords(b) || b.values.northAngleDeg != nil { started = true }
                 for f in b.values.floorIDs where !fp.floors.contains(where: { $0.id == f.rawValue }) {
                     missing.append("\(b.values.name): \(f.label.lowercased()) details")
                 }
@@ -228,7 +229,7 @@ public enum AutoProgress {
         }
         rule("ARR-3", d.arrivalGPS != nil || d.arrivalGPSNullReason != nil, [])
         let fp = d.floorplan
-        rule("BLD-1", !fp.buildings.isEmpty, fp.buildings.map(\.id))
+        rule("BLD-1", !fp.buildings.isEmpty && fp.buildings.allSatisfy(BuildingSetup.hasOriginWords), fp.buildings.map(\.id))
         rule("BLD-2", !fp.buildings.isEmpty && fp.buildings.allSatisfy { $0.values.northAngleDeg != nil },
              fp.buildings.map(\.id))
         let tape = ItemEvidence.realTapeChecks(d)
