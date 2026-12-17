@@ -24,8 +24,8 @@
 | # | Question | Who |
 |---|---|---|
 | Q-01 | Where will the site question export live (URL, bucket path), and how does our server authenticate to it? | Utsav |
-| Q-02 | Which Hub role/`cpTypes` do site-visit engineers have? Are they Hub CP contacts at all? | Aakash |
-| Q-03 | May our server relay Hub's email-code sign-in? (`otpController.ts` creates HubSpot/Firebase records for unknown emails; we allow-list to avoid that.) | Aakash / Hub owner |
+| Q-02 | **Answered (product owner, 2026-12-17):** site engineers are Hub CPs; any Hub CP can sign in and sees the projects Hub associates with them (`projects_v2`, CRM associations). Built as `ENGINEER_ACCESS=hub_cp`. Still to confirm in Hub: every site-visit CP has the `project_read` role that `projects_v2` needs (HANDOFF H-2). | Aakash |
+| Q-03 | May our server relay Hub's email-code sign-in? Partly settled: we now relay only for emails Hub's own login gate `POST /v1/cp/verify` calls a CP (or on our optional extra list), so we don't make Hub create records for strangers. A CP's first sign-in creates their Firebase user if missing, as a normal delivery-hub login does. Hub owner's OK still needed (HANDOFF H-1). | Aakash / Hub owner |
 | Q-04 | With no question set: write `site_answers.json` with `question_set_id: null` and empty answers, or omit the file? | Utsav |
 | Q-05 | Is a photo-only `yard` enough, and is the utilities `wall_id` enough for psdraft? | Utsav |
 | Q-06 | Does psdraft want `bearing: false` (confirmed non-bearing) distinguished from null? We send both. | Utsav |

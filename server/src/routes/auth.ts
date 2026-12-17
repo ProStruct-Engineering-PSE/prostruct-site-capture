@@ -1,6 +1,10 @@
 // POST /auth/code/send, /auth/code/verify, /auth/refresh, plus the session middleware for everything else.
-// Never logs emails, codes or tokens. Hub is only called for allow-listed emails (Hub's verify can create
-// HubSpot/Firebase records for unknown emails: src/controllers/cp/otpController.ts ~100-140 in Hub).
+// Never logs emails, names, codes or tokens.
+// Who may sign in (config.engineerAccess):
+//   allow_list: only the ENGINEERS_* list.
+//   hub_cp:     the optional ENGINEERS_* list, or any email Hub's POST /v1/cp/verify calls a CP.
+// Hub's otp/send and otp/verify are only called for an email that passed one of those (Hub's verify can create
+// HubSpot/Firebase records for other emails: src/controllers/cp/otpController.ts ~85-145 in Hub).
 import express, { type RequestHandler, type Router } from "express";
 import { MINUTE, type Clock } from "../clock.js";
 import type { Config } from "../config.js";
@@ -10,6 +14,7 @@ import { HubUnavailableError, type HubAuth } from "../hub/types.js";
 import { log } from "../log.js";
 import { RateLimiter } from "../auth/ratelimit.js";
 import type { HubTokenVault, SessionService } from "../auth/sessions.js";
+import { cpEngineer } from "../auth/engineers.js";
 
 export interface AuthDeps {
   config: Config;
@@ -42,6 +47,7 @@ export function authRoutes(d: AuthDeps): Router {
   const verifyEmail = new RateLimiter(d.clock, VERIFY_PER_EMAIL.limit, VERIFY_PER_EMAIL.windowMs);
   const verifyIp = new RateLimiter(d.clock, VERIFY_PER_IP.limit, VERIFY_PER_IP.windowMs);
   const allowed = (email: string) => d.config.engineers.find((e) => e.email === email);
+  const hubCp = d.config.engineerAccess === "hub_cp";
   const body = express.json({ limit: AUTH_BODY_LIMIT });
 
   r.post(
@@ -54,15 +60,36 @@ export function authRoutes(d: AuthDeps): Router {
         throw new AppError("AUTH_RATE_LIMITED");
       }
       const engineer = allowed(email);
-      if (engineer) {
-        // Not awaited: the answer (always 202) and its timing must not depend on whether the email is allow-listed.
+      if (engineer || hubCp) {
+        // Not awaited: the answer (always 202) and its timing must not depend on whether the email is on the list or
+        // a Hub CP. The CP check and Hub's otp/send both run in here; a non-CP never reaches otp/send.
         const lc = logCtx(res);
-        void d.hubAuth.sendCode(email).catch((e: unknown) => {
-          if (e instanceof HubUnavailableError) log("error", "hub.unavailable", { ...lc, code: "HUB_UNAVAILABLE" }, { step: "otp_send" });
-          else log("error", "server.error", { ...lc, code: "SERVER_ERROR" }, { where: "otp_send", error: (e as Error)?.name ?? "Error" });
-        });
+        const failed = (step: string, e: unknown) => {
+          if (e instanceof HubUnavailableError) log("error", "hub.unavailable", { ...lc, code: "HUB_UNAVAILABLE" }, { step });
+          else log("error", "server.error", { ...lc, code: "SERVER_ERROR" }, { where: step, error: (e as Error)?.name ?? "Error" });
+        };
+        void (async () => {
+          if (!engineer) {
+            let cp: boolean;
+            try {
+              cp = await d.hubAuth.isCp(email);
+            } catch (e) {
+              return failed("cp_verify", e);
+            }
+            if (!cp) return log("warn", "auth.denied", lc, { step: "send", reason: "not_hub_cp" });
+          }
+          try {
+            await d.hubAuth.sendCode(email);
+          } catch (e) {
+            failed("otp_send", e);
+          }
+        })().catch(() => undefined);
       }
-      log("info", "auth.code_sent", logCtx(res), { allow_listed: !!engineer, ...(engineer ? { engineer_id: engineer.engineer_id } : {}) });
+      log("info", "auth.code_sent", logCtx(res), {
+        allow_listed: !!engineer,
+        ...(engineer ? { engineer_id: engineer.engineer_id } : {}),
+        ...(hubCp && !engineer ? { hub_cp_check: "pending" } : {}),
+      });
       res.status(202).json({});
     }),
   );
@@ -83,13 +110,28 @@ export function authRoutes(d: AuthDeps): Router {
         log("warn", "auth.denied", logCtx(res, { code: "AUTH_RATE_LIMITED" }), { step: "verify" });
         throw new AppError("AUTH_RATE_LIMITED");
       }
-      const engineer = allowed(email);
-      if (!engineer) {
-        // Same answer as a wrong code, counted the same way (above): the allow-list can't be probed. Hub is never called.
-        log("warn", "auth.denied", logCtx(res, { code: "AUTH_CODE_INVALID" }), { step: "verify", reason: "not_on_allow_list" });
+      const listed = allowed(email);
+      const hubUnavailable = (step: string): never => {
+        verifyEmail.release(`email:${email}`); // Hub did not judge the code: not a wrong guess
+        log("error", "hub.unavailable", logCtx(res, { code: "HUB_UNAVAILABLE" }), { step });
+        throw new AppError("HUB_UNAVAILABLE");
+      };
+      let cp = false;
+      if (!listed && hubCp) {
+        try {
+          cp = await d.hubAuth.isCp(email);
+        } catch (e) {
+          if (e instanceof HubUnavailableError) hubUnavailable("cp_verify");
+          throw e;
+        }
+      }
+      if (!listed && !cp) {
+        // Same answer as a wrong code, counted the same way (above): the list and Hub's CP list can't be probed.
+        // Hub's otp/verify is never called for this email.
+        log("warn", "auth.denied", logCtx(res, { code: "AUTH_CODE_INVALID" }), { step: "verify", reason: hubCp ? "not_hub_cp" : "not_on_allow_list" });
         throw new AppError("AUTH_CODE_INVALID");
       }
-      ctxOf(res).engineer = engineer;
+      if (listed) ctxOf(res).engineer = listed;
       let tokens;
       try {
         tokens = await d.hubAuth.verifyCode(email, code);
@@ -105,17 +147,30 @@ export function authRoutes(d: AuthDeps): Router {
         }
         tokens = { ...tokens, hubUserId: me.userId };
       } catch (e) {
-        if (e instanceof HubUnavailableError) {
-          verifyEmail.release(`email:${email}`); // Hub did not judge the code: not a wrong guess
-          log("error", "hub.unavailable", logCtx(res, { code: "HUB_UNAVAILABLE" }), { step: "otp_verify" });
-          throw new AppError("HUB_UNAVAILABLE");
-        }
+        if (e instanceof HubUnavailableError) hubUnavailable("otp_verify");
         throw e;
       }
       verifyEmail.reset(`email:${email}`);
+      let engineer = listed;
+      if (!engineer) {
+        // A Hub CP: engineer_id from Hub's user id (HubSpot contact id), name from the email (Hub's /auth/me has none).
+        const cpEng = cpEngineer(email, tokens.hubUserId);
+        if (!cpEng) {
+          log("warn", "auth.denied", logCtx(res, { code: "AUTH_NOT_ALLOWED" }), { step: "verify", reason: "hub_user_id_not_usable" });
+          throw new AppError("AUTH_NOT_ALLOWED");
+        }
+        if (d.sessions.listed(cpEng.engineer_id)) {
+          // Someone on our list already has this engineer_id: never merge two people.
+          log("warn", "auth.denied", logCtx(res, { code: "AUTH_NOT_ALLOWED" }), { step: "verify", reason: "engineer_id_taken_by_list" });
+          throw new AppError("AUTH_NOT_ALLOWED");
+        }
+        engineer = cpEng;
+        ctxOf(res).engineer = engineer;
+        await d.sessions.rememberCp(engineer, tokens.hubUserId);
+      }
       await d.vault.put(engineer.engineer_id, tokens);
       const session = await d.sessions.issue(engineer, deviceId);
-      log("info", "auth.signed_in", logCtx(res), { standin: d.hubAuth.standIn });
+      log("info", "auth.signed_in", logCtx(res), { standin: d.hubAuth.standIn, access: listed ? "list" : "hub_cp" });
       res.status(200).json({ ...session, standins_active: d.standInsActive() });
     }),
   );
@@ -128,14 +183,21 @@ export function authRoutes(d: AuthDeps): Router {
       if (typeof token !== "string" || !token || token.length > 200) throw new AppError("BAD_REQUEST", "refresh_token");
       const result = await d.sessions.refresh(token);
       if (!result.ok) {
-        log("warn", result.reason === "reused" ? "auth.denied" : "auth.session_expired", logCtx(res, { code: "AUTH_SESSION_EXPIRED" }), {
+        // A Hub CP whom Hub no longer calls a CP: access follows the CRM, so every session of theirs has ended.
+        // The answer stays AUTH_SESSION_EXPIRED (the only refresh error in the API contract).
+        const notCp = result.detail === "not_hub_cp";
+        log("warn", result.reason === "reused" || notCp ? "auth.denied" : "auth.session_expired", logCtx(res, { code: "AUTH_SESSION_EXPIRED" }), {
           step: "refresh",
-          reason: result.reason === "reused" ? "refresh_token_reused_family_revoked" : result.reason,
+          reason: result.reason === "reused" ? "refresh_token_reused_family_revoked" : notCp ? "not_hub_cp_sessions_revoked" : result.reason,
         });
         throw new AppError("AUTH_SESSION_EXPIRED");
       }
       ctxOf(res).engineer = result.engineer;
-      log("info", "auth.refresh", logCtx(res));
+      if (result.hub_check === "hub_unavailable") {
+        // Engineers keep working while Hub is down; the CP check runs again at the next refresh.
+        log("warn", "hub.unavailable", logCtx(res, { code: "HUB_UNAVAILABLE" }), { step: "refresh_cp_verify", allowed: true });
+      }
+      log("info", "auth.refresh", logCtx(res), result.hub_check === "not_needed" ? {} : { hub_cp_check: result.hub_check });
       res.status(200).json({ ...result.session, standins_active: d.standInsActive() });
     }),
   );

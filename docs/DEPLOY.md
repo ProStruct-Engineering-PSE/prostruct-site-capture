@@ -55,7 +55,8 @@ AWS keys if no role is used) in the host's secret store, never in git or in the 
 
 | Group | Settings | Notes |
 |---|---|---|
-| Basics | `NODE_ENV=production`, `PUBLIC_BASE_URL` (https), `SESSION_SECRET` (32+ chars), `ENGINEERS_FILE` or `ENGINEERS_JSON` | `HOST`/`PORT` are already set in the image |
+| Basics | `NODE_ENV=production`, `PUBLIC_BASE_URL` (https), `SESSION_SECRET` (32+ chars) | `HOST`/`PORT` are already set in the image |
+| Who signs in | `ENGINEER_ACCESS` (default `hub_cp` with the real Hub: any Hub CP), optional `ENGINEERS_FILE` or `ENGINEERS_JSON` | The list is required only with `ENGINEER_ACCESS=allow_list`; `docs/HANDOFF.md` §6.1 |
 | Proxy | `TRUST_PROXY` | `false` (default) or the number of proxies in front (1-9) |
 | Limits | `API_RATE_LIMIT_PER_MIN` (600), `MAX_FILE_BYTES` (1 GiB), `SIGNED_URL_TTL_SEC` (900, allowed 60-3600) | |
 | v2 resumable uploads | `MAX_RESUMABLE_FILE_BYTES` (4 GiB, largest file sent in chunks), `RESUMABLE_CHUNK_BYTES` (16 MiB; a multiple of 262144), `RESUMABLE_SESSION_TTL_SEC` (518400 = 6 days, allowed 3600-604800) | Files over 32 MiB (video, big meshes) use resumable sessions. Defaults are fine; start-up refuses a chunk size that is not a multiple of 256 KiB |

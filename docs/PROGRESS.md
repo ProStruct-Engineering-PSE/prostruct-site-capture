@@ -271,3 +271,4 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   test builds' `-screenshotMode` hides the test-build bar). Found and fixed: Sign in hidden behind the iPhone number
   pad (6 digits now sign in, keypad button), a failed sign-in save said "no connection", and Arrive listed GPS twice
   (step line + ARR-3): now one line "GPS, date and time" with "Can't do this? Give a reason".
+- 2026-12-17: Hub CP sign-in (server): `ENGINEER_ACCESS=hub_cp` (default with the real Hub) lets any Hub CP sign in via Hub's `POST /v1/cp/verify`; projects from `projects_v2` only (no `project/:id`), files only for a project in that list; access re-checked with Hub at each refresh (Hub down -> allowed). Docs: ARCHITECTURE §4-§5, HANDOFF H-1/H-2/§6.1 + "Found in Hub", RISKS Q-02/Q-03. Server 175 tests, `make test` green. Never run against the real Hub.

@@ -19,12 +19,18 @@ export class HubUnauthorizedError extends Error {
 }
 
 /**
- * Hub sign-in (email code). Real: POST /v1/cp/otp/send, POST /v1/cp/otp/verify, GET /v1/cp/auth/me,
- * POST /v1/cp/auth/refresh. Callers must only pass allow-listed emails (Hub's verify can create records otherwise).
+ * Hub sign-in (email code). Real: POST /v1/cp/verify, POST /v1/cp/otp/send, POST /v1/cp/otp/verify,
+ * GET /v1/cp/auth/me, POST /v1/cp/auth/refresh. Callers must only pass sendCode/verifyCode an email that is on our
+ * list or that isCp said yes to (Hub's verify can create HubSpot/Firebase records otherwise).
  */
 export interface HubAuth {
   /** "hub_auth" when this is the stand-in, else null. */
   readonly standIn: string | null;
+  /**
+   * Is this email a CP in Hub? Hub's own delivery-hub login gate (POST /v1/cp/verify, no auth, read-only).
+   * Throws HubUnavailableError when Hub can't answer.
+   */
+  isCp(email: string): Promise<boolean>;
   sendCode(email: string): Promise<void>;
   /** null = wrong or expired code */
   verifyCode(email: string, code: string): Promise<HubTokens | null>;
@@ -34,7 +40,7 @@ export interface HubAuth {
   refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string } | null>;
 }
 
-/** One project as Hub returns it (projects_v2 / project/:id). Only the fields we read are typed. */
+/** One project as Hub's projects_v2 returns it. Only the fields we read are typed. */
 export interface HubProject {
   projectId: string;
   projectAddress?: string | null;
@@ -61,14 +67,18 @@ export interface FileStream {
   body: AsyncIterable<Uint8Array>;
 }
 
-/** Hub project reads (GET only). */
+/**
+ * Hub project reads (GET only). The engineer's projects are exactly listProjects(): a project that is not in it is
+ * "not found" for every other method, and its files are never asked for.
+ */
 export interface HubClient {
   /** "hub_projects" when this is the stand-in, else null. */
   readonly standIn: string | null;
   listProjects(t: HubTokens): Promise<HubProject[]>;
-  /** null = not found for this engineer */
+  /** The project from listProjects(); null = not one of this engineer's projects. */
   getProject(t: HubTokens, projectId: string): Promise<HubProject | null>;
+  /** [] when the project is not one of this engineer's projects (Hub is then not asked for its files). */
   listFiles(t: HubTokens, projectId: string): Promise<HubFile[]>;
-  /** The bytes of one project file; null = not found. Throws HubUnavailableError when it can't be fetched. */
+  /** The bytes of one project file; null = not found (or not this engineer's project). Throws HubUnavailableError when it can't be fetched. */
   openFile(t: HubTokens, projectId: string, fileId: string): Promise<FileStream | null>;
 }

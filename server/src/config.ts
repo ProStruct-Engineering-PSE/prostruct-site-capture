@@ -14,6 +14,11 @@ export interface EngineerEntry {
 }
 
 export type HubMode = "standin" | "http";
+/**
+ * Who may sign in. "hub_cp": any Hub CP (Hub POST /v1/cp/verify says yes), plus the optional ENGINEERS_* list
+ * (e.g. office staff who have a Hub account). "allow_list": only the ENGINEERS_* list (the stand-in dev flow).
+ */
+export type EngineerAccess = "hub_cp" | "allow_list";
 export type StorageMode = "local" | "gcs";
 export type AlertMode = "log" | "smtp";
 export type FableMode = "standin" | "bedrock";
@@ -43,7 +48,9 @@ export interface Config {
   accessTtlSec: number;
   refreshTtlSec: number;
   signedUrlTtlSec: number;
+  /** allow_list: the only people who can sign in. hub_cp: extra people besides Hub CPs (may be empty). */
   engineers: EngineerEntry[];
+  engineerAccess: EngineerAccess;
   hubAuthMode: HubMode;
   hubMode: HubMode;
   hubBaseUrl: string;
@@ -86,7 +93,8 @@ export class ConfigError extends Error {
   }
 }
 
-const ENGINEER_ID = /^ENG-[0-9A-Z]{4,}$/;
+/** Same pattern as the package schema's engineer_id (contracts/package-schema). */
+export const ENGINEER_ID = /^ENG-[0-9A-Z]{4,}$/;
 
 export function parseEngineers(raw: string): EngineerEntry[] {
   const list = JSON.parse(raw) as unknown;
@@ -180,11 +188,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     problems.push("SESSION_SECRET is required in production (32+ random characters, from the secret store)");
   }
 
-  let engineers: EngineerEntry[] = DEV_ENGINEERS;
+  const hubAuthMode = mode("HUB_AUTH_MODE", ["standin", "http"] as const, "standin");
+  // Real Hub sign-in: any Hub CP may sign in. Stand-in sign-in: the dev allow-list, as before.
+  const engineerAccess = mode("ENGINEER_ACCESS", ["hub_cp", "allow_list"] as const, hubAuthMode === "http" ? "hub_cp" : "allow_list");
+
+  // hub_cp with the real Hub and no list: nobody extra (CPs come from Hub). Otherwise the dev list as before.
+  let engineers: EngineerEntry[] = engineerAccess === "hub_cp" && hubAuthMode === "http" ? [] : DEV_ENGINEERS;
   try {
     if (env.ENGINEERS_FILE) engineers = parseEngineers(readFileSync(env.ENGINEERS_FILE, "utf8"));
     else if (env.ENGINEERS_JSON) engineers = parseEngineers(env.ENGINEERS_JSON);
-    else if (production) problems.push("ENGINEERS_FILE or ENGINEERS_JSON is required in production (the engineer allow-list)");
+    else if (production && engineerAccess === "allow_list") {
+      problems.push("ENGINEERS_FILE or ENGINEERS_JSON is required in production when ENGINEER_ACCESS=allow_list (the engineer allow-list)");
+    }
   } catch (e) {
     const which = env.ENGINEERS_FILE ? "ENGINEERS_FILE" : "ENGINEERS_JSON";
     // parseEngineers' own messages name the entry index and field, never an email. A JSON syntax error message quotes
@@ -192,7 +207,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     problems.push(e instanceof SyntaxError ? `${which} is not valid JSON` : `${which} is not a valid allow-list: ${(e as Error).message}`);
   }
 
-  const hubAuthMode = mode("HUB_AUTH_MODE", ["standin", "http"] as const, "standin");
   const hubMode = mode("HUB_MODE", ["standin", "http"] as const, "standin");
   const hubBaseUrl = text("HUB_BASE_URL").replace(/\/+$/, "");
   if (hubAuthMode === "http" || hubMode === "http") {
@@ -286,6 +300,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     // GCS allows up to 7 days; our upload and download URLs are short-lived by design (15 min default).
     signedUrlTtlSec: int("SIGNED_URL_TTL_SEC", 15 * 60, 60, 3600),
     engineers,
+    engineerAccess,
     hubAuthMode,
     hubMode,
     hubBaseUrl,
@@ -337,6 +352,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
       { email: "eng.one@example.invalid", engineer_id: "ENG-0007", name: "Sample Engineer (fictional)" },
       { email: "eng.two@example.invalid", engineer_id: "ENG-0008", name: "Second Engineer (fictional)" },
     ],
+    engineerAccess: "allow_list",
     hubAuthMode: "standin",
     hubMode: "standin",
     hubBaseUrl: "",

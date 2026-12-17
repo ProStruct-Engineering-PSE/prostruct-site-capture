@@ -76,6 +76,19 @@ export interface AlertState {
   occurrences: Record<string, string[]>;
 }
 
+/**
+ * A Hub CP who signed in (ENGINEER_ACCESS=hub_cp). Kept so sessions can find them and refresh can re-check with Hub
+ * that they are still a CP. The email and name stay on this server: never logged, never in a package.
+ */
+export interface RememberedEngineer {
+  email: string;
+  name: string;
+  /** Hub's userId (the HubSpot contact id); engineer_id is "ENG-" + this. */
+  hub_user_id: string;
+  first_seen_at: string;
+  last_seen_at: string;
+}
+
 export interface StoreData {
   version: 1;
   visits: Record<string, VisitRecord>;
@@ -85,6 +98,8 @@ export interface StoreData {
   hubSessions: Record<string, { enc: string; updated_at: string }>;
   alerts: AlertState;
   appQueue: Record<string, AppQueueReport>;
+  /** engineer_id -> a Hub CP who signed in (missing in data written before ENGINEER_ACCESS existed). */
+  engineers: Record<string, RememberedEngineer>;
 }
 
 export function emptyData(): StoreData {
@@ -96,6 +111,7 @@ export function emptyData(): StoreData {
     hubSessions: {},
     alerts: { sent: {}, recent: [], digest: [], occurrences: {} },
     appQueue: {},
+    engineers: {},
   };
 }
 

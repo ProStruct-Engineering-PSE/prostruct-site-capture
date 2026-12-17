@@ -9,9 +9,9 @@ the `manifest.json` index of that folder; **stand-in** = a placeholder for somet
 ```
  Design Hub (read-only)        Our server (server/)                     Cloud storage (new bucket)
  ┌───────────────────┐   ┌──────────────────────────────────┐   ┌──────────────────────────────┐
- │ /v1/cp/otp/*      │◄──┤ auth: sign-in relay, own session │   │ <project number>/<visit id>/ │
- │ /v1/cp/projects_v2│◄──┤ hub: project list, files (read)  │   │   photos/ scans/ notes/ ...  │
- │ /v1/cp/project/:id│   │ checklist: standard + plan gen   │   │   manifest.json  (last)      │
+ │ /v1/cp/verify     │◄──┤ auth: sign-in relay, own session │   │ <project number>/<visit id>/ │
+ │ /v1/cp/otp/*      │◄──┤ hub: project list, files (read)  │   │   photos/ scans/ notes/ ...  │
+ │ /v1/cp/projects_v2│   │ checklist: standard + plan gen   │   │   manifest.json  (last)      │
  │ /v1/cp/all-files  │   │   questions + Fable (Bedrock)    │──►│                              │
  └───────────────────┘   │ uploads: signed PUT URLs, verify │   └──────────────┬───────────────┘
                          │ finalize: writes manifest last   │                  │ read
@@ -85,37 +85,71 @@ Verified in `ProStruct-Affiliate-Hub-Backend` (main, commit `3fb9a7d`):
 
 - CP routes are mounted at `/v1/cp` (`src/index.ts:160`, `src/routes/cp/index.ts:26`). Project list:
   `GET /v1/cp/projects` and `GET /v1/cp/projects_v2` (`src/routes/cp/projectRoutes.ts:33-46`), both need
-  `authMiddleware` + role `project_read`/`project_write`/`invoicing`. Single project: `GET /v1/cp/project/:projectId`.
+  `authMiddleware` + role `project_read`/`project_write`/`invoicing`. `projects_v2` lists the projects the CP's
+  HubSpot contact (and its linked-email group) is associated with under a CP-type label: the CRM decides.
   Files: `GET /v1/cp/all-files/:hsObjectId`.
+- **We do not use** `GET /v1/cp/project/:projectId`: it reads another source (`Contact.associatedProjects`) and can
+  answer 404 for a project that `projects_v2` lists. Our server finds a project in the engineer's `projects_v2` list.
+- **`all-files` has no check that the caller is on the project** (`src/controllers/cp/projectController.ts:822`).
+  Our server lists or opens files only for a project in the caller's `projects_v2` list; any other project is "not
+  found" and Hub is not asked (`server/src/hub/http.ts`; a `projects_v2` answer is reused for 30 seconds for this
+  check only).
 - `projects_v2` returns `projectName`, `projectAddress`, `projectType` (from `service_type`) and service scope
   (`src/services/cp/projectServices.ts:622` onward). `projectName` can contain a client's name, so our server never
   passes it on; it shows project number + street address only.
 - Sign-in: Hub issues HS256 JWTs, access 2 days, refresh 7 days (`src/utils/jwt.ts`). Ways in:
   `POST /v1/cp/auth/verify` with a Firebase ID token (`src/controllers/cp/authController.ts:291`), or email code
-  `POST /v1/cp/otp/send` + `/v1/cp/otp/verify` (`src/routes/cp/index.ts:37-38`).
+  `POST /v1/cp/otp/send` + `/v1/cp/otp/verify` (`src/routes/cp/index.ts:37-38`). Hub's JWT `userId` is the CP's
+  HubSpot contact id.
+- "Is this email a CP?": `POST /v1/cp/verify {email}` (`src/routes/cp/index.ts:27`,
+  `src/controllers/cp/verifyController.ts`). No auth, reads only, answers `{success: true|false}`. It is the gate
+  the delivery hub's own login page uses. Yes when the contact has a CP-type project association, a signed MSA, an
+  approved MSA email link, or is an additional email with roles.
 - Signed upload pattern: `getFileUploadSignedUrlController` (`src/controllers/pm/fileControllersQueue.ts:491`) makes
   a V4 `write` URL valid 15 minutes. We copy the **pattern** into our server and our own bucket. We never call that
   endpoint or write to Hub's bucket.
 
-We only call existing Hub GET endpoints plus its sign-in endpoints (`otp/send`, `otp/verify`, `auth/me`, and
-`auth/refresh` on a Hub 401: it only reads in Hub, `src/services/cp/auth.ts:43`). Hub's file URLs live about a
+We only call existing Hub GET endpoints plus its sign-in endpoints (`verify`, `otp/send`, `otp/verify`, `auth/me`,
+and `auth/refresh` on a Hub 401). The full list is fixed in `server/src/hub/http.ts` (`HUB_ENDPOINTS`); anything else
+is refused before a request is made. Hub's file URLs live about a
 year (`src/services/common/generateSignedUrls.ts:32`), so our server fetches the bytes and serves them to the app
 through its own 15-minute signed URL; the long-lived URL never reaches the iPad. Anything else we need is a request in
 `docs/HANDOFF.md`, with our fallback.
 
 ## 5. Auth, including offline sign-in
 
+- **Who can sign in (`ENGINEER_ACCESS`):** site engineers are Hub CPs. With the real Hub (`hub_cp`, the default
+  when `HUB_AUTH_MODE=http`) **any Hub CP** can sign in, with no list to keep: our server asks Hub
+  `POST /v1/cp/verify` whether the email is a CP. An optional `ENGINEERS_FILE`/`ENGINEERS_JSON` adds extra people
+  (e.g. office staff, who still need a Hub account). With the stand-in sign-in (`allow_list`, the dev default) only
+  the configured list can sign in, as before.
 - **Sign-in (online, once):** email code through our server to Hub (no Firebase SDK in the app, Apple frameworks
-  only). Our server checks the Hub token with `GET /v1/cp/auth/me`, then issues its **own** session: access token
+  only). `POST /auth/code/send` always answers 202 at once; the CP check and Hub's `otp/send` run after the answer,
+  so the answer and its timing say nothing about whether the email is a CP. `POST /auth/code/verify` answers a
+  non-CP exactly like a wrong code (`AUTH_CODE_INVALID`, counted the same) and never calls Hub's `otp/verify` for
+  them. Our server checks the Hub token with `GET /v1/cp/auth/me`, then issues its **own** session: access token
   (1 hour) and refresh token (30 days), signed with our server's key. The Hub tokens stay on our server, encrypted in
   memory/DB, and are used only to read Hub for that engineer.
+- **Engineer id for a CP:** `ENG-` + Hub's user id (the HubSpot contact id), e.g. `ENG-58734311753`; Hub's id must
+  make a valid `engineer_id` (`^ENG-[0-9A-Z]{4,}$`), else `AUTH_NOT_ALLOWED`. Hub's `/auth/me` has no name, so the
+  name shown is made from the email (`jane.doe@...` -> "Jane Doe"). Our server remembers each CP who signed in
+  (`engineers` in its state file: email, name, Hub user id, first/last seen) so sessions can find them. Emails and
+  names are never logged.
+- **Projects:** exactly the engineer's `projects_v2` list (the CRM associations). A project not in it is "not
+  found", including its files.
+- **Access follows the CRM:** on every refresh (about hourly) our server asks Hub again whether a remembered CP is
+  still a CP. No -> all of that engineer's sessions end (every device) and their Hub tokens are dropped; the app
+  hears `AUTH_SESSION_EXPIRED`. Hub down -> the refresh is allowed (engineers keep working; checked again next
+  hour). An access token already issued stays valid for its hour.
 - **Offline:** the app keeps a local "signed-in engineer" record and the refresh token in the Keychain. Starting,
   capturing and finishing a visit never need the network or a valid token. Only upload and project download do.
 - **Expired while offline (more than 30 days):** captures stay safe; the upload queue shows "Sign in to upload". After
   sign-in it resumes. A visit is tied to the engineer who captured it, so another account can't upload it.
-- **Risk:** Hub's email-code verify can create a HubSpot contact and a Firebase user for an unknown email
-  (`src/controllers/cp/otpController.ts:100-140`). Our server only relays for emails on our engineer allow-list, so
-  we never trigger that. Needs Aakash's OK (RISKS R-03). Until then sign-in is a **STAND-IN** (local dev accounts).
+- **Risk:** Hub's email-code verify can create a HubSpot contact (and a Firebase user) for an email without a
+  Contact row (`src/controllers/cp/otpController.ts:85-145`). Our server only relays for emails on our list or that
+  `POST /v1/cp/verify` called a CP, the same gate the delivery hub's own login uses. A CP's first sign-in creates
+  their Firebase user if missing, exactly as a normal delivery-hub login does. Relaying still needs Aakash's OK
+  (H-1, Q-03). Until then sign-in is a **STAND-IN** (local dev accounts).
 
 ## 6. Storage
 

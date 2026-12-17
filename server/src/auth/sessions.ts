@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, hkdfSync, randomBytes, ra
 import type { Clock } from "../clock.js";
 import type { Config, EngineerEntry } from "../config.js";
 import { AppError } from "../errors.js";
+import { HubUnavailableError, type HubAuth } from "../hub/types.js";
 import type { Store } from "../store.js";
 import { signJwt, verifyJwt } from "./jwt.js";
 
@@ -18,9 +19,14 @@ export interface SessionBody {
 
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
+/**
+ * hub_check (ENGINEER_ACCESS=hub_cp, an engineer who is a Hub CP and not on our list): "passed" = Hub still says CP;
+ * "hub_unavailable" = Hub could not answer and the refresh was allowed (engineers keep working while Hub is down);
+ * "not_needed" = on our list, or allow_list mode.
+ */
 export type RefreshResult =
-  | { ok: true; engineer: EngineerEntry; session: Omit<SessionBody, "standins_active"> }
-  | { ok: false; reason: "unknown" | "expired" | "reused" | "revoked" | "not_allowed" };
+  | { ok: true; engineer: EngineerEntry; session: Omit<SessionBody, "standins_active">; hub_check: "not_needed" | "passed" | "hub_unavailable" }
+  | { ok: false; reason: "unknown" | "expired" | "reused" | "revoked" | "not_allowed"; detail?: "not_hub_cp" };
 
 export class SessionService {
   private readonly jwtKey: Buffer;
@@ -28,12 +34,54 @@ export class SessionService {
     private readonly config: Config,
     private readonly store: Store,
     private readonly clock: Clock,
+    /** Re-checks a remembered Hub CP on refresh (ENGINEER_ACCESS=hub_cp). */
+    private readonly hubAuth: Pick<HubAuth, "isCp">,
   ) {
     this.jwtKey = Buffer.from(hkdfSync("sha256", config.sessionSecret, "", "site-capture access jwt", 32));
   }
 
-  engineerById(id: string): EngineerEntry | undefined {
+  /** On our configured list (allow_list: everyone; hub_cp: the optional extra people). */
+  listed(id: string): EngineerEntry | undefined {
     return this.config.engineers.find((e) => e.engineer_id === id);
+  }
+
+  /** Our list first, then (hub_cp only) the Hub CPs who have signed in. */
+  async engineerById(id: string): Promise<EngineerEntry | undefined> {
+    const listed = this.listed(id);
+    if (listed) return listed;
+    if (this.config.engineerAccess !== "hub_cp") return undefined;
+    const r = await this.store.read((d) => d.engineers?.[id]);
+    return r ? { engineer_id: id, email: r.email, name: r.name } : undefined;
+  }
+
+  /** Remember a Hub CP who just signed in (new, or email/name brought up to date). */
+  async rememberCp(engineer: EngineerEntry, hubUserId: string): Promise<void> {
+    const now = this.clock.now().toISOString();
+    await this.store.update((d) => {
+      d.engineers ??= {};
+      const prev = d.engineers[engineer.engineer_id];
+      d.engineers[engineer.engineer_id] = {
+        email: engineer.email,
+        name: engineer.name,
+        hub_user_id: hubUserId,
+        first_seen_at: prev?.first_seen_at ?? now,
+        last_seen_at: now,
+      };
+    });
+  }
+
+  /**
+   * hub_cp: is this remembered CP still a CP in Hub? Access follows the CRM. Hub down -> allowed.
+   * Other errors propagate (the refresh token is not used up yet, so the app can try again).
+   */
+  private async stillCp(engineer: EngineerEntry): Promise<"not_needed" | "passed" | "hub_unavailable" | "not_cp"> {
+    if (this.config.engineerAccess !== "hub_cp" || this.listed(engineer.engineer_id)) return "not_needed";
+    try {
+      return (await this.hubAuth.isCp(engineer.email)) ? "passed" : "not_cp";
+    } catch (e) {
+      if (e instanceof HubUnavailableError) return "hub_unavailable";
+      throw e;
+    }
   }
 
   /** New family (a fresh sign-in on one device). */
@@ -74,8 +122,32 @@ export class SessionService {
 
   /** Rotate: the old token is marked used and a new one issued in the same family. Reuse revokes the family. */
   async refresh(token: string): Promise<RefreshResult> {
-    const now = this.clock.now();
     const h = sha256(token);
+    // Hub CP re-check first, before the token is used up: a failed check must not cost the engineer their session.
+    let hubCheck: "not_needed" | "passed" | "hub_unavailable" = "not_needed";
+    const live = await this.store.read((d) => {
+      const rec = d.refreshTokens[h];
+      const fam = rec ? d.families[rec.family_id] : undefined;
+      return rec && fam && !fam.revoked_at && !rec.used_at && new Date(rec.expires_at) > this.clock.now() ? rec.engineer_id : null;
+    });
+    if (live) {
+      const engineer = await this.engineerById(live);
+      if (engineer) {
+        const check = await this.stillCp(engineer);
+        if (check === "not_cp") {
+          await this.revokeEngineer(live);
+          return { ok: false, reason: "not_allowed", detail: "not_hub_cp" };
+        }
+        hubCheck = check;
+        if (check === "passed" || check === "hub_unavailable") {
+          await this.store.update((d) => {
+            const r = d.engineers?.[live];
+            if (r) r.last_seen_at = this.clock.now().toISOString();
+          });
+        }
+      }
+    }
+    const now = this.clock.now();
     const outcome = await this.store.update((d): { ok: false; reason: "unknown" | "expired" | "reused" | "revoked" } | { ok: true; family: string; engineer_id: string } => {
       const rec = d.refreshTokens[h];
       if (!rec) return { ok: false, reason: "unknown" };
@@ -90,9 +162,18 @@ export class SessionService {
       return { ok: true, family: rec.family_id, engineer_id: rec.engineer_id };
     });
     if (!outcome.ok) return outcome;
-    const engineer = this.engineerById(outcome.engineer_id);
+    const engineer = await this.engineerById(outcome.engineer_id);
     if (!engineer) return { ok: false, reason: "not_allowed" };
-    return { ok: true, engineer, session: await this.mint(engineer, outcome.family) };
+    return { ok: true, engineer, session: await this.mint(engineer, outcome.family), hub_check: hubCheck };
+  }
+
+  /** No longer a Hub CP: every session of this engineer (all devices) ends, and their Hub tokens are dropped. */
+  private async revokeEngineer(engineerId: string): Promise<void> {
+    const now = this.clock.now().toISOString();
+    await this.store.update((d) => {
+      for (const f of Object.values(d.families)) if (f.engineer_id === engineerId && !f.revoked_at) f.revoked_at = now;
+      delete d.hubSessions[engineerId];
+    });
   }
 
   /** Check an access token. Throws AUTH_SESSION_EXPIRED when invalid, expired, revoked or no longer allow-listed. */
@@ -103,7 +184,7 @@ export class SessionService {
     if (!claims) throw new AppError("AUTH_SESSION_EXPIRED", "bad or expired token");
     const revoked = await this.store.read((d) => !d.families[claims.fam] || !!d.families[claims.fam].revoked_at);
     if (revoked) throw new AppError("AUTH_SESSION_EXPIRED", "family revoked");
-    const engineer = this.engineerById(claims.sub);
+    const engineer = await this.engineerById(claims.sub);
     if (!engineer) throw new AppError("AUTH_SESSION_EXPIRED", "engineer no longer allowed");
     return engineer;
   }
