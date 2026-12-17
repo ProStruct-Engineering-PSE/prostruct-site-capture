@@ -91,6 +91,11 @@ phones or emails; names inside Hub's scope text can't be removed reliably, see R
 questions, and the standard list (so it adds only what is missing). Prompt: `server/src/checklist/prompt.md`, reviewed
 by Utsav.
 
+When Fable runs: **once per project**, not on every download. The server stores Fable's items per project number and
+job type and reuses them for every engineer until the input above (or the prompt, schema or model) changes; then it
+asks again and replaces them. Loading the project list starts the call in the background, so the items are usually
+ready before the engineer downloads the project. Details: `docs/ARCHITECTURE.md` §8.
+
 ## 5. If Fable fails
 
 Timeout, API error, refusal, invalid JSON or wrong schema, or the stand-in is active:
@@ -99,7 +104,8 @@ Timeout, API error, refusal, invalid JSON or wrong schema, or the stand-in is ac
 2. Otherwise return the standard list + plan gen questions with `fable.status: "failed"` (or `"standin"`). The app
    shows a yellow banner "Extra items from Fable are missing for this project", and the visit can still go ahead.
 3. Log `checklist.fable_failed` with the reason code, alert after 3 failures in an hour (`docs/OBSERVABILITY.md`).
-4. The engineer can retry the download while online.
+4. A failure is never stored. The engineer can retry the download while online; for 5 minutes after a failure the
+   server answers "failed" for that project without calling Fable again (reason `backoff`), then it tries again.
 
 ## 6. Output in the package
 

@@ -178,3 +178,32 @@ On our server only (`server/src/checklist/`). Claude Fable 5.2 on AWS Bedrock th
 Structured JSON output against `contracts/checklist-output.schema.json`. Server-side refusal fallbacks don't exist
 on Bedrock, so a refusal or failure falls back to the standard list (see `docs/CHECKLIST.md`). Until we have an AWS key
 it is a **STAND-IN** that returns no extra items and says so.
+
+**Fable once per project** (`server/src/checklist/fableCache.ts`). Fable is not called on every download:
+
+- Its items are stored on our server per project number and job type (in `state.json`, field `fableCache`) and
+  reused. Every engineer on the project gets the same items, and they survive a restart.
+- Each entry carries a SHA-256 fingerprint of what Fable was sent: scope of work, city, kinds of files, job type,
+  standard list, plan gen questions, prompt text, output schema, model ID and effort. When any of these changes
+  (scope edited in Hub, a new kind of file, a new prompt), the next request calls Fable again and replaces the entry.
+  If the question source can't be reached, stored items are kept (they are not thrown away because the questions
+  can't be compared).
+- Stored: Fable's items (already checked against the schema), the fingerprints, when they were made, model ID and
+  schema version. Not stored: the scope text, the city, file names.
+- Only a successful answer is stored. A failure is never stored; that project is then left alone for 5 minutes
+  (`FABLE_RETRY_AFTER_SEC`) so a broken Fable isn't called on every request. The stand-in is never stored.
+- Two requests for the same thing at the same time share one call.
+- **Warm-up:** when an engineer's project list is loaded (`GET /projects`), the server starts Fable in the background
+  for the projects whose job type is known and that have no stored items for their current scope, city and job
+  type. The list request never waits for it and never fails because of it. At most 2 calls run at a time and one
+  list load starts at most 20 projects (`FABLE_WARMUP_MAX`; the next list load carries on). Each started project costs
+  one Hub file-list read (plus the project list again when our copy is older than 30 seconds) and one question
+  read, all read-only; a project that already has stored items costs no Hub read. So the items are usually ready when
+  the engineer taps "Download for offline use"; if they are not, the checklist request generates them as before.
+  With the stand-in, or `FABLE_WARMUP=off`, the warm-up does nothing. The warm-up sees scope, city and job type
+  changes; a new kind of file or new questions are noticed by the checklist request itself.
+- At most 2,000 entries are kept (`FABLE_CACHE_MAX`); past that the oldest are dropped and are generated again when
+  next asked for.
+- The checklist response has the same shape as before. Logs: `checklist.built` says where the Fable items came from
+  (`fable_from`: `cache`, `call`, or `joined` for a shared call); `checklist.fable_failed` has `reason: "backoff"`
+  when no call was made because of the 5-minute wait, and `warmup: true` when the warm-up failed.

@@ -64,6 +64,12 @@ Per call, logged as `checklist.fable_call`: model ID, input tokens, output token
 computed from **configured** per-token prices (`FABLE_PRICE_INPUT_PER_MTOK`, `FABLE_PRICE_OUTPUT_PER_MTOK`, set
 from the AWS Bedrock price page). No prompt or output text is logged.
 
+Fable is called once per project, then its items are reused (`docs/ARCHITECTURE.md` §8), so there is one
+`checklist.fable_call` line per generation, not per download. `checklist.built` has `fable_from`: `cache` (reused),
+`call` (generated for this request) or `joined` (shared another request's call). `checklist.fable_failed` with
+`reason: "backoff"` means no call was made (a failure less than 5 minutes ago); `warmup: true` marks a failure of the
+background warm-up started by a project list load.
+
 ## 8. Alerts without noise
 
 - Alerts go to one channel: email to Talha (`ALERT_MODE=smtp`, `docs/HANDOFF.md` §6.5; a log line while the

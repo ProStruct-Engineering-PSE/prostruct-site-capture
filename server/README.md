@@ -65,7 +65,7 @@ Uploaded packages land in `server/.data/bucket/<project number>/<visit id>/`. Ch
 python3 ../tools/validator/validate_package.py .data/bucket/0000000001/<visit id> --questions ../samples/site_questions_SAMPLE_v2.json
 ```
 
-Server state (visits, sessions, alert history) is in `server/.data/state.json`. Delete the `.data` folder to start
+Server state (visits, sessions, alert history, stored Fable items) is in `server/.data/state.json`. Delete the `.data` folder to start
 fresh.
 
 ## Stand-ins (contracts/standins.json)
@@ -117,6 +117,9 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 | `HUB_FILE_HOSTS` | `storage.googleapis.com` | Hosts Hub's file download URLs may point at |
 | `QUESTIONS_SOURCE` | `sample` | `sample` (stand-in) or `http`; then `QUESTIONS_URL_TEMPLATE`, `QUESTIONS_BEARER_TOKEN`, `QUESTIONS_TIMEOUT_MS` |
 | `FABLE_MODE` | `standin` | `standin` or `bedrock`; then `FABLE_MODEL_ID`, `FABLE_AWS_REGION`, AWS credentials, optional `FABLE_*` |
+| `FABLE_CACHE_MAX` | `2000` | Fable once per project: most projects whose Fable items are kept in `state.json` (oldest dropped past this) |
+| `FABLE_WARMUP` / `FABLE_WARMUP_MAX` | `on` / `20` | Start Fable in the background when a project list is loaded; most projects one list load may start (each is a billed call) |
+| `FABLE_RETRY_AFTER_SEC` | `300` | After a failed Fable call, wait before asking again for that project |
 | `ALERT_MODE` | `log` | `log` (stand-in) or `smtp`; then `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` |
 
 ## Code map
@@ -136,7 +139,7 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 | `Dockerfile` | Image build, from the repo root (`docs/DEPLOY.md`) |
 | `src/routes/` | HTTP routes |
 | `src/store.ts` | `Store` interface; `JsonFileStore` (atomic writes) and `MemoryStore` |
-| `src/checklist/` | Checklist provider: standard list, question source (sample / HTTP), Fable on Bedrock |
+| `src/checklist/` | Checklist provider: standard list, question source (sample / HTTP), Fable on Bedrock, Fable once per project (`fableCache.ts`: stored items, warm-up from the project list) |
 
 ## Tests
 
