@@ -26,3 +26,4 @@ Newest at the bottom. Each: what, why, alternatives.
 | D-20 | Stand-ins listed in `contracts/standins.json`; app shows a banner; Release build script and server production start fail if any is active. | User rule (Step 4). |
 | D-21 | Crash reports via Apple MetricKit. | Apple framework only, no third-party SDK. |
 | D-22 | Swift toolchain on Linux from download.swift.org (6.0.3), approved environment host. | Docker Hub was rate-limited and the ECR mirror's blob host is blocked. |
+| D-UI-1 | Step screens are cards (`StepTasks`): one card per thing to do, the card is the button, "can't do this" is in its menu. Every form, the camera and the scan are presented from one fixed place (`Presenter.swift`), never from a list row. | First iPhone test of the new screens: tasks were listed twice, and a form attached to a list row closed by itself and lost what was typed. |

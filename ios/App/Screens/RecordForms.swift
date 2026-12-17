@@ -126,41 +126,67 @@ struct PresetButtons: View {
     }
 }
 
-/// UX-S12: a small drawing of the origin and the x and y directions (one example), instead of jargon.
-struct OriginDiagram: View {
+/// The house from above with its four outside corners: tap the one every distance is measured from.
+struct CornerPicker: View {
+    @Binding var origin: String
+    let xAxis: String
+    let yAxis: String
+
+    /// Preset index -> place on the drawing (the street is at the bottom).
+    private static let places: [UnitPoint] = [.bottomLeading, .bottomTrailing, .topLeading, .topTrailing]
+    private static let names = ["Front-left", "Front-right", "Back-left", "Back-right"]
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Canvas { ctx, size in
-                let house = CGRect(x: 40, y: 12, width: max(80, min(220, size.width - 80)), height: size.height - 44)
-                ctx.stroke(Path(roundedRect: house, cornerRadius: 4), with: .color(Brand.teal), lineWidth: 2)
-                let o = CGPoint(x: house.minX, y: house.maxY)
-                func arrow(to end: CGPoint, label: String, labelAt: CGPoint) {
-                    var p = Path()
-                    p.move(to: o); p.addLine(to: end)
-                    let dx = end.x - o.x, dy = end.y - o.y, len = max(1, hypot(dx, dy))
-                    let ux = dx / len, uy = dy / len
-                    p.move(to: end); p.addLine(to: CGPoint(x: end.x - 10 * ux - 6 * uy, y: end.y - 10 * uy + 6 * ux))
-                    p.move(to: end); p.addLine(to: CGPoint(x: end.x - 10 * ux + 6 * uy, y: end.y - 10 * uy - 6 * ux))
-                    ctx.stroke(p, with: .color(Brand.accent), lineWidth: 3)
-                    ctx.draw(Text(label).font(.headline).foregroundColor(Brand.accent), at: labelAt)
+        VStack(spacing: 8) {
+            GeometryReader { geo in
+                let w = min(geo.size.width - 150, 260.0), h = 130.0
+                let house = CGRect(x: (geo.size.width - w) / 2, y: 34, width: w, height: h)
+                RoundedRectangle(cornerRadius: 8).fill(Brand.accent.opacity(0.08))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Brand.teal, lineWidth: 2))
+                    .overlay { Image(systemName: "house.fill").font(.title).foregroundStyle(Brand.teal.opacity(0.35)) }
+                    .frame(width: w, height: h).position(x: house.midX, y: house.midY)
+                if let i = OriginPresets.corners.firstIndex(of: origin) {
+                    arrows(from: point(Self.places[i], house))
                 }
-                arrow(to: CGPoint(x: o.x + house.width * 0.7, y: o.y), label: "x",
-                      labelAt: CGPoint(x: o.x + house.width * 0.7 + 12, y: o.y - 10))
-                arrow(to: CGPoint(x: o.x, y: o.y - house.height * 0.7), label: "y",
-                      labelAt: CGPoint(x: o.x - 14, y: o.y - house.height * 0.7))
-                ctx.fill(Path(ellipseIn: CGRect(x: o.x - 7, y: o.y - 7, width: 14, height: 14)), with: .color(Brand.error))
-                ctx.draw(Text("origin").font(.footnote), at: CGPoint(x: o.x - 4, y: o.y + 14))
-                ctx.draw(Text("Street").font(.footnote.weight(.semibold)),
-                         at: CGPoint(x: house.midX, y: size.height - 8))
+                ForEach(0..<4, id: \.self) { i in
+                    let p = point(Self.places[i], house), on = origin == OriginPresets.corners[i]
+                    Button { origin = OriginPresets.corners[i] } label: {
+                        Circle().fill(on ? Brand.accent : Color(.systemBackground))
+                            .overlay(Circle().strokeBorder(Brand.accent, lineWidth: 2.5))
+                            .overlay { if on { Image(systemName: "checkmark").font(.footnote.bold()).foregroundStyle(.white) } }
+                            .frame(width: 30, height: 30)
+                            .frame(width: 56, height: 56).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .position(p)
+                    .accessibilityLabel("\(Self.names[i]) corner")
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
             }
-            .frame(height: 160)
-            Text("Example: origin at the front-left corner (seen from the street); x runs along the front wall to "
-                 + "the right; y runs along the side wall toward the back.")
-                .font(.callout).foregroundStyle(.secondary)
+            .frame(height: 196)
+            Label("Street", systemImage: "car.fill").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Example: origin at the front-left corner seen from the street. x runs along the front "
-                            + "wall to the right. y runs along the side wall toward the back.")
+        .padding(.vertical, 8)
+    }
+
+    private func point(_ u: UnitPoint, _ r: CGRect) -> CGPoint { CGPoint(x: r.minX + u.x * r.width, y: r.minY + u.y * r.height) }
+
+    /// x and y from the picked corner, the way they are set now (only for the ready-made directions).
+    @ViewBuilder private func arrows(from o: CGPoint) -> some View {
+        let dx: CGFloat? = xAxis == OriginPresets.xAxes[0] ? 1 : xAxis == OriginPresets.xAxes[1] ? -1 : nil
+        let dy: CGFloat? = yAxis == OriginPresets.yAxes[0] ? -1 : yAxis == OriginPresets.yAxes[1] ? 1 : nil
+        if let dx { arrow(o, CGPoint(x: o.x + dx * 58, y: o.y), "x") }
+        if let dy { arrow(o, CGPoint(x: o.x, y: o.y + dy * 50), "y") }
+    }
+
+    private func arrow(_ a: CGPoint, _ b: CGPoint, _ name: String) -> some View {
+        ZStack {
+            Path { p in p.move(to: a); p.addLine(to: b) }.stroke(Brand.error, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+            Text(name).font(.footnote.bold()).foregroundStyle(.white).frame(width: 20, height: 20)
+                .background(Brand.error, in: Circle()).position(b)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -168,41 +194,27 @@ struct BuildingFormView: View {
     let vm: VisitViewModel
     @State var form: BuildingForm
     @State private var problems: [FormProblem] = []
+    @State private var showMore = false
     var body: some View {
         FormSheet(vm: vm, title: "Building setup", problems: $problems, value: form, media: form.evidence.media,
                   method: $form.evidence.method, deleteID: form.original?.id,
                   onSave: { problems = vm.save(form, itemIDs: ["BLD-1"]); return problems.isEmpty }) {
-            Section { Text(BuildingForm.help).font(.callout) }
-            Section("Building name") {
-                TextField("Name", text: $form.name).frame(minHeight: 44)
-                FieldProblem(field: "name")
+            Section {
+                CornerPicker(origin: $form.origin, xAxis: form.xAxis, yAxis: form.yAxis)
+                    .frame(maxWidth: .infinity)
+                    .onChange(of: form.origin) { _, new in
+                        // Picking a corner also sets the usual directions (to the right, and to the back) if none are set.
+                        guard OriginPresets.corners.contains(new), form.xAxis.isEmpty, form.yAxis.isEmpty else { return }
+                        form.xAxis = OriginPresets.xAxes[0]; form.yAxis = OriginPresets.yAxes[0]
+                    }
+                FieldProblem(field: "origin")
+            } header: { Text("Tap the corner you measure from") } footer: {
+                Text(form.origin.isEmpty ? "Front-left is the usual choice. Every distance on the plan starts here."
+                     : "\(DisplayNames.shortCorner(form.origin)). \(directions)")
             }
             Section {
-                OriginDiagram()
-                PresetButtons(options: OriginPresets.corners, text: $form.origin)
-                TextField("Or describe the corner in your words", text: $form.origin, axis: .vertical)
-                    .frame(minHeight: 44)
-                FieldProblem(field: "origin").fieldID("origin")
-            } header: { Text("Origin: the corner every distance is measured from") }
-            Section {
-                PresetButtons(options: OriginPresets.xAxes, text: $form.xAxis)
-                TextField("Or describe it", text: $form.xAxis, axis: .vertical).frame(minHeight: 44)
-                FieldProblem(field: "x_axis").fieldID("x_axis")
-            } header: { Text("Which way x runs from the origin") } footer: {
-                Text("Pick a wall you can see from the origin. x runs along it.")
-            }
-            Section {
-                PresetButtons(options: OriginPresets.yAxes, text: $form.yAxis)
-                TextField("Or describe it", text: $form.yAxis, axis: .vertical).frame(minHeight: 44)
-                FieldProblem(field: "y_axis").fieldID("y_axis")
-            } header: { Text("Which way y runs from the origin") } footer: {
-                Text("y runs along the other wall at the origin. Seen from the street: if x runs to the right, y runs "
-                     + "toward the back; if x runs to the left, y runs toward the street.")
-            }
-            Section("North") {
                 NumberRow(label: "North angle", input: $form.northAngleDeg, unit: "°",
-                          help: "Stand at the origin, face the way x runs, and read the compass heading (0 to 359). "
-                              + "That number is the north angle.",
+                          help: "Stand at that corner, face the way x runs, and read your compass (0 to 359).",
                           presets: OriginPresets.northReasons, field: "north_angle_deg")
             }
             Section("Floors in this building") {
@@ -214,8 +226,46 @@ struct BuildingFormView: View {
                 }
                 FieldProblem(field: "floor_ids")
             }
+            Section {
+                DisclosureGroup("Name and directions", isExpanded: $showMore) {
+                    TextField("Name", text: $form.name).frame(minHeight: 44)
+                    FieldProblem(field: "name")
+                    TextField("Corner, in your own words", text: $form.origin, axis: .vertical).frame(minHeight: 44)
+                    Picker("x runs", selection: $form.xAxis) { options(OriginPresets.xAxes, form.xAxis) }.frame(minHeight: 44)
+                    FieldProblem(field: "x_axis")
+                    Picker("y runs", selection: $form.yAxis) { options(OriginPresets.yAxes, form.yAxis) }.frame(minHeight: 44)
+                    FieldProblem(field: "y_axis")
+                }
+            } footer: {
+                if showMore { Text("If x runs to the right, y runs to the back. If x runs to the left, y runs to the street.") }
+            }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["BLD-1"])
         }
+        .onChange(of: problems) { _, now in
+            if now.contains(where: { ["name", "x_axis", "y_axis"].contains($0.field) }) { showMore = true }
+        }
+    }
+
+    private var directions: String {
+        form.xAxis.isEmpty || form.yAxis.isEmpty ? "Set the directions under Name and directions."
+            : "x runs \(Self.short(form.xAxis)), y runs \(Self.short(form.yAxis))."
+    }
+
+    /// "to the right", "to the back", "to the street"; anything else as written.
+    static func short(_ axis: String) -> String {
+        switch axis {
+        case OriginPresets.xAxes[0]: return "to the right"
+        case OriginPresets.xAxes[1]: return "to the left"
+        case OriginPresets.yAxes[0]: return "to the back"
+        case OriginPresets.yAxes[1]: return "to the street"
+        default: return axis
+        }
+    }
+
+    @ViewBuilder private func options(_ presets: [String], _ now: String) -> some View {
+        if now.isEmpty { Text("Pick one").tag("") }
+        if !now.isEmpty, !presets.contains(now) { Text(now).tag(now) }
+        ForEach(presets, id: \.self) { Text(Self.short($0)).tag($0) }
     }
 }
 
@@ -337,7 +387,7 @@ struct WallFormView: View {
                     TextField(form.removalKind == .planSheet ? "Sheet and keynote, e.g. A2.1 keynote 3" : "The scope sentence",
                               text: $form.removalRef, axis: .vertical)
                         .frame(minHeight: 44)
-                    FieldProblem(field: "removal_source").fieldID("removal_source")
+                    FieldProblem(field: "removal_source")
                 }
             }
             if form.original != nil {
@@ -514,13 +564,14 @@ struct FoundationFormView: View {
                   onSave: { problems = vm.save(form, itemIDs: ["FN-1", "FN-2", "FN-3"]); return problems.isEmpty }) {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
-                    Picker("Type", selection: Binding(get: { form.type.value }, set: { if let t = $0 { form.setType(t) } })) {
-                        Text("Pick one").tag(FoundationType?.none)
-                        ForEach(FoundationType.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+                    ValueEntry(label: "Type", cantCheck: $form.type.cantCheck, reason: $form.type.reason,
+                               method: $form.type.method) {
+                        Picker("Type", selection: Binding(get: { form.type.value }, set: { if let t = $0 { form.setType(t) } })) {
+                            Text("Pick one").tag(FoundationType?.none)
+                            ForEach(FoundationType.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+                        }
+                        .frame(minHeight: 44)
                     }
-                    .frame(minHeight: 44)
-                    CantCheckControls(cantCheck: $form.type.cantCheck, reason: $form.type.reason, method: $form.type.method,
-                                      complete: form.type.isComplete)
                     FieldProblem(field: "type")
                 }
                 .fieldID("type")

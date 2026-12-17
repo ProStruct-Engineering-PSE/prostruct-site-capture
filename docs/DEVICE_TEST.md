@@ -57,6 +57,27 @@ time it runs on a real phone. Write down what you see at each step (OK / what we
 - **Open spaces**: scan an open living/dining area **once, as one room**. If two scans cover the same floor, the
   app now asks "Same space?" (see R-2 below).
 
+## New step screens (2026-12-17): what the buttons are called now
+
+Older lines in this guide may use the old names. On every step there is now **one card per thing to do**:
+
+| Want to | Do |
+|---|---|
+| Do it | Tap the card (Photo, Start scan, Set up, Add, Edit ...) |
+| Say you can't do it | The card's **...** menu, **Can't do this**, then tap a reason |
+| Undo that | The **...** menu, **Undo skip** |
+| Skip one value in a form | The **...** next to the value, then tap a reason |
+| Record a voice note | The small microphone at the bottom left |
+| Go on | **Next: ...** at the bottom |
+| Give walls a type | Wall types, **Match walls to a type** |
+
+- **N-1 Forms stay open.** On each step, open the first card, wait 3 seconds, change something, tap **Save**. The form
+  must not close by itself, and the card must show what you entered.
+- **N-2 Corner picker.** Building setup, **Main house**: tap a corner of the house drawing. x and y are set for you;
+  change them under **Name and directions**.
+- **N-3 Camera and scan.** Both open from a card and come back to the same step.
+- **N-4 Review.** One row per step with how much is left. The number is the same as on the step.
+
 ## C. Walk-through with the demo server (no server needed)
 
 9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Send me a code** → any 6 digits

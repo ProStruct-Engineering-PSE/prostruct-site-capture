@@ -164,6 +164,8 @@ extension ReviewModel {
             let t = outcome.targets[raw]
             let itemID = t?.itemID
             var step = t?.step
+            // A building's missing tape checks are done on the Tape checks step, not in Building setup.
+            if itemID == nil, raw.contains("overall dimensions") { step = .measurements }
             if step == nil, let i = itemID, let item = d.checklist.first(where: { $0.id == i }) { step = VisitStep.step(for: item) }
             if step == nil, let e = t?.elementID { step = VisitStep.step(forElement: e, in: d) }
             if step == nil { step = Self.guessStep(raw) }

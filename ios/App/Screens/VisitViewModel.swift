@@ -17,6 +17,10 @@ final class VisitViewModel {
     /// Title of that alert ("Couldn't save", "Can't mark done yet", ...).
     var errorTitle = "Couldn't save"
     var selectedStep: VisitStep? = .arrive
+    /// The form or list open on top of the visit (shown by VisitScreen only).
+    var sheet: VisitSheet?
+    /// The room scan, when it is open.
+    var scanning: ScanRequest?
     /// UX-S4: GPS is being fetched, or the last try found nothing.
     private(set) var locating = false
     private(set) var gpsFailed = false

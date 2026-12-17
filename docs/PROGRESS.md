@@ -13,6 +13,15 @@ Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23
 Later on the same day: an independent review of Part A and of Part B tried to break them; every finding was fixed
 (`2b01920`, `8cb62f1`). **Retest the latest commit of the branch**, not `c1dcf52`.
 
+## Simple step screens (branch `claude/site-capture-v1-simple-ui`, NEEDS DEVICE TEST)
+
+From Talha's test on 2026-12-17. Fixed: forms closed by themselves and lost what was typed (sheets were attached to list
+rows; `UITests/FormsStayOpenTests.swift` checks every step on a simulator). New: one card per task (`StepTasks`), short
+texts, a corner picker for the origin, "can't check" in one tap, one bottom bar, Review by step. Skipping an office
+question now answers it with the reason (before, it stayed open). Walls get their type on the Wall types step; job-type
+extras (REM-, ADU-, GC-, ADD-) show on Structure or Site instead of only on Review. Not updated yet: the screenshots, the
+recorded demo and its narration. v2 still has the old screens.
+
 ## Status by task
 
 | ID | Status | Note |

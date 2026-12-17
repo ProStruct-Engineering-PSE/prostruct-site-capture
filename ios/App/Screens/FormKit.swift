@@ -38,14 +38,17 @@ struct FieldProblem: View {
 
     var body: some View {
         let mine = field.map { f in problems.filter { $0.field == f } } ?? []
-        VStack(alignment: .leading, spacing: 4) {
-            ForEach(mine, id: \.message) { p in
-                Label(p.message, systemImage: "exclamationmark.circle.fill")
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(Brand.error)
+        // Nothing at all without a problem: an empty view here made an empty row in the form.
+        if !mine.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(mine, id: \.message) { p in
+                    Label(p.message, systemImage: "exclamationmark.circle.fill")
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Brand.error)
+                }
             }
+            .preference(key: ShownFieldsKey.self, value: field.map { [$0] } ?? [])
         }
-        .preference(key: ShownFieldsKey.self, value: field.map { [$0] } ?? [])
     }
 }
 
@@ -57,61 +60,68 @@ func endEditing() {
 
 // MARK: value rows
 
-/// "Can't check" + reason, "Needed" while empty, and the per-field method behind "More".
-struct CantCheckControls: View {
+/// One value: its entry, and a small ⋯ menu for what is rarely needed ("can't check" with a reason in one tap, or a
+/// different method for just this value).
+struct ValueEntry<Entry: View>: View {
+    let label: String
     @Binding var cantCheck: Bool
     @Binding var reason: String
     @Binding var method: CaptureModels.Method?
     var presets: [String] = []
-    /// Filled in (a value, or "can't check" with a reason).
-    var complete = true
+    @ViewBuilder let entry: () -> Entry
+
+    private var reasons: [String] { presets + CantCheckRest.reasons.filter { !presets.contains($0) } }
 
     var body: some View {
-        HStack(spacing: 8) {
-            if !complete {
-                Text("Needed").font(.callout.weight(.semibold)).foregroundStyle(Brand.warning)
-                    .accessibilityLabel("Needed: enter a value or tap Can't check")
-            }
-            Spacer(minLength: 0)
-            // Bordered controls, so each one is its own tap target inside a form row (about 44 pt high).
-            Toggle(isOn: $cantCheck) { Text("Can't check").frame(minHeight: 32) }
-                .toggleStyle(.button)
-            if !cantCheck {
-                Menu {
-                    Section("How this one value was found") {
-                        Button("Same as the whole form") { method = nil }
-                        ForEach(CaptureModels.Method.allCases, id: \.self) { m in Button(m.label) { method = m } }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 6) {
+                if cantCheck {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(label)
+                        Text("Can't check").font(.subheadline).foregroundStyle(.secondary)
                     }
-                } label: {
-                    Text(method.map { "Found: \($0.shortLabel)" } ?? "More").frame(minHeight: 32)
+                    Spacer(minLength: 0)
+                    Button("Undo") { cantCheck = false; reason = "" }
+                        .buttonStyle(.borderless).font(.subheadline.weight(.semibold)).frame(minHeight: 44)
+                } else {
+                    VStack(alignment: .leading, spacing: 6) { entry() }.frame(maxWidth: .infinity, alignment: .leading)
+                    menu
                 }
-                .accessibilityLabel(method.map { "Found by \($0.label). Change" } ?? "More options for this value")
             }
-        }
-        .font(.callout)
-        .buttonStyle(.bordered)
-        if cantCheck {
-            HStack {
-                TextField("Why can't it be checked? (required)", text: $reason, axis: .vertical)
+            if cantCheck {
+                TextField("Why can't it be checked?", text: $reason, axis: .vertical)
                     .frame(minHeight: 44)
-                if !presets.isEmpty {
-                    Menu {
-                        ForEach(presets, id: \.self) { p in Button(p) { reason = p } }
-                    } label: {
-                        Image(systemName: "text.badge.plus").frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel("Pick a reason")
-                }
+                    .foregroundStyle(ReasonText.isValid(reason) ? Color.primary : Brand.error)
+            } else if let method {
+                Text("Found: \(method.shortLabel)").font(.footnote).foregroundStyle(.secondary)
             }
-            .foregroundStyle(ReasonText.isValid(reason) ? Color.primary : Brand.error)
         }
+    }
+
+    private var menu: some View {
+        Menu {
+            Section("Can't check because") {
+                ForEach(reasons, id: \.self) { r in Button(r) { reason = r; cantCheck = true } }
+                Button("Another reason…") { reason = ""; cantCheck = true }
+            }
+            Menu("How this value was found") {
+                Button("Same as the whole form") { method = nil }
+                ForEach(CaptureModels.Method.allCases, id: \.self) { m in Button(m.label) { method = m } }
+            }
+        } label: {
+            Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.secondary)
+                .frame(width: 36, height: 44).contentShape(Rectangle())
+        }
+        .tint(Color(.systemGray))
+        .buttonStyle(.borderless)
+        .accessibilityLabel("Can't check \(label), or more")
     }
 }
 
 struct HelpText: View {
     let text: String?
     var body: some View {
-        if let t = text { Text(t).font(.callout).foregroundStyle(.secondary) }
+        if let t = text { Text(t).font(.footnote).foregroundStyle(.secondary) }
     }
 }
 
@@ -124,9 +134,9 @@ struct FeetRow: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.cantCheck { Text(label) } else { FeetEntry(label: label, value: $input.value) }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              presets: presets, complete: input.isComplete)
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method, presets: presets) {
+                FeetEntry(label: label, value: $input.value)
+            }
             FieldProblem(field: field)
             HelpText(text: help)
         }
@@ -143,9 +153,9 @@ struct InchesRow: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.cantCheck { Text(label) } else { InchesEntry(label: label, value: $input.value) }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              presets: presets, complete: input.isComplete)
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method, presets: presets) {
+                InchesEntry(label: label, value: $input.value)
+            }
             FieldProblem(field: field)
             HelpText(text: help)
         }
@@ -195,16 +205,14 @@ struct NumberRow: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(label)
-                Spacer()
-                if !input.cantCheck {
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method, presets: presets) {
+                HStack {
+                    Text(label)
+                    Spacer()
                     DecimalField(placeholder: "0", value: $input.value)
                     Text(unit).foregroundStyle(.secondary)
                 }
             }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              presets: presets, complete: input.isComplete)
             FieldProblem(field: field)
             HelpText(text: help)
         }
@@ -219,13 +227,11 @@ struct IntRow: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.cantCheck { Text(label) } else {
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method) {
                 Stepper("\(label): \(input.value ?? 0)", value: Binding(get: { input.value ?? 1 },
                                                                          set: { input.value = $0 }), in: 1...20)
                     .frame(minHeight: 44)
             }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              complete: input.isComplete)
             FieldProblem(field: field)
             HelpText(text: help)
         }
@@ -241,13 +247,11 @@ struct TextValueRow: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.cantCheck { Text(label) } else {
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method, presets: presets) {
                 TextField(label, text: Binding(get: { input.value ?? "" },
                                                set: { input.value = $0.isEmpty ? nil : $0 }))
                     .frame(minHeight: 44)
             }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              presets: presets, complete: input.isComplete)
             FieldProblem(field: field)
             HelpText(text: help)
         }
@@ -266,15 +270,13 @@ struct ChoiceRow<T: Hashable & Sendable>: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.cantCheck { Text(label) } else {
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method, presets: presets) {
                 Picker(label, selection: $input.value) {
                     Text("Pick one").tag(T?.none)
                     ForEach(options, id: \.self) { o in Text(title(o)).tag(Optional(o)) }
                 }
                 .frame(minHeight: 44)
             }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              presets: presets, complete: input.isComplete)
             FieldProblem(field: field)
             HelpText(text: help)
         }
@@ -318,7 +320,7 @@ struct DirectionRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.cantCheck { Text(label) } else {
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method) {
                 Text(label)
                 Picker(label, selection: mode) {
                     Text("Along x").tag(0)
@@ -337,8 +339,6 @@ struct DirectionRow: View {
                     .onChange(of: degrees) { if let d = degrees { input.value = Direction.fromDegrees(d) } }
                 }
             }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              complete: input.isComplete)
             FieldProblem(field: field)
             HelpText(text: help ?? Self.plainHelp)
         }
@@ -379,9 +379,9 @@ struct WallValueRow: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if input.cantCheck { Text(label) } else { WallPicker(vm: vm, label: label, wallID: $input.value) }
-            CantCheckControls(cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method,
-                              complete: input.isComplete)
+            ValueEntry(label: label, cantCheck: $input.cantCheck, reason: $input.reason, method: $input.method) {
+                WallPicker(vm: vm, label: label, wallID: $input.value)
+            }
             FieldProblem(field: field)
             HelpText(text: help)
         }
@@ -411,7 +411,7 @@ struct MultiWallPicker: View {
 
 // MARK: evidence
 
-/// UX-S7: one method for the whole form, at the top.
+/// UX-S7: one method for the whole form. At the end: it is "measured" nearly always.
 struct MethodSection: View {
     @Binding var method: CaptureModels.Method?
     var body: some View {
@@ -421,7 +421,7 @@ struct MethodSection: View {
             }
             .frame(minHeight: 44)
         } footer: {
-            Text("One answer for the whole form. If one value was found another way, tap More next to it.")
+            Text("If one value was found another way, change it in that value's ⋯ menu.")
         }
     }
 }
@@ -436,13 +436,15 @@ struct EvidenceSection: View {
     var wallID: String? = nil
 
     var body: some View {
-        Section("Photos, voice notes and a note") {
-            // One row each: in one row the photo button made the whole row a button.
-            TakePhotoButton(vm: vm, roomID: roomID, checklistItemIDs: checklistItemIDs,
-                            elementIDs: elementID.map { [$0] } ?? [], wallID: wallID) { ids in
-                for i in ids { evidence.link(photo: i) }
-            }
-            VoiceNote(vm: vm, roomID: roomID, checklistItemID: checklistItemIDs.first) { ids in
+        Section("Photos and notes") {
+            VoiceNote(vm: vm, roomID: roomID, checklistItemID: checklistItemIDs.first,
+                      trailing: AnyView(
+                        // Its own button style, so the row itself is not a button.
+                        TakePhotoButton(vm: vm, roomID: roomID, checklistItemIDs: checklistItemIDs,
+                                        elementIDs: elementID.map { [$0] } ?? [], wallID: wallID) { ids in
+                            for i in ids { evidence.link(photo: i) }
+                        }
+                        .buttonStyle(.brandSecondary))) { ids in
                 for i in ids { evidence.link(note: i) }
             }
             .frame(maxWidth: .infinity)
@@ -522,8 +524,8 @@ struct FormSheet<Content: View>: View {
                         } header: { Text("Fix these to save") }
                         .id("problems")
                     }
-                    if let method, !readOnly { MethodSection(method: method) }
                     content()
+                    if let method, !readOnly { MethodSection(method: method) }
                     if let cantCheckRest, !readOnly { cantCheckRestSection(cantCheckRest) }
                     if let id = deleteID, !readOnly { deleteSection(id) }
                 }
@@ -592,6 +594,7 @@ struct FormSheet<Content: View>: View {
                 Button("OK", role: .cancel) { deleteProblem = nil }
             } message: { Text(deleteProblem ?? "") }
         }
+        .cameraHost(vm)
         .onAppear {
             if initial == nil { initial = value; initialMedia = Set(media) }
         }
@@ -661,6 +664,6 @@ struct FormSheet<Content: View>: View {
 extension View {
     /// The row's scroll target: its field name (rows without a field get no ID).
     @ViewBuilder func fieldID(_ field: String?) -> some View {
-        if let field { self.id(field) } else { self }
+        if let field { self.id(field).preference(key: ShownFieldsKey.self, value: [field]) } else { self }
     }
 }
