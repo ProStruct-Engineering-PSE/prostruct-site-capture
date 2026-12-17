@@ -1,5 +1,6 @@
 import CaptureModels
 import Foundation
+import FloorPlan
 import XCTest
 @testable import VisitFlow
 
@@ -34,5 +35,50 @@ final class UXFlowTests: XCTestCase {
         XCTAssertEqual(w.draft.floorplan.buildings.count, 1, "edited, not a second building")
         XCTAssertEqual(w.draft.progress["BLD-1"]?.status, .done)
         XCTAssertTrue(BuildingSetup.missingOrigin(w.draft).isEmpty)
+    }
+
+    // UX-S1
+    func testDeleteAnOpeningAddedByMistake() throws {
+        let w = MemoryVisitWriter(sampleDraft())
+        let saver = FormSaver(writer: w, engineerID: "ENG-0007")
+        var o = OpeningForm(kind: .door, wallID: "W-1")
+        o.offsetFt.value = 2; o.widthFt.value = 3; o.heightFt.value = 6.75
+        let id = try saver.save(o, itemIDs: ["RM-3"]).id
+        XCTAssertEqual(w.draft.progress["RM-3"]?.status, .done)
+        XCTAssertNil(Removal.blocker(id, in: w.draft))
+        try Removal.remove(id, writer: w)
+        XCTAssertTrue(w.draft.floorplan.openings.isEmpty)
+        XCTAssertEqual(w.draft.progress["RM-3"]?.captures, [], "no ID left pointing at nothing")
+        XCTAssertEqual(w.draft.progress["RM-3"]?.status, .notDone, "the item goes back to not done")
+    }
+
+    func testDeletingIsRefusedWhereItWouldBreakSomething() throws {
+        let w = MemoryVisitWriter(sampleDraft())
+        let saver = FormSaver(writer: w, engineerID: "ENG-0007")
+        var wt = WallTypeForm(); wt.thicknessIn.value = 4.5; wt.measuredAtWallID = "W-1"
+        wt.studWidthIn = .cantCheck("Studs not visible"); wt.studDepthIn = .cantCheck("Studs not visible")
+        let typeID = try saver.save(wt).id
+        let wall = try FloorPlan.WallTypes.assign(typeID, to: w.draft.floorplan.walls[0], types: w.draft.floorplan.wallTypes)
+        try w.apply(.upsertWall(wall))
+        XCTAssertEqual(Removal.blocker(typeID, in: w.draft), "1 wall uses this type. Give it another type first.")
+        XCTAssertNotNil(Removal.blocker("W-1", in: w.draft), "walls come from the scan")
+        XCTAssertEqual(Removal.blocker("B-1", in: w.draft), "Every visit needs a building. Edit this one instead.")
+        XCTAssertThrowsError(try Removal.remove(typeID, writer: w))
+        try w.apply(.seal(endedAt: "2026-12-18T18:00:00Z"))
+        XCTAssertNotNil(Removal.blocker(typeID, in: w.draft))
+    }
+
+    func testDeleteAPhotoShowsWhereItIsUsedFirst() throws {
+        let w = MemoryVisitWriter(sampleDraft())
+        try w.apply(.addPhoto(photo("IMG_004", items: ["ARR-1"])))
+        try AutoProgress.apply(w)
+        var y = w.draft.site.yard; y.photos = ["IMG_004"]; try w.apply(.setYard(y))
+        let uses = Removal.uses(ofMedia: "IMG_004", in: w.draft)
+        XCTAssertEqual(uses, ["Yard", "Checklist: Street-front photo"])
+        XCTAssertTrue(Removal.confirmMessage(ofMedia: "IMG_004", in: w.draft).hasPrefix("Photo 4 is used in: Yard"))
+        try Removal.removeMedia("IMG_004", writer: w)
+        XCTAssertTrue(w.draft.photos.isEmpty)
+        XCTAssertTrue(w.draft.site.yard.photos.isEmpty)
+        XCTAssertEqual(w.draft.progress["ARR-1"]?.status, .notDone)
     }
 }
