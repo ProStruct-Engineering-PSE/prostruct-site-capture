@@ -41,6 +41,23 @@ final class SignInTests: XCTestCase {
         XCTAssertEqual(m.step, .email)
     }
 
+    func testRightCodeButSaveFailsSaysSoNotNoConnection() async {
+        final class RefusingTokenStore: TokenStore {
+            struct Refused: Error {}
+            func loadTokens() throws -> SessionTokens? { nil }
+            func saveTokens(_ tokens: SessionTokens) throws { throw Refused() }
+            func clearTokens() throws {}
+        }
+        let keeper = SessionKeeper(tokens: RefusingTokenStore(), records: MemoryEngineerRecordStore())
+        let m = SignInModel(api: DemoServerAPI(fileDirectory: tempDir()), server: .demo, keeper: keeper,
+                            deviceID: "install-1", log: MemoryFlowLog())
+        await m.sendCode(email: "a@b.co")
+        await m.verify(code: "123456")
+        XCTAssertEqual(m.errorMessage, SignInText.couldNotSave)
+        XCTAssertEqual(m.step, .code(email: "a@b.co"))
+        XCTAssertFalse(keeper.canStartVisit)
+    }
+
     func testStaysSignedInOfflineWithExpiredTokens() async {
         let clock = TestClock()
         let records = MemoryEngineerRecordStore()
