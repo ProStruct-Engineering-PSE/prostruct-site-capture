@@ -126,4 +126,30 @@ final class Scans3DStepTests: XCTestCase {
         source.waitingForWiFi[d.visitID] = 5
         XCTAssertEqual(VisitList.row(d, source: source).waitingForWiFiBytes, 0)
     }
+
+    // MARK: cards (the step screen)
+
+    func testCardsShowEveryCaptureOnceAndAreOptional() {
+        let d = draftWithCaptures()
+        let cards = StepTasks.groups(.scans3D, in: d).flatMap(\.tasks)
+        XCTAssertEqual(cards.map(\.title), ["Outside of the house", "Attic", "Crawl space", "Another area", "Video"])
+        XCTAssertTrue(cards.allSatisfy { !$0.required && $0.itemIDs.isEmpty })
+        XCTAssertEqual(StepTasks.openCount(.scans3D, in: d), 0, "optional evidence never counts as left")
+        let ids = cards.flatMap(\.records).map(\.id)
+        XCTAssertEqual(ids.sorted(), (d.meshes.map(\.id) + d.videos.map(\.id)).sorted())
+        let model = Scans3DStepModel(draft: d)
+        let placeable = model.meshRows.filter(\.canPlace).map(\.id) + model.videoRows.filter(\.canPlace).map(\.id)
+        for r in cards.flatMap(\.records) {
+            XCTAssertEqual(r.placeFrameID != nil, placeable.contains(r.id), r.id)
+            XCTAssertEqual(r.opens, placeable.contains(r.id), r.id)
+            XCTAssertFalse(r.title.contains("MESH-") || r.title.contains("VID-"), r.title)
+        }
+    }
+
+    /// With the 3D setting off, Next goes from Utilities to Tape checks, not to the hidden step.
+    func testNextSkipsTheHiddenStep() {
+        XCTAssertEqual(VisitStep.utilities.next(in: VisitSteps.visible(v2Enabled: false)), .measurements)
+        XCTAssertEqual(VisitStep.utilities.next(in: VisitSteps.visible(v2Enabled: true)), .scans3D)
+        XCTAssertNil(VisitStep.review.next(in: VisitSteps.visible(v2Enabled: false)))
+    }
 }

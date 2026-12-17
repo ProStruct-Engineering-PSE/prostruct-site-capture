@@ -121,9 +121,8 @@ struct QuestionFieldRow: View {
     @Binding var field: QuestionFieldInput
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if field.cantCheck {
-                Text(field.label)
-            } else {
+            ValueEntry(label: field.label, cantCheck: $field.cantCheck, reason: $field.reason, method: $field.method,
+                       presets: field.name == "species_grade" ? [MemberForm.noStamp] : []) {
                 switch field.kind {
                 case .feet: FeetEntry(label: field.label, value: $field.number)
                 case .inches: InchesEntry(label: field.label, value: $field.number)
@@ -136,8 +135,6 @@ struct QuestionFieldRow: View {
                     TextField(field.label, text: $field.text)
                 }
             }
-            CantCheckControls(cantCheck: $field.cantCheck, reason: $field.reason, method: $field.method,
-                              presets: field.name == "species_grade" ? [MemberForm.noStamp] : [])
             FieldProblem(field: field.name)
         }
     }

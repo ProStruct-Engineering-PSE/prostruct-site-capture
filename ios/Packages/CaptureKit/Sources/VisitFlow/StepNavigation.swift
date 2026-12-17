@@ -8,9 +8,13 @@ import Foundation
 extension VisitStep {
     /// The step after this one, or nil after Review.
     public var next: VisitStep? {
-        let all = Self.allCases
-        guard let i = all.firstIndex(of: self), i + 1 < all.count else { return nil }
-        return all[i + 1]
+        next(in: Self.allCases)
+    }
+
+    /// The step after this one among the steps shown (v2: "3D scans and video" can be switched off).
+    public func next(in shown: [VisitStep]) -> VisitStep? {
+        guard let i = shown.firstIndex(of: self), i + 1 < shown.count else { return nil }
+        return shown[i + 1]
     }
 
     /// "Next: Building setup →"
@@ -164,6 +168,8 @@ extension ReviewModel {
             let t = outcome.targets[raw]
             let itemID = t?.itemID
             var step = t?.step
+            // A building's missing tape checks are done on the Tape checks step, not in Building setup.
+            if itemID == nil, raw.contains("overall dimensions") { step = .measurements }
             if step == nil, let i = itemID, let item = d.checklist.first(where: { $0.id == i }) { step = VisitStep.step(for: item) }
             if step == nil, let e = t?.elementID { step = VisitStep.step(forElement: e, in: d) }
             if step == nil { step = Self.guessStep(raw) }

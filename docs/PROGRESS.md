@@ -15,6 +15,19 @@ Linux CI green, the app compiles on the macOS runners (Apple Silicon at `55c5b23
 Later on the same day: an independent review of Part A and of Part B tried to break them; every finding was fixed
 (`2b01920`, `8cb62f1`). **Retest the latest commit of the branch**, not `c1dcf52`.
 
+## Simple step screens (branch `claude/site-capture-v1-simple-ui`, NEEDS DEVICE TEST)
+
+From Talha's test on 2026-12-17. Fixed: forms closed by themselves and lost what was typed (sheets were attached to list
+rows; `UITests/FormsStayOpenTests.swift` checks every step on a simulator). New: one card per task (`StepTasks`), short
+texts, a corner picker for the origin, "can't check" in one tap, one bottom bar, Review by step. Skipping an office
+question now answers it with the reason (before, it stayed open). Walls get their type on the Wall types step; job-type
+extras (REM-, ADU-, GC-, ADD-) show on Structure or Site instead of only on Review. Not updated yet: the screenshots, the
+recorded demo and its narration.
+
+v2 (2026-12-18): the same screens, and "3D scans and video" is cards too (`StepTasks.scans3D`, all optional). Scans, video
+and placing open from the fixed place like everything else. With the 3D setting off, Next no longer goes to the hidden
+step. The mesh, video and placing screens themselves are unchanged. NEEDS DEVICE TEST.
+
 ## Status by task
 
 | ID | Status | Note |
@@ -279,3 +292,10 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   home, civil, inspections) while still letting the visit start. Demo server has a made-up deck project. Steps that
   change with the project type wait for Q-18 (new job types change the package format). Swift 410, server 176.
 - 2026-12-17: Fable once per project (server): Fable's items stored per project number + job type in `state.json` (`fableCache`, fingerprints only, no scope text), reused until the input, prompt, schema or model changes; failures never stored, 5-minute wait per project; one shared call for simultaneous requests; warm-up from `GET /projects` (background, 2 at a time, `FABLE_WARMUP`, `FABLE_WARMUP_MAX`, `FABLE_CACHE_MAX`, `FABLE_RETRY_AFTER_SEC`). No contract change. Fake client only, never run against Bedrock. Server 196 tests, `make test` green.
+- 2026-12-17: Demo video pipeline. `ios/UITests/DemoTour.swift` uses the app on the simulator (demo server, made-up
+  projects) paced to a narration (`tools/demo/narration.json`, audio by Piper with the LibriTTS voice, CC BY 4.0, free,
+  made on our side: `tools/demo/make_narration.py`); `.github/workflows/demo-video.yml` records the screen on iPhone
+  and iPad, `tools/demo/mux_demo.py` lays the voice over it; videos go to the branch `claude/demo-media`. Commit
+  message tag `[demo-video]`. Test builds' screenshot mode now shows a dot where the screen is touched
+  (`AppShell/TouchDots.swift`, not in Release). Camera and LiDAR can't run on a simulator: narrated, not shown.
+

@@ -80,8 +80,10 @@ final class VisitStepTests: XCTestCase {
                         "Scan every room in the work area, named from the pick list",
                         "Ceiling height per room (scan, or taped)",
                         "Doors and windows: width, height, sill height",
-                        "Walls to be removed (scope or plan sheet named), framing above each",
-                        "Give a wall type (or a reason) to 4 walls"])
+                        "Walls to be removed (scope or plan sheet named), framing above each"])
+        // Walls are matched to a type on the Wall types step, after the types are measured.
+        XCTAssertTrue(VisitSteps.progress(of: .wallTypes, in: w.draft).missing
+            .contains("Give a wall type (or a reason) to 4 walls"))
         let saver = FormSaver(writer: w, engineerID: "ENG-0007")
         var floor = FloorForm(floor: .first, buildingID: "B-1")
         floor.ceilingHeightFt.value = 8.1; floor.floorDepthIn = .cantCheck("Slab on grade, no floor framing")

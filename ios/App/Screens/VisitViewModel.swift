@@ -17,9 +17,16 @@ final class VisitViewModel {
     /// Title of that alert ("Couldn't save", "Can't mark done yet", ...).
     var errorTitle = "Couldn't save"
     var selectedStep: VisitStep? = .arrive
+    /// The form or list open on top of the visit (shown by VisitScreen only).
+    var sheet: VisitSheet?
+    /// The room scan, when it is open.
+    var scanning: ScanRequest?
     /// UX-S4: GPS is being fetched, or the last try found nothing.
     private(set) var locating = false
     private(set) var gpsFailed = false
+    /// The address nearest to the arrival position (display only), and the position it belongs to.
+    private(set) var arrivalPlace: PlaceLookup.Result?
+    private var arrivalPlaceFor: GPSFix?
 
     init(writer: VisitWriter, app: AppModel) {
         self.writer = writer
@@ -61,6 +68,18 @@ final class VisitViewModel {
         // Written here, on the main actor, like every other change to the visit. No fix: nothing is written.
         if let fix, (try? Arrive.record(writer, fix: fix, now: Date())) != nil { gpsFailed = false } else { gpsFailed = true }
         refresh()
+    }
+
+    /// Look the arrival's address up once per position, when there is a connection.
+    func lookUpArrivalPlace() async {
+        guard let g = draft.arrivalGPS else { arrivalPlace = nil; arrivalPlaceFor = nil; return }
+        if arrivalPlaceFor == g, case .found = arrivalPlace { return }
+        guard isOnline else { arrivalPlace = nil; return }
+        arrivalPlaceFor = g
+        arrivalPlace = .looking
+        let r = await PlaceLookup.find(g)
+        // Recorded again meanwhile: that position has its own lookup.
+        if arrivalPlaceFor == g { arrivalPlace = r }
     }
 
     var arrivalStatus: ArrivalGPS.Status { ArrivalGPS.status(draft, locating: locating, lastTryFailed: gpsFailed) }

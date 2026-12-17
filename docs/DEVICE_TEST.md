@@ -57,6 +57,27 @@ time it runs on a real phone. Write down what you see at each step (OK / what we
 - **Open spaces**: scan an open living/dining area **once, as one room**. If two scans cover the same floor, the
   app now asks "Same space?" (see R-2 below).
 
+## New step screens (2026-12-17): what the buttons are called now
+
+Older lines in this guide may use the old names. On every step there is now **one card per thing to do**:
+
+| Want to | Do |
+|---|---|
+| Do it | Tap the card (Photo, Start scan, Set up, Add, Edit ...) |
+| Say you can't do it | The card's **...** menu, **Can't do this**, then tap a reason |
+| Undo that | The **...** menu, **Undo skip** |
+| Skip one value in a form | The **...** next to the value, then tap a reason |
+| Record a voice note | The small microphone at the bottom left |
+| Go on | **Next: ...** at the bottom |
+| Give walls a type | Wall types, **Match walls to a type** |
+
+- **N-1 Forms stay open.** On each step, open the first card, wait 3 seconds, change something, tap **Save**. The form
+  must not close by itself, and the card must show what you entered.
+- **N-2 Corner picker.** Building setup, **Main house**: tap a corner of the house drawing. x and y are set for you;
+  change them under **Name and directions**.
+- **N-3 Camera and scan.** Both open from a card and come back to the same step.
+- **N-4 Review.** One row per step with how much is left. The number is the same as on the step.
+
 ## C. Walk-through with the demo server (no server needed)
 
 9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Send me a code** → any 6 digits
@@ -181,6 +202,15 @@ allowed to scan (your own is fine). Do not upload scans of a client's house from
 Words used: a **mesh scan** is a 3D surface the phone builds from its LiDAR sensor (the small black circle next to the
 cameras), shown as coloured triangles over the camera picture. A **scan frame** (SF-1, SF-2...) is one scan
 session's own "zero point"; **placing** a scan means telling the app where that zero point is on the floor plan.
+
+**Names on the new screens (2026-12-18).** The step is now cards, like every other step, and is marked "Optional". Older
+lines below use the old names:
+
+| Old name below | Now |
+|---|---|
+| **Scan exterior** / **Scan attic** / **Scan crawl space** / **Scan other area** | The card **Outside of the house** / **Attic** / **Crawl space** / **Another area**, button **Scan** |
+| **Record video** | The card **Video**, button **Record** |
+| Row "MESH-1 · Exterior · 6 min" with a **Place in building** button | "Scan 1 · 6 min" inside the card; "Tap to place it in the building" |
 
 ### V-T01 Turn the v2 features on
 

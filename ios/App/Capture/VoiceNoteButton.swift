@@ -178,6 +178,8 @@ public struct VoiceNoteButton: View {
     private let engineerID: String
     private let context: NoteContext
     private let onSaved: (NoteMeta) -> Void
+    /// With something to its right the button is a small microphone; while recording it takes the whole width.
+    private let trailing: AnyView?
     @StateObject private var recorder = VoiceNoteRecorder()
     @GestureState private var pressing = false
     /// v2: the iPad's pose when recording started (ARSessionHub), and whether one was asked for.
@@ -190,12 +192,34 @@ public struct VoiceNoteButton: View {
     /// A press at least this long is "hold to talk": releasing it stops and saves. A shorter one is a tap.
     private static let holdSeconds: TimeInterval = 0.6
 
-    public init(writer: VisitWriter, engineerID: String, context: NoteContext, onSaved: @escaping (NoteMeta) -> Void) {
-        self.writer = writer; self.engineerID = engineerID; self.context = context; self.onSaved = onSaved
+    public init(writer: VisitWriter, engineerID: String, context: NoteContext, trailing: AnyView? = nil,
+                onSaved: @escaping (NoteMeta) -> Void) {
+        self.writer = writer; self.engineerID = engineerID; self.context = context; self.trailing = trailing
+        self.onSaved = onSaved
     }
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            if compact { messages }
+            HStack(spacing: 10) {
+                button
+                if let trailing, !recorder.recording { trailing }
+            }
+            if !compact { messages }
+        }
+        // Leaving the screen while recording saves what was said instead of leaving the microphone on.
+        .onDisappear { if recorder.recording { stopAndSave() } }
+        // In the bar, "saved" goes away by itself.
+        .task(id: recorder.status) {
+            guard compact, recorder.status != nil, !recorder.micDenied else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { recorder.status = nil }
+        }
+    }
+
+    private var compact: Bool { trailing != nil }
+
+    private var button: some View {
             control
                 .gesture(
                     DragGesture(minimumDistance: 0)
@@ -210,6 +234,9 @@ public struct VoiceNoteButton: View {
                                    : "Double-tap to start recording, double-tap again to stop and save.")
                 .accessibilityAction { toggle() }
                 .accessibilityIdentifier("voice-note")
+    }
+
+    @ViewBuilder private var messages: some View {
             ScreenCaptureBanner(area: "voice_note")
             if let s = recorder.status {
                 Text(s).font(.callout).foregroundStyle(recorder.micDenied ? Brand.error : .secondary)
@@ -221,9 +248,6 @@ public struct VoiceNoteButton: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
             }
-        }
-        // Leaving the screen while recording saves what was said instead of leaving the microphone on.
-        .onDisappear { if recorder.recording { stopAndSave() } }
     }
 
     /// The big button: idle, starting, or recording with a red dot, the time and "Tap to stop".
@@ -241,6 +265,8 @@ public struct VoiceNoteButton: View {
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "stop.circle.fill").font(.title)
+            } else if compact {
+                Image(systemName: recorder.starting ? "hourglass" : "mic.fill").font(.title3)
             } else {
                 Image(systemName: recorder.starting ? "hourglass" : "mic.fill").font(.title2)
                 VStack(alignment: .leading, spacing: 0) {
@@ -250,12 +276,14 @@ public struct VoiceNoteButton: View {
                 Spacer(minLength: 0)
             }
         }
-        .foregroundStyle(.white)
-        .padding(.horizontal, 16)
-        .frame(minHeight: Brand.fieldTapHeight + 6)
-        .frame(maxWidth: 420)
-        .background(recorder.recording ? Brand.error : Brand.accent, in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
-        .contentShape(RoundedRectangle(cornerRadius: Brand.cornerRadius))
+        .foregroundStyle(compact && !recorder.recording ? Brand.accent : .white)
+        .padding(.horizontal, compact && !recorder.recording ? 0 : 16)
+        .frame(width: compact && !recorder.recording ? 56 : nil)
+        .frame(minHeight: compact ? Brand.fieldTapHeight : Brand.fieldTapHeight + 6)
+        .frame(maxWidth: compact ? (recorder.recording ? .infinity : 56) : 420)
+        .background(recorder.recording ? Brand.error : compact ? Brand.accent.opacity(0.12) : Brand.accent,
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .contentShape(Rectangle())
     }
 
     /// "0:07", "1:23".

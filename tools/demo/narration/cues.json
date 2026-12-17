@@ -1,0 +1,81 @@
+{
+  "speaker": 6,
+  "cues": [
+    {
+      "id": "c01_intro",
+      "seconds": 6.79
+    },
+    {
+      "id": "c02_code",
+      "seconds": 7.92
+    },
+    {
+      "id": "c03_projects",
+      "seconds": 9.12
+    },
+    {
+      "id": "c04_project",
+      "seconds": 6.53
+    },
+    {
+      "id": "c05_download",
+      "seconds": 9.82
+    },
+    {
+      "id": "c06_start",
+      "seconds": 7.47
+    },
+    {
+      "id": "c07_arrive",
+      "seconds": 8.99
+    },
+    {
+      "id": "c08_voice",
+      "seconds": 7.89
+    },
+    {
+      "id": "c09_building",
+      "seconds": 9.25
+    },
+    {
+      "id": "c10_rooms",
+      "seconds": 15.18
+    },
+    {
+      "id": "c11_walls",
+      "seconds": 6.69
+    },
+    {
+      "id": "c12_structure",
+      "seconds": 9.33
+    },
+    {
+      "id": "c13_site",
+      "seconds": 5.9
+    },
+    {
+      "id": "c14_utilities",
+      "seconds": 6.01
+    },
+    {
+      "id": "c15_tape",
+      "seconds": 9.61
+    },
+    {
+      "id": "c16_questions",
+      "seconds": 10.03
+    },
+    {
+      "id": "c17_review",
+      "seconds": 13.9
+    },
+    {
+      "id": "c18_upload",
+      "seconds": 8.96
+    },
+    {
+      "id": "c19_end",
+      "seconds": 10.48
+    }
+  ]
+}

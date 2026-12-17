@@ -59,8 +59,25 @@ struct BrandPrimaryButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: Brand.fieldTapHeight)
             .foregroundStyle(.white)
             .background(Brand.accent.opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4),
-                        in: RoundedRectangle(cornerRadius: Brand.cornerRadius))
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
+}
+
+/// The same size, quieter: possible, but not the thing to do first.
+struct BrandSecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: Brand.fieldTapHeight)
+            .foregroundStyle(Brand.accent)
+            .background(Brand.accent.opacity(configuration.isPressed ? 0.2 : 0.12),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+extension ButtonStyle where Self == BrandSecondaryButtonStyle {
+    static var brandSecondary: BrandSecondaryButtonStyle { BrandSecondaryButtonStyle() }
 }
 
 extension ButtonStyle where Self == BrandPrimaryButtonStyle {

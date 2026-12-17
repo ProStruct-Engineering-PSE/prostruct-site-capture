@@ -78,7 +78,13 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
     }
 
     /// Items that belong to a different step than their section says.
-    static let itemOverrides: [String: VisitStep] = ["BLD-3": .measurements]
+    /// Job-type extras go to the step where the engineer is standing when they can do them.
+    static let itemOverrides: [String: VisitStep] = [
+        "BLD-3": .measurements,
+        "ADU-1": .site, "ADU-2": .site, "ADU-3": .site, "ADU-4": .site, "ADU-5": .structure, "ADU-6": .structure,
+        "GC-1": .structure, "GC-2": .structure, "GC-3": .structure, "GC-4": .structure, "GC-5": .structure,
+        "ADD-1": .structure, "ADD-2": .structure, "REM-1": .structure, "REM-2": .structure, "REM-3": .structure,
+    ]
 
     public static func step(for item: ChecklistEntry) -> VisitStep? {
         if let s = itemOverrides[item.id] { return s }
@@ -175,12 +181,13 @@ public enum VisitSteps {
                 missing.insert(fp.walls.isEmpty ? "Wall types (scan a room first, then pick the wall you measured at)"
                                                 : "At least one wall type", at: 0)
             } else { started = true }
-        case .rooms:
-            if fp.rooms.isEmpty { missing.insert("Scan at least one room", at: 0) } else { started = true }
+            // Walls get their type here, after the types are measured (the Rooms step comes first).
             let unassigned = fp.walls.filter { !WallAssignment.isAssigned($0) }
             if !unassigned.isEmpty {
                 missing.append("Give a wall type (or a reason) to \(unassigned.count) wall\(unassigned.count == 1 ? "" : "s")")
             }
+        case .rooms:
+            if fp.rooms.isEmpty { missing.insert("Scan at least one room", at: 0) } else { started = true }
             for r in fp.rooms where r.values.ceilingHeightFt == nil && r.evidence.nullReasons["ceiling_height_ft"] == nil {
                 missing.append("\(r.values.name): ceiling height")
             }

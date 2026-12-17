@@ -79,6 +79,9 @@ public struct VisitDraft: Codable, Equatable, Sendable {
     public var endedAt: String?
     public var arrivalGPS: GPSFix?
     public var arrivalGPSNullReason: String?
+    /// When the arrival was recorded (shown on the Arrive step; the package has `started_at`). Nil in drafts saved by
+    /// older builds.
+    public var arrivalAt: String?
     public var device: Manifest.Device
     public var standinsActive: [String]
 
@@ -225,8 +228,8 @@ public enum VisitChange: Codable, Equatable, Sendable {
             if let i = list.firstIndex(where: { $0.id == r.id }) { list[i] = r } else { list.append(r) }
         }
         switch self {
-        case .setArrival(let gps, let reason, _):
-            d.arrivalGPS = gps; d.arrivalGPSNullReason = gps == nil ? reason : nil
+        case .setArrival(let gps, let reason, let at):
+            d.arrivalGPS = gps; d.arrivalGPSNullReason = gps == nil ? reason : nil; d.arrivalAt = at
         case .linkProject(let pn):
             guard Identifiers.isProjectNumber(pn) else { throw VisitChangeError.badProjectNumber }
             d.project.projectNumber = pn

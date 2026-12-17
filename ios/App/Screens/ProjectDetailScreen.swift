@@ -40,13 +40,12 @@ struct ProjectDetailScreen: View {
                 Text(summary?.jobType == nil ? "Design Hub doesn't say. Pick what the job is."
                      : "From Design Hub. Change it if the job on site is different.")
             }
-            Section("On this iPad") {
+            Section("On this device") {
                 Label(status.label, systemImage: status.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
                 if case .downloading(let p) = status { ProgressView(value: Double(p), total: 100) }
-                Button(status.isReady ? "Download again" : "Download for offline use") { Task { await download() } }
-                    .disabled(downloading || jobType == nil)
-                    .frame(minHeight: 44)
-                DisabledReason(text: jobType == nil ? "Pick the job type first." : nil)
+                if status.isReady {
+                    Button("Download again") { Task { await download() } }.disabled(downloading).frame(minHeight: 44)
+                }
                 if let e = entry {
                     switch e.questions {
                     case .none: Text("The office has no questions for this project yet. The standard checklist is ready.")
@@ -56,7 +55,7 @@ struct ProjectDetailScreen: View {
                                            + "plain text.").font(.callout).foregroundStyle(Brand.warning)
                     }
                     if let extra = DisplayNames.extraItemsMissing(e.fableStatus) {
-                        Text(extra).font(.callout).foregroundStyle(Brand.warning)
+                        Text(extra).font(.callout).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -74,18 +73,24 @@ struct ProjectDetailScreen: View {
                     }
                 }
             }
-            Section {
-                Button("Start visit") { start() }
-                    .buttonStyle(.brandPrimary)
-                    .disabled(jobType == nil)
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-            } footer: {
-                Text(jobType == nil ? "Pick the job type first."
-                     : status.isReady ? "Everything for this visit is on the iPad. No signal needed."
-                     : "Not downloaded: the visit uses the standard checklist only, and drawings won't open offline.")
+        }
+        // One clear next action, always in view: download first, then start.
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 8) {
+                if let error { Text(error).font(.subheadline).foregroundStyle(Brand.error) }
+                if status.isReady {
+                    Button("Start visit") { start() }.buttonStyle(.brandPrimary).disabled(jobType == nil)
+                } else {
+                    Button(downloading ? "Downloading…" : "Download for offline use") { Task { await download() } }
+                        .buttonStyle(.brandPrimary).disabled(downloading || jobType == nil)
+                    Button("Start without downloading") { start() }
+                        .font(.subheadline.weight(.medium)).frame(minHeight: 40).disabled(jobType == nil)
+                }
+                if jobType == nil { Text("Pick the job type first.").font(.subheadline).foregroundStyle(.secondary) }
             }
-            if let error { Section { Text(error).foregroundStyle(Brand.error) } }
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .frame(maxWidth: 720).frame(maxWidth: .infinity)
+            .background(.bar)
         }
         .navigationTitle(summary?.address ?? "Project")
         .navigationBarTitleDisplayMode(.inline)

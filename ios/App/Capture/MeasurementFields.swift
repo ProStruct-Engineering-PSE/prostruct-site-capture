@@ -23,7 +23,7 @@ public struct FeetInchesField: View {
     }
 
     public var body: some View {
-        LengthEntryField(label: label, placeholder: "12' 6 1/4\"", minWidth: 120, value: $value,
+        LengthEntryField(label: label, placeholder: "Add", minWidth: 120, value: $value,
                          keys: [.feet, .inch, .half, .quarter, .threeQuarters],
                          parse: { MeasurementEntry.feet($0) },
                          format: { Units.feetInches($0) },
@@ -49,7 +49,7 @@ public struct InchesField: View {
 
     public var body: some View {
         let limit = maxInches
-        LengthEntryField(label: label, placeholder: "7 1/4\"", minWidth: 100, value: $value,
+        LengthEntryField(label: label, placeholder: "Add", minWidth: 100, value: $value,
                          keys: [.inch, .half, .quarter, .threeQuarters],
                          parse: { MeasurementEntry.inches($0, maxInches: limit) },
                          format: { Units.inchesText($0) },
