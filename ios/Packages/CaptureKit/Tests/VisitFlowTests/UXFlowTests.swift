@@ -76,7 +76,13 @@ final class UXFlowTests: XCTestCase {
         let uses = Removal.uses(ofMedia: "IMG_004", in: w.draft)
         XCTAssertEqual(uses, ["Yard", "Checklist: Street-front photo"])
         XCTAssertTrue(Removal.confirmMessage(ofMedia: "IMG_004", in: w.draft).hasPrefix("Photo 4 is used in: Yard"))
+        let sink = MemoryEventSink()
+        let before = CaptureEvents.sink
+        CaptureEvents.sink = sink
+        defer { CaptureEvents.sink = before }
         try Removal.removeMedia("IMG_004", writer: w)
+        XCTAssertEqual(sink.events.map(\.event), [.captureMediaRemoved])
+        XCTAssertEqual(sink.events.first?.fields["kind"], "photo")
         XCTAssertTrue(w.draft.photos.isEmpty)
         XCTAssertTrue(w.draft.site.yard.photos.isEmpty)
         XCTAssertEqual(w.draft.progress["ARR-1"]?.status, .notDone)

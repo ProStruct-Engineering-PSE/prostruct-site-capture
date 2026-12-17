@@ -251,8 +251,11 @@ public struct RoomScanScreen: View {
                 ForEach(model.originProblems, id: \.self) {
                     Label($0, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Brand.warning)
                 }
-                if let w = model.setupWords {
+                if let w = model.setupWords, !w.origin.trimmingCharacters(in: .whitespaces).isEmpty {
                     Text("Building setup: " + model.readable("\(w.origin); x \(w.xAxis); y \(w.yAxis)")).font(.callout)
+                } else {
+                    Text("The building setup corner isn't written yet. Pick a corner below, or write it in Building setup.")
+                        .font(.callout).foregroundStyle(Brand.warning)
                 }
                 if let w = model.plannedWords {
                     Text("Planned before: " + model.readable("\(w.origin); x \(w.xAxis)")).font(.callout).foregroundStyle(.secondary)
@@ -708,6 +711,9 @@ final class RoomScanModel: ObservableObject {
                      .replacingOccurrences(of: "Along wall \(id)", with: "Along the \(name)")
                      .replacingOccurrences(of: "wall \(id)", with: name)
         }
+        for room in writer.draft.floorplan.rooms.sorted(by: { $0.id.count > $1.id.count }) {
+            out = out.replacingOccurrences(of: ", \(room.id)", with: "")
+        }
         return out
     }
 
@@ -758,7 +764,7 @@ final class RoomScanModel: ObservableObject {
                 : "Saved in words on the building, with a note that it differs from the planned corner."
             messageIsError = false
         } catch MergeError.noBuildingSetup {
-            show(error: "Set up the building first (origin words), then confirm the origin.")
+            show(error: "Write the corner in Building setup first, then confirm it here.")
         } catch {
             show(error: ErrorCode.storeWriteFailed.userMessage)
         }

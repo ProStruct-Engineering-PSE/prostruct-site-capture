@@ -1,4 +1,5 @@
 import CaptureModels
+import FloorPlan
 import Foundation
 
 // UX-S1: deleting something added by mistake, while the visit is not finished. Always asked first on screen; this
@@ -59,11 +60,12 @@ public enum Removal {
     }
 
     /// Delete an element added by mistake. Checklist items it completed go back to "not done" by their rules.
-    /// (Not logged: contracts/log-events.json has no removal event yet; requested in the UX report.)
+    /// Logged as capture.element_removed with the ID only.
     public static func remove(_ id: String, writer: VisitWriter) throws {
         if let why = blocker(id, in: writer.draft) { throw FormErrors([FormProblem(field: "", message: why)]) }
         for c in changes(id, in: writer.draft) { try writer.apply(c) }
         try AutoProgress.apply(writer)
+        CaptureEvents.record(.captureElementRemoved, ["visit_id": writer.draft.visitID, "element_id": id])
     }
 
     // MARK: photos and voice notes
@@ -107,13 +109,15 @@ public enum Removal {
         if writer.draft.state == .sealed {
             throw FormErrors([FormProblem(field: "", message: "This visit is finished and locked. Start a correction to change it.")])
         }
+        let kind: String
         if writer.draft.photos.contains(where: { $0.id == id }) {
-            try writer.apply(.removePhoto(id: id))
+            try writer.apply(.removePhoto(id: id)); kind = "photo"
         } else if writer.draft.notes.contains(where: { $0.id == id }) {
-            try writer.apply(.removeNote(id: id))
+            try writer.apply(.removeNote(id: id)); kind = "note"
         } else {
             return
         }
         try AutoProgress.apply(writer)
+        CaptureEvents.record(.captureMediaRemoved, ["visit_id": writer.draft.visitID, "media_id": id, "kind": kind])
     }
 }

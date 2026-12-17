@@ -62,28 +62,28 @@
       "retry": "user",
       "alert": "none",
       "alert_after": null,
-      "user_message": "Plan gen questions aren't available for this project. The standard checklist is ready."
+      "user_message": "Office questions aren't available for this project yet. The standard checklist is ready."
     },
     "CHECKLIST_QUESTIONS_FORMAT": {
       "http": 422,
       "retry": "never",
       "alert": "talha+utsav",
       "alert_after": null,
-      "user_message": "The plan gen questions file has a format this app doesn't know. Questions shown as plain text."
+      "user_message": "The office questions came in a format this app doesn't know, so they're shown as plain text."
     },
     "FABLE_FAILED": {
       "http": 200,
       "retry": "user",
       "alert": "talha",
       "alert_after": "3/1h",
-      "user_message": "Extra checklist items from Fable are missing for this project."
+      "user_message": "Extra checklist items for this project couldn't be made. The standard checklist is ready."
     },
     "FABLE_STANDIN": {
       "http": 200,
       "retry": "never",
       "alert": "none",
       "alert_after": null,
-      "user_message": "Fable checklist is a stand-in: no extra items."
+      "user_message": "Test build: extra checklist items are switched off."
     },
     "VISIT_NOT_FOUND": {
       "http": 404,
@@ -181,14 +181,14 @@
       "retry": "user",
       "alert": "none",
       "alert_after": null,
-      "user_message": "Less than 1 GB free. Free up space before taking more photos."
+      "user_message": "Less than 1 GB free on this iPad. Photos and scans may run out: free up space soon."
     },
     "STORAGE_CRITICAL": {
       "http": 0,
       "retry": "user",
       "alert": "none",
       "alert_after": null,
-      "user_message": "Almost no space left. You can finish with notes and typed values only."
+      "user_message": "Less than 300 MB free: no more photos or room scans. Voice notes and typed values still work, so you can still finish this visit."
     },
     "REVIEW_REQUIRED_MISSING": {
       "http": 0,

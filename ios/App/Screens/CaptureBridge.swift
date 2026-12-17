@@ -36,7 +36,7 @@ struct TakePhotoButton: View {
             PhotoCaptureView(writer: vm.writer, engineerID: vm.engineerID,
                              context: PhotoContext(roomID: roomID, checklistItemIDs: checklistItemIDs,
                                                    elementIDs: elementIDs, wallID: wallID),
-                             onSaved: { _ in showing = false })
+                             onSaved: { _ in }, onDone: { showing = false })
         }
     }
 }
