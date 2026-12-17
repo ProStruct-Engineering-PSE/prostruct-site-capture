@@ -41,3 +41,9 @@ services:
         value: standin
       - key: ALERT_MODE
         value: log
+      # PostHog (docs/ANALYTICS.md). Render asks for the key when the Blueprint is applied; leave it empty to keep
+      # analytics off. Same PostHog project as the Hub (US region).
+      - key: POSTHOG_API_KEY
+        sync: false
+      - key: POSTHOG_HOST
+        value: https://us.i.posthog.com

@@ -64,6 +64,7 @@ AWS keys if no role is used) in the host's secret store, never in git or in the 
 | Fable | `FABLE_MODE=bedrock`, `FABLE_MODEL_ID`, `FABLE_AWS_REGION`, AWS credentials | §6.3 |
 | Questions | `QUESTIONS_SOURCE=http`, `QUESTIONS_URL_TEMPLATE` (https), `QUESTIONS_BEARER_TOKEN` | §6.4 |
 | Alerts | `ALERT_MODE=smtp`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` | §6.5 |
+| Analytics (optional) | `POSTHOG_API_KEY` (PostHog project key), `POSTHOG_HOST` (default `https://us.i.posthog.com`) | `docs/ANALYTICS.md`; off when the key is empty |
 
 Full list with defaults: `server/README.md` and `server/.env.example`. Before the first deploy, run each connection
 check (`docs/HANDOFF.md` §6) with the same settings. Inside the image, the checks run with

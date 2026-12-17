@@ -36,6 +36,11 @@ export interface SmtpConfig {
   to: string[];
 }
 
+export interface PostHogConfig {
+  apiKey: string;
+  host: string;
+}
+
 export interface Config {
   nodeEnv: string;
   version: string;
@@ -72,6 +77,8 @@ export interface Config {
   apiRateLimitPerMin: number;
   /** STAND-IN alert_email when "log". */
   alertMode: AlertMode;
+  /** Product analytics (docs/ANALYTICS.md). null = off. */
+  posthog: PostHogConfig | null;
   smtp: SmtpConfig | null;
   /** STAND-IN fable_checklist when "standin". The provider reads the FABLE_* details itself (checklist/fable.ts). */
   fableMode: FableMode;
@@ -324,6 +331,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (env.DEV_SIGNIN_CODE) problems.push("DEV_SIGNIN_CODE must not be set in production");
   }
 
+  // PostHog (docs/ANALYTICS.md): off unless a project key is set. The key is PostHog's public project key ("phc_..."),
+  // still kept out of the repository and set on the host.
+  let posthog: PostHogConfig | null = null;
+  if (text("POSTHOG_API_KEY")) {
+    const phHost = (text("POSTHOG_HOST") || "https://us.i.posthog.com").replace(/\/+$/, "");
+    if (!isHttps(phHost)) problems.push("POSTHOG_HOST must be an https address (e.g. https://us.i.posthog.com)");
+    posthog = { apiKey: text("POSTHOG_API_KEY"), host: phHost };
+  } else if (text("POSTHOG_HOST")) problems.push("POSTHOG_HOST is set but POSTHOG_API_KEY is not");
+
   const dataDir = resolve(text("DATA_DIR") || resolve(serverDir, ".data"));
   const config: Config = {
     nodeEnv,
@@ -354,6 +370,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy,
     apiRateLimitPerMin: int("API_RATE_LIMIT_PER_MIN", 600, 1, 100_000),
     alertMode,
+    posthog,
     smtp,
     fableMode,
     questionsMode,
@@ -403,6 +420,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     trustProxy: false,
     apiRateLimitPerMin: 10_000,
     alertMode: "log",
+    posthog: null,
     smtp: null,
     fableMode: "standin",
     questionsMode: "sample",

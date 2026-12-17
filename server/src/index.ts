@@ -9,7 +9,8 @@ import { ConfigError, loadConfig, type Config } from "./config.js";
 import { HubHttpClient } from "./hub/http.js";
 import { StandInHub, StandInHubAuth } from "./hub/standin.js";
 import type { HubAuth, HubClient } from "./hub/types.js";
-import { log } from "./log.js";
+import { PostHogForwarder } from "./analytics.js";
+import { log, setLogSink } from "./log.js";
 import { LogAlertSink, type AlertSink } from "./monitor/alerts.js";
 import { EmailAlertSink, smtpTransport } from "./monitor/email.js";
 import { activeStandIns, isProduction } from "./standins.js";
@@ -52,6 +53,16 @@ export function buildAlertSink(config: Config): AlertSink {
 
 async function main(): Promise<void> {
   const config = loadOrExplain();
+
+  // PostHog (docs/ANALYTICS.md): every scrubbed log line still goes to stdout; a copy of the useful ones goes to PostHog.
+  const analytics = config.posthog ? new PostHogForwarder(config.posthog, config.nodeEnv) : null;
+  if (analytics) {
+    setLogSink((line) => {
+      process.stdout.write(line + "\n");
+      analytics.take(line);
+    });
+    setInterval(() => void analytics.flush(), 10_000).unref();
+  }
 
   const hubHttp = config.hubMode === "http" || config.hubAuthMode === "http" ? new HubHttpClient(config.hubBaseUrl, config.hubTimeoutMs, fetch, config.hubFileHosts) : null;
   const hubAuth: HubAuth = config.hubAuthMode === "http" ? hubHttp! : new StandInHubAuth(config.devSigninCode, config.engineers);
@@ -104,7 +115,11 @@ async function main(): Promise<void> {
 
   const stop = () => {
     clearInterval(sweep);
-    server.close(() => process.exit(0));
+    server.close(() => {
+      // Send what is still queued (at most a few seconds), then exit.
+      const done = analytics ? Promise.race([analytics.flush(), new Promise((r) => setTimeout(r, 5000))]) : Promise.resolve();
+      void done.then(() => process.exit(0));
+    });
   };
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
