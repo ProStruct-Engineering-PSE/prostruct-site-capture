@@ -22,13 +22,14 @@ public enum ItemEvidence {
     public static let ruled: Set<String> = [
         "ARR-1", "ARR-2", "ARR-3", "BLD-1", "BLD-2", "BLD-3", "WT-1", "RM-1", "RM-2", "FL-1",
         "ST-1", "ST-2", "ST-3", "ST-4", "UT-1", "UT-2", "UT-3", "WA-1", "DM-1", "RF-2", "FR-4",
+        "BLD-4", "FL-2", "GC-7",
     ]
 
     /// Standard items a form save links records to (the screens pass these as `itemIDs`). Only these are "value
-    /// items". Job-type extras (REM-, ADU-, GC-, ADD-) are not linked by any form: the engineer marks them done by hand
-    /// (photo extras are also done by a tagged photo).
+    /// items". Most job-type extras (REM-, ADU-, GC-, ADD-) are not linked by any form: the engineer marks them done by
+    /// hand (photo extras are also done by a tagged photo). GC-6 (foundation form) and REM-4 (its own form) are linked.
     public static let formLinked: Set<String> = [
-        "RM-3", "FR-1", "FR-2", "FR-3", "FN-1", "FN-2", "FN-3", "LT-1", "LT-2", "RF-1", "RF-3",
+        "RM-3", "FR-1", "FR-2", "FR-3", "FN-1", "FN-2", "FN-3", "LT-1", "LT-2", "RF-1", "RF-3", "GC-6", "REM-4",
     ]
 
     /// Fields a form pre-fills (plies 1, layers 1, a door's sill 0): a value there alone doesn't show real work.
@@ -70,7 +71,7 @@ public enum ItemEvidence {
             { tree(fp.openings) }, { tree(fp.rooms) }, { tree(s.members) }, { tree(s.foundations) },
             { tree(s.sheathing) }, { tree(s.hardware) }, { tree(s.chimneys) }, { tree(s.roofing) },
             { tree(site.groundSlopes) }, { tree(site.propertyLines) }, { tree(site.nearbyStructures) },
-            { tree(site.utilities) }, { tree(d.measurements.measurements) },
+            { tree(site.utilities) }, { tree(d.measurements.measurements) }, { tree(s.postSupports) },
         ]
         for l in lookups { if let o = l() { return o } }
         return nil

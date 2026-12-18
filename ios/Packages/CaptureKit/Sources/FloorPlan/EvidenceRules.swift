@@ -16,7 +16,7 @@ enum EvidenceRules {
         r.evidence.methodByField = r.evidence.methodByField.filter { f, m in
             !nulls.contains(f) && m != r.evidence.method && V.valueFields.contains(f)
         }
-        if nulls.count == V.valueFields.count {
+        if !r.hasAnyValue() {
             // Every value is null: the schema allows a null method.
             r.evidence.methodByField = [:]
         }

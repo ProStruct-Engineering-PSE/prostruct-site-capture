@@ -149,6 +149,7 @@ struct StepScreen: View {
         case .sheathing: open(.sheathing(nil))
         case .roofing: open(.roofing(nil))
         case .chimney: open(.chimney(nil))
+        case .postSupport: open(.postSupport(nil))
         case .groundSlope: open(.groundSlope(nil))
         case .nearby: open(.nearby(nil))
         case .yard: open(.yard)

@@ -87,7 +87,7 @@ final class VisitStepTests: XCTestCase {
         let saver = FormSaver(writer: w, engineerID: "ENG-0007")
         var floor = FloorForm(floor: .first, buildingID: "B-1")
         floor.ceilingHeightFt.value = 8.1; floor.floorDepthIn = .cantCheck("Slab on grade, no floor framing")
-        floor.roofSlopeInPerFt.value = 4
+        floor.roofSlopeInPerFt.value = 4; floor.plateHeightFt.value = 8.08
         try saver.save(floor)
         try AutoProgress.apply(w)
         XCTAssertEqual(w.draft.progress["FL-1"]?.status, .done)

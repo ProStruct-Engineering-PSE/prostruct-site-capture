@@ -46,6 +46,7 @@ final class EndToEndDemoTests: XCTestCase {
         try saver.save(b)
         var f = FloorForm(floor: .first, buildingID: "B-1")
         f.ceilingHeightFt.value = 8.1; f.floorDepthIn = .cantCheck("Slab on grade"); f.roofSlopeInPerFt.value = 4
+        f.plateHeightFt.value = 8.08
         try saver.save(f)
 
         // Rooms: the scan merge (Agent B) writes walls and a room; here they come from the sample.
@@ -57,6 +58,7 @@ final class EndToEndDemoTests: XCTestCase {
         // Wall type, then assign every wall.
         var wt = WallTypeForm(); wt.thicknessIn.value = 4.75; wt.measuredAtWallID = "W-1"
         wt.studWidthIn = .cantCheck(WallTypeForm.studNotVisible); wt.studDepthIn = .cantCheck(WallTypeForm.studNotVisible)
+        wt.studSpacingIn = .cantCheck(WallTypeForm.studNotVisible)
         try saver.save(wt)
         for wall in w.draft.floorplan.walls {
             var wf = WallForm(editing: wall, wallTypes: w.draft.floorplan.wallTypes)
@@ -78,6 +80,7 @@ final class EndToEndDemoTests: XCTestCase {
         for k in [\FoundationForm.footingWidthIn, \.footingDepthIn, \.stemWallHeightIn, \.stemWallThicknessIn,
                   \.slabThicknessIn, \.sillPlateWidthIn, \.sillPlateDepthIn, \.anchorBoltDiameterIn,
                   \.anchorBoltSpacingIn, \.anchorBoltEdgeDistanceIn] { fn[keyPath: k] = .cantCheck(FoundationForm.belowGrade) }
+        fn.footingBars = .cantCheck(FoundationForm.barsNotVisible); fn.sillSpecies = .cantCheck(FoundationForm.noSillStamp)
         try saver.save(fn, itemIDs: ["FN-1", "FN-2", "FN-3"])
         var rf = RoofingForm(buildingID: "B-1"); rf.material.value = .asphaltShingle; rf.roofSheathing.value = .plywood
         try saver.save(rf, itemIDs: ["RF-1", "RF-2"])

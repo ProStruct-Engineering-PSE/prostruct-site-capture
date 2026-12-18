@@ -4,6 +4,33 @@ import CaptureModels
 // The standard checklists per job type, read from the bundled copy of shared/checklists/standard-v0.1.json
 // (kept in sync by tools/checklists/sync_checklists.py). DRAFT until Aakash and a US engineer approve them (Q-07).
 
+/// Which plan generator field a package field feeds (round 3). Kept with the checklist item that asks for the field;
+/// never shown to the engineer and never sent in a checklist to the app's screens. The export to the plan generator
+/// reads it.
+public struct PlanGenMapEntry: Codable, Equatable, Sendable {
+    /// "<file>.<list>", one of the item's `records`, e.g. "structure.foundations".
+    public var record: String
+    /// The package field name, one of the item's `values`.
+    public var field: String
+    /// The plan generator's field path, or nil when only a description in words is known (`hint`).
+    public var path: String?
+    public var hint: String?
+
+    /// The only paths known so far. `chimneys[].<field>`: the export fills in the chimney's index.
+    public static let knownPaths: Set<String> = [
+        "finishes.exterior_wall", "materials.sill_species", "existing_footings.width_in",
+        "existing_footings.depth_in", "existing_footings.bars", "materials.concrete_fc_existing_psi",
+    ]
+    public static let chimneyPrefix = "chimneys[]."
+
+    public static func isKnownPath(_ p: String) -> Bool {
+        if knownPaths.contains(p) { return true }
+        guard p.hasPrefix(chimneyPrefix) else { return false }
+        let field = p.dropFirst(chimneyPrefix.count)
+        return !field.isEmpty && field.allSatisfy { $0.isLowercase || $0.isNumber || $0 == "_" }
+    }
+}
+
 /// One standard item as written in the shared JSON, with the help text and the package records it fills.
 public struct StandardItem: Codable, Equatable, Sendable {
     public var id: String
@@ -20,9 +47,12 @@ public struct StandardItem: Codable, Equatable, Sendable {
     public var why: String
     /// Short help shown to the engineer.
     public var help: String
+    /// Plan generator field paths for some of the item's fields. Not shown to the engineer; not part of `entry`.
+    public var plangenMap: [PlanGenMapEntry]?
 
     enum CodingKeys: String, CodingKey {
         case id, section, title, how, required, requiredIfPresent = "required_if_present", values, records, why, help
+        case plangenMap = "plangen_map"
     }
 
     /// The item as the visit's checklist holds it.
@@ -48,6 +78,13 @@ public struct StandardChecklistFile: Codable, Equatable, Sendable {
 
     /// Standard items then that job type's extras, in file order.
     public func items(for jobType: JobType) -> [StandardItem] { items + (extras[jobType.rawValue] ?? []) }
+
+    /// Every plan generator mapping in the file, with the item that carries it.
+    public var planGenMap: [(itemID: String, entry: PlanGenMapEntry)] {
+        (items + JobType.allCases.flatMap { extras[$0.rawValue] ?? [] }).flatMap { i in
+            (i.plangenMap ?? []).map { (i.id, $0) }
+        }
+    }
 }
 
 public enum StandardChecklists {
@@ -70,6 +107,18 @@ public enum StandardChecklists {
         var seen = Set<String>()
         for item in file.items + file.extras.values.flatMap({ $0 }) {
             guard seen.insert(item.id).inserted else { throw LoadError.invalid("item id \(item.id) appears twice") }
+            for m in item.plangenMap ?? [] {
+                guard item.records.contains(m.record), item.values.contains(m.field) else {
+                    throw LoadError.invalid("\(item.id): plangen_map names \(m.record).\(m.field), which the item does not ask for")
+                }
+                if let p = m.path {
+                    guard PlanGenMapEntry.isKnownPath(p) else {
+                        throw LoadError.invalid("\(item.id): plangen_map path \(p) is not a known plan generator path")
+                    }
+                } else if (m.hint ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+                    throw LoadError.invalid("\(item.id): plangen_map for \(m.field) needs a path or a hint")
+                }
+            }
         }
         for key in file.extras.keys where JobType(rawValue: key) == nil {
             throw LoadError.invalid("extras for unknown job type \(key)")

@@ -176,6 +176,12 @@
       "anchor_bolt_diameter_in": 0.5,
       "anchor_bolt_spacing_in": 72,
       "anchor_bolt_edge_distance_in": 1.75,
+      "footing_bars": null,
+      "concrete_strength_psi": null,
+      "sill_species": "df_l",
+      "cripple_wall_height_in": 0,
+      "exterior_grade_above_crawl_in": 6,
+      "slab_moisture_barrier_visible": null,
       "method": "measured",
       "method_by_field": {},
       "photos": [
@@ -188,7 +194,10 @@
       "null_reasons": {
         "footing_width_in": "Not visible: below grade",
         "footing_depth_in": "Not visible: below grade",
-        "slab_thickness_in": "Not applicable: crawl space"
+        "slab_thickness_in": "Not applicable: crawl space",
+        "footing_bars": "Not visible: below grade",
+        "concrete_strength_psi": "No record of the concrete strength on site",
+        "slab_moisture_barrier_visible": "Not applicable: crawl space, no slab"
       },
       "note": null
     },
@@ -210,6 +219,9 @@
       "anchor_bolt_diameter_in": 0.5,
       "anchor_bolt_spacing_in": 48,
       "anchor_bolt_edge_distance_in": null,
+      "sill_species": null,
+      "cripple_wall_height_in": null,
+      "exterior_grade_above_crawl_in": null,
       "method": "measured",
       "method_by_field": {},
       "photos": [
@@ -227,9 +239,52 @@
         "slab_thickness_in": "Not applicable: crawl space",
         "sill_plate_width_in": "Not measured: stored items in the way",
         "sill_plate_depth_in": "Not measured: stored items in the way",
-        "anchor_bolt_edge_distance_in": "Not measured: stored items in the way"
+        "anchor_bolt_edge_distance_in": "Not measured: stored items in the way",
+        "sill_species": "No grade stamp visible",
+        "cripple_wall_height_in": "Not measured: stored items in the way",
+        "exterior_grade_above_crawl_in": "Not measured: stored items in the way"
       },
       "note": null
+    },
+    {
+      "id": "F-3",
+      "type": "slab_on_grade",
+      "location": "Attached garage, slab edge at the garage door",
+      "wall_ids": [],
+      "footing_width_in": 12,
+      "footing_depth_in": 12,
+      "stem_wall_height_in": null,
+      "stem_wall_thickness_in": null,
+      "crawl_space_height_in": null,
+      "slab_thickness_in": 4,
+      "sill_plate_width_in": null,
+      "sill_plate_depth_in": null,
+      "anchor_bolt_diameter_in": null,
+      "anchor_bolt_spacing_in": null,
+      "anchor_bolt_edge_distance_in": null,
+      "footing_bars": "one_no4_top_and_bottom",
+      "concrete_strength_psi": 2500,
+      "concrete_strength_source": "Owner's copy of the 1988 permit drawings, sheet S1 (fictional)",
+      "slab_moisture_barrier_visible": false,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_020"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:37:00Z",
+      "null_reasons": {
+        "stem_wall_height_in": "Not applicable: slab on grade",
+        "stem_wall_thickness_in": "Not applicable: slab on grade",
+        "crawl_space_height_in": "Not applicable: slab on grade",
+        "sill_plate_width_in": "Not visible: garage wall is finished",
+        "sill_plate_depth_in": "Not visible: garage wall is finished",
+        "anchor_bolt_diameter_in": "Not visible: garage wall is finished",
+        "anchor_bolt_spacing_in": "Not visible: garage wall is finished",
+        "anchor_bolt_edge_distance_in": "Not visible: garage wall is finished"
+      },
+      "note": "Bars and the missing moisture barrier seen at a broken corner of the slab edge"
     }
   ],
   "sheathing": [
@@ -288,9 +343,23 @@
       "height_above_roof_ft": 3.5,
       "condition": "fair",
       "wall_id": "W-4",
+      "reinforced": null,
+      "anchored": false,
+      "position": "exterior_wall",
+      "stories": 2,
+      "footing_width_in": null,
+      "footing_length_in": null,
+      "footing_depth_in": null,
+      "serves": "Living room fireplace",
+      "affected_by_work": false,
       "method": "measured",
       "method_by_field": {
-        "height_above_roof_ft": "estimated"
+        "height_above_roof_ft": "estimated",
+        "anchored": "seen",
+        "position": "seen",
+        "stories": "seen",
+        "serves": "seen",
+        "affected_by_work": "seen"
       },
       "photos": [
         "IMG_024"
@@ -298,8 +367,50 @@
       "notes": [],
       "recorded_by": "ENG-0007",
       "recorded_at": "2026-12-18T17:48:00Z",
-      "null_reasons": {},
+      "null_reasons": {
+        "reinforced": "Not visible without opening the masonry",
+        "footing_width_in": "Not visible: below grade",
+        "footing_length_in": "Not visible: below grade",
+        "footing_depth_in": "Not visible: below grade"
+      },
       "note": "Height above roof estimated from the ground with the photo"
+    },
+    {
+      "id": "CH-2",
+      "material": "concrete",
+      "plan_width_ft": 1.33,
+      "plan_depth_ft": 1.33,
+      "height_above_roof_ft": null,
+      "condition": "good",
+      "wall_id": null,
+      "reinforced": true,
+      "anchored": null,
+      "position": null,
+      "stories": null,
+      "footing_width_in": 24,
+      "footing_length_in": 24,
+      "footing_depth_in": 12,
+      "serves": null,
+      "affected_by_work": null,
+      "method": "measured",
+      "method_by_field": {
+        "reinforced": "seen"
+      },
+      "photos": [
+        "IMG_020"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:38:00Z",
+      "null_reasons": {
+        "height_above_roof_ft": "Top not visible from the ground",
+        "anchored": "No access to the attic over the garage",
+        "position": "Boxed in between the garage and the house; not clear which wall it stands on",
+        "stories": "Top hidden by the roof framing; not counted",
+        "serves": "Nothing visible is connected to it; owner does not know",
+        "affected_by_work": "Scope does not say if the garage is touched"
+      },
+      "note": "Precast concrete flue; a bar is visible at a broken corner near the base, footing seen at the slab edge"
     }
   ],
   "roofing": [
@@ -319,6 +430,72 @@
       "recorded_by": "ENG-0007",
       "recorded_at": "2026-12-18T17:46:00Z",
       "null_reasons": {},
+      "note": null
+    }
+  ],
+  "post_supports": [
+    {
+      "id": "PS-1",
+      "location": "North end of wall W-5, at the north exterior wall",
+      "wall_id": "W-5",
+      "support_kind": "girder",
+      "footing_width_in": null,
+      "footing_length_in": null,
+      "footing_depth_in": null,
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_019"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:36:00Z",
+      "null_reasons": {
+        "footing_width_in": "Not a footing: this spot is over the existing girder",
+        "footing_length_in": "Not a footing: this spot is over the existing girder",
+        "footing_depth_in": "Not a footing: this spot is over the existing girder"
+      },
+      "note": null
+    },
+    {
+      "id": "PS-2",
+      "location": "Mid-length of wall W-5, at existing post P-1",
+      "wall_id": "W-5",
+      "support_kind": "footing",
+      "footing_width_in": 16,
+      "footing_length_in": 16,
+      "footing_depth_in": 8,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_018"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:36:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "PS-3",
+      "location": "South end of wall W-5, at the south exterior wall",
+      "wall_id": "W-5",
+      "support_kind": null,
+      "footing_width_in": null,
+      "footing_length_in": null,
+      "footing_depth_in": null,
+      "method": null,
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:37:00Z",
+      "null_reasons": {
+        "support_kind": "Crawl space too low to reach this spot",
+        "footing_width_in": "Crawl space too low to reach this spot",
+        "footing_length_in": "Crawl space too low to reach this spot",
+        "footing_depth_in": "Crawl space too low to reach this spot"
+      },
       "note": null
     }
   ]

@@ -22,23 +22,25 @@ R = required, O = optional. "How": photo, scan, measurement, form (structured va
 | BLD-1 | Building | Origin, x and y directions per building | form | R |
 | BLD-2 | Building | North angle per building | form | O |
 | BLD-3 | Building | Two or more overall tape dimensions per building | measurement | R |
-| WT-1 | Wall types | Each wall type: thickness at an opening, finishes included?, stud size if visible | form + photo | R |
+| BLD-4 | Building | Exterior wall finish per building: stucco, other brittle (brick veneer, stone) or flexible (siding, panel) | form | R |
+| WT-1 | Wall types | Each wall type: thickness at an opening, finishes included?, stud size and stud spacing if visible | form + photo | R |
 | RM-1 | Rooms | Scan every room in the work area, named from the pick list | scan | R |
 | RM-2 | Rooms | Ceiling height per room (scan, or taped) | scan / measurement | R |
 | RM-3 | Rooms | Doors and windows: width, height, sill height | scan + form | R |
 | FL-1 | Floors | Floor level, floor depth per floor | form | R |
+| FL-2 | Floors | Plate height per floor (top of the wall plate above the floor; not the room ceiling height) | form | R |
 | FR-1 | Framing | Floor joists under/over the work area: size, spacing, span, direction, condition | form + photo | R |
 | FR-2 | Framing | Ceiling joists and rafters over the work area | form + photo | R |
 | FR-3 | Framing | Beams, girders, headers and posts in the load path | form + photo | R |
 | FR-4 | Framing | Bearing walls: only those confirmed on site | form | O |
-| FN-1 | Foundation | Type; footing width and depth; stem wall height and thickness | form + photo | R |
-| FN-2 | Foundation | Crawl space height; sill plate size | form + photo | R |
+| FN-1 | Foundation | Type; footing width, depth and bars; stem wall height and thickness; concrete strength if a record exists | form + photo | R |
+| FN-2 | Foundation | Crawl space height, cripple wall height, outside ground height; sill plate size and wood species (photo of the stamp) | form + photo | R |
 | FN-3 | Foundation | Anchor bolts: diameter, spacing, edge distance | form + photo | R |
 | LT-1 | Lateral | Wall sheathing where visible | form + photo | O |
 | LT-2 | Lateral | Hold-downs and straps where visible | form + photo | O |
-| RF-1 | Roof | Roofing material (tile especially), layers, roof sheathing | form + photo | R |
+| RF-1 | Roof | Roofing material (tile especially), layers, roof sheathing panel (plywood, OSB or boards) | form + photo | R |
 | RF-2 | Roof | Roof slope | form | R |
-| RF-3 | Roof | Chimney: material, plan size, height above roof, condition | form + photo | R if present |
+| RF-3 | Roof | Chimney: material, plan size, height above roof, condition, reinforcing, anchorage, position, storeys, footing, what it serves, touched by the work? | form + photo | R if present |
 | ST-1 | Site | Ground slope near the building: direction, drop over a taped distance | form | R |
 | ST-2 | Site | Distance to each property line + how the line was identified | measurement + form | R |
 | ST-3 | Site | Structures within about 10 ft: distance | measurement | R if present |

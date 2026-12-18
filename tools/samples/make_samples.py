@@ -6,8 +6,11 @@
 
 Package 1: a fictional two-storey remodel (remove the kitchen/living wall), project 0000000001, which matches Utsav's
 sample questions (samples/site_questions_SAMPLE_v2.json) so the validator can check every question is closed.
-Package 2: a correction of package 1 that rechecks the north footing; everything else is carried over with its
-original who and when.
+Package 2: a correction of package 1 that rechecks the north footing and the exterior wall finish; everything else is
+carried over with its original who and when.
+
+Round 3 (D-39) fields are optional in the schema. Each appears here at least once with a value and at least once as
+null with a reason; some records leave some of them out, as a package written before round 3 would.
 
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.
 """
@@ -73,26 +76,36 @@ def build_visit_1():
                                 "x_axis": "East, along the south (street) wall",
                                 "y_axis": "North, along the west wall",
                                 "north_angle_deg": 90, "floor_ids": ["first", "second"],
-                                "tape_check_ids": ["M-1", "M-2"],
+                                "tape_check_ids": ["M-1", "M-2"], "exterior_wall_finish": None,
                                 **ev("measured", ["IMG_001"], at="17:05", mbf={"north_angle_deg": "seen"},
+                                     null_reasons={"exterior_wall_finish": "Back and sides were behind scaffold wrap "
+                                                                           "on the day; only the front was seen"},
                                      note="North taken from the iPad compass, rounded to 90")}],
                  "floors": [
                      {"id": "first", "building_id": "B-1", "level_ft": 0, "ceiling_height_ft": 8.0,
-                      "floor_depth_in": 8.0, "roof_slope_in_per_ft": None,
+                      "floor_depth_in": 8.0, "roof_slope_in_per_ft": None, "plate_height_ft": 8.08,
+                      "attic_clear_height_ft": None,
                       **ev("measured", at="17:10", mbf={"ceiling_height_ft": "scan"},
-                           null_reasons={"roof_slope_in_per_ft": "Not applicable: second floor above"})},
+                           null_reasons={"roof_slope_in_per_ft": "Not applicable: second floor above",
+                                         "attic_clear_height_ft": "Not applicable: second floor above"})},
                      {"id": "second", "building_id": "B-1", "level_ft": 8.92, "ceiling_height_ft": 8.08,
-                      "floor_depth_in": 8.0, "roof_slope_in_per_ft": 4,
-                      **ev("measured", ["IMG_016"], at="17:40", mbf={"ceiling_height_ft": "scan"})}],
+                      "floor_depth_in": 8.0, "roof_slope_in_per_ft": 4, "plate_height_ft": None,
+                      "attic_clear_height_ft": 4.5,
+                      **ev("measured", ["IMG_016"], at="17:40", mbf={"ceiling_height_ft": "scan"},
+                           null_reasons={"plate_height_ft": "Insulation covers the top plate in the attic; "
+                                                            "not reached"})}],
                  "wall_types": [
                      {"id": "WT-1", "thickness_in": 5.5, "includes_finishes": True, "measured_at_wall_id": "W-1",
                       "measured_at_opening_id": "O-1", "stud_width_in": 1.5, "stud_depth_in": 3.5,
+                      "stud_spacing_in": 16,
                       **ev("measured", ["IMG_010"], at="17:08",
                            note="Stucco outside, drywall inside; studs seen at the open door jamb")},
                      {"id": "WT-2", "thickness_in": 4.5, "includes_finishes": True, "measured_at_wall_id": "W-5",
                       "measured_at_opening_id": "O-3", "stud_width_in": 1.5, "stud_depth_in": None,
+                      "stud_spacing_in": None,
                       **ev("measured", ["IMG_011"], at="17:09",
-                           null_reasons={"stud_depth_in": "Studs not visible: drywall on both sides"})}],
+                           null_reasons={"stud_depth_in": "Studs not visible: drywall on both sides",
+                                         "stud_spacing_in": "Studs not visible: drywall on both sides"})}],
                  "walls": [
                      wall(1, "first", (0, 0), (40, 0), "WT-1", 5.5, "exterior", photos=["IMG_010"]),
                      wall(2, "first", (40, 0), (40, 30), "WT-1", 5.5, "exterior"),
@@ -141,13 +154,20 @@ def build_visit_1():
                 "direction": direction, "species_grade": sg, "condition": cond, "condition_note": cond_note,
                 **ev(method, photos, at=at, mbf=mbf, null_reasons=nr)}
 
-    def foundation(i, typ, loc, walls, vals, photos, at, nr):
+    def foundation(i, typ, loc, walls, vals, photos, at, nr, extra=None, note=None):
+        """`extra` = round 3 optional fields: {field: value} or {field: (None, reason)}; fields left out stay out."""
         keys = ["footing_width_in", "footing_depth_in", "stem_wall_height_in", "stem_wall_thickness_in",
                 "crawl_space_height_in", "slab_thickness_in", "sill_plate_width_in", "sill_plate_depth_in",
                 "anchor_bolt_diameter_in", "anchor_bolt_spacing_in", "anchor_bolt_edge_distance_in"]
         rec = {"id": i, "type": typ, "location": loc, "wall_ids": walls}
         rec.update({k: vals.get(k) for k in keys})
-        rec.update(ev("measured", photos, at=at, null_reasons={k: nr[k] for k in keys if vals.get(k) is None}))
+        reasons = {k: nr[k] for k in keys if vals.get(k) is None}
+        for k, val in (extra or {}).items():
+            if isinstance(val, tuple):
+                rec[k], reasons[k] = None, val[1]
+            else:
+                rec[k] = val
+        rec.update(ev("measured", photos, at=at, null_reasons=reasons, note=note))
         return rec
 
     hidden = "Not visible: below grade"
@@ -173,7 +193,12 @@ def build_visit_1():
                                  "anchor_bolt_diameter_in": 0.5, "anchor_bolt_spacing_in": 72,
                                  "anchor_bolt_edge_distance_in": 1.75}, ["IMG_019", "IMG_021"], "17:31",
                                 {"footing_width_in": hidden, "footing_depth_in": hidden,
-                                 "slab_thickness_in": "Not applicable: crawl space"}),
+                                 "slab_thickness_in": "Not applicable: crawl space"},
+                                extra={"footing_bars": (None, hidden),
+                                       "concrete_strength_psi": (None, "No record of the concrete strength on site"),
+                                       "sill_species": "df_l", "cripple_wall_height_in": 0,
+                                       "exterior_grade_above_crawl_in": 6,
+                                       "slab_moisture_barrier_visible": (None, "Not applicable: crawl space, no slab")}),
                      foundation("F-2", "crawlspace", "Garage side wall (west)", ["W-4"],
                                 {"anchor_bolt_spacing_in": 48, "anchor_bolt_diameter_in": 0.5}, ["IMG_020"], "17:33",
                                 {"footing_width_in": hidden, "footing_depth_in": hidden,
@@ -183,7 +208,24 @@ def build_visit_1():
                                  "slab_thickness_in": "Not applicable: crawl space",
                                  "sill_plate_width_in": "Not measured: stored items in the way",
                                  "sill_plate_depth_in": "Not measured: stored items in the way",
-                                 "anchor_bolt_edge_distance_in": "Not measured: stored items in the way"})],
+                                 "anchor_bolt_edge_distance_in": "Not measured: stored items in the way"},
+                                extra={"sill_species": (None, "No grade stamp visible"),
+                                       "cripple_wall_height_in": (None, "Not measured: stored items in the way"),
+                                       "exterior_grade_above_crawl_in": (None, "Not measured: stored items in the "
+                                                                               "way")}),
+                     foundation("F-3", "slab_on_grade", "Attached garage, slab edge at the garage door", [],
+                                {"footing_width_in": 12, "footing_depth_in": 12, "slab_thickness_in": 4},
+                                ["IMG_020"], "17:37",
+                                {k: "Not applicable: slab on grade" for k in
+                                 ["stem_wall_height_in", "stem_wall_thickness_in", "crawl_space_height_in"]}
+                                | {k: "Not visible: garage wall is finished" for k in
+                                   ["sill_plate_width_in", "sill_plate_depth_in", "anchor_bolt_diameter_in",
+                                    "anchor_bolt_spacing_in", "anchor_bolt_edge_distance_in"]},
+                                extra={"footing_bars": "one_no4_top_and_bottom", "concrete_strength_psi": 2500,
+                                       "concrete_strength_source": "Owner's copy of the 1988 permit drawings, "
+                                                                   "sheet S1 (fictional)",
+                                       "slab_moisture_barrier_visible": False},
+                                note="Bars and the missing moisture barrier seen at a broken corner of the slab edge")],
                  "sheathing": [{"id": "SH-1", "wall_ids": ["W-1", "W-2", "W-3", "W-4"],
                                 "material": "horizontal_boards", "thickness_in": 0.75,
                                 "seen_at": "Crawl space, inside face of the rim",
@@ -194,10 +236,51 @@ def build_visit_1():
                                     null_reasons={"label": "Stamp not readable"})}],
                  "chimneys": [{"id": "CH-1", "material": "brick", "plan_width_ft": 2.0, "plan_depth_ft": 3.0,
                                "height_above_roof_ft": 3.5, "condition": "fair", "wall_id": "W-4",
-                               **ev("measured", ["IMG_024"], at="17:48", mbf={"height_above_roof_ft": "estimated"},
-                                    note="Height above roof estimated from the ground with the photo")}],
+                               "reinforced": None, "anchored": False, "position": "exterior_wall", "stories": 2,
+                               "footing_width_in": None, "footing_length_in": None, "footing_depth_in": None,
+                               "serves": "Living room fireplace", "affected_by_work": False,
+                               **ev("measured", ["IMG_024"], at="17:48",
+                                    mbf={"height_above_roof_ft": "estimated", "anchored": "seen", "position": "seen",
+                                         "stories": "seen", "serves": "seen", "affected_by_work": "seen"},
+                                    null_reasons={"reinforced": "Not visible without opening the masonry",
+                                                  "footing_width_in": hidden, "footing_length_in": hidden,
+                                                  "footing_depth_in": hidden},
+                                    note="Height above roof estimated from the ground with the photo")},
+                              {"id": "CH-2", "material": "concrete", "plan_width_ft": 1.33, "plan_depth_ft": 1.33,
+                               "height_above_roof_ft": None, "condition": "good", "wall_id": None,
+                               "reinforced": True, "anchored": None, "position": None, "stories": None,
+                               "footing_width_in": 24, "footing_length_in": 24, "footing_depth_in": 12,
+                               "serves": None, "affected_by_work": None,
+                               **ev("measured", ["IMG_020"], at="17:38", mbf={"reinforced": "seen"},
+                                    null_reasons={"height_above_roof_ft": "Top not visible from the ground",
+                                                  "anchored": "No access to the attic over the garage",
+                                                  "position": "Boxed in between the garage and the house; not "
+                                                              "clear which wall it stands on",
+                                                  "stories": "Top hidden by the roof framing; not counted",
+                                                  "serves": "Nothing visible is connected to it; owner does not know",
+                                                  "affected_by_work": "Scope does not say if the garage is touched"},
+                                    note="Precast concrete flue; a bar is visible at a broken corner near the "
+                                         "base, footing seen at the slab edge")}],
                  "roofing": [{"id": "RC-1", "building_id": "B-1", "material": "asphalt_shingle", "layers": 1,
                               "roof_sheathing": "skip_boards", **ev("seen", ["IMG_023", "IMG_016"], at="17:46")}],
+                 # What exists today where the plans put the new beam's posts (never the new posts themselves).
+                 "post_supports": [
+                     {"id": "PS-1", "location": "North end of wall W-5, at the north exterior wall", "wall_id": "W-5",
+                      "support_kind": "girder", "footing_width_in": None, "footing_length_in": None,
+                      "footing_depth_in": None,
+                      **ev("seen", ["IMG_019"], at="17:36",
+                           null_reasons={k: "Not a footing: this spot is over the existing girder" for k in
+                                         ["footing_width_in", "footing_length_in", "footing_depth_in"]})},
+                     {"id": "PS-2", "location": "Mid-length of wall W-5, at existing post P-1", "wall_id": "W-5",
+                      "support_kind": "footing", "footing_width_in": 16, "footing_length_in": 16,
+                      "footing_depth_in": 8, **ev("measured", ["IMG_018"], at="17:36")},
+                     {"id": "PS-3", "location": "South end of wall W-5, at the south exterior wall", "wall_id": "W-5",
+                      "support_kind": None, "footing_width_in": None, "footing_length_in": None,
+                      "footing_depth_in": None,
+                      **ev(None, at="17:37",
+                           null_reasons={k: "Crawl space too low to reach this spot" for k in
+                                         ["support_kind", "footing_width_in", "footing_length_in",
+                                          "footing_depth_in"]})}],
                  }
     site = {**header(v),
             "ground_slopes": [{"id": "GS-1", "building_id": "B-1", "near_wall_id": "W-3", "direction": "y",
@@ -241,23 +324,25 @@ def build_visit_1():
            ("BLD-1", "Building", "Origin, x and y directions per building", "form", True, ["B-1"]),
            ("BLD-2", "Building", "North angle per building", "form", False, ["B-1"]),
            ("BLD-3", "Building", "Two or more overall tape dimensions", "measurement", True, ["M-1", "M-2"]),
+           ("BLD-4", "Building", "Exterior wall finish", "form", True, ["B-1"]),
            ("WT-1", "Wall types", "Each wall type measured at an opening", "form", True, ["WT-1", "WT-2"]),
            ("RM-1", "Rooms", "Scan every room in the work area", "scan", True, ["R-1", "R-2", "R-3"]),
            ("RM-2", "Rooms", "Ceiling height per room", "scan", True, ["R-1", "R-2", "R-3"]),
            ("RM-3", "Rooms", "Doors and windows", "scan", True, ["O-1", "O-2", "O-3", "O-4"]),
            ("FL-1", "Floors", "Floor level and floor depth", "form", True, ["first", "second"]),
+           ("FL-2", "Floors", "Plate height per floor", "form", True, ["first", "second"]),
            ("FR-1", "Framing", "Floor joists at the work area", "form", True, ["J-1"]),
            ("FR-2", "Framing", "Ceiling joists and rafters", "form", True, ["CJ-1", "RF-1"]),
            ("FR-3", "Framing", "Beams, headers and posts in the load path", "form", True, ["H-1", "P-1"]),
            ("FR-4", "Framing", "Bearing walls confirmed on site", "form", False, ["W-5"]),
-           ("FN-1", "Foundation", "Foundation type, footing, stem wall", "form", True, ["F-1", "F-2"]),
+           ("FN-1", "Foundation", "Foundation type, footing, stem wall", "form", True, ["F-1", "F-2", "F-3"]),
            ("FN-2", "Foundation", "Crawl space height, sill plate", "form", True, ["F-1"]),
            ("FN-3", "Foundation", "Anchor bolts", "form", True, ["F-1", "F-2"]),
            ("LT-1", "Lateral", "Wall sheathing where visible", "form", False, ["SH-1"]),
            ("LT-2", "Lateral", "Hold-downs and straps where visible", "form", False, ["HW-1"]),
            ("RF-1", "Roof", "Roofing material, layers, sheathing", "form", True, ["RC-1"]),
            ("RF-2", "Roof", "Roof slope", "form", True, ["second"]),
-           ("RF-3", "Roof", "Chimney", "form", True, ["CH-1"]),
+           ("RF-3", "Roof", "Chimney", "form", True, ["CH-1", "CH-2"]),
            ("ST-1", "Site", "Ground slope near the building", "form", True, ["GS-1"]),
            ("ST-2", "Site", "Distance to each property line", "measurement", True,
             ["PL-1", "PL-2", "PL-3", "PL-4"]),
@@ -270,12 +355,16 @@ def build_visit_1():
            ("WA-1", "Work area", "Planned work area photos", "photo", True, ["IMG_011", "IMG_022"]),
            ("REM-1", "Remodel", "Walls to be removed, with source", "form", True, ["W-5"]),
            ("REM-2", "Remodel", "Framing above each wall to be removed", "form", True, ["J-1"]),
-           ("REM-3", "Remodel", "Headers over openings to be widened", "form", True, [])]
+           ("REM-3", "Remodel", "Headers over openings to be widened", "form", True, []),
+           ("REM-4", "Remodel", "What is under each new post location today", "form", True,
+            ["PS-1", "PS-2", "PS-3"])]
     items = []
     for iid, sec, title, how, req, caps in std:
         status, reason = "done", None
         if iid == "REM-3":
             status, reason = "closed_with_reason", "No openings are widened in the scope"
+        if iid == "BLD-4":
+            status, reason = "closed_with_reason", "Back and sides were behind scaffold wrap on the day"
         if iid == "DM-1":
             status = "not_done"
         items.append({"id": iid, "source": "standard", "section": sec, "title": title, "how": how,
@@ -402,7 +491,15 @@ def build_visit_2(v1):
     f1.update({"footing_width_in": 12, "footing_depth_in": 15, "photos": ["IMG_019", "IMG_021", "IMG_033"],
                "recorded_by": ENG, "recorded_at": t("16:10", "2026-12-22"),
                "note": "Footing measured in a test hole at mid-length of W-3"})
-    f1["null_reasons"] = {"slab_thickness_in": "Not applicable: crawl space"}
+    f1["null_reasons"] = {k: r for k, r in f1["null_reasons"].items()
+                          if k not in ("footing_width_in", "footing_depth_in")}
+    f1["null_reasons"]["footing_bars"] = "No bars seen in the face of the test hole; the concrete was not broken open"
+    # Also rechecked: the exterior wall finish, with the scaffold wrap gone.
+    b1 = data["floorplan.json"]["buildings"][0]
+    b1.pop("carried_from_visit")
+    b1.update({"exterior_wall_finish": "stucco", "recorded_at": t("16:05", "2026-12-22")})
+    b1["null_reasons"] = {}
+    b1["method_by_field"]["exterior_wall_finish"] = "seen"
     photos["IMG_033"] = {"format_version": FV, "id": "IMG_033", "file": "photos/IMG_033.jpg",
                          "taken_at": t("16:10", "2026-12-22"), "taken_by": ENG, "room_id": None,
                          "checklist_item_ids": ["FN-1", "PG-stage1:Q2"], "element_ids": ["F-1"], "wall_id": "W-3",
@@ -419,6 +516,8 @@ def build_visit_2(v1):
     for it in data["checklist.json"]["items"]:
         if it["id"] == "PG-stage1:Q2":
             it.update({"status": "done", "reason": None, "captures": ["F-1", "IMG_021", "IMG_033"]})
+        if it["id"] == "BLD-4":
+            it.update({"status": "done", "reason": None})
     manifest.update({"visit_id": v, "replaces": old, "date": "2026-12-22", "started_at": t("16:02", "2026-12-22"),
                      "ended_at": t("16:20", "2026-12-22")})
     return data, photos, notes, manifest

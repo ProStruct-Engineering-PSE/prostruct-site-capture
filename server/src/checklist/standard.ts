@@ -5,6 +5,27 @@ import { resolve } from "node:path";
 import { repoRoot } from "../contracts.js";
 import { JOB_TYPES, type ChecklistItem, type ItemHow, type JobType } from "./types.js";
 
+/**
+ * Which plan generator field a package field feeds (round 3). Kept with the checklist item that asks for the field.
+ * Never sent to the app or to Fable: `standardItemsFor` leaves it out. The export to the plan generator reads it.
+ */
+export interface PlanGenMapEntry {
+  /** "<file>.<list>", one of the item's records. */
+  record: string;
+  /** The package field name, one of the item's values. */
+  field: string;
+  /** The plan generator's field path, or null when only words are known (`hint`). */
+  path: string | null;
+  hint?: string;
+}
+
+/** The only plan generator paths known so far. `chimneys[].<field>`: the export fills in the chimney's index. */
+export const PLANGEN_PATHS: readonly string[] = [
+  "finishes.exterior_wall", "materials.sill_species", "existing_footings.width_in", "existing_footings.depth_in",
+  "existing_footings.bars", "materials.concrete_fc_existing_psi",
+];
+export const isKnownPlanGenPath = (p: string): boolean => PLANGEN_PATHS.includes(p) || /^chimneys\[\]\.[a-z0-9_]+$/.test(p);
+
 export interface StandardItemDef {
   id: string;
   section: string;
@@ -16,6 +37,7 @@ export interface StandardItemDef {
   records: string[];
   why: string;
   help: string;
+  plangen_map?: PlanGenMapEntry[];
 }
 
 export interface StandardChecklistFile {
@@ -39,6 +61,16 @@ export function parseStandardFile(text: string): StandardChecklistFile {
     if (seen.has(item.id)) throw new Error(`standard list: item ${item.id} appears twice`);
     seen.add(item.id);
     if (!HOWS.includes(item.how)) throw new Error(`standard list: ${item.id} has how ${item.how}`);
+    for (const m of item.plangen_map ?? []) {
+      if (!item.records.includes(m.record) || !item.values.includes(m.field)) {
+        throw new Error(`standard list: ${item.id} plangen_map names ${m.record}.${m.field}, which the item does not ask for`);
+      }
+      if (m.path === null || m.path === undefined) {
+        if (!m.hint?.trim()) throw new Error(`standard list: ${item.id} plangen_map for ${m.field} needs a path or a hint`);
+      } else if (!isKnownPlanGenPath(m.path)) {
+        throw new Error(`standard list: ${item.id} plangen_map path ${m.path} is not a known plan generator path`);
+      }
+    }
   }
   for (const k of Object.keys(f.extras)) {
     if (!(JOB_TYPES as readonly string[]).includes(k)) throw new Error(`standard list: extras for unknown job type ${k}`);
@@ -52,6 +84,12 @@ export function loadStandardFile(path = STANDARD_LIST_PATH): StandardChecklistFi
   if (path !== STANDARD_LIST_PATH) return parseStandardFile(readFileSync(path, "utf8"));
   cached ??= parseStandardFile(readFileSync(path, "utf8"));
   return cached;
+}
+
+/** Every plan generator mapping in the file, with the item that carries it. */
+export function planGenMap(file: StandardChecklistFile): Array<PlanGenMapEntry & { item_id: string }> {
+  return ([...file.items, ...Object.values(file.extras).flat()] as StandardItemDef[])
+    .flatMap((i) => (i.plangen_map ?? []).map((m) => ({ ...m, item_id: i.id })));
 }
 
 /** Standard items then that job type's extras, in file order. */

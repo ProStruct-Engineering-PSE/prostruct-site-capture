@@ -202,6 +202,34 @@ class BrokenPackagesFail(unittest.TestCase):
         self.b.edit("site_answers.json", lambda o: o["answers"][0]["method_by_field"].update({"depth_ft": "scan"}))
         self.assertFails("names a field that is not in the answer")
 
+    def test_optional_field_present_and_null_needs_a_reason(self):
+        self.b.edit("structure.json", lambda o: o["foundations"][0]["null_reasons"].pop("footing_bars"))
+        self.assertFails("'footing_bars' is null without a reason")
+
+    def test_reason_for_an_optional_field_that_is_left_out(self):
+        def edit(o):
+            o["foundations"][1]["null_reasons"]["footing_bars"] = "Not visible"
+        self.b.edit("structure.json", edit)
+        self.assertFails("null_reasons names unknown field 'footing_bars'")
+
+    def test_unknown_is_not_an_enum_word(self):
+        self.b.edit("structure.json", lambda o: o["foundations"][0].update({"sill_species": "no_stamp"}))
+        self.assertFails("'no_stamp' is not one of")
+
+    def test_concrete_strength_needs_its_record(self):
+        self.b.edit("structure.json", lambda o: o["foundations"][2].pop("concrete_strength_source"))
+        self.assertFails("concrete_strength_psi needs concrete_strength_source")
+
+    def test_concrete_record_without_a_strength(self):
+        def edit(o):
+            o["foundations"][0]["concrete_strength_source"] = "Old drawings"
+        self.b.edit("structure.json", edit)
+        self.assertFails("concrete_strength_source given without concrete_strength_psi")
+
+    def test_post_support_wall_must_exist(self):
+        self.b.edit("structure.json", lambda o: o["post_supports"][0].update({"wall_id": "W-99"}))
+        self.assertFails("wall 'W-99' does not exist")
+
     def test_end_before_start(self):
         def edit(m):
             m["ended_at"] = "2026-12-18T16:00:00Z"
@@ -209,10 +237,88 @@ class BrokenPackagesFail(unittest.TestCase):
         self.assertFails("ended_at is before started_at")
 
 
+ROUND3_OPTIONAL = {
+    "floorplan.json": {"buildings": ["exterior_wall_finish"], "floors": ["plate_height_ft", "attic_clear_height_ft"],
+                       "wall_types": ["stud_spacing_in"]},
+    "structure.json": {"foundations": ["footing_bars", "concrete_strength_psi", "concrete_strength_source",
+                                       "sill_species", "cripple_wall_height_in", "exterior_grade_above_crawl_in",
+                                       "slab_moisture_barrier_visible"],
+                       "chimneys": ["reinforced", "anchored", "position", "stories", "footing_width_in",
+                                    "footing_length_in", "footing_depth_in", "serves", "affected_by_work"]},
+}
+
+
+class OldPackagesStayValid(unittest.TestCase):
+    """Round 3 only adds optional fields: a package written before it (none of them present) is still valid."""
+
+    def strip(self, b):
+        for name, lists in ROUND3_OPTIONAL.items():
+            def edit(o, lists=lists):
+                o.pop("post_supports", None)
+                for key, fields in lists.items():
+                    for rec in o[key]:
+                        for f in fields:
+                            rec.pop(f, None)
+                            rec["null_reasons"].pop(f, None)
+                            rec["method_by_field"].pop(f, None)
+            b.edit(name, edit)
+
+        def checklist(o):
+            for it in o["items"]:
+                if it["id"] == "REM-4":
+                    it["captures"] = []
+        b.edit("checklist.json", checklist)
+
+    def test_sample_without_round_3_fields_is_valid(self):
+        for src in (PKG, CORRECTION):
+            b = Broken(src)
+            try:
+                self.strip(b)
+                self.assertEqual(vp.validate(b.dir, QUESTIONS).errors, [])
+                st = json.loads((b.dir / "structure.json").read_text())
+                self.assertNotIn("post_supports", st)
+                self.assertNotIn("sill_species", st["foundations"][0])
+            finally:
+                b.cleanup()
+
+    def test_round_3_fields_are_never_required(self):
+        schemas = vp.load_schemas()
+        for name, lists in ROUND3_OPTIONAL.items():
+            schema = schemas[name.removesuffix(".json")]
+            for key, fields in lists.items():
+                required = schema["properties"][key]["items"]["required"]
+                for f in fields:
+                    self.assertIn(f, schema["properties"][key]["items"]["properties"])
+                    self.assertNotIn(f, required, f"{name} {key}.{f} must stay optional")
+        self.assertNotIn("post_supports", schemas["structure"]["required"])
+
+    def test_every_round_3_field_is_shown_with_a_value_and_as_null_with_a_reason(self):
+        seen = {}
+        for src in (PKG, CORRECTION):
+            for name, lists in ROUND3_OPTIONAL.items():
+                doc = json.loads((src / name).read_text())
+                lists = dict(lists)
+                if name == "structure.json":
+                    lists["post_supports"] = ["support_kind", "footing_width_in", "footing_length_in",
+                                              "footing_depth_in"]
+                for key, fields in lists.items():
+                    for rec in doc[key]:
+                        for f in fields:
+                            if f in rec:
+                                seen.setdefault(f"{key}.{f}", set()).add("value" if rec[f] is not None else "null")
+        for name, lists in ROUND3_OPTIONAL.items():
+            for key, fields in lists.items():
+                for f in fields:
+                    want = {"value"} if f == "concrete_strength_source" else {"value", "null"}
+                    self.assertEqual(seen.get(f"{key}.{f}"), want, f"{key}.{f}")
+        for f in ("support_kind", "footing_width_in", "footing_length_in", "footing_depth_in"):
+            self.assertEqual(seen.get(f"post_supports.{f}"), {"value", "null"}, f)
+
+
 class SchemaRules(unittest.TestCase):
     def test_numeric_value_fields_carry_units(self):
-        allowed_suffix = ("_ft", "_in", "_in_per_ft", "_deg")
-        unitless = {"plies", "layers"}
+        allowed_suffix = ("_ft", "_in", "_in_per_ft", "_deg", "_psi")
+        unitless = {"plies", "layers", "stories"}
         for name, schema in vp.load_schemas().items():
             for _, rec in vp.record_schemas(schema):
                 for field, prop in rec["properties"].items():

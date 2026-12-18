@@ -89,6 +89,13 @@ public enum NullReason {
 /// (the same fields marked `x-value` in contracts/package-schema/v0.1).
 public protocol RecordValues: Codable, Equatable, Sendable {
     static var valueFields: [String] { get }
+    /// The value fields added after format 0.1 first shipped (round 3): optional in the schema, so they may be
+    /// left out of a record altogether. Present and null still needs a reason. A subset of `valueFields`.
+    static var optionalValueFields: [String] { get }
+}
+
+extension RecordValues {
+    public static var optionalValueFields: [String] { [] }
 }
 
 /// A package record: an ID, its values and its evidence, written as ONE flat JSON object.
@@ -114,14 +121,31 @@ public struct Record<V: RecordValues>: Codable, Equatable, Sendable {
     public func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: IDKey.self)
         try c.encode(id, forKey: .id)
+        // An optional field with a reason is "null with a reason": written as an explicit null. The values are
+        // written after, so a field that does have a value keeps it (the checks then report the stray reason).
+        if !V.optionalValueFields.isEmpty {
+            var extra = encoder.container(keyedBy: FieldKey.self)
+            for f in V.optionalValueFields where evidence.nullReasons[f] != nil { try extra.encodeNil(forKey: FieldKey(f)) }
+        }
         try values.encode(to: encoder)
         try evidence.encode(to: encoder)
     }
 
-    /// Value fields that are null, by JSON name.
+    /// Value fields that are null, by JSON name. An optional field (`optionalValueFields`) counts only when the
+    /// record gives a reason for it; without one it is simply not recorded and is left out of the package.
     public func nullValueFields() -> [String] {
         guard case .object(let o)? = try? PackageJSON.tree(values) else { return [] }
-        return V.valueFields.filter { o[$0]?.isNull ?? true }
+        let optional = Set(V.optionalValueFields)
+        return V.valueFields.filter { f in
+            guard o[f]?.isNull ?? true else { return false }
+            return !optional.contains(f) || evidence.nullReasons[f] != nil
+        }
+    }
+
+    /// True when at least one value field holds a value.
+    public func hasAnyValue() -> Bool {
+        guard case .object(let o)? = try? PackageJSON.tree(values) else { return false }
+        return V.valueFields.contains { !(o[$0]?.isNull ?? true) }
     }
 
     /// Rule problems in this record (same rules as the validator). Empty = fine.
@@ -135,8 +159,7 @@ public struct Record<V: RecordValues>: Codable, Equatable, Sendable {
         for f in evidence.nullReasons.keys.sorted() where !nulls.contains(f) {
             out.append("\(id): reason given for '\(f)', which has a value or is not a value field")
         }
-        let hasValue = nulls.count < V.valueFields.count
-        if hasValue && evidence.method == nil { out.append("\(id): has values but no method") }
+        if hasAnyValue() && evidence.method == nil { out.append("\(id): has values but no method") }
         for (f, m) in evidence.methodByField.sorted(by: { $0.key < $1.key }) {
             if m == evidence.method { out.append("\(id): method_by_field '\(f)' repeats the main method") }
             if nulls.contains(f) { out.append("\(id): method_by_field '\(f)' given for a null value") }

@@ -62,6 +62,47 @@ extension KeyedDecodingContainer {
     }
 }
 
+/// A field added after package format 0.1 first shipped (round 3, D-39): optional in the schema. It is written when
+/// it has a value. With no value, the key is left out, so a package from before the field existed reads and writes
+/// back unchanged. `Record` writes it as an explicit `null` when the record gives a reason for it ("null with a
+/// reason"); see `RecordValues.optionalValueFields`.
+@propertyWrapper
+public struct OptionalValue<T: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
+    public var wrappedValue: T?
+    public init(wrappedValue: T?) { self.wrappedValue = wrappedValue }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        wrappedValue = c.decodeNil() ? nil : try c.decode(T.self)
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        if let v = wrappedValue { try c.encode(v) } else { try c.encodeNil() }
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// A missing key (or a null) decodes as nil.
+    public func decode<T>(_ type: OptionalValue<T>.Type, forKey key: Key) throws -> OptionalValue<T> {
+        try decodeIfPresent(type, forKey: key) ?? OptionalValue(wrappedValue: nil)
+    }
+}
+
+extension KeyedEncodingContainer {
+    /// No value: the key is left out (Swift's generated encoding code picks this for `@OptionalValue` properties).
+    public mutating func encode<T>(_ value: OptionalValue<T>, forKey key: Key) throws {
+        if let v = value.wrappedValue { try encode(v, forKey: key) }
+    }
+}
+
+/// A coding key made from any field name.
+struct FieldKey: CodingKey {
+    var stringValue: String
+    var intValue: Int? { nil }
+    init(_ name: String) { stringValue = name }
+    init?(stringValue: String) { self.stringValue = stringValue }
+    init?(intValue: Int) { return nil }
+}
+
 /// One JSON style for every package file: sorted keys, pretty, no escaped slashes, so output is stable and diffable.
 public enum PackageJSON {
     public static func encoder() -> JSONEncoder {
