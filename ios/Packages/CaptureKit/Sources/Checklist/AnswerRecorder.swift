@@ -88,6 +88,7 @@ public enum AnswerRecorder {
             if let x = try look(d.structure.hardware, VisitChange.upsertHardware) { return x }
             if let x = try look(d.structure.chimneys, VisitChange.upsertChimney) { return x }
             if let x = try look(d.structure.roofing, VisitChange.upsertRoofing) { return x }
+            if let x = try look(d.structure.postSupports, VisitChange.upsertPostSupport) { return x }
             if let x = try look(d.site.groundSlopes, VisitChange.upsertGroundSlope) { return x }
             if let x = try look(d.site.propertyLines, VisitChange.upsertPropertyLine) { return x }
             if let x = try look(d.site.nearbyStructures, VisitChange.upsertNearbyStructure) { return x }

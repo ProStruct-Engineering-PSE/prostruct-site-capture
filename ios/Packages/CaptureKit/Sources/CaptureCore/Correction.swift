@@ -43,6 +43,7 @@ public func startCorrection(from old: VisitSession, newVisitID: String, in store
     d.structure.members = carry(o.structure.members); d.structure.foundations = carry(o.structure.foundations)
     d.structure.sheathing = carry(o.structure.sheathing); d.structure.hardware = carry(o.structure.hardware)
     d.structure.chimneys = carry(o.structure.chimneys); d.structure.roofing = carry(o.structure.roofing)
+    d.structure.postSupports = carry(o.structure.postSupports)
     d.site = o.site
     d.site.visitID = newVisitID
     d.site.groundSlopes = carry(o.site.groundSlopes); d.site.propertyLines = carry(o.site.propertyLines)

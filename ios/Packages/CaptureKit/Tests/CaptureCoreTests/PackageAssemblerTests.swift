@@ -38,7 +38,7 @@ final class PackageAssemblerTests: XCTestCase {
             let b = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: pkg.fileURL(name)))
             XCTAssertEqual(a, b, name)
         }
-        XCTAssertEqual(pkg.manifest.checklistSummary, .init(requiredTotal: 35, requiredDone: 33, requiredClosedWithReason: 2,
+        XCTAssertEqual(pkg.manifest.checklistSummary, .init(requiredTotal: 38, requiredDone: 35, requiredClosedWithReason: 3,
                                                             optionalTotal: 5, optionalDone: 4))
     }
 

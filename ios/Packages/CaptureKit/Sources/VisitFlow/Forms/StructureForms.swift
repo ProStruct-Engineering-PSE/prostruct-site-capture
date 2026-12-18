@@ -177,10 +177,44 @@ public struct FoundationForm: RecordForm, Equatable {
     public var anchorBoltSpacingIn = FieldInput<Double>()
     /// Bolt to the footing edge.
     public var anchorBoltEdgeDistanceIn = FieldInput<Double>()
+    /// Steel bars in the existing footing: only what was seen or what a record shows.
+    public var footingBars = FieldInput<FootingBars>()
+    /// Concrete strength in psi, only from a record. Starts as "no record": the usual case.
+    public var concreteStrengthPsi = FieldInput<Double>.cantCheck(FoundationForm.noConcreteRecord)
+    /// The record the strength came from, in words. Required with a strength.
+    public var concreteStrengthSource = ""
+    /// From the grade stamp on the sill plate.
+    public var sillSpecies = FieldInput<SillSpecies>()
+    /// Cripple wall: the short stud wall between the foundation and the first floor. 0 = none.
+    public var crippleWallHeightIn = FieldInput<Double>()
+    /// Outside ground above the crawl-space ground (0 = level).
+    public var exteriorGradeAboveCrawlIn = FieldInput<Double>()
+    public var slabMoistureBarrierVisible = FieldInput<Bool>()
+    /// The job asks about the slab moisture barrier (garage conversions, item GC-6). When false and the field is
+    /// left untouched, nothing is recorded for it.
+    public var asksMoistureBarrier = false
     public var evidence: EvidenceInput
 
     public static let belowGrade = "Footing is below grade, not dug out"
+    public static let noConcreteRecord = "No record of the concrete strength on site"
+    public static let noSillStamp = "No grade stamp visible"
+    public static let barsNotVisible = "Bars not visible, no record"
+    public static let cantTellBarrier = "Can't tell: slab edge not exposed"
+    public static let outsideLower = "Outside ground is lower than the crawl-space ground"
+    public static let noCrawlSpace = "No crawl space"
+    /// The checklist item that asks about the slab moisture barrier.
+    public static let moistureBarrierItem = "GC-6"
     public static let help = [
+        "footing_bars": "Footing bars: the steel bars inside the footing. \"#4\" is a bar half an inch across. "
+            + "Pick only what you saw or what a record shows.",
+        "concrete_strength_psi": "Concrete strength: only from a record (old drawings, a test report). Never a guess.",
+        "sill_species": "Read the grade stamp on the sill plate and take a photo of it. DF-L is Douglas Fir-Larch.",
+        "cripple_wall_height_in": "Cripple wall: the short wood stud wall between the foundation and the first "
+            + "floor. Enter 0 if there is none.",
+        "exterior_grade_above_crawl_in": "How much higher the ground outside is than the ground inside the crawl "
+            + "space. Enter 0 if they are level.",
+        "slab_moisture_barrier_visible": "Moisture barrier: a plastic sheet under the slab that keeps ground damp "
+            + "out. Look at an exposed slab edge or a crack.",
         "stem_wall_height_in": "Stem wall: the short concrete wall on top of the footing.",
         "sill_plate_width_in": "Sill plate: the wood board bolted to the foundation.",
         "anchor_bolt_edge_distance_in": "Edge distance: from the bolt to the edge of the concrete.",
@@ -205,7 +239,36 @@ public struct FoundationForm: RecordForm, Equatable {
         anchorBoltDiameterIn = .from(v.anchorBoltDiameterIn, field: "anchor_bolt_diameter_in", evidence: e)
         anchorBoltSpacingIn = .from(v.anchorBoltSpacingIn, field: "anchor_bolt_spacing_in", evidence: e)
         anchorBoltEdgeDistanceIn = .from(v.anchorBoltEdgeDistanceIn, field: "anchor_bolt_edge_distance_in", evidence: e)
+        footingBars = .from(v.footingBars, field: "footing_bars", evidence: e)
+        concreteStrengthPsi = .from(v.concreteStrengthPsi, field: "concrete_strength_psi", evidence: e)
+        if v.concreteStrengthPsi == nil && !concreteStrengthPsi.cantCheck {
+            // A record from before this field existed: start it the way a new form does.
+            concreteStrengthPsi = .cantCheck(Self.noConcreteRecord)
+        }
+        concreteStrengthSource = v.concreteStrengthSource ?? ""
+        sillSpecies = .from(v.sillSpecies, field: "sill_species", evidence: e)
+        crippleWallHeightIn = .from(v.crippleWallHeightIn, field: "cripple_wall_height_in", evidence: e)
+        exteriorGradeAboveCrawlIn = .from(v.exteriorGradeAboveCrawlIn, field: "exterior_grade_above_crawl_in", evidence: e)
+        slabMoistureBarrierVisible = .from(v.slabMoistureBarrierVisible, field: "slab_moisture_barrier_visible", evidence: e)
         evidence = EvidenceInput(e)
+    }
+
+    /// Ask about the slab moisture barrier when this visit's checklist has the item for it.
+    public mutating func askForJob(_ d: VisitDraft) {
+        asksMoistureBarrier = d.checklist.contains { $0.id == Self.moistureBarrierItem }
+    }
+
+    /// The same form, asking what this visit's job asks.
+    public func askingForJob(_ d: VisitDraft) -> FoundationForm { var f = self; f.askForJob(d); return f }
+
+    /// Show the moisture barrier row: the job asks for it, or the record already says something about it.
+    public var showsMoistureBarrier: Bool {
+        asksMoistureBarrier || slabMoistureBarrierVisible.value != nil || slabMoistureBarrierVisible.cantCheck
+    }
+
+    /// The checklist items a foundation record answers in this visit.
+    public static func itemIDs(in d: VisitDraft) -> [String] {
+        ["FN-1", "FN-2", "FN-3"] + (d.checklist.contains { $0.id == moistureBarrierItem } ? [moistureBarrierItem] : [])
     }
 
     /// Pick the type and pre-close the fields that don't exist for it (the engineer can change them).
@@ -213,13 +276,23 @@ public struct FoundationForm: RecordForm, Equatable {
         type = FieldInput(t, method: type.method)
         switch t {
         case .slabOnGrade:
-            if crawlSpaceHeightIn.value == nil { crawlSpaceHeightIn = .cantCheck("Slab on grade: no crawl space") }
+            noCrawlSpace("Slab on grade: no crawl space")
         case .crawlspace, .pierAndBeam:
             if slabThicknessIn.value == nil { slabThicknessIn = .cantCheck("No slab: \(t.label.lowercased())") }
+            if asksMoistureBarrier, slabMoistureBarrierVisible.value == nil {
+                slabMoistureBarrierVisible = .cantCheck("No slab: \(t.label.lowercased())")
+            }
         case .basement:
-            if crawlSpaceHeightIn.value == nil { crawlSpaceHeightIn = .cantCheck("Basement: no crawl space") }
+            noCrawlSpace("Basement: no crawl space")
         case .other: break
         }
+    }
+
+    /// Close the crawl-space fields that have no value yet with this reason.
+    private mutating func noCrawlSpace(_ reason: String) {
+        if crawlSpaceHeightIn.value == nil { crawlSpaceHeightIn = .cantCheck(reason) }
+        if crippleWallHeightIn.value == nil { crippleWallHeightIn = .cantCheck(reason) }
+        if exteriorGradeAboveCrawlIn.value == nil { exteriorGradeAboveCrawlIn = .cantCheck(reason) }
     }
 
     public func newID(in d: VisitDraft) -> String { Identifiers.next(prefix: .foundation, existing: Array(d.allElementIDs)) }
@@ -244,6 +317,21 @@ public struct FoundationForm: RecordForm, Equatable {
                                        check: Checks.positive)
         v.anchorBoltEdgeDistanceIn = a.take("anchor_bolt_edge_distance_in", "Anchor bolt edge distance",
                                             anchorBoltEdgeDistanceIn, check: Checks.notNegative)
+        v.footingBars = a.take("footing_bars", "Footing bars", footingBars)
+        v.concreteStrengthPsi = a.take("concrete_strength_psi", "Concrete strength", concreteStrengthPsi,
+                                       check: Checks.positive)
+        if v.concreteStrengthPsi != nil {
+            // Only ever copied from a record, and the record is named.
+            v.concreteStrengthSource = a.require("concrete_strength_source", "Record the strength came from",
+                                                 concreteStrengthSource, minLength: 3)
+        }
+        v.sillSpecies = a.take("sill_species", "Sill plate species", sillSpecies)
+        v.crippleWallHeightIn = a.take("cripple_wall_height_in", "Cripple wall height", crippleWallHeightIn,
+                                       check: Checks.notNegative)
+        v.exteriorGradeAboveCrawlIn = a.take("exterior_grade_above_crawl_in", "Outside ground above the crawl space",
+                                             exteriorGradeAboveCrawlIn, check: Checks.notNegative)
+        v.slabMoistureBarrierVisible = a.takeIfAsked(asksMoistureBarrier, "slab_moisture_barrier_visible",
+                                                     "Slab moisture barrier", slabMoistureBarrierVisible)
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
         return try a.finish(Record(id: id, values: v, evidence: e))
     }
@@ -338,7 +426,38 @@ public struct ChimneyForm: RecordForm, Equatable {
     public var heightAboveRoofFt: FieldInput<Double>
     public var condition: FieldInput<Condition>
     public var wallID: String?
+    /// Steel bars inside the masonry.
+    public var reinforced = FieldInput<Bool>()
+    /// Tied to the roof or floor framing with steel straps.
+    public var anchored = FieldInput<Bool>()
+    public var position = FieldInput<ChimneyPosition>()
+    /// How many storeys it passes.
+    public var stories = FieldInput<Int>()
+    public var footingWidthIn = FieldInput<Double>()
+    public var footingLengthIn = FieldInput<Double>()
+    public var footingDepthIn = FieldInput<Double>()
+    /// What it serves, in words.
+    public var serves = FieldInput<String>()
+    /// Does the planned work touch it?
+    public var affectedByWork = FieldInput<Bool>()
     public var evidence: EvidenceInput
+
+    public static let footingHidden = "Footing is below grade, not visible"
+    public static let reinforcingHidden = "Can't see inside the masonry, no record"
+    public static let noAtticAccess = "No attic access"
+    public static let servesChoices = ["Fireplace", "Furnace flue", "Water heater flue", "Wood stove", "Not in use"]
+    public static let help = [
+        "reinforced": "Reinforced: steel bars inside the masonry. Usually only known from records or a broken spot.",
+        "anchored": "Anchored: steel straps tying the chimney to the roof or floor framing. Look in the attic.",
+        "position": "On an outside wall, or inside the house.",
+        "stories": "How many floors the chimney passes on its way up.",
+        "footing_width_in": "Footing: the concrete pad under the chimney. Only if you can see it.",
+        "serves": "What is connected to it: a fireplace, a furnace, a water heater. Or not in use.",
+        "affected_by_work": "Yes if the planned work removes, cuts, covers or builds against it.",
+    ]
+
+    /// Set what the chimney serves from one of the usual answers (the engineer can also type their own words).
+    public mutating func setServes(_ words: String) { serves = FieldInput(words, method: serves.method) }
 
     public init(wallID: String? = nil) {
         material = FieldInput(); planWidthFt = FieldInput(); planDepthFt = FieldInput()
@@ -353,6 +472,15 @@ public struct ChimneyForm: RecordForm, Equatable {
         planDepthFt = .from(v.planDepthFt, field: "plan_depth_ft", evidence: e)
         heightAboveRoofFt = .from(v.heightAboveRoofFt, field: "height_above_roof_ft", evidence: e)
         condition = .from(v.condition, field: "condition", evidence: e)
+        reinforced = .from(v.reinforced, field: "reinforced", evidence: e)
+        anchored = .from(v.anchored, field: "anchored", evidence: e)
+        position = .from(v.position, field: "position", evidence: e)
+        stories = .from(v.stories, field: "stories", evidence: e)
+        footingWidthIn = .from(v.footingWidthIn, field: "footing_width_in", evidence: e)
+        footingLengthIn = .from(v.footingLengthIn, field: "footing_length_in", evidence: e)
+        footingDepthIn = .from(v.footingDepthIn, field: "footing_depth_in", evidence: e)
+        serves = .from(v.serves, field: "serves", evidence: e)
+        affectedByWork = .from(v.affectedByWork, field: "affected_by_work", evidence: e)
         wallID = v.wallID; evidence = EvidenceInput(e)
     }
 
@@ -360,12 +488,21 @@ public struct ChimneyForm: RecordForm, Equatable {
 
     public func build(id: String, stamp: Stamp) throws -> Record<ChimneyValues> {
         var a = RecordAssembler()
-        let v = ChimneyValues(material: a.take("material", "Material", material),
+        var v = ChimneyValues(material: a.take("material", "Material", material),
                               planWidthFt: a.take("plan_width_ft", "Width in plan", planWidthFt, check: Checks.positive),
                               planDepthFt: a.take("plan_depth_ft", "Depth in plan", planDepthFt, check: Checks.positive),
                               heightAboveRoofFt: a.take("height_above_roof_ft", "Height above roof", heightAboveRoofFt,
                                                         check: Checks.notNegative),
                               condition: a.take("condition", "Condition", condition), wallID: wallID)
+        v.reinforced = a.take("reinforced", "Reinforced", reinforced)
+        v.anchored = a.take("anchored", "Anchored", anchored)
+        v.position = a.take("position", "Position", position)
+        v.stories = a.take("stories", "Storeys", stories, check: Checks.atLeastOne)
+        v.footingWidthIn = a.take("footing_width_in", "Footing width", footingWidthIn, check: Checks.positive)
+        v.footingLengthIn = a.take("footing_length_in", "Footing length", footingLengthIn, check: Checks.positive)
+        v.footingDepthIn = a.take("footing_depth_in", "Footing depth", footingDepthIn, check: Checks.positive)
+        v.serves = a.take("serves", "What it serves", serves, check: Checks.text)
+        v.affectedByWork = a.take("affected_by_work", "Touched by the work", affectedByWork)
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
         return try a.finish(Record(id: id, values: v, evidence: e))
     }
@@ -384,6 +521,15 @@ public struct RoofingForm: RecordForm, Equatable {
 
     public static let help = "Tile roofs matter most: say clay or concrete. Layers: how many roof coverings are "
         + "stacked (check at the edge)."
+    public static let sheathingHelp = "Roof sheathing: the panels or boards the roofing is nailed to, seen from the "
+        + "attic. OSB is a panel of pressed wood chips. Skip boards have gaps between them."
+    public static let sheathingReasons = ["No attic access", "Can't see the roof sheathing"]
+
+    /// The roof sheathing choices to offer. "Can't tell" is offered only when an older record already holds it;
+    /// otherwise the engineer taps "Can't check" and gives a reason.
+    public var sheathingChoices: [RoofSheathing] {
+        RoofSheathing.formChoices + (roofSheathing.value == .unknown ? [.unknown] : [])
+    }
 
     public init(buildingID: String) {
         self.buildingID = buildingID; material = FieldInput(); layers = FieldInput(1); roofSheathing = FieldInput()
@@ -411,4 +557,101 @@ public struct RoofingForm: RecordForm, Equatable {
     }
 
     public static func change(_ r: Record<RoofingValues>) -> VisitChange { .upsertRoofing(r) }
+}
+
+extension PostSupportKind {
+    public var label: String {
+        switch self {
+        case .slab: return "Floor slab"
+        case .footing: return "Footing"
+        case .girder: return "Girder"
+        }
+    }
+
+    public var help: String {
+        switch self {
+        case .slab: return "The concrete floor slab, with no thicker pad under this spot."
+        case .footing: return "A concrete pad or strip made to carry load."
+        case .girder: return "A main beam under the floor."
+        }
+    }
+}
+
+/// What exists today at a place where the scope puts a new post (under a removed bearing wall). It records the
+/// existing condition only, never the new post.
+public struct PostSupportForm: RecordForm, Equatable {
+    public typealias Values = PostSupportValues
+    public var original: Record<PostSupportValues>?
+    /// Where the spot is, in words ("North end of the kitchen wall").
+    public var location: String
+    /// The wall being removed that this spot belongs to, if picked.
+    public var wallID: String?
+    public var supportKind: FieldInput<PostSupportKind>
+    public var footingWidthIn: FieldInput<Double>
+    public var footingLengthIn: FieldInput<Double>
+    public var footingDepthIn: FieldInput<Double>
+    public var evidence: EvidenceInput
+
+    public static let itemID = "REM-4"
+    public static let help = "For each place the plans put a new post: what is under that spot today? "
+        + "Record what exists now, not the new post."
+    public static let cantSee = "Covered by the floor finish, can't see"
+    public static let footingHidden = "Footing is below grade, not visible"
+    static let notAFootingPrefix = "Not a footing: "
+
+    public init(wallID: String? = nil) {
+        location = ""; self.wallID = wallID; supportKind = FieldInput()
+        footingWidthIn = FieldInput(); footingLengthIn = FieldInput(); footingDepthIn = FieldInput()
+        evidence = EvidenceInput(method: .seen)
+    }
+
+    public init(editing r: Record<PostSupportValues>) {
+        original = r; let v = r.values, e = r.evidence
+        location = v.location; wallID = v.wallID
+        supportKind = .from(v.supportKind, field: "support_kind", evidence: e)
+        footingWidthIn = .from(v.footingWidthIn, field: "footing_width_in", evidence: e)
+        footingLengthIn = .from(v.footingLengthIn, field: "footing_length_in", evidence: e)
+        footingDepthIn = .from(v.footingDepthIn, field: "footing_depth_in", evidence: e)
+        evidence = EvidenceInput(e)
+    }
+
+    /// Pick what is there. A slab or a girder has no footing size, so those three fields are closed with that
+    /// reason; picking "footing" opens them again.
+    public mutating func setKind(_ k: PostSupportKind) {
+        supportKind = FieldInput(k, method: supportKind.method)
+        let reason = Self.notAFootingPrefix + k.label.lowercased()
+        func adjust(_ f: inout FieldInput<Double>) {
+            if k == .footing {
+                if f.cantCheck && f.reason.hasPrefix(Self.notAFootingPrefix) { f = FieldInput() }
+            } else if f.value == nil, !f.cantCheck || f.reason.hasPrefix(Self.notAFootingPrefix) {
+                // A reason the engineer gave (e.g. "below grade") is kept.
+                f = .cantCheck(reason)
+            }
+        }
+        adjust(&footingWidthIn); adjust(&footingLengthIn); adjust(&footingDepthIn)
+    }
+
+    public func newID(in d: VisitDraft) -> String { Identifiers.next(prefix: .postSupport, existing: Array(d.allElementIDs)) }
+
+    public func build(id: String, stamp: Stamp) throws -> Record<PostSupportValues> {
+        var a = RecordAssembler()
+        let loc = a.require("location", "Where", location, minLength: 2)
+        // What is there can't be seen: then no footing size can be seen either. The sizes left empty take the same
+        // reason (their rows are only on screen for a footing).
+        func size(_ f: FieldInput<Double>) -> FieldInput<Double> {
+            supportKind.cantCheck && f.value == nil && !f.cantCheck ? .cantCheck(supportKind.reason) : f
+        }
+        let v = PostSupportValues(location: loc, wallID: wallID,
+                                  supportKind: a.take("support_kind", "What is under it", supportKind),
+                                  footingWidthIn: a.take("footing_width_in", "Footing width", size(footingWidthIn),
+                                                         check: Checks.positive),
+                                  footingLengthIn: a.take("footing_length_in", "Footing length", size(footingLengthIn),
+                                                          check: Checks.positive),
+                                  footingDepthIn: a.take("footing_depth_in", "Footing depth", size(footingDepthIn),
+                                                         check: Checks.positive))
+        let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
+        return try a.finish(Record(id: id, values: v, evidence: e))
+    }
+
+    public static func change(_ r: Record<PostSupportValues>) -> VisitChange { .upsertPostSupport(r) }
 }

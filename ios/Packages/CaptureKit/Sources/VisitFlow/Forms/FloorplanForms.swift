@@ -35,21 +35,29 @@ public struct BuildingForm: RecordForm, Equatable {
     public var yAxis: String
     /// Angle from the plan's x axis to true north, counter-clockwise, in degrees.
     public var northAngleDeg: FieldInput<Double>
+    /// What covers most of the outside walls.
+    public var exteriorWallFinish: FieldInput<ExteriorWallFinish>
     public var floorIDs: [FloorID]
     public var evidence: EvidenceInput
 
     public static let help = "Pick one outside corner as the origin. Every floor of this building uses it. "
         + "x and y say which way distances are measured from it."
+    public static let finishHelp = "What covers most of the outside walls. Stucco, brick and stone are brittle: "
+        + "they crack when a wall moves. Siding and panels are flexible."
+    public static let finishReasons = ["Mixed finishes, no main one", "Walls covered, can't see the finish"]
 
     public init(name: String = "Main house") {
         // UX-S5: start empty. The engineer picks a corner and directions; nothing is filled in for them.
         self.name = name; origin = ""; xAxis = ""; yAxis = ""; northAngleDeg = FieldInput(); floorIDs = [.first]
+        exteriorWallFinish = FieldInput(method: .seen)
         evidence = EvidenceInput(method: .measured)
     }
 
     public init(editing r: Record<BuildingValues>) {
         original = r; name = r.values.name; origin = r.values.origin; xAxis = r.values.xAxis; yAxis = r.values.yAxis
         northAngleDeg = .from(r.values.northAngleDeg, field: "north_angle_deg", evidence: r.evidence)
+        exteriorWallFinish = .from(r.values.exteriorWallFinish, field: "exterior_wall_finish", evidence: r.evidence)
+        if r.values.exteriorWallFinish == nil && !exteriorWallFinish.cantCheck { exteriorWallFinish.method = .seen }
         floorIDs = r.values.floorIDs; evidence = EvidenceInput(r.evidence)
     }
 
@@ -62,9 +70,10 @@ public struct BuildingForm: RecordForm, Equatable {
         let x = a.require("x_axis", "x direction", xAxis, minLength: 3)
         let y = a.require("y_axis", "y direction", yAxis, minLength: 3)
         let north = a.take("north_angle_deg", "North angle", northAngleDeg, check: Checks.angle)
+        let finish = a.take("exterior_wall_finish", "Outside wall finish", exteriorWallFinish)
         if floorIDs.isEmpty { a.problem("floor_ids", "Pick at least one floor.") }
         let v = BuildingValues(name: n, origin: o, xAxis: x, yAxis: y, northAngleDeg: north, floorIDs: floorIDs,
-                               tapeCheckIDs: original?.values.tapeCheckIDs ?? [])
+                               tapeCheckIDs: original?.values.tapeCheckIDs ?? [], exteriorWallFinish: finish)
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
         return try a.finish(Record(id: id, values: v, evidence: e))
     }
@@ -84,10 +93,25 @@ public struct FloorForm: RecordForm, Equatable {
     public var floorDepthIn: FieldInput<Double>
     /// Inches of rise per foot of run ("4 in 12" = 4).
     public var roofSlopeInPerFt: FieldInput<Double>
+    /// Top of the wall's top plate above this floor. Not the room ceiling height.
+    public var plateHeightFt: FieldInput<Double>
+    /// Clear height above the ceiling joists over this floor, up to the roof framing.
+    public var atticClearHeightFt: FieldInput<Double>
+    /// The job asks for the attic clear height (garage conversions, item GC-7). When false and the field is left
+    /// untouched, nothing is recorded for it.
+    public var asksAtticClearHeight = false
     public var evidence: EvidenceInput
 
     public static let noRoofAbove = "No roof directly above this floor"
+    public static let plateReasons = ["Top plate covered, can't reach it", "No attic access"]
+    public static let atticReasons = ["No attic above this floor", "No attic access"]
+    /// The checklist item that asks for the attic clear height.
+    public static let atticItem = "GC-7"
     public static let help = [
+        "plate_height_ft": "Plate height: from this floor up to the top of the board that sits on top of the wall "
+            + "studs (the top plate). Not the room ceiling height.",
+        "attic_clear_height_ft": "Attic clear height: from the top of the ceiling joists straight up to the underside "
+            + "of the roof framing, at the highest point.",
         "level_ft": "Level: height of this floor's top above the first floor (0 for the first floor).",
         "floor_depth_in": "Floor depth: joists plus subfloor, measured at a stair or opening.",
         "roof_slope_in_per_ft": "Roof slope: inches of rise per foot of run. A \"4 in 12\" roof is 4.",
@@ -97,6 +121,7 @@ public struct FloorForm: RecordForm, Equatable {
         self.floor = floor; self.buildingID = buildingID
         levelFt = floor == .first ? FieldInput(0) : FieldInput()
         ceilingHeightFt = FieldInput(); floorDepthIn = FieldInput(); roofSlopeInPerFt = FieldInput()
+        plateHeightFt = FieldInput(); atticClearHeightFt = FieldInput()
         evidence = EvidenceInput(method: .measured)
     }
 
@@ -107,7 +132,22 @@ public struct FloorForm: RecordForm, Equatable {
         ceilingHeightFt = .from(r.values.ceilingHeightFt, field: "ceiling_height_ft", evidence: r.evidence)
         floorDepthIn = .from(r.values.floorDepthIn, field: "floor_depth_in", evidence: r.evidence)
         roofSlopeInPerFt = .from(r.values.roofSlopeInPerFt, field: "roof_slope_in_per_ft", evidence: r.evidence)
+        plateHeightFt = .from(r.values.plateHeightFt, field: "plate_height_ft", evidence: r.evidence)
+        atticClearHeightFt = .from(r.values.atticClearHeightFt, field: "attic_clear_height_ft", evidence: r.evidence)
         evidence = EvidenceInput(r.evidence)
+    }
+
+    /// Ask for the attic clear height when this visit's checklist has the item for it.
+    public mutating func askForJob(_ d: VisitDraft) {
+        asksAtticClearHeight = d.checklist.contains { $0.id == Self.atticItem }
+    }
+
+    /// The same form, asking what this visit's job asks.
+    public func askingForJob(_ d: VisitDraft) -> FloorForm { var f = self; f.askForJob(d); return f }
+
+    /// Show the attic clear height row: the job asks for it, or the record already says something about it.
+    public var showsAtticClearHeight: Bool {
+        asksAtticClearHeight || atticClearHeightFt.value != nil || atticClearHeightFt.cantCheck
     }
 
     /// Floors are keyed by their name ("first", "second"...).
@@ -121,7 +161,12 @@ public struct FloorForm: RecordForm, Equatable {
                                                     check: Checks.positive),
                             floorDepthIn: a.take("floor_depth_in", "Floor depth", floorDepthIn, check: Checks.positive),
                             roofSlopeInPerFt: a.take("roof_slope_in_per_ft", "Roof slope", roofSlopeInPerFt,
-                                                     check: Checks.notNegative))
+                                                     check: Checks.notNegative),
+                            plateHeightFt: a.take("plate_height_ft", "Plate height", plateHeightFt,
+                                                  check: Checks.positive),
+                            atticClearHeightFt: a.takeIfAsked(asksAtticClearHeight, "attic_clear_height_ft",
+                                                              "Attic clear height", atticClearHeightFt,
+                                                              check: Checks.notNegative))
         if buildingID.isEmpty { a.problem("building_id", "Set up the building first.") }
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
         return try a.finish(Record(id: id, values: v, evidence: e))
@@ -142,8 +187,18 @@ public struct WallTypeForm: RecordForm, RemembersValues, Equatable {
     public var measuredAtOpeningID: String?
     public var studWidthIn: FieldInput<Double>
     public var studDepthIn: FieldInput<Double>
+    /// Center of one stud to the center of the next, in inches (usually 16 or 24).
+    public var studSpacingIn: FieldInput<Double>
     public var evidence: EvidenceInput
 
+    public static let spacingHelp = "Stud spacing: from the center of one stud to the center of the next. "
+        + "Usually 16 or 24 inches."
+    public static let usualSpacings: [Double] = [16, 24]
+
+    /// Set the stud spacing from one of the usual values (the engineer can also type another).
+    public mutating func setSpacing(_ inches: Double) {
+        studSpacingIn = FieldInput(inches, method: studSpacingIn.method)
+    }
     public static let memoryKey = "wall_type"
     public static let help = "Measure each kind of wall once, at a door or window opening where you can see the "
         + "whole thickness. Studs: the framing inside the wall, if you can see it."
@@ -151,7 +206,7 @@ public struct WallTypeForm: RecordForm, RemembersValues, Equatable {
 
     public init(lastUsed: LastUsed = LastUsed()) {
         thicknessIn = FieldInput(); includesFinishes = FieldInput(true)
-        studWidthIn = FieldInput(); studDepthIn = FieldInput()
+        studWidthIn = FieldInput(); studDepthIn = FieldInput(); studSpacingIn = FieldInput()
         evidence = EvidenceInput(method: lastUsed.method(Self.memoryKey) ?? .measured)
     }
 
@@ -162,6 +217,7 @@ public struct WallTypeForm: RecordForm, RemembersValues, Equatable {
         measuredAtWallID = r.values.measuredAtWallID; measuredAtOpeningID = r.values.measuredAtOpeningID
         studWidthIn = .from(r.values.studWidthIn, field: "stud_width_in", evidence: r.evidence)
         studDepthIn = .from(r.values.studDepthIn, field: "stud_depth_in", evidence: r.evidence)
+        studSpacingIn = .from(r.values.studSpacingIn, field: "stud_spacing_in", evidence: r.evidence)
         evidence = EvidenceInput(r.evidence)
     }
 
@@ -180,11 +236,13 @@ public struct WallTypeForm: RecordForm, RemembersValues, Equatable {
         let f = a.take("includes_finishes", "Includes finishes", includesFinishes)
         let sw = a.take("stud_width_in", "Stud width", studWidthIn, check: Checks.positive)
         let sd = a.take("stud_depth_in", "Stud depth", studDepthIn, check: Checks.positive)
+        let sp = a.take("stud_spacing_in", "Stud spacing", studSpacingIn, check: Checks.positive)
         if measuredAtWallID == nil {
             a.problem("measured_at_wall_id", "Pick the wall where you measured (scan that room first).")
         }
         let v = WallTypeValues(thicknessIn: t, includesFinishes: f, measuredAtWallID: measuredAtWallID ?? "",
-                               measuredAtOpeningID: measuredAtOpeningID, studWidthIn: sw, studDepthIn: sd)
+                               measuredAtOpeningID: measuredAtOpeningID, studWidthIn: sw, studDepthIn: sd,
+                               studSpacingIn: sp)
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
         return try a.finish(Record(id: id, values: v, evidence: e))
     }

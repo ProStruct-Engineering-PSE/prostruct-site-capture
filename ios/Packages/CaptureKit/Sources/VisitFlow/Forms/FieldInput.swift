@@ -87,6 +87,15 @@ public struct RecordAssembler {
         return v
     }
 
+    /// A value field that only some jobs ask for (e.g. the slab moisture barrier, for garage conversions). When the
+    /// job doesn't ask and the engineer left it untouched, nothing is recorded: the field is left out of the record.
+    /// Otherwise it is a normal value field: a value, or can't check with a reason.
+    public mutating func takeIfAsked<T>(_ asked: Bool, _ field: String, _ label: String, _ f: FieldInput<T>,
+                                        check: ((T) -> String?)? = nil) -> T? {
+        if !asked && f.value == nil && !f.cantCheck { return nil }
+        return take(field, label, f, check: check)
+    }
+
     /// A required plain field (not a value field): text that must be filled in.
     public mutating func require(_ field: String, _ label: String, _ text: String, minLength: Int = 1) -> String {
         let t = ReasonText.clean(text)

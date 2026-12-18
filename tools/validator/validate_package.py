@@ -131,7 +131,9 @@ def check_evidence(rec, rec_schema, where, rep: Report):
     if not vf:
         return
     reasons = rec.get("null_reasons", {}) or {}
-    nulls = [f for f in vf if rec.get(f) is None]
+    # A value field that is not in the record at all is one of the optional additions (the schema check has already
+    # reported a missing required field): nothing was recorded, so no reason is needed. Present and null needs one.
+    nulls = [f for f in vf if f in rec and rec[f] is None]
     for f in nulls:
         if f not in reasons:
             rep.err(where, f"'{f}' is null without a reason in null_reasons (never a guess)")
@@ -363,9 +365,16 @@ def check_references(data, photos, notes, rep: Report, manifest):
         for wid in r.get("wall_ids", []):
             ref(f"room {r.get('id')}", wid, walls, "wall")
     st = data.get("structure") or {}
-    for key in ("members", "foundations", "sheathing", "hardware", "chimneys", "roofing"):
+    for key in ("members", "foundations", "sheathing", "hardware", "chimneys", "roofing", "post_supports"):
         for rec in st.get(key, []):
             where = f"{key} {rec.get('id')}"
+            if key == "foundations":
+                # Concrete strength is only ever copied from a record, and the record is named.
+                psi, source = rec.get("concrete_strength_psi"), rec.get("concrete_strength_source")
+                if psi is not None and len(str(source or "").strip()) < 3:
+                    rep.err(where, "concrete_strength_psi needs concrete_strength_source (the record it came from)")
+                if psi is None and source:
+                    rep.err(where, "concrete_strength_source given without concrete_strength_psi")
             if "floor_id" in rec:
                 ref(where, rec.get("floor_id"), floors, "floor")
             for k in ("room_id",):

@@ -26,8 +26,8 @@
     "app_build": "1"
   },
   "checklist_summary": {
-    "required_total": 35,
-    "required_done": 34,
+    "required_total": 38,
+    "required_done": 37,
     "required_closed_with_reason": 1,
     "optional_total": 5,
     "optional_done": 4
@@ -40,14 +40,14 @@
   "files": [
     {
       "path": "checklist.json",
-      "bytes": 11828,
-      "sha256": "e888f11cc9c415890a02084a78c7dbf0823b819b79eba9cfca032058fcb79f51",
+      "bytes": 12721,
+      "sha256": "95b9e585b31168fbe03d4b9a80988529eb10ea9cd6270b245c249f49fa386050",
       "content_type": "application/json"
     },
     {
       "path": "floorplan.json",
-      "bytes": 13701,
-      "sha256": "30efd7310bea55f8722c1f64c642703e3b50fa78cd384086e67d3260c3cbafab",
+      "bytes": 14162,
+      "sha256": "d323265c4ef2776fec11737fd4ddf11a9653d6914448695f0a56348524cf3892",
       "content_type": "application/json"
     },
     {
@@ -430,8 +430,8 @@
     },
     {
       "path": "structure.json",
-      "bytes": 8739,
-      "sha256": "a7e0a1a982ead66b05817844a4b9ad5ba8c028ddd29c064a72a155c2fa8e6d0d",
+      "bytes": 15420,
+      "sha256": "01baad6552c3b0b5f7bc7aba65b157021c9ce0a007753a496ea63793a7cad55a",
       "content_type": "application/json"
     }
   ]

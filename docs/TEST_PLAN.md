@@ -69,6 +69,11 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Manifest fields; sizes and checksums | validator | U |
 | No client names, phones, emails | validator PII scan; `ScrubberTests` | U |
 | format_version check on questions/answers | `SiteQuestionTests.testRejectsUnknownMajor` | U |
+| Round 3 optional values: left out when not recorded, null needs a reason, older packages stay valid | `Round3FieldsTests`; validator `OldPackagesStayValid`, `test_optional_field_present_and_null_needs_a_reason` | U |
+| Round 3 values in the forms: a value or "can't check" + reason; items done only from real values; one card each | `Round3FormTests` | U |
+| Concrete strength only with the record it came from | `Round3FormTests.testConcreteStrengthOnlyWithTheRecordItCameFrom`; validator `test_concrete_strength_needs_its_record` | U |
+| Plan generator field paths (`plangen_map`): real fields, known paths only, never shown to the engineer | `PlanGenMapTests`; `server/test/checklist-standard.test.ts` | U |
+| Round 3 form fields on a device (NEEDS DEVICE TEST) | `docs/DEVICE_TEST.md` N3-1 to N3-10 | D |
 
 ## 3. Acceptance (spec)
 

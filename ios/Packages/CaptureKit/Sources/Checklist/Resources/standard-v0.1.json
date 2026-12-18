@@ -1,6 +1,6 @@
 {
   "_status": "DRAFT. Not approved. These lists stay DRAFT until Aakash and a US engineer approve them (Q-07, stand-in standard_checklist_approval). Source: docs/CHECKLIST.md sections 1 and 2.",
-  "_note": "Single source for the app (bundled copy in ios/Packages/CaptureKit/Sources/Checklist/Resources, synced by tools/checklists/sync_checklists.py) and the server (server/src/checklist). 'values' are package field names (docs/PACKAGE_SCHEMA.md) the item asks for; 'records' says where they live, as '<file>.<list>' or '<file>' for top-level fields. A test checks every value field in the package schema is asked for by at least one item.",
+  "_note": "Single source for the app (bundled copy in ios/Packages/CaptureKit/Sources/Checklist/Resources, synced by tools/checklists/sync_checklists.py) and the server (server/src/checklist). 'values' are package field names (docs/PACKAGE_SCHEMA.md) the item asks for; 'records' says where they live, as '<file>.<list>' or '<file>' for top-level fields. A test checks every value field in the package schema is asked for by at least one item. 'plangen_map' (optional, never shown to the engineer) says which plan generator field path a package field feeds: record = one of the item's records, field = the package field, path = the plan generator's path, or null with a 'hint' in words when the path is not known yet.",
   "format": "standard-checklist",
   "version": "0.1-draft",
   "approved": false,
@@ -45,13 +45,21 @@
       "help": "Tape at least two long overall dimensions (e.g. the full front and the full side). The app compares each with the plan."
     },
     {
+      "id": "BLD-4", "section": "Building", "title": "Exterior wall finish per building", "how": "form",
+      "required": true, "required_if_present": false, "values": ["exterior_wall_finish"],
+      "records": ["floorplan.buildings"],
+      "why": "Stucco, brick and stone are heavy and crack when a wall moves; siding is light and bends. This changes the earthquake design of the walls.",
+      "help": "Pick what covers most of the outside walls: stucco; another brittle finish (brick veneer, stone); or a flexible one (wood, vinyl or fiber-cement siding, panels). If you can't tell, tap Can't check and say why.",
+      "plangen_map": [{"record": "floorplan.buildings", "field": "exterior_wall_finish", "path": "finishes.exterior_wall"}]
+    },
+    {
       "id": "WT-1", "section": "Wall types",
-      "title": "Each wall type: thickness at an opening, finishes included?, stud size if visible", "how": "form",
+      "title": "Each wall type: thickness at an opening, finishes included?, stud size and spacing if visible", "how": "form",
       "required": true, "required_if_present": false,
-      "values": ["thickness_in", "includes_finishes", "stud_width_in", "stud_depth_in", "wall_type_id"],
+      "values": ["thickness_in", "includes_finishes", "stud_width_in", "stud_depth_in", "stud_spacing_in", "wall_type_id"],
       "records": ["floorplan.wall_types", "floorplan.walls"],
-      "why": "Wall thickness sets where the wall faces are on the plan; stud size is needed for wall checks.",
-      "help": "Measure each kind of wall once, at a door or window opening. Then assign every wall to its type."
+      "why": "Wall thickness sets where the wall faces are on the plan; stud size and spacing are needed for wall checks.",
+      "help": "Measure each kind of wall once, at a door or window opening. Stud spacing is from the center of one stud to the center of the next: usually 16 in or 24 in. If the studs are covered, tap Can't check. Then assign every wall to its type."
     },
     {
       "id": "RM-1", "section": "Rooms", "title": "Scan every room in the work area, named from the pick list", "how": "scan",
@@ -79,6 +87,13 @@
       "records": ["floorplan.floors"],
       "why": "Floor levels stack the plans; floor depth is needed for stairs and sections.",
       "help": "Level of each floor above the first floor, and the depth of the floor structure (e.g. at a stair or opening)."
+    },
+    {
+      "id": "FL-2", "section": "Floors", "title": "Plate height per floor (top of the wall plate above the floor)", "how": "form",
+      "required": true, "required_if_present": false, "values": ["plate_height_ft"],
+      "records": ["floorplan.floors"],
+      "why": "The plate height sets the wall height used in the wall and earthquake checks. It can differ from the room ceiling height (dropped or sloped ceilings).",
+      "help": "The top plate is the board on top of the wall studs. Measure from the floor to the top of that board, e.g. in the attic at the wall, or at an unfinished garage wall. This is not the room ceiling height. If you can't reach it, tap Can't check and say why."
     },
     {
       "id": "FR-1", "section": "Framing",
@@ -113,20 +128,27 @@
     },
     {
       "id": "FN-1", "section": "Foundation",
-      "title": "Type; footing width and depth; stem wall height and thickness", "how": "form",
+      "title": "Type; footing width, depth and bars; stem wall height and thickness; concrete strength if a record exists", "how": "form",
       "required": true, "required_if_present": false,
-      "values": ["type", "footing_width_in", "footing_depth_in", "stem_wall_height_in", "stem_wall_thickness_in", "slab_thickness_in"],
+      "values": ["type", "footing_width_in", "footing_depth_in", "footing_bars", "stem_wall_height_in", "stem_wall_thickness_in", "slab_thickness_in", "concrete_strength_psi"],
       "records": ["structure.foundations"],
-      "why": "The foundation must carry the new loads.",
-      "help": "Foundation type, and sizes where you can see or dig to them. Leave a size empty with a reason if it is below grade."
+      "why": "The foundation must carry the new loads. The existing footing size, its steel bars and the concrete strength decide what it can carry.",
+      "help": "Foundation type, and sizes where you can see or dig to them. Leave a size empty with a reason if it is below grade. Footing bars: the steel bars in the footing (\"#4\" is a bar half an inch across); pick only what you saw or what a record shows, otherwise tap Can't check. Concrete strength: only from a record (old drawings, a test report) and say which record; never guess.",
+      "plangen_map": [
+        {"record": "structure.foundations", "field": "footing_width_in", "path": "existing_footings.width_in"},
+        {"record": "structure.foundations", "field": "footing_depth_in", "path": "existing_footings.depth_in"},
+        {"record": "structure.foundations", "field": "footing_bars", "path": "existing_footings.bars"},
+        {"record": "structure.foundations", "field": "concrete_strength_psi", "path": "materials.concrete_fc_existing_psi"}
+      ]
     },
     {
-      "id": "FN-2", "section": "Foundation", "title": "Crawl space height; sill plate size", "how": "form",
+      "id": "FN-2", "section": "Foundation", "title": "Crawl space height, cripple wall height, outside ground height; sill plate size and wood species", "how": "form",
       "required": true, "required_if_present": false,
-      "values": ["crawl_space_height_in", "sill_plate_width_in", "sill_plate_depth_in"],
+      "values": ["crawl_space_height_in", "cripple_wall_height_in", "exterior_grade_above_crawl_in", "sill_plate_width_in", "sill_plate_depth_in", "sill_species"],
       "records": ["structure.foundations"],
-      "why": "Crawl space access and the sill plate are needed for new connections.",
-      "help": "Clear height from soil to the underside of the joists, and the sill plate's actual size."
+      "why": "Crawl space access and the sill plate are needed for new connections. A cripple wall is a known weak point in an earthquake. The wood species sets how much load the sill plate can take.",
+      "help": "Clear height from soil to the underside of the joists, and the sill plate's actual size. Cripple wall: the short wood stud wall between the foundation and the first floor; enter its height, or 0 if there is none. Outside ground height: how much higher the ground outside is than the ground inside the crawl space (0 if level). Sill species: read the grade stamp on the sill plate (DF-L or Hem-Fir) and take a photo of the stamp; if there is no stamp, tap Can't check.",
+      "plangen_map": [{"record": "structure.foundations", "field": "sill_species", "path": "materials.sill_species"}]
     },
     {
       "id": "FN-3", "section": "Foundation", "title": "Anchor bolts: diameter, spacing, edge distance", "how": "form",
@@ -150,11 +172,12 @@
       "help": "Photo and the stamped label (e.g. HDU5) of each hold-down or strap you can see."
     },
     {
-      "id": "RF-1", "section": "Roof", "title": "Roofing material (tile especially), layers, roof sheathing", "how": "form",
+      "id": "RF-1", "section": "Roof", "title": "Roofing material (tile especially), layers, roof sheathing panel (plywood, OSB or boards)", "how": "form",
       "required": true, "required_if_present": false, "values": ["material", "layers", "roof_sheathing"],
       "records": ["structure.roofing"],
-      "why": "Roof weight (tile is heavy, extra layers add weight) changes framing and earthquake loads.",
-      "help": "Roofing material, number of layers (look at an edge) and the sheathing seen from the attic."
+      "why": "Roof weight (tile is heavy, extra layers add weight) changes framing and earthquake loads. The sheathing panel type sets how well the roof holds the building together.",
+      "help": "Roofing material, number of layers (look at an edge) and the roof sheathing seen from the attic: plywood, OSB (panels of pressed wood chips), solid boards, or skip boards (boards with gaps). If you can't see it, tap Can't check and say why.",
+      "plangen_map": [{"record": "structure.roofing", "field": "roof_sheathing", "path": null, "hint": "roof panel type"}]
     },
     {
       "id": "RF-2", "section": "Roof", "title": "Roof slope", "how": "form",
@@ -163,12 +186,24 @@
       "help": "Inches of rise per foot of run, e.g. 4 for a 4-in-12 roof."
     },
     {
-      "id": "RF-3", "section": "Roof", "title": "Chimney: material, plan size, height above roof, condition", "how": "form",
+      "id": "RF-3", "section": "Roof", "title": "Chimney: material, plan size, height above roof, condition, reinforcing, anchorage, position, storeys, footing, what it serves, touched by the work?", "how": "form",
       "required": true, "required_if_present": true,
-      "values": ["material", "plan_width_ft", "plan_depth_ft", "height_above_roof_ft", "condition"],
+      "values": ["material", "plan_width_ft", "plan_depth_ft", "height_above_roof_ft", "condition", "reinforced", "anchored", "position", "stories", "footing_width_in", "footing_length_in", "footing_depth_in", "serves", "affected_by_work"],
       "records": ["structure.chimneys"],
-      "why": "Masonry chimneys are heavy and are a known earthquake hazard.",
-      "help": "If there is no chimney, close this item as 'not present'."
+      "why": "Masonry chimneys are heavy and are a known earthquake hazard. Whether it has steel in it, is tied to the building and is touched by the work decides if it must be braced, rebuilt or removed.",
+      "help": "If there is no chimney, close this item as 'not present'. Reinforced: steel bars inside the masonry (usually only known from records or a damaged spot). Anchored: steel straps tying the chimney to the roof or floor framing, seen in the attic. Position: on an outside wall or inside the house. Storeys: how many floors it passes. Footing: its size only if you can see it. What it serves: fireplace, furnace, water heater, or not in use. For anything you can't see, tap Can't check and say why.",
+      "plangen_map": [
+        {"record": "structure.chimneys", "field": "material", "path": "chimneys[].material"},
+        {"record": "structure.chimneys", "field": "reinforced", "path": "chimneys[].reinforced"},
+        {"record": "structure.chimneys", "field": "anchored", "path": "chimneys[].anchored"},
+        {"record": "structure.chimneys", "field": "position", "path": "chimneys[].position"},
+        {"record": "structure.chimneys", "field": "stories", "path": "chimneys[].stories"},
+        {"record": "structure.chimneys", "field": "footing_width_in", "path": "chimneys[].footing_width_in"},
+        {"record": "structure.chimneys", "field": "footing_length_in", "path": "chimneys[].footing_length_in"},
+        {"record": "structure.chimneys", "field": "footing_depth_in", "path": "chimneys[].footing_depth_in"},
+        {"record": "structure.chimneys", "field": "serves", "path": "chimneys[].serves"},
+        {"record": "structure.chimneys", "field": "affected_by_work", "path": "chimneys[].affected_by_work"}
+      ]
     },
     {
       "id": "ST-1", "section": "Site",
@@ -311,6 +346,20 @@
         "values": ["nominal", "width_in", "depth_in", "spacing_in", "span_ft", "direction"], "records": ["structure.members"],
         "why": "A new ceiling and finishes add load to these joists.",
         "help": "Actual size, spacing, span and the way they run."
+      },
+      {
+        "id": "GC-6", "section": "Garage conversion", "title": "Garage slab: moisture barrier visible?", "how": "form",
+        "required": true, "required_if_present": false, "values": ["slab_moisture_barrier_visible"],
+        "records": ["structure.foundations"],
+        "why": "A living-space floor needs a moisture barrier under or over the slab; without one the new floor needs extra work.",
+        "help": "A moisture barrier is a plastic sheet under the concrete that keeps ground damp out. Look at an exposed slab edge or a crack: yes if you see the sheet, no if you can see there is none. If you can't tell, tap Can't check and say why."
+      },
+      {
+        "id": "GC-7", "section": "Garage conversion", "title": "Attic clear height above the ceiling joists", "how": "form",
+        "required": true, "required_if_present": false, "values": ["attic_clear_height_ft"],
+        "records": ["floorplan.floors"],
+        "why": "Shows whether there is room above the ceiling for insulation, ducts and a raised ceiling.",
+        "help": "In the attic over the garage: from the top of the ceiling joists straight up to the underside of the roof framing, at the highest point. If there are no ceiling joists or no access, tap Can't check and say why."
       }
     ],
     "addition": [
@@ -350,6 +399,14 @@
         "values": ["nominal", "width_in", "depth_in", "plies", "span_ft"], "records": ["structure.members"],
         "why": "A wider opening needs a new header; the old one shows the wall load.",
         "help": "Size and span of each header over an opening the scope widens. If none, close as 'not present'."
+      },
+      {
+        "id": "REM-4", "section": "Remodel", "title": "Removed bearing wall: what is under each new post location today", "how": "form",
+        "required": true, "required_if_present": true,
+        "values": ["support_kind", "footing_width_in", "footing_length_in", "footing_depth_in"],
+        "records": ["structure.post_supports"],
+        "why": "A new beam ends on posts. Each post puts a large load on one spot, so the office must know what is under that spot today.",
+        "help": "For each place the scope or plans put a new post: say where it is, and what is under it today: the floor slab, a footing (with its size if you can see it), or a girder (a main beam under the floor). Take a photo. If you can't see what is there, tap Can't check and say why. If no bearing wall is removed, close as 'not present'."
       }
     ]
   }

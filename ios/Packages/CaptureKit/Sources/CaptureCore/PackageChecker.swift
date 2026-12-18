@@ -36,6 +36,17 @@ public enum PackageChecker {
         p += s.members.flatMap { $0.evidenceProblems() } + s.foundations.flatMap { $0.evidenceProblems() }
         p += s.sheathing.flatMap { $0.evidenceProblems() } + s.hardware.flatMap { $0.evidenceProblems() }
         p += s.chimneys.flatMap { $0.evidenceProblems() } + s.roofing.flatMap { $0.evidenceProblems() }
+        p += s.postSupports.flatMap { $0.evidenceProblems() }
+        // Concrete strength is only ever copied from a record, and the record is named (same rule as the validator).
+        for x in s.foundations {
+            let source = (x.values.concreteStrengthSource ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if x.values.concreteStrengthPsi != nil && source.count < 3 {
+                p.append("foundations \(x.id): concrete_strength_psi needs concrete_strength_source (the record it came from)")
+            }
+            if x.values.concreteStrengthPsi == nil && !source.isEmpty {
+                p.append("foundations \(x.id): concrete_strength_source given without concrete_strength_psi")
+            }
+        }
         p += site.groundSlopes.flatMap { $0.evidenceProblems() } + site.propertyLines.flatMap { $0.evidenceProblems() }
         p += site.nearbyStructures.flatMap { $0.evidenceProblems() } + site.utilities.flatMap { $0.evidenceProblems() }
         p += d.measurements.measurements.flatMap { $0.evidenceProblems() }
@@ -130,6 +141,7 @@ public enum PackageChecker {
         for x in s.hardware { ref("hardware \(x.id)", x.values.wallID, wallIDs, "wall") }
         for x in s.chimneys { ref("chimneys \(x.id)", x.values.wallID, wallIDs, "wall") }
         for x in s.roofing { ref("roofing \(x.id)", x.values.buildingID, buildings, "building") }
+        for x in s.postSupports { ref("post_supports \(x.id)", x.values.wallID, wallIDs, "wall") }
         let site = d.site
         for x in site.groundSlopes {
             ref("ground_slopes \(x.id)", x.values.nearWallID, wallIDs, "wall")
@@ -181,7 +193,7 @@ public enum PackageChecker {
         ids += f.rooms.map(\.id) + s.members.map(\.id) + s.foundations.map(\.id) + s.sheathing.map(\.id)
         ids += s.hardware.map(\.id) + s.chimneys.map(\.id) + s.roofing.map(\.id) + site.groundSlopes.map(\.id)
         ids += site.propertyLines.map(\.id) + site.nearbyStructures.map(\.id) + site.utilities.map(\.id)
-        ids += d.measurements.measurements.map(\.id)
+        ids += d.measurements.measurements.map(\.id) + s.postSupports.map(\.id)
         return ids
     }
 
@@ -196,6 +208,7 @@ public enum PackageChecker {
         s.members.forEach { ev($0.id, $0.evidence) }; s.foundations.forEach { ev($0.id, $0.evidence) }
         s.sheathing.forEach { ev($0.id, $0.evidence) }; s.hardware.forEach { ev($0.id, $0.evidence) }
         s.chimneys.forEach { ev($0.id, $0.evidence) }; s.roofing.forEach { ev($0.id, $0.evidence) }
+        s.postSupports.forEach { ev($0.id, $0.evidence) }
         site.groundSlopes.forEach { ev($0.id, $0.evidence) }; site.propertyLines.forEach { ev($0.id, $0.evidence) }
         site.nearbyStructures.forEach { ev($0.id, $0.evidence) }; site.utilities.forEach { ev($0.id, $0.evidence) }
         d.measurements.measurements.forEach { ev($0.id, $0.evidence) }
@@ -217,6 +230,7 @@ public enum PackageChecker {
         let f = d.floorplan, s = d.structure, site = d.site
         add(f.buildings); add(f.wallTypes); add(f.walls); add(f.openings); add(f.rooms)
         add(s.members); add(s.foundations); add(s.sheathing); add(s.hardware); add(s.chimneys); add(s.roofing)
+        add(s.postSupports)
         add(site.groundSlopes); add(site.propertyLines); add(site.nearbyStructures); add(site.utilities)
         add(d.measurements.measurements)
         return out

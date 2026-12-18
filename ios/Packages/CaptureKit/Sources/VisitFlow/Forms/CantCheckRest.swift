@@ -30,15 +30,19 @@ public enum CantCheckRest {
 
 extension FloorForm: CantCheckRestForm {
     public mutating func cantCheckTheRest(_ r: String) -> Int {
-        [levelFt.cantCheckIfEmpty(r), ceilingHeightFt.cantCheckIfEmpty(r), floorDepthIn.cantCheckIfEmpty(r),
-         roofSlopeInPerFt.cantCheckIfEmpty(r)].filter { $0 }.count
+        var changed = [levelFt.cantCheckIfEmpty(r), ceilingHeightFt.cantCheckIfEmpty(r),
+                       floorDepthIn.cantCheckIfEmpty(r), roofSlopeInPerFt.cantCheckIfEmpty(r),
+                       plateHeightFt.cantCheckIfEmpty(r)]
+        // Only when this job asks for it; otherwise it stays unrecorded.
+        if asksAtticClearHeight { changed.append(atticClearHeightFt.cantCheckIfEmpty(r)) }
+        return changed.filter { $0 }.count
     }
 }
 
 extension WallTypeForm: CantCheckRestForm {
     public mutating func cantCheckTheRest(_ r: String) -> Int {
         [thicknessIn.cantCheckIfEmpty(r), includesFinishes.cantCheckIfEmpty(r), studWidthIn.cantCheckIfEmpty(r),
-         studDepthIn.cantCheckIfEmpty(r)].filter { $0 }.count
+         studDepthIn.cantCheckIfEmpty(r), studSpacingIn.cantCheckIfEmpty(r)].filter { $0 }.count
     }
 }
 
@@ -60,12 +64,17 @@ extension MemberForm: CantCheckRestForm {
 
 extension FoundationForm: CantCheckRestForm {
     public mutating func cantCheckTheRest(_ r: String) -> Int {
-        [type.cantCheckIfEmpty(r), footingWidthIn.cantCheckIfEmpty(r), footingDepthIn.cantCheckIfEmpty(r),
-         stemWallHeightIn.cantCheckIfEmpty(r), stemWallThicknessIn.cantCheckIfEmpty(r),
-         crawlSpaceHeightIn.cantCheckIfEmpty(r), slabThicknessIn.cantCheckIfEmpty(r),
-         sillPlateWidthIn.cantCheckIfEmpty(r), sillPlateDepthIn.cantCheckIfEmpty(r),
-         anchorBoltDiameterIn.cantCheckIfEmpty(r), anchorBoltSpacingIn.cantCheckIfEmpty(r),
-         anchorBoltEdgeDistanceIn.cantCheckIfEmpty(r)].filter { $0 }.count
+        var changed = [type.cantCheckIfEmpty(r), footingWidthIn.cantCheckIfEmpty(r), footingDepthIn.cantCheckIfEmpty(r),
+                       stemWallHeightIn.cantCheckIfEmpty(r), stemWallThicknessIn.cantCheckIfEmpty(r),
+                       crawlSpaceHeightIn.cantCheckIfEmpty(r), slabThicknessIn.cantCheckIfEmpty(r),
+                       sillPlateWidthIn.cantCheckIfEmpty(r), sillPlateDepthIn.cantCheckIfEmpty(r),
+                       anchorBoltDiameterIn.cantCheckIfEmpty(r), anchorBoltSpacingIn.cantCheckIfEmpty(r),
+                       anchorBoltEdgeDistanceIn.cantCheckIfEmpty(r), footingBars.cantCheckIfEmpty(r),
+                       concreteStrengthPsi.cantCheckIfEmpty(r), sillSpecies.cantCheckIfEmpty(r),
+                       crippleWallHeightIn.cantCheckIfEmpty(r), exteriorGradeAboveCrawlIn.cantCheckIfEmpty(r)]
+        // Only when this job asks for it; otherwise it stays unrecorded.
+        if asksMoistureBarrier { changed.append(slabMoistureBarrierVisible.cantCheckIfEmpty(r)) }
+        return changed.filter { $0 }.count
     }
 }
 
@@ -78,7 +87,17 @@ extension SheathingForm: CantCheckRestForm {
 extension ChimneyForm: CantCheckRestForm {
     public mutating func cantCheckTheRest(_ r: String) -> Int {
         [material.cantCheckIfEmpty(r), planWidthFt.cantCheckIfEmpty(r), planDepthFt.cantCheckIfEmpty(r),
-         heightAboveRoofFt.cantCheckIfEmpty(r), condition.cantCheckIfEmpty(r)].filter { $0 }.count
+         heightAboveRoofFt.cantCheckIfEmpty(r), condition.cantCheckIfEmpty(r), reinforced.cantCheckIfEmpty(r),
+         anchored.cantCheckIfEmpty(r), position.cantCheckIfEmpty(r), stories.cantCheckIfEmpty(r),
+         footingWidthIn.cantCheckIfEmpty(r), footingLengthIn.cantCheckIfEmpty(r), footingDepthIn.cantCheckIfEmpty(r),
+         serves.cantCheckIfEmpty(r), affectedByWork.cantCheckIfEmpty(r)].filter { $0 }.count
+    }
+}
+
+extension PostSupportForm: CantCheckRestForm {
+    public mutating func cantCheckTheRest(_ r: String) -> Int {
+        [supportKind.cantCheckIfEmpty(r), footingWidthIn.cantCheckIfEmpty(r), footingLengthIn.cantCheckIfEmpty(r),
+         footingDepthIn.cantCheckIfEmpty(r)].filter { $0 }.count
     }
 }
 

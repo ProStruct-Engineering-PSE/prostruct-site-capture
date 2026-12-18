@@ -20,6 +20,7 @@ enum EditTarget: Identifiable {
     case hardware(HardwareKind, Record<HardwareValues>?)
     case chimney(Record<ChimneyValues>?)
     case roofing(Record<RoofingValues>?)
+    case postSupport(Record<PostSupportValues>?)
     case groundSlope(Record<GroundSlopeValues>?)
     case propertyLine(PropertyLineSide, Record<PropertyLineValues>?)
     case nearby(Record<NearbyStructureValues>?)
@@ -42,6 +43,7 @@ enum EditTarget: Identifiable {
         case .hardware(let k, let r): return "hardware-\(r?.id ?? "new-\(k.rawValue)")"
         case .chimney(let r): return "chimney-\(r?.id ?? "new")"
         case .roofing(let r): return "roofing-\(r?.id ?? "new")"
+        case .postSupport(let r): return "postsupport-\(r?.id ?? "new")"
         case .groundSlope(let r): return "slope-\(r?.id ?? "new")"
         case .propertyLine(let s, let r): return "line-\(r?.id ?? "new-\(s.rawValue)")"
         case .nearby(let r): return "nearby-\(r?.id ?? "new")"
@@ -73,7 +75,8 @@ struct FormRouter: View {
         switch target {
         case .building(let r): BuildingFormView(vm: vm, form: r.map(BuildingForm.init(editing:)) ?? BuildingForm())
         case .floor(let f, let b, let r):
-            FloorFormView(vm: vm, form: r.map(FloorForm.init(editing:)) ?? FloorForm(floor: f, buildingID: b))
+            FloorFormView(vm: vm, form: (r.map(FloorForm.init(editing:)) ?? FloorForm(floor: f, buildingID: b))
+                .askingForJob(vm.draft))
         case .wallType(let r):
             WallTypeFormView(vm: vm, form: r.map(WallTypeForm.init(editing:)) ?? WallTypeForm(lastUsed: vm.lastUsed))
         case .wall(let r): WallFormView(vm: vm, form: WallForm(editing: r, wallTypes: vm.draft.floorplan.wallTypes))
@@ -82,12 +85,15 @@ struct FormRouter: View {
         case .room(let r): RoomFormView(vm: vm, form: RoomForm(editing: r))
         case .member(let t, let f, let r):
             MemberFormView(vm: vm, form: r.map(MemberForm.init(editing:)) ?? MemberForm(type: t, floorID: f, lastUsed: vm.lastUsed))
-        case .foundation(let r): FoundationFormView(vm: vm, form: r.map(FoundationForm.init(editing:)) ?? FoundationForm())
+        case .foundation(let r):
+            FoundationFormView(vm: vm, form: (r.map(FoundationForm.init(editing:)) ?? FoundationForm()).askingForJob(vm.draft))
         case .sheathing(let r): SheathingFormView(vm: vm, form: r.map(SheathingForm.init(editing:)) ?? SheathingForm())
         case .hardware(let k, let r): HardwareFormView(vm: vm, form: r.map(HardwareForm.init(editing:)) ?? HardwareForm(kind: k))
         case .chimney(let r): ChimneyFormView(vm: vm, form: r.map(ChimneyForm.init(editing:)) ?? ChimneyForm())
         case .roofing(let r):
             RoofingFormView(vm: vm, form: r.map(RoofingForm.init(editing:)) ?? RoofingForm(buildingID: vm.buildingID))
+        case .postSupport(let r):
+            PostSupportFormView(vm: vm, form: r.map(PostSupportForm.init(editing:)) ?? PostSupportForm())
         case .groundSlope(let r):
             GroundSlopeFormView(vm: vm, form: r.map(GroundSlopeForm.init(editing:)) ?? GroundSlopeForm(buildingID: vm.buildingID))
         case .propertyLine(let s, let r):
@@ -220,6 +226,11 @@ struct BuildingFormView: View {
                           help: "Stand at that corner, face the way x runs, and read your compass (0 to 359).",
                           presets: OriginPresets.northReasons, field: "north_angle_deg")
             }
+            Section {
+                ChoiceRow(label: "Outside wall finish", options: ExteriorWallFinish.allCases, title: { $0.label },
+                          input: $form.exteriorWallFinish, help: BuildingForm.finishHelp,
+                          presets: BuildingForm.finishReasons, field: "exterior_wall_finish")
+            }
             Section("Floors in this building") {
                 ForEach(FloorID.allCases, id: \.self) { f in
                     Toggle(f.label, isOn: Binding(get: { form.floorIDs.contains(f) }, set: { on in
@@ -290,6 +301,15 @@ struct FloorFormView: View {
                           help: FloorForm.help["roof_slope_in_per_ft"], presets: [FloorForm.noRoofAbove],
                           field: "roof_slope_in_per_ft")
             }
+            Section {
+                FeetRow(label: "Plate height", input: $form.plateHeightFt, help: FloorForm.help["plate_height_ft"],
+                        presets: FloorForm.plateReasons, field: "plate_height_ft")
+                if form.showsAtticClearHeight {
+                    FeetRow(label: "Attic clear height", input: $form.atticClearHeightFt,
+                            help: FloorForm.help["attic_clear_height_ft"], presets: FloorForm.atticReasons,
+                            field: "attic_clear_height_ft")
+                }
+            }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["FL-1", "RF-2"])
         }
     }
@@ -330,6 +350,14 @@ struct WallTypeFormView: View {
                           field: "stud_width_in")
                 InchesRow(label: "Stud depth", input: $form.studDepthIn, presets: [WallTypeForm.studNotVisible],
                           field: "stud_depth_in")
+                Menu("Fill the usual stud spacing") {
+                    ForEach(WallTypeForm.usualSpacings, id: \.self) { s in
+                        Button(Units.inchesText(s)) { form.setSpacing(s) }
+                    }
+                }
+                .frame(minHeight: 44)
+                InchesRow(label: "Stud spacing", input: $form.studSpacingIn, help: WallTypeForm.spacingHelp,
+                          presets: [WallTypeForm.studNotVisible], field: "stud_spacing_in")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["WT-1"], wallID: form.measuredAtWallID)
         }
@@ -564,7 +592,10 @@ struct FoundationFormView: View {
         FormSheet(vm: vm, title: "Foundation", problems: $problems, value: form, media: form.evidence.media,
                   method: $form.evidence.method, deleteID: form.original?.id,
                   cantCheckRest: { form.cantCheckTheRest($0) },
-                  onSave: { problems = vm.save(form, itemIDs: ["FN-1", "FN-2", "FN-3"]); return problems.isEmpty }) {
+                  onSave: {
+                      problems = vm.save(form, itemIDs: FoundationForm.itemIDs(in: vm.draft))
+                      return problems.isEmpty
+                  }) {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     ValueEntry(label: "Type", cantCheck: $form.type.cantCheck, reason: $form.type.reason,
@@ -590,23 +621,52 @@ struct FoundationFormView: View {
                           help: FoundationForm.help["stem_wall_height_in"], presets: below, field: "stem_wall_height_in")
                 InchesRow(label: "Stem wall thickness", input: $form.stemWallThicknessIn, presets: below,
                           field: "stem_wall_thickness_in")
+                ChoiceRow(label: "Footing bars", options: FootingBars.allCases, title: { $0.label },
+                          input: $form.footingBars, help: FoundationForm.help["footing_bars"],
+                          presets: [FoundationForm.barsNotVisible], field: "footing_bars")
+            }
+            Section("Concrete strength (only from a record)") {
+                NumberRow(label: "Concrete strength", input: $form.concreteStrengthPsi, unit: "psi",
+                          help: FoundationForm.help["concrete_strength_psi"],
+                          presets: [FoundationForm.noConcreteRecord], field: "concrete_strength_psi")
+                if !form.concreteStrengthPsi.cantCheck {
+                    TextField("Which record (e.g. 1988 drawings, sheet S1)", text: $form.concreteStrengthSource,
+                              axis: .vertical)
+                        .frame(minHeight: 44)
+                    FieldProblem(field: "concrete_strength_source")
+                }
             }
             Section("Crawl space and slab") {
                 InchesRow(label: "Crawl space height", input: $form.crawlSpaceHeightIn, presets: ["No crawl space"],
                           field: "crawl_space_height_in")
+                InchesRow(label: "Cripple wall height (0 if none)", input: $form.crippleWallHeightIn,
+                          help: FoundationForm.help["cripple_wall_height_in"], presets: [FoundationForm.noCrawlSpace],
+                          field: "cripple_wall_height_in")
+                InchesRow(label: "Outside ground above the crawl space", input: $form.exteriorGradeAboveCrawlIn,
+                          help: FoundationForm.help["exterior_grade_above_crawl_in"],
+                          presets: [FoundationForm.noCrawlSpace, FoundationForm.outsideLower],
+                          field: "exterior_grade_above_crawl_in")
                 InchesRow(label: "Slab thickness", input: $form.slabThicknessIn, presets: ["No slab", "Slab edge not visible"],
                           field: "slab_thickness_in")
+                if form.showsMoistureBarrier {
+                    YesNoRow(label: "Moisture barrier visible under the slab?", input: $form.slabMoistureBarrierVisible,
+                             help: FoundationForm.help["slab_moisture_barrier_visible"],
+                             presets: [FoundationForm.cantTellBarrier, "No slab"], field: "slab_moisture_barrier_visible")
+                }
             }
             Section("Sill plate and anchor bolts") {
                 InchesRow(label: "Sill plate width", input: $form.sillPlateWidthIn,
                           help: FoundationForm.help["sill_plate_width_in"], field: "sill_plate_width_in")
                 InchesRow(label: "Sill plate depth", input: $form.sillPlateDepthIn, field: "sill_plate_depth_in")
+                ChoiceRow(label: "Sill plate species (from the stamp)", options: SillSpecies.allCases, title: { $0.label },
+                          input: $form.sillSpecies, help: FoundationForm.help["sill_species"],
+                          presets: [FoundationForm.noSillStamp], field: "sill_species")
                 InchesRow(label: "Anchor bolt diameter", input: $form.anchorBoltDiameterIn, field: "anchor_bolt_diameter_in")
                 InchesRow(label: "Anchor bolt spacing", input: $form.anchorBoltSpacingIn, field: "anchor_bolt_spacing_in")
                 InchesRow(label: "Anchor bolt edge distance", input: $form.anchorBoltEdgeDistanceIn,
                           help: FoundationForm.help["anchor_bolt_edge_distance_in"], field: "anchor_bolt_edge_distance_in")
             }
-            EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["FN-1", "FN-2", "FN-3"],
+            EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: FoundationForm.itemIDs(in: vm.draft),
                             elementID: form.original?.id)
         }
     }
@@ -677,6 +737,34 @@ struct ChimneyFormView: View {
                           field: "condition")
                 WallPicker(vm: vm, label: "Wall it's on", wallID: $form.wallID, field: "wall_id")
             }
+            Section("Where it is and what it does") {
+                ChoiceRow(label: "Position", options: ChimneyPosition.allCases, title: { $0.label },
+                          input: $form.position, help: ChimneyForm.help["position"], field: "position")
+                ChoiceRow(label: "Storeys it passes", options: [1, 2, 3, 4], title: { String($0) },
+                          input: $form.stories, help: ChimneyForm.help["stories"], field: "stories")
+                Menu("Pick what it serves") {
+                    ForEach(ChimneyForm.servesChoices, id: \.self) { c in Button(c) { form.setServes(c) } }
+                }
+                .frame(minHeight: 44)
+                TextValueRow(label: "What it serves", input: $form.serves, help: ChimneyForm.help["serves"],
+                             presets: ["Owner does not know"], field: "serves")
+                YesNoRow(label: "Does the work touch it?", input: $form.affectedByWork,
+                         help: ChimneyForm.help["affected_by_work"], presets: ["Scope does not say"],
+                         field: "affected_by_work")
+            }
+            Section("Steel and footing") {
+                YesNoRow(label: "Reinforced (steel bars inside)?", input: $form.reinforced,
+                         help: ChimneyForm.help["reinforced"], presets: [ChimneyForm.reinforcingHidden],
+                         field: "reinforced")
+                YesNoRow(label: "Anchored to the roof or floors?", input: $form.anchored,
+                         help: ChimneyForm.help["anchored"], presets: [ChimneyForm.noAtticAccess], field: "anchored")
+                InchesRow(label: "Footing width", input: $form.footingWidthIn, help: ChimneyForm.help["footing_width_in"],
+                          presets: [ChimneyForm.footingHidden], field: "footing_width_in")
+                InchesRow(label: "Footing length", input: $form.footingLengthIn, presets: [ChimneyForm.footingHidden],
+                          field: "footing_length_in")
+                InchesRow(label: "Footing depth", input: $form.footingDepthIn, presets: [ChimneyForm.footingHidden],
+                          field: "footing_depth_in")
+            }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["RF-3"], wallID: form.wallID)
         }
     }
@@ -696,10 +784,61 @@ struct RoofingFormView: View {
                 ChoiceRow(label: "Roof covering", options: RoofingMaterial.allCases, title: { $0.label },
                           input: $form.material, field: "material")
                 IntRow(label: "Layers", input: $form.layers, field: "layers")
-                ChoiceRow(label: "Roof sheathing", options: RoofSheathing.allCases, title: { $0.label },
-                          input: $form.roofSheathing, presets: ["No attic access"], field: "roof_sheathing")
+                ChoiceRow(label: "Roof sheathing", options: form.sheathingChoices, title: { $0.label },
+                          input: $form.roofSheathing, help: RoofingForm.sheathingHelp,
+                          presets: RoofingForm.sheathingReasons, field: "roof_sheathing")
             }
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: ["RF-1"], elementID: form.original?.id)
+        }
+    }
+}
+
+/// Round 3 (REM-4): what exists today under a place where the plans put a new post.
+struct PostSupportFormView: View {
+    let vm: VisitViewModel
+    @State var form: PostSupportForm
+    @State private var problems: [FormProblem] = []
+    var body: some View {
+        FormSheet(vm: vm, title: "Under a new post", problems: $problems, value: form, media: form.evidence.media,
+                  method: $form.evidence.method, deleteID: form.original?.id,
+                  cantCheckRest: { form.cantCheckTheRest($0) },
+                  onSave: { problems = vm.save(form, itemIDs: [PostSupportForm.itemID]); return problems.isEmpty }) {
+            Section {
+                Text(PostSupportForm.help).font(.callout)
+                TextField("Where (e.g. north end of the kitchen wall)", text: $form.location, axis: .vertical)
+                    .frame(minHeight: 44)
+                FieldProblem(field: "location")
+                WallPicker(vm: vm, label: "Wall being removed", wallID: $form.wallID, field: "wall_id")
+            }
+            Section("What is under it today") {
+                VStack(alignment: .leading, spacing: 6) {
+                    ValueEntry(label: "What is under it", cantCheck: $form.supportKind.cantCheck,
+                               reason: $form.supportKind.reason, method: $form.supportKind.method,
+                               presets: [PostSupportForm.cantSee]) {
+                        Picker("What is under it", selection: Binding(get: { form.supportKind.value },
+                                                                       set: { if let k = $0 { form.setKind(k) } })) {
+                            Text("Pick one").tag(PostSupportKind?.none)
+                            ForEach(PostSupportKind.allCases, id: \.self) { Text($0.label).tag(Optional($0)) }
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    FieldProblem(field: "support_kind")
+                    if let k = form.supportKind.value { HelpText(text: k.help) }
+                }
+                .fieldID("support_kind")
+            }
+            if form.supportKind.value == .footing {
+                Section("Footing size (if you can see it)") {
+                    InchesRow(label: "Footing width", input: $form.footingWidthIn, presets: [PostSupportForm.footingHidden],
+                              field: "footing_width_in")
+                    InchesRow(label: "Footing length", input: $form.footingLengthIn, presets: [PostSupportForm.footingHidden],
+                              field: "footing_length_in")
+                    InchesRow(label: "Footing depth", input: $form.footingDepthIn, presets: [PostSupportForm.footingHidden],
+                              field: "footing_depth_in")
+                }
+            }
+            EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: [PostSupportForm.itemID],
+                            elementID: form.original?.id, wallID: form.wallID)
         }
     }
 }

@@ -57,6 +57,7 @@ final class UXFlowTests: XCTestCase {
         let saver = FormSaver(writer: w, engineerID: "ENG-0007")
         var wt = WallTypeForm(); wt.thicknessIn.value = 4.5; wt.measuredAtWallID = "W-1"
         wt.studWidthIn = .cantCheck("Studs not visible"); wt.studDepthIn = .cantCheck("Studs not visible")
+        wt.studSpacingIn = .cantCheck("Studs not visible")
         let typeID = try saver.save(wt).id
         let wall = try FloorPlan.WallTypes.assign(typeID, to: w.draft.floorplan.walls[0], types: w.draft.floorplan.wallTypes)
         try w.apply(.upsertWall(wall))
@@ -147,6 +148,7 @@ final class UXFlowTests: XCTestCase {
         let w = MemoryVisitWriter(sampleDraft())
         var wt = WallTypeForm(); wt.thicknessIn.value = 6.5; wt.measuredAtWallID = "W-1"
         wt.studWidthIn = .cantCheck("Studs not visible"); wt.studDepthIn = .cantCheck("Studs not visible")
+        wt.studSpacingIn = .cantCheck("Studs not visible")
         let typeID = try FormSaver(writer: w, engineerID: "ENG-0007").save(wt).id
         XCTAssertEqual(WallBulk.title(typeID: typeID, side: .exterior, in: w.draft, includeAssigned: false),
                        "Set Wall type 1, 6 1/2\" thick on 4 outside walls")

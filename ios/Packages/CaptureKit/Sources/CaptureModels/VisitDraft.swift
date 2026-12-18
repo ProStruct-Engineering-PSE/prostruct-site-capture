@@ -132,6 +132,7 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         clean(&floorplan.buildings); clean(&floorplan.floors); clean(&floorplan.wallTypes); clean(&floorplan.walls)
         clean(&floorplan.openings); clean(&floorplan.rooms); clean(&structure.members); clean(&structure.foundations)
         clean(&structure.sheathing); clean(&structure.hardware); clean(&structure.chimneys); clean(&structure.roofing)
+        clean(&structure.postSupports)
         clean(&site.groundSlopes); clean(&site.propertyLines); clean(&site.nearbyStructures); clean(&site.utilities)
         clean(&measurements.measurements)
         site.yard.photos.removeAll { $0 == id }
@@ -149,6 +150,7 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         s.formUnion(structure.foundations.map(\.id)); s.formUnion(structure.sheathing.map(\.id))
         s.formUnion(structure.hardware.map(\.id)); s.formUnion(structure.chimneys.map(\.id))
         s.formUnion(structure.roofing.map(\.id)); s.formUnion(site.groundSlopes.map(\.id))
+        s.formUnion(structure.postSupports.map(\.id))
         s.formUnion(site.propertyLines.map(\.id)); s.formUnion(site.nearbyStructures.map(\.id))
         s.formUnion(site.utilities.map(\.id)); s.formUnion(measurements.measurements.map(\.id))
         return s
@@ -172,6 +174,7 @@ public enum VisitChange: Codable, Equatable, Sendable {
     case upsertHardware(Record<HardwareValues>)
     case upsertChimney(Record<ChimneyValues>)
     case upsertRoofing(Record<RoofingValues>)
+    case upsertPostSupport(Record<PostSupportValues>)
     case upsertGroundSlope(Record<GroundSlopeValues>)
     case upsertPropertyLine(Record<PropertyLineValues>)
     case upsertNearbyStructure(Record<NearbyStructureValues>)
@@ -235,6 +238,7 @@ public enum VisitChange: Codable, Equatable, Sendable {
         case .upsertHardware(let r): up(&d.structure.hardware, r)
         case .upsertChimney(let r): up(&d.structure.chimneys, r)
         case .upsertRoofing(let r): up(&d.structure.roofing, r)
+        case .upsertPostSupport(let r): up(&d.structure.postSupports, r)
         case .upsertGroundSlope(let r): up(&d.site.groundSlopes, r)
         case .upsertPropertyLine(let r): up(&d.site.propertyLines, r)
         case .upsertNearbyStructure(let r): up(&d.site.nearbyStructures, r)
@@ -248,6 +252,7 @@ public enum VisitChange: Codable, Equatable, Sendable {
             d.structure.members.removeAll { $0.id == id }; d.structure.foundations.removeAll { $0.id == id }
             d.structure.sheathing.removeAll { $0.id == id }; d.structure.hardware.removeAll { $0.id == id }
             d.structure.chimneys.removeAll { $0.id == id }; d.structure.roofing.removeAll { $0.id == id }
+            d.structure.postSupports.removeAll { $0.id == id }
             d.site.groundSlopes.removeAll { $0.id == id }; d.site.propertyLines.removeAll { $0.id == id }
             d.site.nearbyStructures.removeAll { $0.id == id }; d.site.utilities.removeAll { $0.id == id }
             d.measurements.measurements.removeAll { $0.id == id }

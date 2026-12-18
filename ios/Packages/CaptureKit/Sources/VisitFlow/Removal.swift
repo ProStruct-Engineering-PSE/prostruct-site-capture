@@ -82,6 +82,7 @@ public enum Removal {
         let fp = d.floorplan, s = d.structure, site = d.site
         scan(fp.buildings); scan(fp.floors); scan(fp.wallTypes); scan(fp.walls); scan(fp.openings); scan(fp.rooms)
         scan(s.members); scan(s.foundations); scan(s.sheathing); scan(s.hardware); scan(s.chimneys); scan(s.roofing)
+        scan(s.postSupports)
         scan(site.groundSlopes); scan(site.propertyLines); scan(site.nearbyStructures); scan(site.utilities)
         scan(d.measurements.measurements)
         if site.yard.photos.contains(id) { add("Yard") }
