@@ -1,3 +1,4 @@
+import { SLACK_WEBHOOK } from "./monitor/slack.js";
 import { GOOGLE_CLIENT_ID, type GoogleConfig } from "./auth/google.js";
 import { isProduction } from "./standins.js";
 // Server configuration. Everything comes from environment variables (see server/README.md and server/.env.example).
@@ -21,7 +22,7 @@ export type HubMode = "standin" | "http";
  */
 export type EngineerAccess = "hub_cp" | "allow_list";
 export type StorageMode = "local" | "gcs";
-export type AlertMode = "log" | "smtp";
+export type AlertMode = "log" | "smtp" | "slack";
 export type FableMode = "standin" | "bedrock";
 export type QuestionsMode = "sample" | "http";
 
@@ -83,6 +84,8 @@ export interface Config {
   /** "Sign in with Google" (docs/GOOGLE_SIGNIN.md). null = email code only. Needs the real Hub sign-in. */
   google: GoogleConfig | null;
   smtp: SmtpConfig | null;
+  /** Slack incoming webhook for alerts (ALERT_MODE=slack). A secret: never logged. */
+  slackWebhookUrl: string | null;
   /** STAND-IN fable_checklist when "standin". The provider reads the FABLE_* details itself (checklist/fable.ts). */
   fableMode: FableMode;
   /** STAND-IN question_source when "sample". */
@@ -286,7 +289,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     else problems.push("TRUST_PROXY must be false or the number of proxy hops in front of the server (1-9)");
   }
 
-  const alertMode = mode("ALERT_MODE", ["log", "smtp"] as const, "log");
+  // Slack is the default as soon as a webhook is set (Talha, 19 Dec 2026: alerts on Slack only).
+  const alertMode = mode("ALERT_MODE", ["log", "smtp", "slack"] as const, text("SLACK_WEBHOOK_URL") ? "slack" : "log");
+  let slackWebhookUrl: string | null = null;
+  if (alertMode === "slack") {
+    const u = text("SLACK_WEBHOOK_URL");
+    if (!u) problems.push("SLACK_WEBHOOK_URL is required when ALERT_MODE=slack");
+    else if (!SLACK_WEBHOOK.test(u)) problems.push("SLACK_WEBHOOK_URL must be a Slack incoming webhook (https://hooks.slack.com/services/...)");
+    else slackWebhookUrl = u;
+  }
   let smtp: SmtpConfig | null = null;
   if (alertMode === "smtp") {
     const missing = ["SMTP_HOST", "ALERT_EMAIL_FROM", "ALERT_EMAIL_TO"].filter((k) => !text(k));
@@ -330,7 +341,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (storageMode !== "gcs") problems.push("STORAGE_MODE is local (STAND-IN storage_bucket): set STORAGE_MODE=gcs and CAPTURE_BUCKET");
     if (questionsMode !== "http") problems.push("QUESTIONS_SOURCE is sample (STAND-IN question_source): set QUESTIONS_SOURCE=http and QUESTIONS_URL_TEMPLATE");
     if (fableMode !== "bedrock") problems.push("FABLE_MODE is standin (STAND-IN fable_checklist): set FABLE_MODE=bedrock, FABLE_MODEL_ID, FABLE_AWS_REGION and AWS credentials");
-    if (alertMode !== "smtp") problems.push("ALERT_MODE is log (STAND-IN alert_email): set ALERT_MODE=smtp and the SMTP_* / ALERT_EMAIL_* settings");
+    if (alertMode === "log") problems.push("ALERT_MODE is log (STAND-IN alert_email): set SLACK_WEBHOOK_URL (Slack alerts), or ALERT_MODE=smtp and the SMTP_* / ALERT_EMAIL_* settings");
     if (env.DEV_SIGNIN_CODE) problems.push("DEV_SIGNIN_CODE must not be set in production");
   }
 
@@ -387,6 +398,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     posthog,
     google,
     smtp,
+    slackWebhookUrl,
     fableMode,
     questionsMode,
   };
@@ -438,6 +450,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     posthog: null,
     google: null,
     smtp: null,
+    slackWebhookUrl: null,
     fableMode: "standin",
     questionsMode: "sample",
     ...over,

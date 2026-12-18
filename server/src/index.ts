@@ -13,6 +13,7 @@ import { PostHogForwarder } from "./analytics.js";
 import { log, setLogSink } from "./log.js";
 import { LogAlertSink, type AlertSink } from "./monitor/alerts.js";
 import { EmailAlertSink, smtpTransport } from "./monitor/email.js";
+import { SlackAlertSink } from "./monitor/slack.js";
 import { activeStandIns, isProduction } from "./standins.js";
 import { GcsStorage } from "./storage/gcs.js";
 import { LocalFolderStorage } from "./storage/local.js";
@@ -48,6 +49,7 @@ export async function buildStorage(config: Config): Promise<StorageBackend> {
 }
 
 export function buildAlertSink(config: Config): AlertSink {
+  if (config.alertMode === "slack" && config.slackWebhookUrl) return new SlackAlertSink(config.slackWebhookUrl);
   return config.alertMode === "smtp" && config.smtp ? new EmailAlertSink(smtpTransport(config.smtp), config.smtp.from, config.smtp.to) : new LogAlertSink();
 }
 

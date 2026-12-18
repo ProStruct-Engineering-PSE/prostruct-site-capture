@@ -166,7 +166,19 @@ Seen while reading Hub's code (read-only clone). Our server works around each on
 - Check: `npm run check:questions -- <project number>`. One GET for that project, then the same format check the
   server runs. Read-only.
 
-### 6.5 Alert emails: Talha (choose the mail service)
+### 6.5 Alerts: Slack (Talha, 19 Dec 2026: Slack only, no email)
+
+| Setting | Value |
+|---|---|
+| `SLACK_WEBHOOK_URL` | a Slack **incoming webhook** for the alerts channel (`https://hooks.slack.com/services/...`). A secret: only in the host's settings. Setting it switches `ALERT_MODE` to `slack` |
+
+- How to get one: Slack → the alerts channel → channel name → **Integrations** → **Add an app** → **Incoming WebHooks**
+  (or api.slack.com/apps → your app → Incoming Webhooks → Add New Webhook to Workspace) → pick the channel → copy the URL.
+- Real: one Slack message per alert (same dedupe and hourly digest as email): visit ID, project number, error code,
+  reason. Never an address, name or photo. If Slack can't be reached, the alert is logged as `monitor.alert_failed`.
+- Code: `server/src/monitor/slack.ts`; tests: `server/test/slack.test.ts`.
+
+### 6.5.1 Alert emails (not used; kept as an option)
 
 Any mail service that offers SMTP works (Google Workspace, Microsoft 365, Amazon SES, Postmark, SendGrid, ...). We
 don't pick one or quote prices.
