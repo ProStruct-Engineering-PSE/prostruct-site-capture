@@ -4,11 +4,32 @@ import Foundation
 // Forms for site.json and measurements.json: ground slope, property lines, nearby structures, utilities, yard,
 // tape measurements.
 
+/// Site distances are taped from a scanned wall. A visit with no room scan has no wall to name: the record is then
+/// saved with the wall empty and this reason (never a made-up wall).
+public enum SiteWall {
+    public static let noScanReason = "No room scan in this visit"
+    public static let noScanHelp = "No room is scanned, so there is no wall to pick. It is saved without one; say in "
+        + "the note where you measured from."
+
+    /// The reason to store when the visit has no scanned wall at all, else nil (then a wall must be picked).
+    public static func reasonIfNoWalls(_ d: VisitDraft) -> String? { d.floorplan.walls.isEmpty ? noScanReason : nil }
+
+    /// The wall for the record: the picked one; or none with the reason noted; or a problem asking to pick one.
+    static func take(_ wallID: String?, field: String, ask: String, noWallReason: String?,
+                     into a: inout RecordAssembler) -> String? {
+        if let w = wallID { return w }
+        if let r = noWallReason, ReasonText.isValid(r) { a.nullReasons[field] = ReasonText.clean(r) } else { a.problem(field, ask) }
+        return nil
+    }
+}
+
 public struct GroundSlopeForm: RecordForm, Equatable {
     public typealias Values = GroundSlopeValues
     public var original: Record<GroundSlopeValues>?
     public var buildingID: String
     public var nearWallID: String?
+    /// Set when the visit has no scanned wall (`forVisit`): the record is saved without a wall, with this reason.
+    public var noWallReason: String?
     /// The downhill way.
     public var direction: FieldInput<Direction>
     /// How much the ground drops, in feet, over the taped distance.
@@ -27,6 +48,7 @@ public struct GroundSlopeForm: RecordForm, Equatable {
 
     public init(editing r: Record<GroundSlopeValues>) {
         original = r; buildingID = r.values.buildingID; nearWallID = r.values.nearWallID
+        noWallReason = r.evidence.nullReasons["near_wall_id"]
         direction = .from(r.values.direction, field: "direction", evidence: r.evidence)
         dropFt = .from(r.values.dropFt, field: "drop_ft", evidence: r.evidence)
         overDistanceFt = .from(r.values.overDistanceFt, field: "over_distance_ft", evidence: r.evidence)
@@ -37,8 +59,9 @@ public struct GroundSlopeForm: RecordForm, Equatable {
 
     public func build(id: String, stamp: Stamp) throws -> Record<GroundSlopeValues> {
         var a = RecordAssembler()
-        if nearWallID == nil { a.problem("near_wall_id", "Pick the wall the slope is next to.") }
-        let v = GroundSlopeValues(buildingID: buildingID, nearWallID: nearWallID ?? "",
+        let wall = SiteWall.take(nearWallID, field: "near_wall_id", ask: "Pick the wall the slope is next to.",
+                                 noWallReason: noWallReason, into: &a)
+        let v = GroundSlopeValues(buildingID: buildingID, nearWallID: wall,
                                   direction: a.take("direction", "Downhill direction", direction),
                                   dropFt: a.take("drop_ft", "Drop", dropFt, check: Checks.notNegative),
                                   overDistanceFt: a.take("over_distance_ft", "Taped distance", overDistanceFt,
@@ -48,6 +71,9 @@ public struct GroundSlopeForm: RecordForm, Equatable {
     }
 
     public static func change(_ r: Record<GroundSlopeValues>) -> VisitChange { .upsertGroundSlope(r) }
+
+    /// The same form for this visit: with no scanned wall, it can be saved without one.
+    public func forVisit(_ d: VisitDraft) -> GroundSlopeForm { var f = self; f.noWallReason = SiteWall.reasonIfNoWalls(d); return f }
 }
 
 extension LineIdentifiedBy {
@@ -67,6 +93,8 @@ public struct PropertyLineForm: RecordForm, Equatable {
     public var original: Record<PropertyLineValues>?
     public var side: PropertyLineSide
     public var fromWallID: String?
+    /// Set when the visit has no scanned wall (`forVisit`): the record is saved without a wall, with this reason.
+    public var noWallReason: String?
     /// Taped distance from the wall to the line, in feet.
     public var distanceFt: FieldInput<Double>
     /// How the line was found. Required: a fence is not always the property line.
@@ -84,6 +112,7 @@ public struct PropertyLineForm: RecordForm, Equatable {
 
     public init(editing r: Record<PropertyLineValues>) {
         original = r; side = r.values.side; fromWallID = r.values.fromWallID
+        noWallReason = r.evidence.nullReasons["from_wall_id"]
         distanceFt = .from(r.values.distanceFt, field: "distance_ft", evidence: r.evidence)
         identifiedBy = r.values.identifiedBy; identifiedNote = r.values.identifiedNote ?? ""
         evidence = EvidenceInput(r.evidence)
@@ -93,12 +122,13 @@ public struct PropertyLineForm: RecordForm, Equatable {
 
     public func build(id: String, stamp: Stamp) throws -> Record<PropertyLineValues> {
         var a = RecordAssembler()
-        if fromWallID == nil { a.problem("from_wall_id", "Pick the wall you taped from.") }
+        let wall = SiteWall.take(fromWallID, field: "from_wall_id", ask: "Pick the wall you taped from.",
+                                 noWallReason: noWallReason, into: &a)
         if identifiedBy == nil { a.problem("identified_by", "Say how the line was identified.") }
         if identifiedBy == .other && identifiedNote.nonEmpty == nil {
             a.problem("identified_note", "Say how the line was identified.")
         }
-        let v = PropertyLineValues(side: side, fromWallID: fromWallID ?? "",
+        let v = PropertyLineValues(side: side, fromWallID: wall,
                                    distanceFt: a.take("distance_ft", "Distance", distanceFt, check: Checks.notNegative),
                                    identifiedBy: identifiedBy ?? .other, identifiedNote: identifiedNote.nonEmpty)
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
@@ -106,6 +136,9 @@ public struct PropertyLineForm: RecordForm, Equatable {
     }
 
     public static func change(_ r: Record<PropertyLineValues>) -> VisitChange { .upsertPropertyLine(r) }
+
+    /// The same form for this visit: with no scanned wall, it can be saved without one.
+    public func forVisit(_ d: VisitDraft) -> PropertyLineForm { var f = self; f.noWallReason = SiteWall.reasonIfNoWalls(d); return f }
 }
 
 public struct NearbyStructureForm: RecordForm, Equatable {
@@ -116,6 +149,8 @@ public struct NearbyStructureForm: RecordForm, Equatable {
     public var kind: String
     public var description: String
     public var fromWallID: String?
+    /// Set when the visit has no scanned wall (`forVisit`): the record is saved without a wall, with this reason.
+    public var noWallReason: String?
     public var distanceFt: FieldInput<Double>
     public var evidence: EvidenceInput
 
@@ -128,6 +163,7 @@ public struct NearbyStructureForm: RecordForm, Equatable {
 
     public init(editing r: Record<NearbyStructureValues>) {
         original = r; kind = r.values.kind; description = r.values.description; fromWallID = r.values.fromWallID
+        noWallReason = r.evidence.nullReasons["from_wall_id"]
         distanceFt = .from(r.values.distanceFt, field: "distance_ft", evidence: r.evidence)
         evidence = EvidenceInput(r.evidence)
     }
@@ -139,14 +175,18 @@ public struct NearbyStructureForm: RecordForm, Equatable {
     public func build(id: String, stamp: Stamp) throws -> Record<NearbyStructureValues> {
         var a = RecordAssembler()
         let k = a.require("kind", "What it is", kind)
-        if fromWallID == nil { a.problem("from_wall_id", "Pick the wall you taped from.") }
-        let v = NearbyStructureValues(kind: k, description: ReasonText.clean(description), fromWallID: fromWallID ?? "",
+        let wall = SiteWall.take(fromWallID, field: "from_wall_id", ask: "Pick the wall you taped from.",
+                                 noWallReason: noWallReason, into: &a)
+        let v = NearbyStructureValues(kind: k, description: ReasonText.clean(description), fromWallID: wall,
                                       distanceFt: a.take("distance_ft", "Distance", distanceFt, check: Checks.notNegative))
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
         return try a.finish(Record(id: id, values: v, evidence: e))
     }
 
     public static func change(_ r: Record<NearbyStructureValues>) -> VisitChange { .upsertNearbyStructure(r) }
+
+    /// The same form for this visit: with no scanned wall, it can be saved without one.
+    public func forVisit(_ d: VisitDraft) -> NearbyStructureForm { var f = self; f.noWallReason = SiteWall.reasonIfNoWalls(d); return f }
 }
 
 extension UtilityKind {

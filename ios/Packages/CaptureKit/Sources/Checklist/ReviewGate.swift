@@ -154,7 +154,7 @@ public enum ReviewGate {
         add(d.floorplan.buildings); add(d.floorplan.floors); add(d.floorplan.wallTypes); add(d.floorplan.walls)
         add(d.floorplan.openings); add(d.floorplan.rooms)
         add(d.structure.members); add(d.structure.foundations); add(d.structure.sheathing); add(d.structure.hardware)
-        add(d.structure.chimneys); add(d.structure.roofing)
+        add(d.structure.chimneys); add(d.structure.roofing); add(d.structure.postSupports)
         add(d.site.groundSlopes); add(d.site.propertyLines); add(d.site.nearbyStructures); add(d.site.utilities)
         add(d.measurements.measurements)
         return out

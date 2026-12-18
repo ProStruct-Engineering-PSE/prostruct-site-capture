@@ -138,7 +138,7 @@ extension VisitStep {
         if fp.walls.contains(where: { $0.id == id }) || fp.openings.contains(where: { $0.id == id })
             || fp.rooms.contains(where: { $0.id == id }) { return .rooms }
         let structure: [String] = s.members.map(\.id) + s.foundations.map(\.id) + s.sheathing.map(\.id)
-            + s.hardware.map(\.id) + s.chimneys.map(\.id) + s.roofing.map(\.id)
+            + s.hardware.map(\.id) + s.chimneys.map(\.id) + s.roofing.map(\.id) + s.postSupports.map(\.id)
         if structure.contains(id) { return .structure }
         if site.utilities.contains(where: { $0.id == id }) { return .utilities }
         let siteIDs: [String] = site.groundSlopes.map(\.id) + site.propertyLines.map(\.id) + site.nearbyStructures.map(\.id)

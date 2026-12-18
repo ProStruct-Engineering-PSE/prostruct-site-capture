@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { test } from "node:test";
 import { repoRoot } from "../src/contracts.js";
-import { loadStandardFile, parseStandardFile, standardItemsFor } from "../src/checklist/standard.js";
+import { isKnownPlanGenPath, loadStandardFile, parseStandardFile, planGenMap, PLANGEN_PATHS, standardItemsFor }
+  from "../src/checklist/standard.js";
 import { JOB_TYPES } from "../src/checklist/types.js";
 
 const schemaDir = resolve(repoRoot, "contracts/package-schema/v0.1");
@@ -73,4 +74,79 @@ test("a broken standard list is refused", () => {
   const bad = JSON.parse(good);
   bad.items[0].how = "video";
   assert.throws(() => parseStandardFile(JSON.stringify(bad)), /how video/);
+});
+
+// Round 3: plan generator field paths kept with the checklist items (docs/CHECKLIST.md section 7).
+
+test("every plangen_map entry points at a real schema field of a record the item lists", () => {
+  const f = loadStandardFile();
+  const map = planGenMap(f);
+  assert.ok(map.length > 0);
+  const all = [...f.items, ...Object.values(f.extras).flat()];
+  for (const m of map) {
+    const item = all.find((i) => i.id === m.item_id)!;
+    assert.ok(item.records.includes(m.record), `${m.item_id}: ${m.record} is not one of its records`);
+    assert.ok(item.values.includes(m.field), `${m.item_id}: ${m.field} is not one of its values`);
+    assert.ok(m.field in propsOf(m.record), `${m.item_id}: ${m.record}.${m.field} is not in the package schema`);
+  }
+});
+
+test("plangen_map uses only the known plan generator paths; an unknown target is words only", () => {
+  const map = planGenMap(loadStandardFile());
+  for (const m of map) {
+    if (m.path === null) assert.ok(m.hint && m.hint.length > 3, `${m.item_id} ${m.field}: no path needs a hint`);
+    else assert.ok(isKnownPlanGenPath(m.path), `${m.item_id}: ${m.path}`);
+  }
+  const path = (item: string, field: string) => map.find((m) => m.item_id === item && m.field === field)?.path;
+  assert.equal(path("BLD-4", "exterior_wall_finish"), "finishes.exterior_wall");
+  assert.equal(path("FN-2", "sill_species"), "materials.sill_species");
+  assert.equal(path("FN-1", "footing_width_in"), "existing_footings.width_in");
+  assert.equal(path("FN-1", "footing_depth_in"), "existing_footings.depth_in");
+  assert.equal(path("FN-1", "footing_bars"), "existing_footings.bars");
+  assert.equal(path("FN-1", "concrete_strength_psi"), "materials.concrete_fc_existing_psi");
+  assert.equal(path("RF-3", "affected_by_work"), "chimneys[].affected_by_work");
+  assert.deepEqual(map.find((m) => m.item_id === "RF-1"), {
+    record: "structure.roofing", field: "roof_sheathing", path: null, hint: "roof panel type", item_id: "RF-1",
+  });
+  const used = new Set(map.map((m) => m.path).filter((p): p is string => !!p && !p.startsWith("chimneys[].")));
+  assert.deepEqual([...used].sort(), [...PLANGEN_PATHS].sort());
+  assert.equal(isKnownPlanGenPath("materials.made_up"), false);
+  assert.equal(isKnownPlanGenPath("chimneys[0].material"), false);
+});
+
+test("a standard list with an invented path or a stray field is refused", () => {
+  const good = readFileSync(resolve(repoRoot, "shared/checklists/standard-v0.1.json"), "utf8");
+  const change = (map: unknown) => {
+    const doc = JSON.parse(good);
+    doc.items.find((i: { id: string }) => i.id === "BLD-4").plangen_map = map;
+    return JSON.stringify(doc);
+  };
+  const entry = { record: "floorplan.buildings", field: "exterior_wall_finish" };
+  assert.throws(() => parseStandardFile(change([{ ...entry, path: "finishes.made_up" }])), /not a known plan generator path/);
+  assert.throws(() => parseStandardFile(change([{ ...entry, field: "north_angle_deg", path: "finishes.exterior_wall" }])),
+    /does not ask for/);
+  assert.throws(() => parseStandardFile(change([{ ...entry, path: null }])), /needs a path or a hint/);
+});
+
+test("plangen_map never reaches the engineer's checklist", () => {
+  const f = loadStandardFile();
+  for (const jt of JOB_TYPES) {
+    const text = JSON.stringify(standardItemsFor(f, jt));
+    assert.ok(!text.includes("plangen"), jt);
+    assert.ok(!text.includes("existing_footings"), jt);
+  }
+});
+
+test("round 3 items are in the lists, required, with help", () => {
+  const f = loadStandardFile();
+  const all = new Map([...f.items, ...Object.values(f.extras).flat()].map((i) => [i.id, i]));
+  for (const id of ["BLD-4", "FL-2", "GC-6", "GC-7", "REM-4"]) {
+    const i = all.get(id);
+    assert.ok(i, id);
+    assert.equal(i.required, true, id);
+    assert.ok(i.help.length > 60 && i.why.length > 30, id);
+  }
+  assert.equal(all.get("REM-4")!.required_if_present, true);
+  assert.deepEqual(standardItemsFor(f, "garage_conversion").slice(-2).map((i) => i.id), ["GC-6", "GC-7"]);
+  assert.equal(standardItemsFor(f, "remodel").at(-1)!.id, "REM-4");
 });

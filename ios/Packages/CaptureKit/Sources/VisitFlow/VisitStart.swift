@@ -168,7 +168,7 @@ public enum BuildingSetup {
 public enum ChecklistConversion {
     /// "R if present" items in the standard list (docs/CHECKLIST.md §1). The checklist response has no field for this
     /// yet (contract request), so it is known by ID.
-    public static let requiredIfPresentIDs: Set<String> = ["RF-3", "ST-3"]
+    public static let requiredIfPresentIDs: Set<String> = ["RF-3", "ST-3", "REM-4"]
 
     public static func entries(from c: ChecklistResponse, questions: SiteQuestionSet?) -> [ChecklistEntry] {
         let qs = questions?.siteVisitQuestions ?? []

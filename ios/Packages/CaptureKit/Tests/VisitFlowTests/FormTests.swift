@@ -36,6 +36,7 @@ extension BuildingForm {
     /// The ready-made words a test engineer would pick (a new form starts empty: nothing is guessed).
     mutating func fillOriginForTest() {
         origin = OriginPresets.corners[0]; xAxis = OriginPresets.xAxes[0]; yAxis = OriginPresets.yAxes[0]
+        exteriorWallFinish.value = .stucco
     }
 }
 
@@ -88,9 +89,10 @@ final class FloorplanFormTests: XCTestCase {
     func testBuilding() throws {
         var f = BuildingForm()
         XCTAssertEqual(f.origin, "", "a new building's origin is never guessed")
-        XCTAssertEqual(problems { _ = try f.build(id: "B-1", stamp: stamp) }.count, 4, "origin, x, y, north")
+        XCTAssertEqual(problems { _ = try f.build(id: "B-1", stamp: stamp) }.count, 5, "origin, x, y, north, finish")
         f.fillOriginForTest()
         f.northAngleDeg = .cantCheck(OriginPresets.northReasons[0])
+        f.exteriorWallFinish = .cantCheck(BuildingForm.finishReasons[0])
         let r = try f.build(id: "B-1", stamp: stamp)
         XCTAssertEqual(r.evidenceProblems(), [])
         XCTAssertNil(r.evidence.method, "the only value is null")
@@ -106,7 +108,7 @@ final class FloorplanFormTests: XCTestCase {
         XCTAssertEqual(f.levelFt.value, 0)
         XCTAssertFalse(problems { _ = try f.build(id: "first", stamp: stamp) }.isEmpty)
         f.ceilingHeightFt.value = 8.1; f.floorDepthIn = .cantCheck("No access to floor framing")
-        f.roofSlopeInPerFt = .cantCheck(FloorForm.noRoofAbove)
+        f.roofSlopeInPerFt = .cantCheck(FloorForm.noRoofAbove); f.plateHeightFt.value = 8.08
         let r = try f.build(id: f.newID(in: sampleDraft()), stamp: stamp)
         XCTAssertEqual(r.id, "first")
         XCTAssertEqual(r.evidenceProblems(), [])
@@ -117,6 +119,7 @@ final class FloorplanFormTests: XCTestCase {
         var f = WallTypeForm()
         f.thicknessIn.value = 4.75
         f.fillStuds(nominal: "2x4")
+        f.studSpacingIn.value = 16
         XCTAssertEqual(f.studWidthIn.value, 1.5)
         XCTAssertEqual(f.studDepthIn.value, 3.5)
         XCTAssertEqual(problems { _ = try f.build(id: "WT-1", stamp: stamp) },
@@ -132,6 +135,7 @@ final class FloorplanFormTests: XCTestCase {
         let d = sampleDraft()
         var wt = WallTypeForm(); wt.thicknessIn.value = 4.75; wt.measuredAtWallID = "W-1"
         wt.studWidthIn = .cantCheck(WallTypeForm.studNotVisible); wt.studDepthIn = .cantCheck(WallTypeForm.studNotVisible)
+        wt.studSpacingIn = .cantCheck(WallTypeForm.studNotVisible)
         let type = try wt.build(id: "WT-1", stamp: stamp)
         var f = WallForm(editing: d.floorplan.walls[0], wallTypes: [type])
         XCTAssertEqual(f.bearing, .notConfirmed(reason: "Not confirmed on site"))
@@ -239,10 +243,12 @@ final class StructureFormTests: XCTestCase {
             f[keyPath: k] = .cantCheck(FoundationForm.belowGrade)
         }
         f.anchorBoltSpacingIn = FieldInput(48)
+        f.footingBars = .cantCheck(FoundationForm.barsNotVisible); f.sillSpecies = .cantCheck(FoundationForm.noSillStamp)
         let r = try f.build(id: "F-1", stamp: stamp)
         XCTAssertEqual(r.evidenceProblems(), [])
         XCTAssertEqual(r.values.type, .slabOnGrade)
-        XCTAssertEqual(r.evidence.nullReasons.count, 10)
+        // 10 as before, plus bars, sill species, concrete strength (no record), cripple wall and outside ground.
+        XCTAssertEqual(r.evidence.nullReasons.count, 15)
         var crawl = FoundationForm(); crawl.setType(.crawlspace)
         XCTAssertTrue(crawl.slabThicknessIn.cantCheck)
     }
@@ -262,6 +268,12 @@ final class StructureFormTests: XCTestCase {
         var ch = ChimneyForm(wallID: "W-2")
         ch.material.value = .brick; ch.planWidthFt.value = 2.5; ch.planDepthFt.value = 1.5
         ch.heightAboveRoofFt.value = 3; ch.condition.value = .poor
+        ch.reinforced = .cantCheck(ChimneyForm.reinforcingHidden); ch.anchored.value = false
+        ch.position.value = .exteriorWall; ch.stories.value = 1; ch.serves.value = ChimneyForm.servesChoices[0]
+        ch.affectedByWork.value = true
+        for k in [\ChimneyForm.footingWidthIn, \.footingLengthIn, \.footingDepthIn] {
+            ch[keyPath: k] = .cantCheck(ChimneyForm.footingHidden)
+        }
         let c = try ch.build(id: "CH-1", stamp: stamp)
         XCTAssertEqual(c.evidence.methodByField, ["height_above_roof_ft": .estimated])
 

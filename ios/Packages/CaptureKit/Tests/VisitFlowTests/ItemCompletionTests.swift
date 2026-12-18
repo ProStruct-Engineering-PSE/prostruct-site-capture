@@ -72,9 +72,12 @@ final class ItemCompletionTests: XCTestCase {
         f.type = FieldInput(.crawlspace)
         for k in [\FoundationForm.footingWidthIn, \.footingDepthIn, \.stemWallHeightIn, \.stemWallThicknessIn,
                   \.crawlSpaceHeightIn, \.slabThicknessIn, \.sillPlateWidthIn, \.sillPlateDepthIn,
-                  \.anchorBoltDiameterIn, \.anchorBoltSpacingIn, \.anchorBoltEdgeDistanceIn] {
+                  \.anchorBoltDiameterIn, \.anchorBoltSpacingIn, \.anchorBoltEdgeDistanceIn,
+                  \.crippleWallHeightIn, \.exteriorGradeAboveCrawlIn] {
             f[keyPath: k] = .cantCheck("Not visible from the access hatch")
         }
+        f.footingBars = .cantCheck("Not visible from the access hatch")
+        f.sillSpecies = .cantCheck("Not visible from the access hatch")
         try saver(w).save(f, itemIDs: ["FN-1", "FN-2", "FN-3"])
         XCTAssertEqual(w.draft.progress["FN-1"]?.status, .done, "the type is an FN-1 value")
         XCTAssertNotEqual(w.draft.progress["FN-2"]?.status, .done)
@@ -110,6 +113,7 @@ final class ItemCompletionTests: XCTestCase {
         var f = FloorForm(floor: .second, buildingID: "B-1")
         f.levelFt = .cantCheck("No stair access"); f.ceilingHeightFt = .cantCheck("No stair access")
         f.floorDepthIn = .cantCheck("No stair access"); f.roofSlopeInPerFt = .cantCheck("No stair access")
+        f.plateHeightFt = .cantCheck("No stair access")
         var b = w.draft.floorplan.buildings[0]
         b.values.floorIDs = [.second]
         try w.apply(.upsertBuilding(b))

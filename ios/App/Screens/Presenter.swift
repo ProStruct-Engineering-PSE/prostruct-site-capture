@@ -111,6 +111,7 @@ extension EditTarget {
         if let r = s.hardware.first(where: { $0.id == id }) { return .hardware(r.values.kind, r) }
         if let r = s.chimneys.first(where: { $0.id == id }) { return .chimney(r) }
         if let r = s.roofing.first(where: { $0.id == id }) { return .roofing(r) }
+        if let r = s.postSupports.first(where: { $0.id == id }) { return .postSupport(r) }
         if let r = site.groundSlopes.first(where: { $0.id == id }) { return .groundSlope(r) }
         if let r = site.propertyLines.first(where: { $0.id == id }) { return .propertyLine(r.values.side, r) }
         if let r = site.nearbyStructures.first(where: { $0.id == id }) { return .nearby(r) }

@@ -29,7 +29,7 @@ final class StandardChecklistsTests: XCTestCase {
             guard cols.count == 5, cols[0].contains("-"), cols[0] != "ID" else { continue }
             docItems[cols[0]] = cols[4]
         }
-        XCTAssertEqual(docItems.count, 32)
+        XCTAssertEqual(docItems.count, 34)
         let items = try StandardChecklists.bundledFile().items
         XCTAssertEqual(Set(items.map(\.id)), Set(docItems.keys))
         for item in items {
@@ -47,9 +47,9 @@ final class StandardChecklistsTests: XCTestCase {
         let file = try StandardChecklists.bundledFile()
         let expectedExtras: [JobType: [String]] = [
             .adu: ["ADU-1", "ADU-2", "ADU-3", "ADU-4", "ADU-5", "ADU-6"],
-            .garageConversion: ["GC-1", "GC-2", "GC-3", "GC-4", "GC-5"],
+            .garageConversion: ["GC-1", "GC-2", "GC-3", "GC-4", "GC-5", "GC-6", "GC-7"],
             .addition: ["ADD-1", "ADD-2"],
-            .remodel: ["REM-1", "REM-2", "REM-3"],
+            .remodel: ["REM-1", "REM-2", "REM-3", "REM-4"],
         ]
         for jt in JobType.allCases {
             let list = try StandardChecklists.list(for: jt)
@@ -79,6 +79,7 @@ final class StandardChecklistsTests: XCTestCase {
             ("structure.members", MemberValues.valueFields), ("structure.foundations", FoundationValues.valueFields),
             ("structure.sheathing", SheathingValues.valueFields), ("structure.hardware", HardwareValues.valueFields),
             ("structure.chimneys", ChimneyValues.valueFields), ("structure.roofing", RoofingValues.valueFields),
+            ("structure.post_supports", PostSupportValues.valueFields),
             ("site.ground_slopes", GroundSlopeValues.valueFields), ("site.property_lines", PropertyLineValues.valueFields),
             ("site.nearby_structures", NearbyStructureValues.valueFields), ("site.utilities", UtilityValues.valueFields),
             ("measurements.measurements", MeasurementValues.valueFields), ("manifest", ["gps"]),

@@ -61,7 +61,7 @@ final class ReviewTests: XCTestCase {
         XCTAssertEqual(ItemState.of(w.draft.checklist.first { $0.id == "RM-3" }!, in: w.draft), .done)
         try ReviewModel.reopen("RM-3", writer: w)
         XCTAssertEqual(ItemState.of(w.draft.checklist.first { $0.id == "RM-3" }!, in: w.draft), .missing)
-        XCTAssertEqual(ReviewModel(draft: w.draft, gate: BasicReviewGate()).counts.done, 2, "only BLD-1 and BLD-2 (from the sample building)")
+        XCTAssertEqual(ReviewModel(draft: w.draft, gate: BasicReviewGate()).counts.done, 3, "only BLD-1, BLD-2 and BLD-4 (from the sample building)")
     }
 
     func testUnlinkedVisitWarnsAndBadRecordBlocks() throws {

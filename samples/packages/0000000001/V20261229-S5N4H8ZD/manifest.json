@@ -27,11 +27,11 @@
   },
   "visit_mode": "structure_only",
   "checklist_summary": {
-    "required_total": 22,
-    "required_done": 19,
+    "required_total": 25,
+    "required_done": 22,
     "required_closed_with_reason": 3,
     "optional_total": 18,
-    "optional_done": 5
+    "optional_done": 6
   },
   "standins_active": [
     "question_source",
@@ -41,14 +41,14 @@
   "files": [
     {
       "path": "checklist.json",
-      "bytes": 12589,
-      "sha256": "badaf722646257b6684e7f1b7c1ceaef12f8068d4ffba7e43d8dd2113a36e209",
+      "bytes": 13455,
+      "sha256": "69002bae28ff6039fd30f96c10ad94f267852e8e2c6c5ac307609766f236d8d2",
       "content_type": "application/json"
     },
     {
       "path": "floorplan.json",
-      "bytes": 2214,
-      "sha256": "94da33a37304d9fe31a36b6b8c92013201b256e5ee19449291a71c101dc98d8a",
+      "bytes": 2591,
+      "sha256": "761a8a76e4e379094192c0b90f97196a47c8b3a4623530ca25248501273b276e",
       "content_type": "application/json"
     },
     {
@@ -299,8 +299,8 @@
     },
     {
       "path": "site.json",
-      "bytes": 698,
-      "sha256": "12d73017b95c54f470baab3c0c437762a5408dc492ada69c3c0fd955a3e96d1e",
+      "bytes": 1245,
+      "sha256": "ba96598fbd6f709cbfa58bb17df2283dde114aa684eb28007c6fa1e46979cbc7",
       "content_type": "application/json"
     },
     {
@@ -311,8 +311,8 @@
     },
     {
       "path": "structure.json",
-      "bytes": 8165,
-      "sha256": "63e306e351357c6dfda862094c89e63d69236ae9a8396e8b4cbaee04043775c2",
+      "bytes": 14602,
+      "sha256": "93a730b7e4d6e90a06b6da981cf68457d55d40764c28e777b928598c8ab49eb9",
       "content_type": "application/json"
     }
   ]

@@ -88,6 +88,19 @@
       ]
     },
     {
+      "id": "BLD-4",
+      "source": "standard",
+      "section": "Building",
+      "title": "Exterior wall finish",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "B-1"
+      ]
+    },
+    {
       "id": "WT-1",
       "source": "standard",
       "section": "Wall types",
@@ -162,6 +175,20 @@
       ]
     },
     {
+      "id": "FL-2",
+      "source": "standard",
+      "section": "Floors",
+      "title": "Plate height per floor",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "first",
+        "second"
+      ]
+    },
+    {
       "id": "FR-1",
       "source": "standard",
       "section": "Framing",
@@ -226,7 +253,8 @@
       "reason": null,
       "captures": [
         "F-1",
-        "F-2"
+        "F-2",
+        "F-3"
       ]
     },
     {
@@ -318,7 +346,8 @@
       "status": "done",
       "reason": null,
       "captures": [
-        "CH-1"
+        "CH-1",
+        "CH-2"
       ]
     },
     {
@@ -476,6 +505,21 @@
       "status": "closed_with_reason",
       "reason": "No openings are widened in the scope",
       "captures": []
+    },
+    {
+      "id": "REM-4",
+      "source": "standard",
+      "section": "Remodel",
+      "title": "What is under each new post location today",
+      "how": "form",
+      "required": true,
+      "status": "done",
+      "reason": null,
+      "captures": [
+        "PS-1",
+        "PS-2",
+        "PS-3"
+      ]
     },
     {
       "id": "PG-stage1:Q1",

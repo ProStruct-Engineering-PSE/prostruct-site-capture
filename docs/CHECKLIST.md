@@ -10,6 +10,22 @@ short concrete wall on top of the footing; **sill plate** = the wood board bolte
 bolt tying the sill plate to the concrete; **hold-down** = steel bracket tying a wall end down to the foundation;
 **sheathing** = boards or panels nailed to the studs; **bearing wall** = a wall that carries load from above.
 
+Terms added in round 3: **stud** = an upright board inside a wall; **stud spacing** = centre of one stud to the centre
+of the next (usually 16 or 24 inches); **top plate** = the board lying on top of the wall studs; **plate height** =
+floor to the top of that board (it can differ from the ceiling height of a room, e.g. under a dropped or sloped
+ceiling); **cripple wall** = a short wood stud wall between the top of the foundation and the first floor, around a
+crawl space; **grade stamp** = the ink stamp a sawmill puts on a board, naming its wood species and grade
+(**DF-L** = Douglas Fir-Larch, **Hem-Fir** = hemlock and fir); **rebar** = steel reinforcing bars cast into concrete;
+**"#4" bar** = a rebar half an inch across (the number counts eighths of an inch); **top and bottom** = one layer of
+bars near the top of the footing and one near the bottom; **concrete strength (psi)** = how much squeezing the
+concrete was specified to take, in pounds per square inch, found only on old drawings or a test report;
+**moisture barrier** (also "vapor barrier") = a plastic sheet under a concrete slab that keeps ground damp out;
+**stucco** = a hard cement plaster on outside walls; **brick veneer** = one layer of brick used as a wall finish;
+**OSB** = panels of pressed wood chips; **skip sheathing** = roof boards laid with gaps between them (under old wood
+shingles); **girder** = a main beam under a floor; **post** = an upright member that holds up a beam;
+**anchored chimney** = tied to the roof or floor framing with steel straps; **reinforced chimney** = has steel bars
+inside the masonry.
+
 ## 1. Standard items (all job types)
 
 R = required, O = optional. "How": photo, scan, measurement, form (structured values), note.
@@ -22,23 +38,25 @@ R = required, O = optional. "How": photo, scan, measurement, form (structured va
 | BLD-1 | Building | Origin, x and y directions per building | form | R |
 | BLD-2 | Building | North angle per building | form | O |
 | BLD-3 | Building | Two or more overall tape dimensions per building | measurement | R |
-| WT-1 | Wall types | Each wall type: thickness at an opening, finishes included?, stud size if visible | form + photo | R |
+| BLD-4 | Building | Exterior wall finish per building: stucco, other brittle (brick veneer, stone) or flexible (siding, panel) | form | R |
+| WT-1 | Wall types | Each wall type: thickness at an opening, finishes included?, stud size and stud spacing if visible | form + photo | R |
 | RM-1 | Rooms | Scan every room in the work area, named from the pick list | scan | R |
 | RM-2 | Rooms | Ceiling height per room (scan, or taped) | scan / measurement | R |
 | RM-3 | Rooms | Doors and windows: width, height, sill height | scan + form | R |
 | FL-1 | Floors | Floor level, floor depth per floor | form | R |
+| FL-2 | Floors | Plate height per floor (top of the wall plate above the floor; not the room ceiling height) | form | R |
 | FR-1 | Framing | Floor joists under/over the work area: size, spacing, span, direction, condition | form + photo | R |
 | FR-2 | Framing | Ceiling joists and rafters over the work area | form + photo | R |
 | FR-3 | Framing | Beams, girders, headers and posts in the load path | form + photo | R |
 | FR-4 | Framing | Bearing walls: only those confirmed on site | form | O |
-| FN-1 | Foundation | Type; footing width and depth; stem wall height and thickness | form + photo | R |
-| FN-2 | Foundation | Crawl space height; sill plate size | form + photo | R |
+| FN-1 | Foundation | Type; footing width, depth and bars; stem wall height and thickness; concrete strength if a record exists | form + photo | R |
+| FN-2 | Foundation | Crawl space height, cripple wall height, outside ground height; sill plate size and wood species (photo of the stamp) | form + photo | R |
 | FN-3 | Foundation | Anchor bolts: diameter, spacing, edge distance | form + photo | R |
 | LT-1 | Lateral | Wall sheathing where visible | form + photo | O |
 | LT-2 | Lateral | Hold-downs and straps where visible | form + photo | O |
-| RF-1 | Roof | Roofing material (tile especially), layers, roof sheathing | form + photo | R |
+| RF-1 | Roof | Roofing material (tile especially), layers, roof sheathing panel (plywood, OSB or boards) | form + photo | R |
 | RF-2 | Roof | Roof slope | form | R |
-| RF-3 | Roof | Chimney: material, plan size, height above roof, condition | form + photo | R if present |
+| RF-3 | Roof | Chimney: material, plan size, height above roof, condition, reinforcing, anchorage, position, storeys, footing, what it serves, touched by the work? | form + photo | R if present |
 | ST-1 | Site | Ground slope near the building: direction, drop over a taped distance | form | R |
 | ST-2 | Site | Distance to each property line + how the line was identified | measurement + form | R |
 | ST-3 | Site | Structures within about 10 ft: distance | measurement | R if present |
@@ -57,8 +75,8 @@ R = required, O = optional. "How": photo, scan, measurement, form (structured va
 |---|---|
 | ADU (detached) | Distance from main house and to every property line near the ADU pad; utility routes (photo); ground slope at the pad |
 | ADU (attached) / addition | Tie-in wall: framing, sheathing, foundation at the joining wall (Hub item `ex-tiein`); roof framing where the new roof joins |
-| Garage conversion | Garage slab: thickness at an edge if visible, cracks; garage door header size and span; stem wall / curb height; wall framing (often unsheathed); ceiling joist direction and size |
-| Remodel | Walls to be removed (scope or plan sheet named); framing above each; headers over openings to be widened |
+| Garage conversion | Garage slab: thickness at an edge if visible, cracks; garage door header size and span; stem wall / curb height; wall framing (often unsheathed); ceiling joist direction and size; **GC-6** slab moisture barrier visible (yes / no / can't tell); **GC-7** attic clear height above the ceiling joists |
+| Remodel | Walls to be removed (scope or plan sheet named); framing above each; headers over openings to be widened; **REM-4** (R if present) what is under each new post location today: slab, footing (with size) or girder, with a photo |
 
 ## 3. Adding plan gen questions and Fable items (never removing)
 
@@ -112,7 +130,69 @@ Timeout, API error, refusal, invalid JSON or wrong schema, or the stand-in is ac
 `checklist.json` (see `docs/PACKAGE_SCHEMA.md`): every item with source, status (`done`, `closed_with_reason`,
 `not_done`), reason, captures. Answers to plan gen questions go in `site_answers.json`.
 
-## 7. Visit modes: what each kind of visit needs
+## 7. Round 3 additions (nine items the product owner asked for) and plan generator field paths
+
+Added in round 3. All of it is DRAFT like the rest of the list. In the package every new value is **optional**: a
+package written before round 3 is still valid. "Unknown", "can't see", "can't tell" and "no stamp visible" are never
+stored as a value: the value is `null` and the engineer's reason is stored next to it (`null_reasons`). Yes/no facts
+are stored as true/false.
+
+Some values feed a named field of the plan generator. That link is stored with the checklist item as `plangen_map`
+(in `shared/checklists/standard-v0.1.json`). The engineer never sees it, and it is not sent to the app's checklist or
+to Fable. A test checks that every entry names a real package field of that item, and that only the paths below are
+used. Where the product owner named the target only in words, the path is empty and the words are kept as a hint.
+
+| Item | Package field (`file.list.field`) | Plan generator path |
+|---|---|---|
+| BLD-4 | `floorplan.buildings.exterior_wall_finish` | `finishes.exterior_wall` |
+| FN-1 | `structure.foundations.footing_width_in` | `existing_footings.width_in` |
+| FN-1 | `structure.foundations.footing_depth_in` | `existing_footings.depth_in` |
+| FN-1 | `structure.foundations.footing_bars` | `existing_footings.bars` |
+| FN-1 | `structure.foundations.concrete_strength_psi` | `materials.concrete_fc_existing_psi` |
+| FN-2 | `structure.foundations.sill_species` | `materials.sill_species` |
+| RF-1 | `structure.roofing.roof_sheathing` | none yet; hint "roof panel type" |
+| RF-3 | `structure.chimneys.material`, `reinforced`, `anchored`, `position`, `stories`, `footing_width_in`, `footing_length_in`, `footing_depth_in`, `serves`, `affected_by_work` | `chimneys[].<same field name>` (the export fills in which chimney) |
+
+Not mapped (no plan generator path was given): stud spacing, plate height, cripple wall height, outside ground
+height, slab moisture barrier, attic clear height, what is under each new post.
+
+## 8. Review list for the US engineer
+
+One row per new or changed item. Please mark each row **Approve**, or write what to change. Until every row is
+approved the list stays DRAFT (`approved: false`, stand-in `standard_checklist_approval`).
+
+| # | Item | New or changed | What the engineer is asked | Choices stored | Please confirm | Approve / change |
+|---|---|---|---|---|---|---|
+| 1 | BLD-4 Exterior wall finish (all jobs, required) | New | What covers most of the outside walls of each building | `stucco`, `brittle_other` (brick veneer, stone), `flexible` (siding, panel); or can't check + reason | Are three groups enough? Is "most of the walls" the right rule for a house with mixed finishes? | |
+| 2 | RF-1 Roofing: roof sheathing panel | Changed (title and help; value existed) | Roof sheathing seen from the attic | `plywood`, `osb`, `boards` (solid boards), `skip_boards` (boards with gaps); or can't check + reason | Should solid boards and skip boards stay separate? Is thickness needed too? | |
+| 3 | FN-2 Sill plate wood species | Changed (new value) | Species from the grade stamp on the sill plate, with a photo of the stamp | `df_l`, `hem_fir`, `other`; "no stamp visible" = can't check + reason | Are DF-L and Hem-Fir the two that matter? Should "other" name the species? Is pressure-treated wood a separate fact to record? | |
+| 4 | WT-1 Stud spacing | Changed (new value) | Stud spacing of each wall type, with the stud size | Inches: 16, 24 or another number typed; or can't check + reason | One spacing per wall type: enough? | |
+| 5 | FN-2 Crawl space: cripple wall height, outside ground height | Changed (two new values) | Height of the cripple wall (0 = none); how much higher the ground outside is than the ground inside the crawl space | Inches, 0 or more; or can't check + reason | Where to measure the cripple wall (shortest, tallest, typical)? If the outside ground is LOWER, the app stores no number, only the reason: acceptable? | |
+| 6 | RF-3 Chimney extras | Changed (nine new values, `concrete` added as a material) | Reinforced; anchored to the roof or floors; on an outside wall or inside; storeys it passes; footing width, length, depth if visible; what it serves; does the work touch it | Yes/no for reinforced, anchored, touched; `exterior_wall` / `interior`; storeys 1 to 4; footing in inches; "serves" in words (Fireplace, Furnace flue, Water heater flue, Wood stove, Not in use, or typed) | Is this the right list for a seismic check of a masonry chimney? Should "serves" be fixed choices only? | |
+| 7 | REM-4 Under each new post location (remodel, required if present) | New | For each place the plans put a new post under the new beam: what is there today, with a photo | `slab`, `footing`, `girder`; footing width, length, depth in inches if a footing can be seen; or can't check + reason | Are slab / footing / girder the right three? Is anything else needed at a post location (soil, slab thickness, a wall below)? | |
+| 8 | GC-6 Slab moisture barrier (garage conversion, required) | New | Is a moisture barrier visible under the garage slab | Yes / no; "can't tell" = can't check + reason | Is "visible at an edge or crack" a fair test on site? | |
+| 9 | GC-7 Attic clear height (garage conversion, required) | New | Clear height from the top of the ceiling joists to the underside of the roof framing, at the highest point | Feet; or can't check + reason | Highest point, or at a set distance from the wall? | |
+| 10 | FL-2 Plate height per floor (all jobs, required) | New | Floor to the top of the wall's top plate, per floor; kept apart from each room's ceiling height | Feet; or can't check + reason | One plate height per floor: enough, or per wall where they differ? | |
+| 11 | FN-1 Footing bars | Changed (new value) | Steel bars in the existing footing, only if seen or on a record | `none`, `one_no4_top_and_bottom`, `two_no4_top_and_bottom`; unknown = can't check + reason | Are these three the cases that matter? What should the engineer pick for other bar sizes? | |
+| 12 | FN-1 Concrete strength | Changed (new value) | Concrete strength, only when a record exists (old drawings, a test report), and which record | psi, plus the record in words; no record = can't check + reason (this is the starting state) | Should a strength ever be taken from anything but a record? | |
+| 13 | FN-1 Footing width and depth | Unchanged values, now linked to the plan generator's existing-footing fields | As before | Inches; or can't check + reason | Nothing to change in the question; listed so the link is known. | |
+
+How each new item is completed in the app:
+
+| Item | Where in the app | Counts as done when |
+|---|---|---|
+| BLD-4 | Building setup, the building's card, **Outside wall finish** | Every building has a finish or a reason, and at least one has a finish |
+| FL-2 | Building setup, each floor's card, **Plate height** | Every floor has a plate height or a reason, and at least one has a height |
+| WT-1 | Wall types, **Stud spacing** | As before (a thickness on every wall type) |
+| FN-1, FN-2 | Structure, **Foundation** | As before (a real value in one of the item's fields) |
+| RF-1, RF-3 | Structure, **Roofing** and **Chimney** | As before |
+| GC-6 | Structure, **Foundation**, **Moisture barrier visible under the slab?** (garage conversions only) | A foundation record says yes or no |
+| GC-7 | Structure, **Attic clear height** card (garage conversions only) | A floor has an attic clear height |
+| REM-4 | Structure, **Under each new post** card (remodels only) | A record says slab, footing or girder |
+
+Any of them can be closed with a reason from the card's **...** menu, **Can't do this**.
+
+## 9. Visit modes: what each kind of visit needs
 
 Not every job needs everything. A study of 31 past site-survey deliverables found three kinds: a full drawing set, a
 structure-only set (foundation and framing plans), and markups on drawings that already exist. So the engineer picks a
@@ -122,7 +202,7 @@ the visit):
 | On screen | Stored as | Suggested for | Needed | Optional for this visit |
 |---|---|---|---|---|
 | Everything | `full` | garage conversion, remodel | every required item in §1 and §2 | nothing |
-| Structure only | `structure_only` | ADU, addition | Arrive, Building origin (BLD-1), Framing, Foundation, Roof, Work area, the job-type extras | Rooms (RM-1..3), Wall types (WT-1), Floors (FL-1), Site (ST-1..4), Utilities (UT-1..3), the two tape checks (BLD-3) |
+| Structure only | `structure_only` | ADU, addition | Arrive, Building origin (BLD-1), outside wall finish (BLD-4), plate height per floor (FL-2), Framing, Foundation, Roof, Work area, the job-type extras | Rooms (RM-1..3), Wall types (WT-1), Floor levels (FL-1), Site (ST-1..4), Utilities (UT-1..3), the two tape checks (BLD-3) |
 | Check existing drawings | `verify_drawings` | (never suggested yet) | as "Everything", except what needs a room scan | Rooms (RM-1..3), Wall types (WT-1), the two tape checks (BLD-3) |
 
 Rules (one place in the code: `VisitModeRules` in `CaptureModels/VisitMode.swift`):
@@ -131,6 +211,12 @@ Rules (one place in the code: `VisitModeRules` in `CaptureModels/VisitMode.swift
   item that plan gen or Fable also asked for, and the job-type extras (ADU-, GC-, ADD-, REM-) stay as they are in every
   mode. Nothing is ever removed from the list (§3).
 - Items that are optional in every visit (Lateral, Damage, north angle, bearing walls) are not touched.
+- FL-2 (plate height) sits in the Floors section but is a structure fact the plan generator asks for, so it stays
+  needed in a structure-only visit. The floor card then asks only for plate height and roof slope; level, ceiling
+  height and floor depth left empty are saved as "not needed".
+- Site distances (property lines, ground slope, nearby structures, and the ADU extras ADU-1 and ADU-2 that use the
+  same records) are taped from a scanned wall. With no room scan there is no wall: the record is saved without one,
+  with the reason "No room scan in this visit". Once a room is scanned, a wall must be picked as before.
 - BLD-3 (two tape checks) is optional in both modes because the tape checks exist to check a room scan's scale.
 - Optional steps are listed under **Optional for this visit**; they are never counted in "x of y steps done", the
   progress bar or "what's left". The review shows one line, "Not needed for this visit: N items".

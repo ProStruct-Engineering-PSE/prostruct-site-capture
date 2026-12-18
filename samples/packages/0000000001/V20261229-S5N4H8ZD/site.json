@@ -3,7 +3,28 @@
   "project_number": "0000000001",
   "visit_id": "V20261229-S5N4H8ZD",
   "ground_slopes": [],
-  "property_lines": [],
+  "property_lines": [
+    {
+      "id": "PL-1",
+      "side": "front",
+      "from_wall_id": null,
+      "distance_ft": 20.0,
+      "identified_by": "plans",
+      "identified_note": "Site plan sheet A1.0",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_001"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-29T17:53:00Z",
+      "null_reasons": {
+        "from_wall_id": "No room scan in this visit"
+      },
+      "note": "Taped from the outside face of the street-side wall"
+    }
+  ],
   "nearby_structures": [],
   "utilities": [
     {

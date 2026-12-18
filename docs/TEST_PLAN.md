@@ -69,6 +69,11 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Manifest fields; sizes and checksums | validator | U |
 | No client names, phones, emails | validator PII scan; `ScrubberTests` | U |
 | format_version check on questions/answers | `SiteQuestionTests.testRejectsUnknownMajor` | U |
+| Round 3 optional values: left out when not recorded, null needs a reason, older packages stay valid | `Round3FieldsTests`; validator `OldPackagesStayValid`, `test_optional_field_present_and_null_needs_a_reason` | U |
+| Round 3 values in the forms: a value or "can't check" + reason; items done only from real values; one card each | `Round3FormTests` | U |
+| Concrete strength only with the record it came from | `Round3FormTests.testConcreteStrengthOnlyWithTheRecordItCameFrom`; validator `test_concrete_strength_needs_its_record` | U |
+| Plan generator field paths (`plangen_map`): real fields, known paths only, never shown to the engineer | `PlanGenMapTests`; `server/test/checklist-standard.test.ts` | U |
+| Round 3 form fields on a device (NEEDS DEVICE TEST) | `docs/DEVICE_TEST.md` N3-1 to N3-10 | D |
 
 ## 3. Acceptance (spec)
 
@@ -97,6 +102,8 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Mode survives a crash; old drafts open as full; changing it never deletes data; locked after finishing | `VisitModeTests.testSetVisitModeIsJournaledAndNeverDeletesData`, `testOldDraftWithoutAModeDecodesAsFull`, `VisitModeFlowTests.testChangingTheModeDuringAVisitKeepsEverythingCaptured`, `testModeCannotChangeAfterTheVisitIsFinished` | U, I |
 | A correction keeps the original's mode | `VisitModeFlowTests.testCorrectionCarriesTheModeOfTheOriginalAndCanChangeIt` | I |
 | Package: `visit_mode` optional (absent = full), unknown mode refused, `mode_scope` rules, summary counts, tape checks | `tools/validator/test_visit_modes.py` (3 modes pass, 11 broken copies fail), `VisitModeStepTests.testPackageCheckerMirrorsTheValidatorsModeRules` | U |
+| Plate height (FL-2) stays needed in structure only; the floor form asks only for structure facts | `VisitModeTests.testStructureOnlyKeepsStructureAndDropsRoomsSiteUtilitiesFloors`, `VisitModeFlowTests.testFloorFormInAStructureOnlyVisitAsksOnlyForStructureFacts` | U |
+| Site distances with no scanned wall: null wall with a reason, ADU-1/ADU-2 can be done | `VisitModeFlowTests.testSiteDistancesCanBeRecordedWithNoScannedWall`, `test_visit_modes.py` (`test_site_record_without_a_wall_needs_a_reason`, `test_null_wall_with_a_reason_is_fine_in_any_mode_and_asks_for_no_method`) | U |
 | Server accepts the optional field and refuses an unknown mode | `server/test/visits.test.ts` (integration uploads the structure-only sample; finalize rejects `visit_mode: "quick_look"`) | I |
 | Picker, "Optional for this visit" header, review line on a phone | DEVICE_TEST "Visit type" | D |
 

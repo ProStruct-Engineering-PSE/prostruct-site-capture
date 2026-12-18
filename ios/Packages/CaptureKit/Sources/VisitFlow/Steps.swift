@@ -79,6 +79,7 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         "ADU-1": .site, "ADU-2": .site, "ADU-3": .site, "ADU-4": .site, "ADU-5": .structure, "ADU-6": .structure,
         "GC-1": .structure, "GC-2": .structure, "GC-3": .structure, "GC-4": .structure, "GC-5": .structure,
         "ADD-1": .structure, "ADD-2": .structure, "REM-1": .structure, "REM-2": .structure, "REM-3": .structure,
+        "GC-6": .structure, "GC-7": .structure, "REM-4": .structure,
     ]
 
     public static func step(for item: ChecklistEntry) -> VisitStep? {
@@ -168,7 +169,8 @@ public enum VisitSteps {
             if fp.buildings.isEmpty { missing.insert("Building origin and x/y directions", at: 0) }
             for b in fp.buildings {
                 if BuildingSetup.hasOriginWords(b) || b.values.northAngleDeg != nil { started = true }
-                for f in b.values.floorIDs where d.isRequired("FL-1") && !fp.floors.contains(where: { $0.id == f.rawValue }) {
+                let floorsNeeded = d.isRequired("FL-1") || d.isRequired("FL-2", else: false)
+                for f in b.values.floorIDs where floorsNeeded && !fp.floors.contains(where: { $0.id == f.rawValue }) {
                     missing.append("\(b.values.name): \(f.label.lowercased()) details")
                 }
             }
@@ -274,6 +276,22 @@ public enum AutoProgress {
             }
         }
         rule("FL-1", floorsDone, fp.floors.map(\.id))
+        // Round 3. A value on every record, or a reason where it can't be had, and at least one real value.
+        let finishes = fp.buildings.filter { $0.values.exteriorWallFinish != nil }
+        rule("BLD-4", !finishes.isEmpty && fp.buildings.allSatisfy {
+            $0.values.exteriorWallFinish != nil || $0.evidence.nullReasons["exterior_wall_finish"] != nil
+        }, finishes.map(\.id))
+        let plates = fp.floors.filter { $0.values.plateHeightFt != nil }
+        let platesClosed = fp.buildings.allSatisfy { b in
+            b.values.floorIDs.allSatisfy { f in
+                fp.floors.contains {
+                    $0.id == f.rawValue && ($0.values.plateHeightFt != nil || $0.evidence.nullReasons["plate_height_ft"] != nil)
+                }
+            }
+        }
+        rule("FL-2", !plates.isEmpty && platesClosed, plates.map(\.id))
+        let attics = fp.floors.filter { $0.values.atticClearHeightFt != nil }
+        rule("GC-7", !attics.isEmpty, attics.map(\.id))
         let slopes = d.site.groundSlopes.filter { $0.values.dropFt != nil }
         rule("ST-1", !slopes.isEmpty, slopes.map(\.id))
         let lines = d.site.propertyLines.filter { $0.values.distanceFt != nil }

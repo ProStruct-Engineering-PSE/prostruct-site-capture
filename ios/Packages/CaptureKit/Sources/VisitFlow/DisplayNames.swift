@@ -119,6 +119,9 @@ public enum DisplayNames {
         if let r = s.roofing.first(where: { $0.id == id }) {
             return "Roof covering (\(r.values.material?.label ?? "not checked"))"
         }
+        if let p = s.postSupports.first(where: { $0.id == id }) {
+            return p.values.location.nonEmpty.map { "Under a new post, \($0)" } ?? "Under a new post"
+        }
         if let g = site.groundSlopes.first(where: { $0.id == id }) {
             let near = fp.walls.first { $0.id == g.values.nearWallID }.map { wallPlace($0, in: d) }
             return near.map { "Ground slope next to \($0)" } ?? "Ground slope"
@@ -205,13 +208,22 @@ public enum DisplayNames {
         "height_above_roof_ft": "Height above the roof", "layers": "Layers", "roof_sheathing": "Roof sheathing",
         "drop_ft": "Drop", "over_distance_ft": "Taped distance", "distance_ft": "Distance", "length_ft": "Length",
         "plan_length_ft": "Plan length", "origin": "Origin", "x_axis": "x direction", "y_axis": "y direction",
+        "exterior_wall_finish": "Outside wall finish", "plate_height_ft": "Plate height",
+        "attic_clear_height_ft": "Attic clear height", "stud_spacing_in": "Stud spacing",
+        "footing_bars": "Footing bars", "concrete_strength_psi": "Concrete strength",
+        "concrete_strength_source": "Record the strength came from", "sill_species": "Sill plate species",
+        "cripple_wall_height_in": "Cripple wall height",
+        "exterior_grade_above_crawl_in": "Outside ground above the crawl space",
+        "slab_moisture_barrier_visible": "Slab moisture barrier", "reinforced": "Reinforced",
+        "anchored": "Anchored", "position": "Position", "stories": "Storeys", "footing_length_in": "Footing length",
+        "serves": "What it serves", "affected_by_work": "Touched by the work", "support_kind": "What is under it",
     ]
 
     /// "north_angle_deg" → "North angle".
     public static func field(_ name: String) -> String {
         if let l = fieldLabels[name] { return l }
         var s = name
-        for suffix in ["_in_per_ft", "_deg", "_ft", "_in", "_id"] where s.hasSuffix(suffix) {
+        for suffix in ["_in_per_ft", "_deg", "_psi", "_ft", "_in", "_id"] where s.hasSuffix(suffix) {
             s = String(s.dropLast(suffix.count)); break
         }
         s = s.replacingOccurrences(of: "_", with: " ")
@@ -312,9 +324,46 @@ extension ChimneyMaterial {
     public var label: String {
         switch self {
         case .brick: return "Brick"; case .block: return "Concrete block"; case .stone: return "Stone"
+        case .concrete: return "Concrete"
         case .metalFlue: return "Metal flue"; case .other: return "Other"
         }
     }
+}
+
+extension ExteriorWallFinish {
+    public var label: String {
+        switch self {
+        case .stucco: return "Stucco"
+        case .brittleOther: return "Other brittle (brick veneer, stone)"
+        case .flexible: return "Flexible (siding, panel)"
+        }
+    }
+}
+
+extension FootingBars {
+    public var label: String {
+        switch self {
+        case .none: return "None"
+        case .oneNo4TopAndBottom: return "1 #4 top and bottom"
+        case .twoNo4TopAndBottom: return "2 #4 top and bottom"
+        }
+    }
+}
+
+extension SillSpecies {
+    public var label: String {
+        switch self { case .dfL: return "DF-L"; case .hemFir: return "Hem-Fir"; case .other: return "Other" }
+    }
+}
+
+extension ChimneyPosition {
+    public var label: String { self == .exteriorWall ? "On an outside wall" : "Inside the house" }
+}
+
+extension RoofSheathing {
+    /// The choices a form offers. "Can't tell" is not one of them: tap "Can't check" and give a reason instead
+    /// (`unknown` stays readable for packages written before round 3).
+    public static let formChoices: [RoofSheathing] = [.plywood, .osb, .boards, .skipBoards]
 }
 
 extension RoofingMaterial {

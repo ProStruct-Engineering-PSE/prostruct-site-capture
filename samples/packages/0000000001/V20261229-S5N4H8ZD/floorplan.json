@@ -15,9 +15,11 @@
         "second"
       ],
       "tape_check_ids": [],
+      "exterior_wall_finish": "stucco",
       "method": "measured",
       "method_by_field": {
-        "north_angle_deg": "seen"
+        "north_angle_deg": "seen",
+        "exterior_wall_finish": "seen"
       },
       "photos": [
         "IMG_001"
@@ -37,17 +39,20 @@
       "ceiling_height_ft": null,
       "floor_depth_in": null,
       "roof_slope_in_per_ft": null,
-      "method": null,
+      "plate_height_ft": 8.08,
+      "attic_clear_height_ft": null,
+      "method": "measured",
       "method_by_field": {},
       "photos": [],
       "notes": [],
       "recorded_by": "ENG-0007",
       "recorded_at": "2026-12-29T17:10:00Z",
       "null_reasons": {
+        "roof_slope_in_per_ft": "Not applicable: second floor above",
+        "attic_clear_height_ft": "Not applicable: second floor above",
         "level_ft": "Not needed for a structure-only visit",
         "ceiling_height_ft": "Not needed for a structure-only visit",
-        "floor_depth_in": "Not needed for a structure-only visit",
-        "roof_slope_in_per_ft": "Not needed for a structure-only visit"
+        "floor_depth_in": "Not needed for a structure-only visit"
       },
       "note": null
     },
@@ -58,6 +63,8 @@
       "ceiling_height_ft": null,
       "floor_depth_in": null,
       "roof_slope_in_per_ft": 4,
+      "plate_height_ft": null,
+      "attic_clear_height_ft": 4.5,
       "method": "measured",
       "method_by_field": {},
       "photos": [
@@ -67,6 +74,7 @@
       "recorded_by": "ENG-0007",
       "recorded_at": "2026-12-29T17:40:00Z",
       "null_reasons": {
+        "plate_height_ft": "Insulation covers the top plate in the attic; not reached",
         "level_ft": "Not needed for a structure-only visit",
         "ceiling_height_ft": "Not needed for a structure-only visit",
         "floor_depth_in": "Not needed for a structure-only visit"

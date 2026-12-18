@@ -67,6 +67,19 @@ Every record that holds measured values carries:
 | `note` | Free text or null |
 | `carried_from_visit` | Only in a correction: the visit the value came from |
 
+**Optional values (added in round 3).** The fields marked *optional* in §4 were added after format 0.1 first
+shipped. They are never `required` in the schema, so a reader written for 0.1 still works and older packages stay
+valid. For each of them, three states are possible:
+
+| In the record | Meaning |
+|---|---|
+| The key is not there | Nothing was recorded (an older package, or a job that doesn't ask for it). No reason needed |
+| The key is there with a value | Recorded |
+| The key is there and `null` | Could not be checked. `null_reasons` must give the reason, as for every other value |
+
+"Unknown", "can't see", "can't tell" and "no stamp visible" are never enum words in these fields: they are `null`
+plus the reason. A reason for a key that is not in the record fails validation.
+
 ## 4. The files
 
 ### manifest.json
@@ -82,13 +95,18 @@ Optional: `visit_mode` (`full`, `structure_only`, `verify_drawings`; left out = 
 ### floorplan.json
 - `buildings[]`: `id`, `name`, `origin` (words), `x_axis` (words), `y_axis` (words), `north_angle_deg`,
   `floor_ids`, `tape_check_ids` (at least 2 overall tape dimensions, see measurements.json; fewer only when the
-  visit mode made them optional, §4a).
+  visit mode made them optional, §4a). *Optional:*
+  `exterior_wall_finish` (`stucco`, `brittle_other` = brick veneer or stone, `flexible` = siding or panel; what covers
+  most of the outside walls).
 - `floors[]`: `id` (`basement`, `first`, `second`, `third`, `attic`), `building_id`, `level_ft` (top of this floor
   above the first floor), `ceiling_height_ft`, `floor_depth_in` (floor structure depth), `roof_slope_in_per_ft`
-  (null + reason where a floor has no roof directly above).
+  (null + reason where a floor has no roof directly above). *Optional:* `plate_height_ft` (this floor to the top of
+  the wall's top plate, the board on top of the studs; not the same as a room's ceiling height),
+  `attic_clear_height_ft` (top of the ceiling joists above this floor to the underside of the roof framing, at the
+  highest point; asked on garage conversions).
 - `wall_types[]`: `id` (`WT-1`), `thickness_in`, `includes_finishes` (true/false), `measured_at_wall_id`,
   `measured_at_opening_id`, `stud_width_in`, `stud_depth_in` (null + reason if not visible). Thickness is measured
-  once per type, at an opening.
+  once per type, at an opening. *Optional:* `stud_spacing_in` (centre of one stud to the centre of the next).
 - `walls[]`: `id`, `building_id`, `floor_id`, `start` `{x_ft, y_ft}`, `end`, `wall_type_id` (null + reason if the
   engineer isn't sure it's that type), `thickness_in` (from its type), `height_ft`, `side` (`exterior` / `interior`),
   `status` (`existing` or `to_be_removed`; never `new`), `removal_source` (required with `to_be_removed`:
@@ -107,13 +125,33 @@ Optional: `visit_mode` (`full`, `structure_only`, `verify_drawings`; left out = 
   `wall_ids`, `footing_width_in`, `footing_depth_in`, `stem_wall_height_in`, `stem_wall_thickness_in`,
   `crawl_space_height_in`, `slab_thickness_in`, `sill_plate_width_in`, `sill_plate_depth_in`,
   `anchor_bolt_diameter_in`, `anchor_bolt_spacing_in`, `anchor_bolt_edge_distance_in` (bolt to footing edge).
+  *Optional:* `footing_bars` (steel bars in the existing footing: `none`, `one_no4_top_and_bottom`,
+  `two_no4_top_and_bottom`; a "#4" bar is half an inch across), `concrete_strength_psi` (only copied from a record,
+  never estimated) with `concrete_strength_source` (words naming the record; required with a strength, not allowed
+  without one; not a value field), `sill_species` (from the sill plate's grade stamp: `df_l`, `hem_fir`, `other`),
+  `cripple_wall_height_in` (the short stud wall between foundation and first floor; 0 = none),
+  `exterior_grade_above_crawl_in` (how much higher the outside ground is than the crawl-space ground; 0 = level; if
+  the outside is lower the value is null with that reason), `slab_moisture_barrier_visible` (true/false; asked on
+  garage conversions).
 - `sheathing[]`: `wall_ids`, `material` (`none`, `diagonal_boards`, `horizontal_boards`, `plywood`, `osb`,
   `let_in_brace`, `other`), `thickness_in`, `seen_at`.
 - `hardware[]`: `kind` (`holddown`, `strap`, `tie`, `other`), `label` (stamp, e.g. "HDU5"), `wall_id`, `location`.
-- `chimneys[]`: `material` (`brick`, `block`, `stone`, `metal_flue`, `other`), `plan_width_ft`, `plan_depth_ft`,
-  `height_above_roof_ft`, `condition`, `wall_id`.
+- `chimneys[]`: `material` (`brick`, `block`, `stone`, `concrete` (added in round 3), `metal_flue`, `other`),
+  `plan_width_ft`, `plan_depth_ft`, `height_above_roof_ft`, `condition`, `wall_id`. *Optional:* `reinforced`
+  (true/false: steel bars inside), `anchored` (true/false: tied to the roof or floor framing), `position`
+  (`exterior_wall`, `interior`), `stories` (whole number, how many storeys it passes), `footing_width_in`,
+  `footing_length_in`, `footing_depth_in`, `serves` (words, e.g. "Fireplace", "Furnace flue", "Not in use"),
+  `affected_by_work` (true/false: does the planned work touch it).
 - `roofing[]`: `building_id`, `material` (`asphalt_shingle`, `tile_clay`, `tile_concrete`, `metal`, `wood_shake`,
-  `built_up`, `other`), `layers`, `roof_sheathing` (`skip_boards`, `plywood`, `osb`, `boards`, `unknown`).
+  `built_up`, `other`), `layers`, `roof_sheathing` (`skip_boards`, `plywood`, `osb`, `boards`, `unknown`). From
+  round 3 the app no longer writes `unknown`: it writes null with a reason. `unknown` stays in the schema so 0.1
+  packages remain valid.
+- `post_supports[]` (*optional list*, added in round 3; left out of the file when empty): what exists TODAY at a
+  place where the scope puts a new post, e.g. under the ends of a new beam where a bearing wall is removed. It never
+  describes the new post (the package holds existing conditions only). `id` (`PS-1`), `location` (words), `wall_id`
+  (the wall being removed, or null), `support_kind` (`slab`, `footing`, `girder`; null + reason if it can't be seen),
+  `footing_width_in`, `footing_length_in`, `footing_depth_in` (null + reason when it is not a footing or the footing
+  can't be seen), plus the evidence fields (photos included).
 
 ### site.json
 - `ground_slopes[]`: `building_id`, `near_wall_id`, `direction` (downhill way, as for members), `drop_ft`,
@@ -122,6 +160,9 @@ Optional: `visit_mode` (`full`, `structure_only`, `verify_drawings`; left out = 
   `identified_by` (`survey_marker`, `fence`, `owner`, `plans`, `other`), `identified_note`. A fence is not always the
   line, so `identified_by` is required.
 - `nearby_structures[]`: `kind`, `description`, `from_wall_id`, `distance_ft` (anything within about 10 ft).
+- `near_wall_id` and `from_wall_id` name a scanned wall. When the visit has no room scan they are `null`, with the
+  reason in `null_reasons` (e.g. `{"from_wall_id": "No room scan in this visit"}`). A null without a reason fails
+  validation. They are links, not values: a record that holds nothing else needs no `method`.
 - `utilities[]`: `kind` (`electrical_panel`, `water_heater`, `gas_meter`), `wall_id` (the wall it is on), `photos`,
   `note`.
 - `yard`: `photos`, `note`.
@@ -172,7 +213,10 @@ What else differs in such a package (everything else is as in a full visit):
   marks it as a value).
 - A building may list fewer than 2 `tape_check_ids`, but only when checklist item `BLD-3` carries `mode_scope`.
 - Every floor in a building's `floor_ids` still has a `floors[]` record (members point at it). Where floor levels
-  were not needed, its values are null and each reason is the mode's ("Not needed for a structure-only visit").
+  were not needed, `level_ft`, `ceiling_height_ft` and `floor_depth_in` are null and each reason is the mode's ("Not
+  needed for a structure-only visit"). `plate_height_ft` and `roof_slope_in_per_ft` are structure facts and are
+  recorded as in a full visit (plate height is item FL-2, which stays required).
+- Site distances taped with no scanned wall have `from_wall_id` / `near_wall_id` null with a reason (see site.json).
 
 A reader that knows nothing about modes still reads the package correctly: it sees normal items closed with a
 reason. Validator rules: an unknown `visit_mode` fails; `mode_scope` on an item fails when the mode is `full` or left
@@ -202,7 +246,7 @@ scan frame is v2), `width_px`, `height_px`.
 
 `B-` building · `WT-` wall type · `W-` wall · `O-` opening · `R-` room · `J-` joist · `CJ-` ceiling joist · `RF-`
 rafter · `BM-` beam · `H-` header · `G-` girder · `P-` post · `ST-` stud · `F-` foundation · `SH-` sheathing · `HW-`
-hardware · `CH-` chimney · `RC-` roofing · `GS-` ground slope · `PL-` property line · `NS-` nearby structure · `U-`
+hardware · `CH-` chimney · `RC-` roofing · `PS-` what is under a new post location · `GS-` ground slope · `PL-` property line · `NS-` nearby structure · `U-`
 utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note.
 
 ## 6. Example (abridged; the full package is in `samples/`)

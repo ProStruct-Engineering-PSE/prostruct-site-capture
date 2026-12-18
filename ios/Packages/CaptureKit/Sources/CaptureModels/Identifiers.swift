@@ -65,6 +65,7 @@ public enum ElementPrefix: String, CaseIterable, Sendable {
     case joist = "J", ceilingJoist = "CJ", rafter = "RF", beam = "BM", header = "H", girder = "G", post = "P"
     case stud = "ST"
     case foundation = "F", sheathing = "SH", hardware = "HW", chimney = "CH", roofing = "RC"
+    case postSupport = "PS"
     case groundSlope = "GS", propertyLine = "PL", nearbyStructure = "NS", utility = "U", measurement = "M"
 
     public static func forMember(_ type: MemberType) -> ElementPrefix {

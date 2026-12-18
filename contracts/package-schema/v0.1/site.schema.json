@@ -58,8 +58,12 @@
             "pattern": "^B-[0-9A-Za-z]+$"
           },
           "near_wall_id": {
-            "type": "string",
-            "pattern": "^W-[0-9A-Za-z]+$"
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^W-[0-9A-Za-z]+$",
+            "x-null-reason": true
           },
           "direction": {
             "x-value": true,
@@ -195,8 +199,12 @@
             ]
           },
           "from_wall_id": {
-            "type": "string",
-            "pattern": "^W-[0-9A-Za-z]+$"
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^W-[0-9A-Za-z]+$",
+            "x-null-reason": true
           },
           "distance_ft": {
             "type": [
@@ -318,8 +326,12 @@
             "type": "string"
           },
           "from_wall_id": {
-            "type": "string",
-            "pattern": "^W-[0-9A-Za-z]+$"
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^W-[0-9A-Za-z]+$",
+            "x-null-reason": true
           },
           "distance_ft": {
             "type": [

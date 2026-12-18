@@ -99,6 +99,15 @@
               "pattern": "^M-[0-9A-Za-z]+$"
             }
           },
+          "exterior_wall_finish": {
+            "enum": [
+              "stucco",
+              "brittle_other",
+              "flexible",
+              null
+            ],
+            "x-value": true
+          },
           "method": {
             "enum": [
               "measured",
@@ -223,6 +232,22 @@
             "x-value": true
           },
           "roof_slope_in_per_ft": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "plate_height_ft": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "attic_clear_height_ft": {
             "type": [
               "number",
               "null"
@@ -357,6 +382,14 @@
             "x-value": true
           },
           "stud_depth_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "stud_spacing_in": {
             "type": [
               "number",
               "null"

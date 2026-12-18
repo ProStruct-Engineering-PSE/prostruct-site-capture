@@ -288,10 +288,11 @@ struct YesNoRow: View {
     let label: String
     @Binding var input: FieldInput<Bool>
     var help: String? = nil
+    var presets: [String] = []
     var field: String? = nil
     var body: some View {
         ChoiceRow(label: label, options: [true, false], title: { $0 ? "Yes" : "No" }, input: $input, help: help,
-                  field: field)
+                  presets: presets, field: field)
     }
 }
 

@@ -276,7 +276,7 @@ public enum ElementLookup {
             { find(d.structure.roofing) }, { find(d.structure.sheathing) }, { find(d.structure.hardware) },
             { find(d.structure.chimneys) }, { find(d.floorplan.floors) }, { find(d.floorplan.buildings) },
             { find(d.site.groundSlopes) }, { find(d.site.propertyLines) }, { find(d.site.nearbyStructures) },
-            { find(d.site.utilities) }, { find(d.measurements.measurements) },
+            { find(d.site.utilities) }, { find(d.measurements.measurements) }, { find(d.structure.postSupports) },
         ]
         for l in lookups { if let v = l() { return v } }
         return nil
@@ -304,6 +304,7 @@ public enum ElementLookup {
         add(d.structure.sheathing) { _ in "Sheathing" }
         add(d.structure.hardware) { "\($0.values.kind.rawValue), \($0.values.location)" }
         add(d.structure.chimneys) { _ in "Chimney" }
+        add(d.structure.postSupports) { "Under a new post, \($0.values.location)" }
         add(d.site.utilities) { $0.values.kind.label }
         return out.filter(\.suggested) + out.filter { !$0.suggested }
     }

@@ -73,6 +73,10 @@ public enum VisitModeRules {
     /// Sections a structure-only visit does not need on top of the scan ones: floor levels, site plan, utilities.
     public static let structureOnlyExtraSections: Set<String> = ["Floors", "Site", "Utilities"]
 
+    /// Items inside an optional section that stay needed all the same. FL-2 (plate height per floor) sits in
+    /// "Floors" but is a structure fact the plan generator asks for, so a structure-only visit still records it.
+    public static let alwaysNeededItemIDs: Set<String> = ["FL-2"]
+
     /// Standard checklist sections the mode makes optional. Job-type extras have their own sections ("ADU",
     /// "Garage conversion", "Addition", "Remodel") and are never in here.
     public static func optionalSections(_ mode: VisitMode) -> Set<String> {
@@ -86,7 +90,8 @@ public enum VisitModeRules {
     /// Does the mode make this item optional? Only standard items can be: an office (plan gen) question, a Fable
     /// item, and a standard item that plan gen or Fable also asked for, stay as they are in every mode.
     public static func isOptional(_ item: ChecklistEntry, in mode: VisitMode) -> Bool {
-        guard mode != .full, item.source == .standard, item.alsoAskedBy.isEmpty else { return false }
+        guard mode != .full, item.source == .standard, item.alsoAskedBy.isEmpty,
+              !alwaysNeededItemIDs.contains(item.id) else { return false }
         return optionalSections(mode).contains(item.section) || scanItemIDs.contains(item.id)
     }
 

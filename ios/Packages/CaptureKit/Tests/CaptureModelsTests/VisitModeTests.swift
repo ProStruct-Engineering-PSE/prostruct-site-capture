@@ -12,7 +12,7 @@ final class VisitModeTests: XCTestCase {
 
     var list: [ChecklistEntry] {
         [entry("ARR-1", "Arrive"), entry("BLD-1", "Building"), entry("BLD-2", "Building", required: false),
-         entry("BLD-3", "Building"), entry("WT-1", "Wall types"), entry("RM-1", "Rooms"), entry("FL-1", "Floors"),
+         entry("BLD-3", "Building"), entry("WT-1", "Wall types"), entry("RM-1", "Rooms"), entry("FL-1", "Floors"), entry("FL-2", "Floors"),
          entry("FR-1", "Framing"), entry("FN-1", "Foundation"), entry("LT-1", "Lateral", required: false),
          entry("RF-1", "Roof"), entry("ST-2", "Site"), entry("UT-1", "Utilities"),
          entry("DM-1", "Damage", required: false), entry("WA-1", "Work area"), entry("ADU-2", "ADU"),
@@ -56,13 +56,15 @@ final class VisitModeTests: XCTestCase {
     func testStructureOnlyKeepsStructureAndDropsRoomsSiteUtilitiesFloors() {
         XCTAssertEqual(scopedIDs(.structureOnly), ["BLD-3", "WT-1", "RM-1", "FL-1", "ST-2", "UT-1"])
         XCTAssertEqual(requiredIDs(.structureOnly),
-                       ["ARR-1", "BLD-1", "FR-1", "FN-1", "RF-1", "WA-1", "ADU-2", "PG-stage1:Q1", "FBL-1", "ST-1"])
+                       ["ARR-1", "BLD-1", "FL-2", "FR-1", "FN-1", "RF-1", "WA-1", "ADU-2", "PG-stage1:Q1", "FBL-1", "ST-1"])
+        // FL-2 (plate height) sits in "Floors" but is a structure fact: it stays needed.
+        XCTAssertFalse(VisitModeRules.isOptional(entry("FL-2", "Floors"), in: .structureOnly))
     }
 
     func testVerifyDrawingsDropsOnlyWhatNeedsAScan() {
         XCTAssertEqual(scopedIDs(.verifyDrawings), ["BLD-3", "WT-1", "RM-1"])
         XCTAssertEqual(requiredIDs(.verifyDrawings),
-                       ["ARR-1", "BLD-1", "FL-1", "FR-1", "FN-1", "RF-1", "ST-2", "UT-1", "WA-1", "ADU-2",
+                       ["ARR-1", "BLD-1", "FL-1", "FL-2", "FR-1", "FN-1", "RF-1", "ST-2", "UT-1", "WA-1", "ADU-2",
                         "PG-stage1:Q1", "FBL-1", "ST-1"])
     }
 
@@ -177,6 +179,7 @@ final class VisitModeTests: XCTestCase {
         let cl = try JSONDecoder().decode(ChecklistFile.self, from: Data(contentsOf: dir.appendingPathComponent("checklist.json")))
         let scoped = cl.items.filter { $0.modeScope == .optionalForMode }
         XCTAssertEqual(scoped.count, 13)
+        XCTAssertFalse(scoped.contains { $0.id == "FL-2" || $0.id == "BLD-4" }, "structure facts stay needed")
         XCTAssertTrue(scoped.allSatisfy { !$0.required && $0.status != .notDone })
         XCTAssertEqual(Set(scoped.filter { $0.status == .closedWithReason }.compactMap(\.reason)),
                        [VisitMode.structureOnly.notNeededReason], "the sample uses the app's own reason text")

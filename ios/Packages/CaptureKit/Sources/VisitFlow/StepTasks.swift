@@ -44,6 +44,8 @@ public struct StepTask: Equatable, Sendable, Identifiable {
         case members([MemberType])
         case bearingWalls
         case foundation, sheathing, hardware, roofing, chimney
+        /// What is under a new post location today (remodel, REM-4).
+        case postSupport
         case groundSlope, propertyLines, nearby, yard
         case utility(UtilityKind)
         case tapeCheck(buildingID: String)
@@ -128,6 +130,8 @@ public enum StepTasks {
         "ST-1": "Ground slope", "ST-2": "Property lines", "ST-3": "Nearby structures", "ST-4": "Yard photos",
         "UT-1": "Electrical panel", "UT-2": "Water heater", "UT-3": "Gas meter",
         "DM-1": "Damage photos", "WA-1": "Work area photos",
+        "BLD-4": "Outside wall finish", "FL-2": "Plate height", "GC-6": "Slab moisture barrier",
+        "GC-7": "Attic clear height", "REM-4": "Under each new post",
     ]
 
     public static func shortTitle(_ item: ChecklistEntry) -> String {
@@ -200,6 +204,11 @@ public enum StepTasks {
         return hasRecords ? .partly("Open it to finish the details") : .todo
     }
 
+    /// The visit's checklist has this item and it is neither done nor closed with a reason.
+    static func isOpen(_ id: String, in d: VisitDraft) -> Bool {
+        d.checklist.first { $0.id == id }.map { ItemState.of($0, in: d) == .missing } ?? false
+    }
+
     /// "4", "4.5".
     static func plain(_ v: Double) -> String { v.rounded() == v && abs(v) < 1e9 ? String(Int(v)) : String(v) }
 
@@ -249,7 +258,8 @@ public enum StepTasks {
         let fp = d.floorplan
         guard !fp.buildings.isEmpty else {
             return [task("building-new", "Add the building", "Its starting corner and directions", icon: "house",
-                         items: ["BLD-1", "BLD-2", "FL-1"], action: .building(id: nil), button: "Add", in: d)]
+                         items: ["BLD-1", "BLD-2", "BLD-4", "FL-1", "FL-2"], action: .building(id: nil), button: "Add",
+                         in: d)]
         }
         var out: [StepTask] = []
         for (n, b) in fp.buildings.enumerated() {
@@ -259,26 +269,34 @@ public enum StepTasks {
                 ?? (b.evidence.nullReasons["north_angle_deg"] != nil ? nil : "north not set")
             var s: StepTask.Status = set ? .done : .todo
             if !set, case .skipped = closed { s = closed }
+            // Round 3: the outside wall finish is part of this card (item BLD-4).
+            let finishOpen = b.values.exteriorWallFinish == nil && b.evidence.nullReasons["exterior_wall_finish"] == nil
+            if set, finishOpen, isOpen("BLD-4", in: d) { s = .partly("Still needed: outside wall finish") }
             // The checklist items sit on the first building's card; every building needs its own corner.
             out.append(task("building-\(b.id)", b.values.name,
                             set ? ([DisplayNames.shortCorner(b.values.origin)] + [north].compactMap { $0 }).joined(separator: " · ")
                                 : "Pick the corner you measure from",
-                            icon: "house", items: n == 0 ? ["BLD-1", "BLD-2"] : [], action: .building(id: b.id),
+                            icon: "house", items: n == 0 ? ["BLD-1", "BLD-2", "BLD-4"] : [], action: .building(id: b.id),
                             button: set ? "Edit" : "Set up", status: s, required: true, in: d))
             for f in b.values.floorIDs {
                 let rec = fp.floors.first { $0.id == f.rawValue }
                 let first = n == 0 && f == b.values.floorIDs.first
                 var s: StepTask.Status = rec == nil ? .todo : .done
                 if rec == nil, case .skipped(let r) = status(["FL-1"], in: d) { s = .skipped(r) }
+                // Round 3: the plate height is part of each floor's card (item FL-2).
+                if let r = rec, r.values.plateHeightFt == nil, r.evidence.nullReasons["plate_height_ft"] == nil,
+                   isOpen("FL-2", in: d) {
+                    s = .partly("Still needed: plate height")
+                }
                 let detail = rec.map { r in
                     [r.values.ceilingHeightFt.map { "Ceiling \(Units.feetInches($0))" },
                      r.values.floorDepthIn.map { "floor depth \(Units.inchesText($0))" }]
                         .compactMap { $0 }.joined(separator: " · ")
                 } ?? "Level, ceiling height, floor depth, roof slope"
                 out.append(task("floor-\(b.id)-\(f.rawValue)", f.label, detail.isEmpty ? "Recorded" : detail,
-                                icon: "square.stack.3d.up", items: first ? ["FL-1"] : [],
+                                icon: "square.stack.3d.up", items: first ? ["FL-1", "FL-2"] : [],
                                 action: .floor(f, buildingID: b.id), button: rec == nil ? "Add" : "Edit", status: s,
-                                scope: ["FL-1"], in: d))
+                                scope: ["FL-1", "FL-2"], in: d))
             }
         }
         return out
@@ -367,15 +385,24 @@ public enum StepTasks {
                  items: ["FR-3"], action: .members(beams), button: beamRecords.isEmpty ? "Add" : "Add another",
                  records: beamRecords, in: d),
         ]
-        let foundation = [
+        var foundation = [
             task("foundation", "Foundation", "Type, footing, crawl space and anchor bolts", icon: "square.3.layers.3d.bottom.filled",
-                 items: ["FN-1", "FN-2", "FN-3"], action: .foundation, button: s.foundations.isEmpty ? "Add" : "Add another",
-                 records: list(s.foundations.map(\.id)), in: d),
+                 items: ["FN-1", "FN-2", "FN-3", FoundationForm.moistureBarrierItem], action: .foundation,
+                 button: s.foundations.isEmpty ? "Add" : "Add another", records: list(s.foundations.map(\.id)), in: d),
         ]
+        // Round 3, remodel only: what is under each new post location today.
+        if d.checklist.contains(where: { $0.id == PostSupportForm.itemID }) {
+            foundation.append(task("postsupports", "Under each new post", "Slab, footing or girder. No new post? Skip it with ⋯",
+                                   icon: "arrow.down.to.line", items: [PostSupportForm.itemID], action: .postSupport,
+                                   button: s.postSupports.isEmpty ? "Add" : "Add another",
+                                   records: list(s.postSupports.map(\.id)) { id in
+                                       s.postSupports.first { $0.id == id }?.values.supportKind?.label ?? "Not checked"
+                                   }, in: d))
+        }
         let building = fp.buildings.first
         let topFloor = building?.values.floorIDs.last ?? .first
         let slope = fp.floors.compactMap(\.values.roofSlopeInPerFt).first
-        let roof = [
+        var roof = [
             task("roofing", "Roofing", "Material, layers and what's under it", icon: "house.lodge",
                  items: ["RF-1"], action: .roofing, button: s.roofing.isEmpty ? "Add" : "Add another",
                  records: list(s.roofing.map(\.id)), blocked: building == nil ? "Set up the building first." : nil, in: d),
@@ -386,6 +413,14 @@ public enum StepTasks {
                  items: ["RF-3"], action: .chimney, button: s.chimneys.isEmpty ? "Add" : "Add another",
                  records: list(s.chimneys.map(\.id)), in: d),
         ]
+        // Round 3, garage conversion only: recorded on the top floor's form, like the roof slope.
+        if d.checklist.contains(where: { $0.id == FloorForm.atticItem }) {
+            let clear = fp.floors.compactMap(\.values.atticClearHeightFt).first
+            roof.append(task("attic", "Attic clear height", clear.map { Units.feetInches($0) } ?? "Above the ceiling joists",
+                             icon: "arrow.up.and.down", items: [FloorForm.atticItem],
+                             action: .floor(topFloor, buildingID: building?.id ?? ""), button: clear == nil ? "Add" : "Edit",
+                             blocked: building == nil ? "Set up the building first." : nil, in: d))
+        }
         let bearing = fp.walls.filter { $0.values.bearing == true }.count
         let visible = [
             task("sheathing", "Wall sheathing", "Boards or plywood on the studs", icon: "rectangle.split.3x1",

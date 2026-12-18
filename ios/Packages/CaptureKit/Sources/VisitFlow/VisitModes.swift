@@ -136,7 +136,10 @@ extension VisitModes {
         for b in d.floorplan.buildings {
             for f in b.values.floorIDs
             where !d.floorplan.floors.contains(where: { $0.id == f.rawValue && $0.values.buildingID == b.id }) {
-                let reasons = Dictionary(uniqueKeysWithValues: FloorValues.valueFields.map { ($0, d.mode.notNeededReason) })
+                // Only the values every floor record must carry. The later, optional ones (plate height, attic clear
+                // height) are left out: not recorded, so no reason is made up for them.
+                let always = FloorValues.valueFields.filter { !FloorValues.optionalValueFields.contains($0) }
+                let reasons = Dictionary(uniqueKeysWithValues: always.map { ($0, d.mode.notNeededReason) })
                 out.append(.upsertFloor(Record(
                     id: f.rawValue,
                     values: FloorValues(buildingID: b.id, levelFt: nil, ceilingHeightFt: nil, floorDepthIn: nil,

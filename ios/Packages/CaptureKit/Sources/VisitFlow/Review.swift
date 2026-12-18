@@ -73,7 +73,8 @@ public struct BasicReviewGate: ReviewGating {
         check(d.floorplan.buildings); check(d.floorplan.floors); check(d.floorplan.wallTypes); check(d.floorplan.walls)
         check(d.floorplan.openings); check(d.floorplan.rooms); check(d.structure.members)
         check(d.structure.foundations); check(d.structure.sheathing); check(d.structure.hardware)
-        check(d.structure.chimneys); check(d.structure.roofing); check(d.site.groundSlopes)
+        check(d.structure.chimneys); check(d.structure.roofing); check(d.structure.postSupports)
+        check(d.site.groundSlopes)
         check(d.site.propertyLines); check(d.site.nearbyStructures); check(d.site.utilities)
         check(d.measurements.measurements)
         return out

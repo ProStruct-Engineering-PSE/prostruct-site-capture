@@ -182,7 +182,8 @@ final class VisitModeStepTests: XCTestCase {
             XCTAssertEqual(s.state, .notStarted, "\(s.step): untouched, so not ticked as done either")
         }
         XCTAssertEqual(VisitSteps.headline(p), "1 of 6 steps done")
-        XCTAssertFalse(VisitSteps.progress(of: .building, in: d).missing.contains { $0.contains("floor details") })
+        // Plate height (FL-2) is still needed, so each floor is still asked for.
+        XCTAssertTrue(VisitSteps.progress(of: .building, in: d).missing.contains("Main house: first floor details"))
         XCTAssertEqual(StepTasks.openCount(.rooms, in: d), 0)
         XCTAssertEqual(StepTasks.openCount(.wallTypes, in: d), 0)
         XCTAssertEqual(StepTasks.openCount(.utilities, in: d), 0)
@@ -207,11 +208,13 @@ final class VisitModeStepTests: XCTestCase {
         XCTAssertEqual(StepTasks.openCount(.site, in: d), 5)
         XCTAssertEqual(site.filter { $0.title == VisitMode.optionalHeader }.count, 1, "one header, not one per group")
 
-        // Building: the origin is needed; the floor card is optional.
+        // Building: the origin is needed, and so is the floor card (plate height, FL-2), although the floor's level
+        // details (FL-1) are optional.
         let building = StepTasks.groups(.building, in: d)
-        XCTAssertEqual(building.first?.tasks.map(\.id), ["building-B-1"])
-        XCTAssertEqual(building.last?.title, VisitMode.optionalHeader)
-        XCTAssertEqual(building.last?.tasks.map(\.id), ["floor-B-1-first"])
+        XCTAssertEqual(building.map(\.title), [nil])
+        XCTAssertEqual(building[0].tasks.map(\.id), ["building-B-1", "floor-B-1-first"])
+        XCTAssertEqual(building[0].tasks.map(\.required), [true, true])
+        XCTAssertFalse(d.isRequired("FL-1")); XCTAssertTrue(d.isRequired("FL-2")); XCTAssertTrue(d.isRequired("BLD-4"))
 
         // A wholly optional step: every card under the header.
         for step in [VisitStep.rooms, .wallTypes, .utilities, .measurements] {
@@ -250,7 +253,7 @@ final class VisitModeStepTests: XCTestCase {
         // "Still to do" names no optional step and no optional card.
         let left = m.leftByStep(in: d)
         XCTAssertEqual(left.steps.map(\.step), [.arrive, .building, .structure, .site])
-        XCTAssertFalse(left.steps.flatMap(\.left).contains { $0.contains("floor") || $0.contains("Ground slope") })
+        XCTAssertFalse(left.steps.flatMap(\.left).contains { $0.contains("Ground slope") || $0.contains("Scan") })
         XCTAssertFalse(m.outcome.blocking.contains { $0.contains("tape") }, "\(m.outcome.blocking)")
         XCTAssertTrue(full.outcome.blocking.contains { $0.contains("tape at least 2 overall dimensions") })
 
@@ -341,6 +344,7 @@ final class VisitModeFlowTests: XCTestCase {
         for k in [\FoundationForm.footingWidthIn, \.footingDepthIn, \.stemWallHeightIn, \.stemWallThicknessIn,
                   \.slabThicknessIn, \.sillPlateWidthIn, \.sillPlateDepthIn, \.anchorBoltDiameterIn,
                   \.anchorBoltSpacingIn, \.anchorBoltEdgeDistanceIn] { fn[keyPath: k] = .cantCheck(FoundationForm.belowGrade) }
+        fn.footingBars = .cantCheck(FoundationForm.barsNotVisible); fn.sillSpecies = .cantCheck(FoundationForm.noSillStamp)
         try saver.save(fn, itemIDs: ["FN-1", "FN-2", "FN-3"])
         var rf = RoofingForm(buildingID: "B-1"); rf.material.value = .asphaltShingle; rf.roofSheathing.value = .plywood
         try saver.save(rf, itemIDs: ["RF-1"])
@@ -386,8 +390,12 @@ final class VisitModeFlowTests: XCTestCase {
         XCTAssertFalse(w.draft.hasRoomScan)
         XCTAssertEqual(w.draft.floorplan.walls.count, 0)
 
-        // Done although the mode does not need them: yard photos, and one tape measurement (BLD-3 needs two).
         let saver = FormSaver(writer: w, engineerID: "ENG-0007", now: { clock.now })
+        // The floor card: plate height and roof slope (structure facts); the level details are left empty.
+        var floor = FloorForm(floor: .first, buildingID: "B-1").askingForJob(w.draft)
+        floor.levelFt = FieldInput(); floor.plateHeightFt.value = 8.08; floor.roofSlopeInPerFt.value = 4
+        try saver.save(floor)
+        // Done although the mode does not need them: yard photos, and one tape measurement (BLD-3 needs two).
         try addPhoto(w, "IMG_003", items: ["ST-4"])
         var yard = YardForm(); yard.photos = ["IMG_003"]
         try saver.saveYard(yard)
@@ -399,7 +407,8 @@ final class VisitModeFlowTests: XCTestCase {
         // What is left is only what the mode needs. The engineer closes it with reasons, as at any review.
         let gate = RealReviewGate()
         let review = ReviewModel(draft: w.draft, gate: gate)
-        XCTAssertEqual(review.missingRequired.map(\.id), ["FR-2", "FR-3", "FN-2", "FN-3", "RF-2", "RF-3", "ADD-1", "ADD-2"])
+        XCTAssertEqual(review.missingRequired.map(\.id), ["FR-2", "FR-3", "FN-2", "FN-3", "RF-3", "ADD-1", "ADD-2"])
+        XCTAssertEqual(w.draft.progress["FL-2"]?.status, .done)
         XCTAssertEqual(review.notNeededLine, "Not needed for this visit: 12 items")
         for r in review.missingRequired { try ReviewModel.close(r.id, reason: "Not in the work area", writer: w) }
         let ready = ReviewModel(draft: w.draft, gate: gate)
@@ -441,11 +450,14 @@ final class VisitModeFlowTests: XCTestCase {
         XCTAssertEqual(cl.items.first { $0.id == "ADD-1" }?.reason, "Not in the work area")
         XCTAssertNil(cl.items.first { $0.id == "ADD-1" }?.modeScope)
 
-        // The floor the building names is in the package, every value "not needed", nothing guessed.
+        // The floor is in the package: plate height and roof slope measured, the level details "not needed".
         let fp = try JSONDecoder().decode(FloorplanFile.self, from: Data(contentsOf: pkg.fileURL(PackageFormat.floorplan)))
         XCTAssertEqual(fp.floors.map(\.id), ["first"])
         XCTAssertNil(fp.floors[0].values.levelFt)
+        XCTAssertEqual(fp.floors[0].values.plateHeightFt, 8.08)
+        XCTAssertEqual(fp.floors[0].values.roofSlopeInPerFt, 4)
         XCTAssertEqual(Set(fp.floors[0].evidence.nullReasons.values), ["Not needed for a structure-only visit"])
+        XCTAssertEqual(Set(fp.floors[0].evidence.nullReasons.keys), ["level_ft", "ceiling_height_ft", "floor_depth_in"])
         XCTAssertEqual(fp.buildings[0].values.tapeCheckIDs, ["M-1"])
         XCTAssertEqual(fp.rooms.count + fp.walls.count + fp.wallTypes.count, 0)
     }
@@ -472,6 +484,7 @@ final class VisitModeFlowTests: XCTestCase {
         let saver = FormSaver(writer: w, engineerID: "ENG-0007", now: { clock.now })
         var f = FloorForm(floor: .first, buildingID: "B-1")
         f.levelFt.value = 0; f.ceilingHeightFt.value = 8.1; f.floorDepthIn = .cantCheck("Slab on grade"); f.roofSlopeInPerFt.value = 4
+        f.plateHeightFt.value = 8.08
         try saver.save(f)
         let review = ReviewModel(draft: w.draft, gate: RealReviewGate())
         XCTAssertEqual(review.notNeededLine, "Not needed for this visit: 5 items")
@@ -548,6 +561,10 @@ final class VisitModeFlowTests: XCTestCase {
         try ReviewModel.seal(w, gate: RealReviewGate(), now: clock.now.addingTimeInterval(60))
         XCTAssertThrowsError(try VisitModes.change(w, to: .full))
         XCTAssertEqual(w.draft.mode, .structureOnly)
+        // No floor card was filled in (plate height closed with a reason): finishing wrote the floor as "not needed".
+        XCTAssertEqual(w.draft.floorplan.floors.map(\.id), ["first"])
+        XCTAssertEqual(w.draft.floorplan.floors[0].evidence.nullReasons.count, 4)
+        XCTAssertEqual(PackageChecker.check(draft: w.draft, fileExists: { _ in true }).filter { $0.contains("floor") }, [])
     }
 
     func testCorrectionCarriesTheModeOfTheOriginalAndCanChangeIt() async throws {
@@ -580,11 +597,85 @@ final class VisitModeFlowTests: XCTestCase {
         let w = MemoryVisitWriter(d)
         var f = FloorForm(floor: .second, buildingID: "B-1")
         f.levelFt.value = 9; f.ceilingHeightFt.value = 8; f.floorDepthIn.value = 10; f.roofSlopeInPerFt.value = 4
+        f.plateHeightFt.value = 8.08
         try FormSaver(writer: w, engineerID: "ENG-0007").save(f)
         let changes = VisitModes.placeholderFloors(w.draft, now: now)
         XCTAssertEqual(changes.count, 1)
         guard case .upsertFloor(let r) = changes[0] else { return XCTFail() }
         XCTAssertEqual(r.id, "first")
         XCTAssertEqual(r.evidenceProblems(), [])
+        XCTAssertNil(r.values.plateHeightFt)
+        XCTAssertNil(r.evidence.nullReasons["plate_height_ft"], "plate height is simply not recorded: no made-up reason")
+        XCTAssertFalse(String(decoding: try PackageJSON.encode(r), as: UTF8.self).contains("plate_height_ft"))
+    }
+
+    /// Structure only: the floor form asks for the plate height and roof slope, not for the level details.
+    func testFloorFormInAStructureOnlyVisitAsksOnlyForStructureFacts() throws {
+        let d = try modeDraft(.structureOnly)
+        var f = FloorForm(floor: .second, buildingID: "B-1").askingForJob(d)
+        XCTAssertEqual(f.levelsNotNeededReason, "Not needed for a structure-only visit")
+        XCTAssertEqual(problems { _ = try f.build(id: "second", stamp: Stamp(by: "ENG-0007", date: TestClock().now)) }.count, 2,
+                       "plate height and roof slope are still asked")
+        f.plateHeightFt.value = 8.08; f.roofSlopeInPerFt.value = 4
+        let r = try f.build(id: "second", stamp: Stamp(by: "ENG-0007", date: TestClock().now))
+        XCTAssertEqual(r.values.plateHeightFt, 8.08)
+        XCTAssertNil(r.values.levelFt)
+        XCTAssertEqual(r.evidence.nullReasons, ["level_ft": "Not needed for a structure-only visit",
+                                                "ceiling_height_ft": "Not needed for a structure-only visit",
+                                                "floor_depth_in": "Not needed for a structure-only visit"])
+        XCTAssertEqual(r.evidenceProblems(), [])
+        // A level the engineer does enter is kept.
+        f.ceilingHeightFt.value = 8
+        XCTAssertEqual(try f.build(id: "second", stamp: Stamp(by: "ENG-0007", date: TestClock().now)).values.ceilingHeightFt, 8)
+        // A full visit (and "check existing drawings") still asks for everything.
+        for mode in [VisitMode.full, .verifyDrawings] {
+            let strict = FloorForm(floor: .second, buildingID: "B-1").askingForJob(try modeDraft(mode))
+            XCTAssertNil(strict.levelsNotNeededReason)
+            XCTAssertEqual(problems { _ = try strict.build(id: "second", stamp: Stamp(by: "ENG-0007", date: TestClock().now)) }.count, 5)
+        }
+    }
+
+    /// ADU, structure only, nothing scanned: the ADU's distances (ADU-1, ADU-2) are taped and saved without a wall,
+    /// with the reason, and the items can then be completed. With a scan, a wall must still be picked.
+    func testSiteDistancesCanBeRecordedWithNoScannedWall() throws {
+        let w = MemoryVisitWriter(try modeDraft(.structureOnly, jobType: .adu))
+        let saver = FormSaver(writer: w, engineerID: "ENG-0007")
+        XCTAssertEqual(SiteWall.reasonIfNoWalls(w.draft), "No room scan in this visit")
+
+        // Without `forVisit` (no reason given) the form still asks for a wall.
+        var bare = PropertyLineForm(side: .rear); bare.distanceFt.value = 12; bare.identifiedBy = .fence
+        XCTAssertEqual(problems { try saver.save(bare) }, ["Pick the wall you taped from."])
+
+        var line = PropertyLineForm(side: .rear).forVisit(w.draft); line.distanceFt.value = 12; line.identifiedBy = .fence
+        try saver.save(line, itemIDs: ["ADU-2"])
+        var near = NearbyStructureForm(kind: "Other").forVisit(w.draft); near.description = "Main house"; near.distanceFt.value = 14
+        try saver.save(near, itemIDs: ["ADU-1"])
+        var slope = GroundSlopeForm(buildingID: "B-1").forVisit(w.draft)
+        slope.direction.value = .y; slope.dropFt.value = 0.5; slope.overDistanceFt.value = 10
+        try saver.save(slope)
+
+        let pl = try XCTUnwrap(w.draft.site.propertyLines.first)
+        XCTAssertNil(pl.values.fromWallID)
+        XCTAssertEqual(pl.evidence.nullReasons["from_wall_id"], "No room scan in this visit")
+        XCTAssertEqual(pl.evidenceProblems(), [])
+        XCTAssertEqual(w.draft.site.nearbyStructures[0].evidenceProblems(), [])
+        XCTAssertEqual(w.draft.site.groundSlopes[0].evidence.nullReasons["near_wall_id"], "No room scan in this visit")
+        XCTAssertTrue(String(decoding: try PackageJSON.encode(pl), as: UTF8.self).contains("\"from_wall_id\" : null"))
+        XCTAssertEqual(PackageChecker.check(draft: w.draft, fileExists: { _ in true }).filter { $0.contains("wall") }, [])
+        XCTAssertEqual(w.draft.progress["ADU-1"]?.status, .done)
+        XCTAssertEqual(w.draft.progress["ADU-2"]?.status, .done)
+        XCTAssertEqual(w.draft.progress["ST-2"]?.status, .done, "the optional site item is done anyway by the same record")
+
+        // Null without a reason is a problem, like any missing value.
+        var bad = pl; bad.evidence.nullReasons["from_wall_id"] = nil
+        XCTAssertEqual(bad.evidenceProblems(), ["PL-1: 'from_wall_id' is null without a reason"])
+        // Opening the record again keeps it saveable; nothing changes, so nothing is written.
+        XCTAssertEqual(try saver.save(PropertyLineForm(editing: pl).forVisit(w.draft)), .unchanged(id: "PL-1"))
+
+        // Once a room is scanned there are walls: a new record must name one.
+        for wall in sampleDraft().floorplan.walls.prefix(1) { try w.apply(.upsertWall(wall)) }
+        XCTAssertNil(SiteWall.reasonIfNoWalls(w.draft))
+        var later = PropertyLineForm(side: .left).forVisit(w.draft); later.distanceFt.value = 5; later.identifiedBy = .fence
+        XCTAssertEqual(problems { try saver.save(later) }, ["Pick the wall you taped from."])
     }
 }

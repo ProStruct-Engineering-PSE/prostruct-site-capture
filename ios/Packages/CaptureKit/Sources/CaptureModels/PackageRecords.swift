@@ -21,8 +21,25 @@ public enum SheathingMaterial: String, Codable, CaseIterable, Sendable {
 }
 public enum HardwareKind: String, Codable, CaseIterable, Sendable { case holddown, strap, tie, other }
 public enum ChimneyMaterial: String, Codable, CaseIterable, Sendable {
-    case brick, block, stone, metalFlue = "metal_flue", other
+    case brick, block, stone, concrete, metalFlue = "metal_flue", other
 }
+
+// Round 3 (D-CL-1). "Unknown", "can't see", "can't tell" and "no stamp visible" are never enum words: they are null
+// with a reason.
+
+/// What covers the outside walls. Brittle finishes crack when a wall moves; flexible ones bend.
+public enum ExteriorWallFinish: String, Codable, CaseIterable, Sendable {
+    case stucco, brittleOther = "brittle_other", flexible
+}
+/// Steel bars in an existing footing. "#4" is a bar half an inch across.
+public enum FootingBars: String, Codable, CaseIterable, Sendable {
+    case none, oneNo4TopAndBottom = "one_no4_top_and_bottom", twoNo4TopAndBottom = "two_no4_top_and_bottom"
+}
+/// Wood species of the sill plate, read from its grade stamp. DF-L = Douglas Fir-Larch.
+public enum SillSpecies: String, Codable, CaseIterable, Sendable { case dfL = "df_l", hemFir = "hem_fir", other }
+public enum ChimneyPosition: String, Codable, CaseIterable, Sendable { case exteriorWall = "exterior_wall", interior }
+/// What is under a spot today.
+public enum PostSupportKind: String, Codable, CaseIterable, Sendable { case slab, footing, girder }
 public enum RoofingMaterial: String, Codable, CaseIterable, Sendable {
     case asphaltShingle = "asphalt_shingle", tileClay = "tile_clay", tileConcrete = "tile_concrete", metal
     case woodShake = "wood_shake", builtUp = "built_up", other
@@ -55,7 +72,8 @@ public struct RemovalSource: Codable, Equatable, Sendable {
 // MARK: floorplan.json
 
 public struct BuildingValues: RecordValues {
-    public static let valueFields = ["north_angle_deg"]
+    public static let valueFields = ["north_angle_deg", "exterior_wall_finish"]
+    public static let optionalValueFields = ["exterior_wall_finish"]
     public var name: String
     /// Where the origin is, in words.
     public var origin: String
@@ -65,55 +83,70 @@ public struct BuildingValues: RecordValues {
     @Nullable public var northAngleDeg: Double?
     public var floorIDs: [FloorID]
     public var tapeCheckIDs: [String]
+    /// What covers most of the outside walls.
+    @OptionalValue public var exteriorWallFinish: ExteriorWallFinish?
     public init(name: String, origin: String, xAxis: String, yAxis: String, northAngleDeg: Double?,
-                floorIDs: [FloorID], tapeCheckIDs: [String]) {
+                floorIDs: [FloorID], tapeCheckIDs: [String], exteriorWallFinish: ExteriorWallFinish? = nil) {
         self.name = name; self.origin = origin; self.xAxis = xAxis; self.yAxis = yAxis
         self.northAngleDeg = northAngleDeg; self.floorIDs = floorIDs; self.tapeCheckIDs = tapeCheckIDs
+        self.exteriorWallFinish = exteriorWallFinish
     }
     enum CodingKeys: String, CodingKey {
         case name, origin, xAxis = "x_axis", yAxis = "y_axis", northAngleDeg = "north_angle_deg"
-        case floorIDs = "floor_ids", tapeCheckIDs = "tape_check_ids"
+        case floorIDs = "floor_ids", tapeCheckIDs = "tape_check_ids", exteriorWallFinish = "exterior_wall_finish"
     }
 }
 
 /// Floors are keyed by their floor name, so their `id` is a FloorID; same evidence fields as other records.
 public struct FloorValues: RecordValues {
-    public static let valueFields = ["level_ft", "ceiling_height_ft", "floor_depth_in", "roof_slope_in_per_ft"]
+    public static let valueFields = ["level_ft", "ceiling_height_ft", "floor_depth_in", "roof_slope_in_per_ft",
+                                     "plate_height_ft", "attic_clear_height_ft"]
+    public static let optionalValueFields = ["plate_height_ft", "attic_clear_height_ft"]
     public var buildingID: String
     @Nullable public var levelFt: Double?
     @Nullable public var ceilingHeightFt: Double?
     @Nullable public var floorDepthIn: Double?
     @Nullable public var roofSlopeInPerFt: Double?
+    /// Top of the wall's top plate above this floor. Not the same as a room's ceiling height.
+    @OptionalValue public var plateHeightFt: Double?
+    /// Clear height from the top of the ceiling joists above this floor to the underside of the roof framing.
+    @OptionalValue public var atticClearHeightFt: Double?
     public init(buildingID: String, levelFt: Double?, ceilingHeightFt: Double?, floorDepthIn: Double?,
-                roofSlopeInPerFt: Double?) {
+                roofSlopeInPerFt: Double?, plateHeightFt: Double? = nil, atticClearHeightFt: Double? = nil) {
         self.buildingID = buildingID; self.levelFt = levelFt; self.ceilingHeightFt = ceilingHeightFt
         self.floorDepthIn = floorDepthIn; self.roofSlopeInPerFt = roofSlopeInPerFt
+        self.plateHeightFt = plateHeightFt; self.atticClearHeightFt = atticClearHeightFt
     }
     enum CodingKeys: String, CodingKey {
         case buildingID = "building_id", levelFt = "level_ft", ceilingHeightFt = "ceiling_height_ft"
         case floorDepthIn = "floor_depth_in", roofSlopeInPerFt = "roof_slope_in_per_ft"
+        case plateHeightFt = "plate_height_ft", atticClearHeightFt = "attic_clear_height_ft"
     }
 }
 
 /// A wall type: thickness measured once, at an opening, then applied to every wall of the type.
 public struct WallTypeValues: RecordValues {
-    public static let valueFields = ["thickness_in", "includes_finishes", "stud_width_in", "stud_depth_in"]
+    public static let valueFields = ["thickness_in", "includes_finishes", "stud_width_in", "stud_depth_in",
+                                     "stud_spacing_in"]
+    public static let optionalValueFields = ["stud_spacing_in"]
     @Nullable public var thicknessIn: Double?
     @Nullable public var includesFinishes: Bool?
     public var measuredAtWallID: String
     @Nullable public var measuredAtOpeningID: String?
     @Nullable public var studWidthIn: Double?
     @Nullable public var studDepthIn: Double?
+    /// Center of one stud to the center of the next (usually 16 or 24).
+    @OptionalValue public var studSpacingIn: Double?
     public init(thicknessIn: Double?, includesFinishes: Bool?, measuredAtWallID: String, measuredAtOpeningID: String?,
-                studWidthIn: Double?, studDepthIn: Double?) {
+                studWidthIn: Double?, studDepthIn: Double?, studSpacingIn: Double? = nil) {
         self.thicknessIn = thicknessIn; self.includesFinishes = includesFinishes
         self.measuredAtWallID = measuredAtWallID; self.measuredAtOpeningID = measuredAtOpeningID
-        self.studWidthIn = studWidthIn; self.studDepthIn = studDepthIn
+        self.studWidthIn = studWidthIn; self.studDepthIn = studDepthIn; self.studSpacingIn = studSpacingIn
     }
     enum CodingKeys: String, CodingKey {
         case thicknessIn = "thickness_in", includesFinishes = "includes_finishes"
         case measuredAtWallID = "measured_at_wall_id", measuredAtOpeningID = "measured_at_opening_id"
-        case studWidthIn = "stud_width_in", studDepthIn = "stud_depth_in"
+        case studWidthIn = "stud_width_in", studDepthIn = "stud_depth_in", studSpacingIn = "stud_spacing_in"
     }
 }
 
@@ -248,6 +281,10 @@ public struct FoundationValues: RecordValues {
                                      "stem_wall_thickness_in", "crawl_space_height_in", "slab_thickness_in",
                                      "sill_plate_width_in", "sill_plate_depth_in", "anchor_bolt_diameter_in",
                                      "anchor_bolt_spacing_in", "anchor_bolt_edge_distance_in"]
+        + optionalValueFields
+    public static let optionalValueFields = ["footing_bars", "concrete_strength_psi", "sill_species",
+                                             "cripple_wall_height_in", "exterior_grade_above_crawl_in",
+                                             "slab_moisture_barrier_visible"]
     @Nullable public var type: FoundationType?
     public var location: String
     public var wallIDs: [String]
@@ -263,6 +300,19 @@ public struct FoundationValues: RecordValues {
     @Nullable public var anchorBoltSpacingIn: Double?
     /// Bolt to the footing edge.
     @Nullable public var anchorBoltEdgeDistanceIn: Double?
+    /// Steel bars in the existing footing: only what was seen or what a record shows.
+    @OptionalValue public var footingBars: FootingBars?
+    /// Only from a record (old drawings, a test report), never a guess. `concreteStrengthSource` names the record.
+    @OptionalValue public var concreteStrengthPsi: Double?
+    /// The record the concrete strength came from, in words. Not a value field: written only with a strength.
+    @OptionalValue public var concreteStrengthSource: String?
+    /// From the grade stamp on the sill plate.
+    @OptionalValue public var sillSpecies: SillSpecies?
+    /// Height of the short stud wall between the foundation and the first floor. 0 = none.
+    @OptionalValue public var crippleWallHeightIn: Double?
+    /// Outside ground above the crawl-space ground (0 = level). If the outside ground is lower: nil with that reason.
+    @OptionalValue public var exteriorGradeAboveCrawlIn: Double?
+    @OptionalValue public var slabMoistureBarrierVisible: Bool?
     public init(type: FoundationType?, location: String, wallIDs: [String]) {
         self.type = type; self.location = location; self.wallIDs = wallIDs
     }
@@ -273,6 +323,11 @@ public struct FoundationValues: RecordValues {
         case slabThicknessIn = "slab_thickness_in", sillPlateWidthIn = "sill_plate_width_in"
         case sillPlateDepthIn = "sill_plate_depth_in", anchorBoltDiameterIn = "anchor_bolt_diameter_in"
         case anchorBoltSpacingIn = "anchor_bolt_spacing_in", anchorBoltEdgeDistanceIn = "anchor_bolt_edge_distance_in"
+        case footingBars = "footing_bars", concreteStrengthPsi = "concrete_strength_psi"
+        case concreteStrengthSource = "concrete_strength_source", sillSpecies = "sill_species"
+        case crippleWallHeightIn = "cripple_wall_height_in"
+        case exteriorGradeAboveCrawlIn = "exterior_grade_above_crawl_in"
+        case slabMoistureBarrierVisible = "slab_moisture_barrier_visible"
     }
 }
 
@@ -304,12 +359,29 @@ public struct HardwareValues: RecordValues {
 
 public struct ChimneyValues: RecordValues {
     public static let valueFields = ["material", "plan_width_ft", "plan_depth_ft", "height_above_roof_ft", "condition"]
+        + optionalValueFields
+    public static let optionalValueFields = ["reinforced", "anchored", "position", "stories", "footing_width_in",
+                                             "footing_length_in", "footing_depth_in", "serves", "affected_by_work"]
     @Nullable public var material: ChimneyMaterial?
     @Nullable public var planWidthFt: Double?
     @Nullable public var planDepthFt: Double?
     @Nullable public var heightAboveRoofFt: Double?
     @Nullable public var condition: Condition?
     @Nullable public var wallID: String?
+    /// Steel bars inside the masonry.
+    @OptionalValue public var reinforced: Bool?
+    /// Tied to the roof or floor framing with steel straps.
+    @OptionalValue public var anchored: Bool?
+    @OptionalValue public var position: ChimneyPosition?
+    /// How many storeys it passes.
+    @OptionalValue public var stories: Int?
+    @OptionalValue public var footingWidthIn: Double?
+    @OptionalValue public var footingLengthIn: Double?
+    @OptionalValue public var footingDepthIn: Double?
+    /// What it serves, in words ("Fireplace", "Furnace flue", "Not in use").
+    @OptionalValue public var serves: String?
+    /// Does the planned work touch it?
+    @OptionalValue public var affectedByWork: Bool?
     public init(material: ChimneyMaterial?, planWidthFt: Double?, planDepthFt: Double?, heightAboveRoofFt: Double?,
                 condition: Condition?, wallID: String?) {
         self.material = material; self.planWidthFt = planWidthFt; self.planDepthFt = planDepthFt
@@ -318,6 +390,9 @@ public struct ChimneyValues: RecordValues {
     enum CodingKeys: String, CodingKey {
         case material, planWidthFt = "plan_width_ft", planDepthFt = "plan_depth_ft"
         case heightAboveRoofFt = "height_above_roof_ft", condition, wallID = "wall_id"
+        case reinforced, anchored, position, stories, footingWidthIn = "footing_width_in"
+        case footingLengthIn = "footing_length_in", footingDepthIn = "footing_depth_in", serves
+        case affectedByWork = "affected_by_work"
     }
 }
 
@@ -335,6 +410,31 @@ public struct RoofingValues: RecordValues {
     }
 }
 
+/// What exists TODAY at a place where the scope puts a new post (under a removed bearing wall). Never the new post
+/// itself: the package only describes existing conditions.
+public struct PostSupportValues: RecordValues {
+    public static let valueFields = ["support_kind", "footing_width_in", "footing_length_in", "footing_depth_in"]
+    /// Where the spot is, in words.
+    public var location: String
+    /// The wall being removed that this spot belongs to, if picked.
+    @Nullable public var wallID: String?
+    @Nullable public var supportKind: PostSupportKind?
+    /// Footing size, only when a footing is there and can be seen.
+    @Nullable public var footingWidthIn: Double?
+    @Nullable public var footingLengthIn: Double?
+    @Nullable public var footingDepthIn: Double?
+    public init(location: String, wallID: String?, supportKind: PostSupportKind?, footingWidthIn: Double? = nil,
+                footingLengthIn: Double? = nil, footingDepthIn: Double? = nil) {
+        self.location = location; self.wallID = wallID; self.supportKind = supportKind
+        self.footingWidthIn = footingWidthIn; self.footingLengthIn = footingLengthIn
+        self.footingDepthIn = footingDepthIn
+    }
+    enum CodingKeys: String, CodingKey {
+        case location, wallID = "wall_id", supportKind = "support_kind", footingWidthIn = "footing_width_in"
+        case footingLengthIn = "footing_length_in", footingDepthIn = "footing_depth_in"
+    }
+}
+
 public struct StructureFile: Codable, Equatable, Sendable {
     public var formatVersion: String = PackageFormat.version
     public var projectNumber: String
@@ -345,17 +445,47 @@ public struct StructureFile: Codable, Equatable, Sendable {
     public var hardware: [Record<HardwareValues>]
     public var chimneys: [Record<ChimneyValues>]
     public var roofing: [Record<RoofingValues>]
+    /// Round 3, optional list: left out of the file while empty, so older packages read and write back unchanged.
+    public var postSupports: [Record<PostSupportValues>]
     public init(projectNumber: String, visitID: String, members: [Record<MemberValues>] = [],
                 foundations: [Record<FoundationValues>] = [], sheathing: [Record<SheathingValues>] = [],
                 hardware: [Record<HardwareValues>] = [], chimneys: [Record<ChimneyValues>] = [],
-                roofing: [Record<RoofingValues>] = []) {
+                roofing: [Record<RoofingValues>] = [], postSupports: [Record<PostSupportValues>] = []) {
         self.projectNumber = projectNumber; self.visitID = visitID; self.members = members
         self.foundations = foundations; self.sheathing = sheathing; self.hardware = hardware
-        self.chimneys = chimneys; self.roofing = roofing
+        self.chimneys = chimneys; self.roofing = roofing; self.postSupports = postSupports
     }
     enum CodingKeys: String, CodingKey {
         case formatVersion = "format_version", projectNumber = "project_number", visitID = "visit_id"
-        case members, foundations, sheathing, hardware, chimneys, roofing
+        case members, foundations, sheathing, hardware, chimneys, roofing, postSupports = "post_supports"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        formatVersion = try c.decode(String.self, forKey: .formatVersion)
+        projectNumber = try c.decode(String.self, forKey: .projectNumber)
+        visitID = try c.decode(String.self, forKey: .visitID)
+        members = try c.decode([Record<MemberValues>].self, forKey: .members)
+        foundations = try c.decode([Record<FoundationValues>].self, forKey: .foundations)
+        sheathing = try c.decode([Record<SheathingValues>].self, forKey: .sheathing)
+        hardware = try c.decode([Record<HardwareValues>].self, forKey: .hardware)
+        chimneys = try c.decode([Record<ChimneyValues>].self, forKey: .chimneys)
+        roofing = try c.decode([Record<RoofingValues>].self, forKey: .roofing)
+        postSupports = try c.decodeIfPresent([Record<PostSupportValues>].self, forKey: .postSupports) ?? []
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(formatVersion, forKey: .formatVersion)
+        try c.encode(projectNumber, forKey: .projectNumber)
+        try c.encode(visitID, forKey: .visitID)
+        try c.encode(members, forKey: .members)
+        try c.encode(foundations, forKey: .foundations)
+        try c.encode(sheathing, forKey: .sheathing)
+        try c.encode(hardware, forKey: .hardware)
+        try c.encode(chimneys, forKey: .chimneys)
+        try c.encode(roofing, forKey: .roofing)
+        if !postSupports.isEmpty { try c.encode(postSupports, forKey: .postSupports) }
     }
 }
 
@@ -363,13 +493,15 @@ public struct StructureFile: Codable, Equatable, Sendable {
 
 public struct GroundSlopeValues: RecordValues {
     public static let valueFields = ["direction", "drop_ft", "over_distance_ft"]
+    public static let reasonedLinkFields = ["near_wall_id"]
     public var buildingID: String
-    public var nearWallID: String
+    /// The scanned wall the slope is next to. Null with a reason when the visit has no room scan.
+    @Nullable public var nearWallID: String?
     /// The downhill way.
     @Nullable public var direction: Direction?
     @Nullable public var dropFt: Double?
     @Nullable public var overDistanceFt: Double?
-    public init(buildingID: String, nearWallID: String, direction: Direction?, dropFt: Double?, overDistanceFt: Double?) {
+    public init(buildingID: String, nearWallID: String?, direction: Direction?, dropFt: Double?, overDistanceFt: Double?) {
         self.buildingID = buildingID; self.nearWallID = nearWallID; self.direction = direction
         self.dropFt = dropFt; self.overDistanceFt = overDistanceFt
     }
@@ -381,13 +513,15 @@ public struct GroundSlopeValues: RecordValues {
 
 public struct PropertyLineValues: RecordValues {
     public static let valueFields = ["distance_ft"]
+    public static let reasonedLinkFields = ["from_wall_id"]
     public var side: PropertyLineSide
-    public var fromWallID: String
+    /// The scanned wall the distance was taped from. Null with a reason when the visit has no room scan.
+    @Nullable public var fromWallID: String?
     @Nullable public var distanceFt: Double?
     /// A fence is not always the property line, so how the line was found is required.
     public var identifiedBy: LineIdentifiedBy
     @Nullable public var identifiedNote: String?
-    public init(side: PropertyLineSide, fromWallID: String, distanceFt: Double?, identifiedBy: LineIdentifiedBy,
+    public init(side: PropertyLineSide, fromWallID: String?, distanceFt: Double?, identifiedBy: LineIdentifiedBy,
                 identifiedNote: String?) {
         self.side = side; self.fromWallID = fromWallID; self.distanceFt = distanceFt
         self.identifiedBy = identifiedBy; self.identifiedNote = identifiedNote
@@ -400,11 +534,13 @@ public struct PropertyLineValues: RecordValues {
 
 public struct NearbyStructureValues: RecordValues {
     public static let valueFields = ["distance_ft"]
+    public static let reasonedLinkFields = ["from_wall_id"]
     public var kind: String
     public var description: String
-    public var fromWallID: String
+    /// The scanned wall the distance was taped from. Null with a reason when the visit has no room scan.
+    @Nullable public var fromWallID: String?
     @Nullable public var distanceFt: Double?
-    public init(kind: String, description: String, fromWallID: String, distanceFt: Double?) {
+    public init(kind: String, description: String, fromWallID: String?, distanceFt: Double?) {
         self.kind = kind; self.description = description; self.fromWallID = fromWallID; self.distanceFt = distanceFt
     }
     enum CodingKeys: String, CodingKey {

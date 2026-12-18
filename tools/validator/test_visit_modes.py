@@ -60,7 +60,7 @@ class ThreeModesPass(unittest.TestCase):
         # A reader can tell "not needed" from "missed": the reason names the mode.
         self.assertEqual({i["reason"] for i in scoped if i["status"] == "closed_with_reason"}, {NOT_NEEDED})
         # Done anyway stays done.
-        self.assertEqual(sorted(i["id"] for i in scoped if i["status"] == "done"), ["ST-4", "UT-1"])
+        self.assertEqual(sorted(i["id"] for i in scoped if i["status"] == "done"), ["ST-2", "ST-4", "UT-1"])
         # Office questions and job-type extras are never out of scope.
         for i in items:
             if i["source"] != "standard" or i["id"].startswith(("REM-", "ADU-", "GC-", "ADD-")):
@@ -144,6 +144,35 @@ class BrokenModes(unittest.TestCase):
         self.b.edit("checklist.json", edit)
         self.assertFails("manifest.json checklist_summary: required_total")
         self.assertFails("manifest.json checklist_summary: optional_total")
+
+    def test_site_record_without_a_wall_needs_a_reason(self):
+        """No room scan: the wall a distance was taped from is null WITH a reason (the sample), never just null."""
+        site = json.loads((STRUCTURE_ONLY / "site.json").read_text())
+        self.assertIsNone(site["property_lines"][0]["from_wall_id"])
+        self.assertEqual(site["property_lines"][0]["null_reasons"]["from_wall_id"], "No room scan in this visit")
+        self.b.edit("site.json", lambda o: o["property_lines"][0]["null_reasons"].pop("from_wall_id"))
+        self.assertFails("'from_wall_id' is null without a reason")
+
+    def test_a_wall_reason_next_to_a_wall_is_refused(self):
+        full = Broken()
+        self.addCleanup(full.cleanup)
+        full.edit("site.json", lambda o: o["ground_slopes"][0]["null_reasons"].update({"near_wall_id": "No room scan"}))
+        errs = full.errors(QUESTIONS)
+        self.assertTrue(any("gives a reason for 'near_wall_id' but it has a value" in e for e in errs), errs)
+
+    def test_null_wall_with_a_reason_is_fine_in_any_mode_and_asks_for_no_method(self):
+        """A record with nothing but the (missing) wall has no value, so it needs no method: the wall is a link."""
+        full = Broken()
+        self.addCleanup(full.cleanup)
+
+        def edit(o):
+            for key, field in (("ground_slopes", "near_wall_id"), ("property_lines", "from_wall_id"),
+                               ("nearby_structures", "from_wall_id")):
+                for rec in o[key]:
+                    rec[field] = None
+                    rec["null_reasons"][field] = "Wall not in any scanned room"
+        full.edit("site.json", edit)
+        self.assertEqual(full.errors(QUESTIONS), [])
 
     def test_a_required_item_still_cannot_be_missed_in_a_mode(self):
         self.b.edit("checklist.json", lambda o: item(o, "FN-1").update({"status": "not_done"}))

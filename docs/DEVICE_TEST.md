@@ -167,6 +167,49 @@ Do these in a new visit, with nothing mirroring the screen, in about 20 minutes.
   `python3 tools/accuracy/compare.py <package folder> <csv>` (target: within 1 inch, or 2% on long walls).
 - **S-7 iPad.** Repeat R-1, R-2, S-1 and S-3 on the iPad when it is available.
 
+## Round 3 checklist additions (added 2026-12-18, NEEDS DEVICE TEST)
+
+New values in the forms. None of this has been run on a device yet. In every form, a value you can't check is closed
+with the **...** next to it and a reason, or with **Can't check the rest** at the bottom. Use a **Remodel** project
+for N3-1 to N3-7 and a **Garage conversion** project for N3-8.
+
+- **N3-1 Outside wall finish.** Building setup, tap **Main house**. Under North angle there is **Outside wall
+  finish**: pick **Stucco**, **Other brittle (brick veneer, stone)** or **Flexible (siding, panel)**, tap **Save**.
+  Tap **Save** without picking one: the form stays open and marks the field in red. Then tap the **...** next to it,
+  **Mixed finishes, no main one**, **Save**: it saves.
+- **N3-2 Plate height.** Building setup, tap **First floor**. Type **Plate height** (for example 8' 1"), **Save**.
+  The Building setup step must show nothing left for that floor. Open a floor saved before this build: its card says
+  **Still needed: plate height**.
+- **N3-3 Stud spacing.** Wall types, **Measure a wall** (or open a wall type). Under **Studs (if visible)** tap
+  **Fill the usual stud spacing**, pick **16"** or **24"**; the **Stud spacing** field shows it. Type another number
+  (19.2) and **Save**. Then try the **...** next to it, **Studs not visible (wall finished on both sides)**.
+- **N3-4 Foundation.** Structure, **Foundation**. Pick **Type** = **Crawl space**. Check these fields exist and save:
+  **Footing bars** (None / 1 #4 top and bottom / 2 #4 top and bottom), **Concrete strength** (starts as "Can't
+  check: No record of the concrete strength on site"), **Cripple wall height (0 if none)**, **Outside ground above
+  the crawl space**, **Sill plate species (from the stamp)** (DF-L / Hem-Fir / Other; the **...** offers **No grade
+  stamp visible**). Take a photo of the stamp with **Take photo** in the same form.
+- **N3-5 Concrete strength needs its record.** In the same form tap **Undo** on Concrete strength, type **2500**,
+  tap **Save**: it must refuse and ask for the record. Type the record in **Which record (e.g. 1988 drawings, sheet
+  S1)**, **Save**: it saves.
+- **N3-6 Slab on grade.** New foundation, **Type** = **Slab on grade**: **Cripple wall height** and **Outside ground
+  above the crawl space** must already read "Can't check" with "Slab on grade: no crawl space".
+- **N3-7 Chimney and roofing.** Structure, **Chimney**: new sections **Where it is and what it does** (**Position**,
+  **Storeys it passes**, **Pick what it serves**, **What it serves**, **Does the work touch it?**) and **Steel and
+  footing** (**Reinforced (steel bars inside)?**, **Anchored to the roof or floors?**, **Footing width**, **Footing
+  length**, **Footing depth**). Fill some, tap **Can't check the rest**, pick a reason, **Save**. Material now offers
+  **Concrete**. Structure, **Roofing**: **Roof sheathing** offers Plywood, OSB, Solid boards, Skip boards (gaps
+  between); "Can't tell" is gone, use the **...** and **Can't see the roof sheathing**.
+- **N3-8 Under each new post (remodel only).** Structure has a card **Under each new post**. Tap it: type **Where**,
+  pick **Wall being removed**, pick **What is under it** = **Girder** and **Save** (no footing fields shown). Add
+  another with **Footing**: **Footing width**, **Footing length**, **Footing depth** appear. The card lists both, and
+  the item is done. On a job with no new post: the card's **...**, **Can't do this**, **Not present**.
+- **N3-9 Garage conversion only.** Structure, **Foundation**: the field **Moisture barrier visible under the slab?**
+  (Yes / No; the **...** offers **Can't tell: slab edge not exposed**) is there, and is NOT there on a remodel.
+  Structure also has a card **Attic clear height**: it opens the floor form, where **Attic clear height** is now
+  shown; type it, **Save**, the card shows the height.
+- **N3-10 Review.** On **Review and finish**, each of the above that is still open is counted under its step, and
+  finishing is blocked until it has a value or a reason.
+
 ## D. Upload test with the dev server on your Mac (T-10)
 
 13. On the Mac, in a new Terminal window:
@@ -259,10 +302,14 @@ Not run on a device yet. The demo project `0000000001` is a remodel, so it sugge
       Site, Office questions, Review and finish), then a header **Optional for this visit** with Rooms, Wall types,
       Utilities and Tape checks. The top says "0 of 6 steps done" (or 1 of 6 when there are no office questions).
 - [ ] The row **Visit type** under the address shows "Structure only".
-- [ ] Open **Building setup**: the title says "Step 2 of 6"; the floor card sits under **Optional for this visit**.
+- [ ] Open **Building setup**: the title says "Step 2 of 6". Open the floor card, fill in only **Plate height** and
+      the roof slope, leave level, ceiling height and floor depth empty, and save: it saves without complaining.
       **Next: Structure** skips Rooms.
 - [ ] Open **Site**: Work area photos is needed; Ground slope, Property lines, Nearby structures and Yard photos sit
       under **Optional for this visit**.
+- [ ] With no room scanned, open **Property lines** on Site: under **Taped from wall** a line says there is no wall
+      to pick and it is saved without one. Type a distance, pick how you know the line, save: it saves. (On an ADU
+      job this is how the two ADU distance cards get done without a scan.)
 - [ ] Open **Rooms** (under the optional header): the title says "Optional step"; scanning still works.
 - [ ] Do the needed cards without scanning any room (skip what you can't do with ⋯ → **Can't do this**). Open
       **Review and finish**: nothing asks for a room scan, wall types, utilities or tape checks. One line reads
