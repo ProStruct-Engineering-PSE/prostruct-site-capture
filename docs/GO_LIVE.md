@@ -19,7 +19,7 @@ step switches them off.
 1. GitHub → `talhaf2/prostruct-site-capture` → Settings → General → Danger zone → **Change visibility → Private**.
 2. Render → **New → Blueprint** → connect GitHub → pick the repository. Render reads `render.yaml` (branch
    `claude/site-capture-v1`, Starter plan, Oregon, 5 GB disk). When it asks for values:
-   - `GOOGLE_IOS_CLIENT_ID`: `703519373440-7bir4350ak82tl9mfnl6iptk6kgfhbn7.apps.googleusercontent.com` (public)
+   - `GOOGLE_IOS_CLIENT_ID`: the same value as in `server/.env` on the Mac (not secret)
    - `FIREBASE_WEB_API_KEY`: the same value as in `server/.env` on the Mac
    - `SLACK_WEBHOOK_URL`: step 4 (can be added later)
    - `POSTHOG_API_KEY`: optional
