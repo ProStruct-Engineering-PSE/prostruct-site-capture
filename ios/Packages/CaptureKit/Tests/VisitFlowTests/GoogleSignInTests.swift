@@ -1,5 +1,5 @@
+import CaptureCore
 import CaptureModels
-import CryptoKit
 import Foundation
 import XCTest
 @testable import VisitFlow
@@ -86,7 +86,7 @@ final class GoogleSignInTests: XCTestCase {
         XCTAssertEqual(v("code_challenge_method"), "S256")
         XCTAssertEqual(v("client_id"), Self.config.clientID)
         XCTAssertNil(q.first { $0.value == api.googleCalls[0].verifier })
-        let expected = GoogleOAuthRequest.base64URL(Data(SHA256.hash(data: Data(api.googleCalls[0].verifier.utf8))))
+        let expected = GoogleOAuthRequest.base64URL(Data(SHA256Hasher.hash(Data(api.googleCalls[0].verifier.utf8))))
         XCTAssertEqual(v("code_challenge"), expected)
         XCTAssertEqual(log.forbiddenFieldsLogged, [])
     }
@@ -160,6 +160,12 @@ final class GoogleSignInTests: XCTestCase {
         await m.signInWithGoogle(using: FakePage())
         XCTAssertEqual(m.errorMessage, SignInModel.message(for: ServerError(code: .uploadNetwork)))
         XCTAssertEqual(m.step, .google(email: "jane@example.invalid", config: Self.config))
+    }
+
+    func testChallengeMatchesTheRFC7636Example() {
+        // RFC 7636 appendix B: this verifier must give this challenge.
+        let r = GoogleOAuthRequest(config: Self.config, verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk", state: "s")
+        XCTAssertEqual(r.challenge, "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM")
     }
 
     func testEachAttemptHasAFreshVerifierAndState() {

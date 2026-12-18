@@ -1,5 +1,5 @@
+import CaptureCore
 import CaptureModels
-import CryptoKit
 import Foundation
 
 // "Sign in with Google" in the app (docs/GOOGLE_SIGNIN.md). The app opens Google's own page (the app's version uses
@@ -40,8 +40,8 @@ public struct GoogleOAuthRequest: Sendable {
             .replacingOccurrences(of: "=", with: "")
     }
 
-    /// SHA-256 of the verifier (PKCE "S256").
-    public var challenge: String { Self.base64URL(Data(SHA256.hash(data: Data(verifier.utf8)))) }
+    /// SHA-256 of the verifier (PKCE "S256"). The package's own SHA-256: CryptoKit is Apple-only and CI also builds on Linux.
+    public var challenge: String { Self.base64URL(Data(SHA256Hasher.hash(Data(verifier.utf8)))) }
 
     /// Google's page, with the typed email suggested (`login_hint`), as Delivery Hub does.
     public func pageURL(loginHint: String) -> URL {
