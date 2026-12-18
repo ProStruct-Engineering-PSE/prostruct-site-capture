@@ -20,6 +20,8 @@ test-tools:
 	python3 -m unittest discover -s tools/accuracy -p 'test_*.py'
 	python3 -m unittest discover -s tools/expo -p 'test_*.py'
 	python3 tools/accuracy/compare.py samples/packages/0000000001/V20261218-K7Q2M9XA samples/accuracy/asbuilt_SAMPLE.csv > /dev/null
+	python3 -m unittest discover -s tools/plangen_export -p 'test_*.py'
+	python3 tools/plangen_export/export.py samples/packages/0000000001/V20261218-K7Q2M9XA --out samples/plangen_export/V20261218-K7Q2M9XA --check
 
 test-swift:
 	cd ios/Packages/CaptureKit && $(SWIFT) test

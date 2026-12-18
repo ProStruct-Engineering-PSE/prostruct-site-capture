@@ -1,0 +1,236 @@
+{
+  "format": "site-capture-plangen-not-verified",
+  "visit_id": "V20261218-K7Q2M9XA",
+  "project_number": "0000000001",
+  "visit_mode": "full",
+  "package_format_version": "0.1",
+  "who": "site-capture",
+  "not_verified": [
+    {
+      "kind": "answer",
+      "key": "finishes.exterior_wall",
+      "checklist_item": "BLD-4",
+      "source": "floorplan.buildings.exterior_wall_finish",
+      "record_ids": [
+        "B-1"
+      ],
+      "reason": "Back and sides were behind scaffold wrap on the day; only the front was seen"
+    },
+    {
+      "kind": "answer",
+      "key": "existing_footings.width_in",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.footing_width_in",
+      "record_ids": [
+        "F-1"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "existing_footings.width_in",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.footing_width_in",
+      "record_ids": [
+        "F-2"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "existing_footings.depth_in",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.footing_depth_in",
+      "record_ids": [
+        "F-1"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "existing_footings.depth_in",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.footing_depth_in",
+      "record_ids": [
+        "F-2"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "existing_footings.bars",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.footing_bars",
+      "record_ids": [
+        "F-1"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "existing_footings.bars",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.footing_bars",
+      "record_ids": [
+        "F-2"
+      ],
+      "reason": "not recorded in this visit"
+    },
+    {
+      "kind": "answer",
+      "key": "materials.concrete_fc_existing_psi",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.concrete_strength_psi",
+      "record_ids": [
+        "F-1"
+      ],
+      "reason": "No record of the concrete strength on site"
+    },
+    {
+      "kind": "answer",
+      "key": "materials.concrete_fc_existing_psi",
+      "checklist_item": "FN-1",
+      "source": "structure.foundations.concrete_strength_psi",
+      "record_ids": [
+        "F-2"
+      ],
+      "reason": "not recorded in this visit"
+    },
+    {
+      "kind": "answer",
+      "key": "materials.sill_species",
+      "checklist_item": "FN-2",
+      "source": "structure.foundations.sill_species",
+      "record_ids": [
+        "F-2"
+      ],
+      "reason": "No grade stamp visible"
+    },
+    {
+      "kind": "answer",
+      "key": "materials.sill_species",
+      "checklist_item": "FN-2",
+      "source": "structure.foundations.sill_species",
+      "record_ids": [
+        "F-3"
+      ],
+      "reason": "not recorded in this visit"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[0].reinforced",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.reinforced",
+      "record_ids": [
+        "CH-1"
+      ],
+      "reason": "Not visible without opening the masonry"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[1].anchored",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.anchored",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "No access to the attic over the garage"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[1].position",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.position",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "Boxed in between the garage and the house; not clear which wall it stands on"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[1].stories",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.stories",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "Top hidden by the roof framing; not counted"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[0].footing_width_in",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.footing_width_in",
+      "record_ids": [
+        "CH-1"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[0].footing_length_in",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.footing_length_in",
+      "record_ids": [
+        "CH-1"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[0].footing_depth_in",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.footing_depth_in",
+      "record_ids": [
+        "CH-1"
+      ],
+      "reason": "Not visible: below grade"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[1].serves",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.serves",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "Nothing visible is connected to it; owner does not know"
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[1].affected_by_work",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.affected_by_work",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "Scope does not say if the garage is touched"
+    },
+    {
+      "kind": "wall_thickness",
+      "key": null,
+      "record_ids": [
+        "W-14"
+      ],
+      "reason": "Wall type not confirmed"
+    },
+    {
+      "kind": "wall_line_position",
+      "key": null,
+      "record_ids": [
+        "B-1"
+      ],
+      "reason": "the package does not say whether wall points are on the centreline or on a face; exported as centrelines (assumption)"
+    }
+  ],
+  "no_field_path": [
+    {
+      "hint": "roof panel type",
+      "checklist_item": "RF-1",
+      "source": "structure.roofing.roof_sheathing",
+      "record_id": "RC-1",
+      "value": "skip_boards",
+      "note": "RC-1; photos IMG_023, IMG_016; visit V20261218-K7Q2M9XA"
+    }
+  ]
+}

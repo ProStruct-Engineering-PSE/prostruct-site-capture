@@ -1,0 +1,16 @@
+{"step": 1, "key": "existing_footings.width_in", "status": "change", "value": 12, "note": "F-3; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "existing_footings.depth_in", "status": "change", "value": 12, "note": "F-3; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "existing_footings.bars", "status": "change", "value": "one_no4_top_and_bottom", "note": "F-3; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "materials.concrete_fc_existing_psi", "status": "change", "value": 2500, "note": "F-3; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "materials.sill_species", "status": "change", "value": "df_l", "note": "F-1; photos IMG_019, IMG_021; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[0].material", "status": "change", "value": "brick", "note": "CH-1; photos IMG_024; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[1].material", "status": "change", "value": "concrete", "note": "CH-2; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[1].reinforced", "status": "change", "value": true, "note": "CH-2; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[0].anchored", "status": "change", "value": false, "note": "CH-1; photos IMG_024; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[0].position", "status": "change", "value": "exterior_wall", "note": "CH-1; photos IMG_024; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[0].stories", "status": "change", "value": 2, "note": "CH-1; photos IMG_024; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[1].footing_width_in", "status": "change", "value": 24, "note": "CH-2; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[1].footing_length_in", "status": "change", "value": 24, "note": "CH-2; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[1].footing_depth_in", "status": "change", "value": 12, "note": "CH-2; photos IMG_020; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[0].serves", "status": "change", "value": "Living room fireplace", "note": "CH-1; photos IMG_024; visit V20261218-K7Q2M9XA", "who": "site-capture"}
+{"step": 1, "key": "chimneys[0].affected_by_work", "status": "change", "value": false, "note": "CH-1; photos IMG_024; visit V20261218-K7Q2M9XA", "who": "site-capture"}

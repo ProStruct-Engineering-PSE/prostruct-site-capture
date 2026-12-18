@@ -1,0 +1,225 @@
+{
+  "format": "site-capture-plangen-walls",
+  "visit_id": "V20261218-K7Q2M9XA",
+  "project_number": "0000000001",
+  "visit_mode": "full",
+  "package_format_version": "0.1",
+  "who": "site-capture",
+  "units": "decimal feet",
+  "axes": {
+    "x": "east (page right)",
+    "y": "south (page down)"
+  },
+  "origin": "per building: outside face of the westmost and northmost exterior walls",
+  "wall_line": "start/end are the wall centreline; thickness is centred on it",
+  "assumptions": [
+    "The package does not say whether a wall's start/end points are on its centreline or on one face (a wall scanned from both sides is placed on its centreline, a wall seen from one side on that face; see question Q-13). This export ASSUMES every start/end is the centreline. If a wall was in fact stored on a face, its line and the origin are off by half that wall's thickness.",
+    "The package frame is taken as: y is a quarter turn counter-clockwise from x when seen from above (the same sense in which north_angle_deg is measured)."
+  ],
+  "rounding_decimals": 4,
+  "transform": [
+    {
+      "building_id": "B-1",
+      "wall_count": 9,
+      "north": {
+        "known": true,
+        "north_angle_deg": 90,
+        "rotation_deg_ccw": 0,
+        "north_after_deg_clockwise_from_up": 0.0
+      },
+      "mirror_y": true,
+      "translation_ft": {
+        "x": 0.2292,
+        "y": 30.2292
+      },
+      "matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "inverse_matrix": [
+        [
+          1,
+          0
+        ],
+        [
+          0,
+          -1
+        ]
+      ],
+      "formula": "target = matrix * package + translation_ft ; package = inverse_matrix * (target - translation_ft)",
+      "origin_from": "outside faces of exterior walls",
+      "west_face_wall_ids": [
+        "W-4"
+      ],
+      "north_face_wall_ids": [
+        "W-3",
+        "W-13"
+      ],
+      "walls_bounded_without_thickness": [
+        "W-14"
+      ]
+    }
+  ],
+  "walls": [
+    {
+      "id": "W-1",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 0.2292,
+        "y_ft": 30.2292
+      },
+      "end": {
+        "x_ft": 40.2292,
+        "y_ft": 30.2292
+      },
+      "thickness_ft": 0.4583,
+      "thickness_in": 5.5,
+      "side": "exterior",
+      "status": "existing"
+    },
+    {
+      "id": "W-2",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 40.2292,
+        "y_ft": 30.2292
+      },
+      "end": {
+        "x_ft": 40.2292,
+        "y_ft": 0.2292
+      },
+      "thickness_ft": 0.4583,
+      "thickness_in": 5.5,
+      "side": "exterior",
+      "status": "existing"
+    },
+    {
+      "id": "W-3",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 40.2292,
+        "y_ft": 0.2292
+      },
+      "end": {
+        "x_ft": 0.2292,
+        "y_ft": 0.2292
+      },
+      "thickness_ft": 0.4583,
+      "thickness_in": 5.5,
+      "side": "exterior",
+      "status": "existing"
+    },
+    {
+      "id": "W-4",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 0.2292,
+        "y_ft": 0.2292
+      },
+      "end": {
+        "x_ft": 0.2292,
+        "y_ft": 30.2292
+      },
+      "thickness_ft": 0.4583,
+      "thickness_in": 5.5,
+      "side": "exterior",
+      "status": "existing"
+    },
+    {
+      "id": "W-5",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "start": {
+        "x_ft": 12.7292,
+        "y_ft": 30.2292
+      },
+      "end": {
+        "x_ft": 12.7292,
+        "y_ft": 0.2292
+      },
+      "thickness_ft": 0.375,
+      "thickness_in": 4.5,
+      "side": "interior",
+      "status": "to_be_removed"
+    },
+    {
+      "id": "W-11",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 0.2292,
+        "y_ft": 30.2292
+      },
+      "end": {
+        "x_ft": 40.2292,
+        "y_ft": 30.2292
+      },
+      "thickness_ft": 0.4583,
+      "thickness_in": 5.5,
+      "side": "exterior",
+      "status": "existing"
+    },
+    {
+      "id": "W-12",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 40.2292,
+        "y_ft": 30.2292
+      },
+      "end": {
+        "x_ft": 40.2292,
+        "y_ft": 0.2292
+      },
+      "thickness_ft": 0.4583,
+      "thickness_in": 5.5,
+      "side": "exterior",
+      "status": "existing"
+    },
+    {
+      "id": "W-13",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 40.2292,
+        "y_ft": 0.2292
+      },
+      "end": {
+        "x_ft": 0.2292,
+        "y_ft": 0.2292
+      },
+      "thickness_ft": 0.4583,
+      "thickness_in": 5.5,
+      "side": "exterior",
+      "status": "existing"
+    },
+    {
+      "id": "W-14",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "start": {
+        "x_ft": 0.2292,
+        "y_ft": 0.2292
+      },
+      "end": {
+        "x_ft": 0.2292,
+        "y_ft": 30.2292
+      },
+      "thickness_ft": null,
+      "thickness_in": null,
+      "side": "exterior",
+      "status": "existing"
+    }
+  ],
+  "walls_reason": null
+}
