@@ -96,6 +96,9 @@ components:
         site_capture_support:
           enum: [set_up, not_set_up, unknown]
           description: not_set_up = Site Capture has no checklist for this kind of project yet; the app says so. Optional.
+        stage:
+          enum: [active, finished]
+          description: finished = Hub's milestone says done, cancelled or on hold. Not downloaded by itself. Optional.
     ProjectDetail:
       allOf:
         - $ref: '#/components/schemas/ProjectSummary'

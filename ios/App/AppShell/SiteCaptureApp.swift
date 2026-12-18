@@ -35,9 +35,27 @@ struct RootView: View {
                 HomeScreen(app: app)
             }
         }
-        .onAppear { if AppDependencies.screenshotMode { app.serverChoice = .demo } }
+        // Face ID lock: over everything while locked, and in the app switcher while the lock is on.
+        .overlay {
+            if app.signedIn != nil, app.lock.isLocked || (app.lock.enabled && app.lock.inBackground) {
+                LockCover(lock: app.lock, showButton: app.lock.isLocked && !app.lock.inBackground)
+            }
+        }
+        .onAppear {
+            if AppDependencies.screenshotMode { app.serverChoice = .demo }
+            // The first "active" is not a change, so the lock's fresh-start check runs here once.
+            app.lock.didBecomeActive(signedIn: app.signedIn != nil)
+        }
         // C-02b: the projects are checked each time the app comes to the front.
-        .onChange(of: scenePhase) { _, phase in if phase == .active, !AppDependencies.screenshotMode { app.syncProjects() } }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .background: app.lock.didEnterBackground()
+            case .active:
+                app.lock.didBecomeActive(signedIn: app.signedIn != nil)
+                if !AppDependencies.screenshotMode { app.syncProjects() }
+            default: break
+            }
+        }
     }
 }
 

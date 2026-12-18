@@ -8,6 +8,7 @@ import Foundation
 //     it; without one, the engineer picks it on the project, as before);
 //   - updates a downloaded project whose drawings changed in Hub, fetching only the new and changed files;
 //   - when downloads are not allowed (mobile data, or the setting is off), only marks "Update available".
+// Projects Hub calls finished (done, cancelled, on hold) are left alone: the engineer can still download one by hand.
 // One project at a time; one run at a time. Nothing here starts or changes a visit.
 
 /// What one run did, project numbers per outcome.
@@ -19,7 +20,29 @@ public struct AutoSyncReport: Equatable, Sendable {
     public var needsJobType: [String] = []
     public var noRoom: [String] = []
     public var failed: [String] = []
+    /// Finished in Design Hub: not downloaded.
+    public var finished: [String] = []
     public init() {}
+
+    /// What "Download all" reports when it's done, in plain words.
+    public var message: String {
+        var parts: [String] = []
+        let got = downloaded.count + updated.count
+        if got > 0 { parts.append("\(got) project\(got == 1 ? "" : "s") downloaded or updated.") }
+        if failed.isEmpty, noRoom.isEmpty, needsJobType.isEmpty {
+            parts.append("All your projects are ready offline.")
+        }
+        if !needsJobType.isEmpty {
+            parts.append("\(needsJobType.count) need\(needsJobType.count == 1 ? "s" : "") a job type first: open "
+                         + "\(needsJobType.count == 1 ? "it" : "them") and pick one.")
+        }
+        if !noRoom.isEmpty { parts.append("\(noRoom.count) skipped: not enough space on this device.") }
+        if !failed.isEmpty { parts.append("\(failed.count) couldn't download. Try again later.") }
+        if !finished.isEmpty {
+            parts.append("\(finished.count) finished project\(finished.count == 1 ? " was" : "s were") skipped.")
+        }
+        return parts.joined(separator: " ")
+    }
 }
 
 public final class ProjectAutoSync {
@@ -63,6 +86,7 @@ public final class ProjectAutoSync {
         var report = AutoSyncReport()
         for p in projects where Identifiers.isProjectNumber(p.projectNumber) {
             let n = p.projectNumber
+            if p.isFinished { report.finished.append(n); continue }
             guard let entry = cache.entry(n) else {
                 guard downloadsAllowed else { continue }
                 guard let jobType = p.jobType else { report.needsJobType.append(n); continue }

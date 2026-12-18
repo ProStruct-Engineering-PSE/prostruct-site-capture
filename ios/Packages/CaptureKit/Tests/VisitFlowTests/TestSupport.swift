@@ -35,6 +35,8 @@ final class FakeServerAPI: ServerAPI, @unchecked Sendable {
     var questionsOverride: JSONValue??
     /// Changes Hub's file list for a project (new, changed or removed drawings).
     var editDetail: ((inout ProjectDetail) -> Void)?
+    /// Hub's stage per project ("finished"), for "Download all".
+    var stageOverride: [String: String] = [:]
     /// Files fetched, in order, as "project number/file ID".
     var fileCalls: [String] = []
     /// `now`: the test's clock, so the sessions it hands out match the time the test pretends it is.
@@ -50,7 +52,7 @@ final class FakeServerAPI: ServerAPI, @unchecked Sendable {
     }
     func projects() async throws -> [ProjectSummary] {
         if let e = failProjects { throw e }
-        return try await inner.projects()
+        return try await inner.projects().map { p in var p = p; p.stage = stageOverride[p.projectNumber] ?? p.stage; return p }
     }
     func project(_ projectNumber: String) async throws -> ProjectDetail {
         if let e = failProjects { throw e }

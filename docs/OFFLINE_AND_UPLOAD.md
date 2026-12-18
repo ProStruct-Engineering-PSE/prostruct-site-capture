@@ -21,7 +21,13 @@ Code: `VisitFlow/ProjectAutoSync.swift`, `VisitFlow/ProjectCache.swift`; tests: 
   was started before the update shows "Drawings changed in Design Hub after this visit started" until it is finished.
 - **Resuming:** files fetched by a download that then failed are kept in `Projects/.resume/<project number>/`; the
   next try uses them instead of fetching again. They are deleted when the download finishes or the project is removed.
-- Off in screenshot mode (UI tests and the screenshot tour need the same screens every run).
+- **Finished projects** (Hub milestone done, cancelled, on hold or construction support: Hub's own
+  `CP_WORKLOAD_COMPLETED_MILESTONES` list, server `isFinishedMilestone`) are never downloaded by themselves. They are
+  listed last with a "Finished" tag; the engineer can still open and download one.
+- **Download all** (project list, top right): the same check, right now, downloading even on mobile data (it asks
+  first). It gets every active project not on the device, the drawings that failed before, and the updates, then says
+  what it did ("2 projects downloaded or updated. 1 needs a job type first: open it and pick one.").
+- Off in screenshot mode (UI tests and the screenshot tour need the same screens every run); "Download all" still works.
 
 ## 1. Saving (on the iPad)
 

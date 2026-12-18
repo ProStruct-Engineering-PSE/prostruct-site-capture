@@ -12,11 +12,22 @@ struct ProjectListScreen: View {
     @State private var loading = false
     @State private var showAddressStart = false
     @State private var search = ""
+    @State private var askMobileData = false
 
     var body: some View {
         NavigationStack {
             List {
                 if let message { Section { Text(message).font(.callout).foregroundStyle(.secondary) } }
+                if let done = app.lastSyncMessage {
+                    Section {
+                        HStack(alignment: .top) {
+                            Label(done, systemImage: "checkmark.icloud").font(.callout)
+                            Spacer()
+                            Button { app.lastSyncMessage = nil } label: { Image(systemName: "xmark") }
+                                .buttonStyle(.borderless).accessibilityLabel("Close")
+                        }
+                    }
+                }
                 // C-02b: background downloads on Wi-Fi.
                 let busy = app.syncStatus.values.filter { if case .downloading = $0 { return true }; return false }.count
                 if busy > 0 {
@@ -38,7 +49,14 @@ struct ProjectListScreen: View {
                         NavigationLink(value: row.projectNumber) {
                             VStack(alignment: .leading, spacing: 4) {
                                 // UX-S18: the street address leads; the project number is a detail.
-                                Text(row.headline).font(.headline)
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(row.headline).font(.headline)
+                                    if row.isFinished {
+                                        Text("Finished").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                            .padding(.horizontal, 6).padding(.vertical, 2)
+                                            .background(Color(.systemGray5), in: Capsule())
+                                    }
+                                }
                                 Text(row.scopeSummary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                                 // The offline status ("Download failed: ...") can be long: under the job type when
                                 // the two don't fit on one line.
@@ -65,6 +83,19 @@ struct ProjectListScreen: View {
                 }
             }
             .navigationTitle("Projects")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { downloadAll() } label: { Label("Download all", systemImage: "arrow.down.circle") }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(!app.syncStatus.isEmpty)
+                }
+            }
+            .confirmationDialog("You're on mobile data", isPresented: $askMobileData, titleVisibility: .visible) {
+                Button("Download all anyway") { app.syncProjects(all: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Drawings can be large. On Wi-Fi they download by themselves.")
+            }
             .searchable(text: $search, prompt: "Street, number or project")
             .navigationDestination(for: String.self) { pn in
                 ProjectDetailScreen(app: app, projectNumber: pn,
@@ -78,6 +109,12 @@ struct ProjectListScreen: View {
             }
             .sheet(isPresented: $showAddressStart) { StartFromAddressSheet(app: app) }
         }
+    }
+
+    /// Every active project: new ones, missing drawings and updates. Finished projects are skipped.
+    private func downloadAll() {
+        app.lastSyncMessage = nil
+        if app.network.isOnline && !app.network.isUnmetered { askMobileData = true } else { app.syncProjects(all: true) }
     }
 
     private func detail(_ row: ProjectRow) -> String {

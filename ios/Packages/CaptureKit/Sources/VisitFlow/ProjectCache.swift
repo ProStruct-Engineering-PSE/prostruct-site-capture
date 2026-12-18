@@ -497,6 +497,8 @@ public struct ProjectRow: Equatable, Sendable, Identifiable {
     public var offline: OfflineStatus
     public var hubProjectType: String? = nil
     public var siteCaptureSupport: String? = nil
+    /// Finished in Design Hub (done, cancelled or on hold): shown last, with a "Finished" tag.
+    public var isFinished = false
     public var id: String { projectNumber }
     /// UX-S18: the list leads with the street address.
     public var headline: String { address.isEmpty ? "Project \(projectNumber)" : address }
@@ -542,10 +544,12 @@ public final class ProjectListModel {
     public func refresh() async {
         do {
             let list = try await api.projects()
-            var out = list.map {
+            // Active projects first; finished ones last (the order within each stays as Hub gives it).
+            var out = (list.filter { !$0.isFinished } + list.filter(\.isFinished)).map {
                 ProjectRow(projectNumber: $0.projectNumber, address: $0.address, jobType: $0.jobType,
                            scopeSummary: $0.scopeSummary, offline: cache.status($0.projectNumber),
-                           hubProjectType: $0.hubProjectType, siteCaptureSupport: $0.siteCaptureSupport)
+                           hubProjectType: $0.hubProjectType, siteCaptureSupport: $0.siteCaptureSupport,
+                           isFinished: $0.isFinished)
             }
             // Downloaded projects the server no longer lists stay visible (their visits may still be open).
             let listed = Set(out.map(\.projectNumber))

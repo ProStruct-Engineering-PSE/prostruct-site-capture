@@ -61,6 +61,8 @@ export interface HubProject {
   projectAddress?: string | null;
   projectType?: string | null; // Hub's service_type text
   serviceScope?: string | null;
+  /** HubSpot milestone ("Completed/Done", "Design Phase" ...). Only used to tell finished projects apart. */
+  milestone?: string | null;
   /** Future Hub field for the job type (request H-3). Used when present. */
   jobType?: string | null;
   [k: string]: unknown;

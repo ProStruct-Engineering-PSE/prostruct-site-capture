@@ -245,4 +245,16 @@ The app now uses the ProStruct green and logo, and many screens changed. Nothing
 - [ ] Settings → turn off "Download my projects on Wi-Fi": nothing downloads by itself any more.
 - [ ] Start a visit, then update the project's drawings in Hub and let the app update them (end the visit first, or
       on another device): reopening the visit shows "Drawings changed in Design Hub after this visit started".
+- [ ] Project list → **Download all**: every active project downloads (on mobile data it asks first); the message says
+      what happened; finished projects are listed last with "Finished" and are not downloaded.
+
+## Face ID lock
+
+- [ ] Settings → **Lock with Face ID** on: Face ID is asked once to turn it on.
+- [ ] Close the app fully and open it: "Site Capture is locked" and Face ID straight away; cancel Face ID → the
+      passcode works.
+- [ ] Go home for 30 seconds and back: not locked. For over a minute: locked.
+- [ ] App switcher: the Site Capture card shows the lock cover, not a project or photo.
+- [ ] During a visit, take photos and scan a room: never locks.
+- [ ] Start an upload, lock, wait: the upload finishes while locked.
 

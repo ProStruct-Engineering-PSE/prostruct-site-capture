@@ -29,6 +29,16 @@ struct SettingsScreen: View {
                 }
                 }
                 Section {
+                    Toggle("Lock with \(app.lock.methodName)", isOn: Binding(
+                        get: { app.lock.enabled }, set: { on in Task { await app.lock.setEnabled(on) } }))
+                        .disabled(!app.lock.available)
+                } header: { Text("Privacy") } footer: {
+                    Text(app.lock.available
+                         ? "Asks for \(app.lock.methodName) when the app opens, and after a minute away. Keeps drawings and "
+                           + "visit photos private if this phone is lost. Uploads carry on while it's locked."
+                         : "Set up Face ID or a passcode in this phone's Settings first.")
+                }
+                Section {
                     Toggle("Download my projects on Wi-Fi", isOn: $app.autoDownloadProjects)
                 } header: { Text("Projects") } footer: {
                     Text("On Wi-Fi, your projects and any new or changed drawings download by themselves, so they're ready "

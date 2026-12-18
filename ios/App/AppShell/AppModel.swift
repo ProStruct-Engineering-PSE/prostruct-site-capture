@@ -21,11 +21,17 @@ final class AppModel {
     var visitsRevision = 0
     /// UX-S15: connection right now (offline line in the header, upload status).
     let network = NetworkStatus()
+    /// Face ID lock (Settings).
+    let lock = AppLockController()
+    /// What the last "Download all" did ("All your projects are ready offline."); shown on the project list.
+    var lastSyncMessage: String?
     /// C-02b: projects being downloaded or checked in the background right now (project number -> status).
     private(set) var syncStatus: [String: OfflineStatus] = [:]
     /// Bumped after a background check finished (the project list reads the cache again).
     private(set) var syncRevision = 0
     @ObservationIgnored private var syncTask: Task<Void, Never>?
+    /// "Download all" tapped while a background check was running: run it right after.
+    @ObservationIgnored private var downloadAllWaiting = false
     /// Download projects in the background on Wi-Fi (Settings). On by default.
     var autoDownloadProjects: Bool {
         didSet { UserDefaults.standard.set(autoDownloadProjects, forKey: Self.autoDownloadKey) }
@@ -85,23 +91,30 @@ final class AppModel {
     /// aren't on the device and updates changed drawings; on mobile data it only marks "Update available". Called when
     /// the app opens or comes back, after sign-in, when the connection changes and when the list is refreshed. Never
     /// while a visit is open (it would compete with photos and scans), and one run at a time.
-    func syncProjects() {
+    /// `all`: the engineer tapped "Download all" (downloads even on mobile data, after asking, and reports back).
+    func syncProjects(all: Bool = false) {
         // Not in screenshot mode: UI tests and the screenshot tour need the same screens every run.
-        guard !AppDependencies.screenshotMode, signedIn != nil, openVisit == nil, network.isOnline, syncTask == nil
-        else { return }
-        let allowed = autoDownloadProjects && network.isUnmetered
+        if all, syncTask != nil { downloadAllWaiting = true; return }
+        guard !AppDependencies.screenshotMode || all, signedIn != nil, openVisit == nil, syncTask == nil else { return }
+        guard network.isOnline else {
+            if all { lastSyncMessage = "No connection. Try again when you're online." }
+            return
+        }
+        let allowed = all || (autoDownloadProjects && network.isUnmetered)
         let hasDevice = deps.storage != nil
         let sync = ProjectAutoSync(api: api, cache: cache, downloader: downloader(), log: deps.log,
                                    freeBytes: { hasDevice ? try? DeviceFreeSpace().availableBytes() : nil })
         syncTask = Task { [weak self] in
-            _ = await sync.run(downloadsAllowed: allowed) { n, s in
+            let report = await sync.run(downloadsAllowed: allowed) { n, s in
                 Task { @MainActor in self?.syncStatus[n] = s }
             }
             await MainActor.run {
                 guard let self else { return }
+                if all { self.lastSyncMessage = report?.message ?? "Couldn't reach Design Hub. Try again later." }
                 self.syncStatus = [:]
                 self.syncTask = nil
                 self.syncRevision += 1
+                if self.downloadAllWaiting { self.downloadAllWaiting = false; self.syncProjects(all: true) }
             }
         }
     }

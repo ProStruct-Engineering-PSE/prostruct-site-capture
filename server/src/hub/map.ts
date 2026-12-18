@@ -17,6 +17,8 @@ export interface ProjectSummary {
   /** Our own name for Hub's project type ("Deck/Patio/Porch"), or "" when not recognised. Never Hub's raw text. */
   hub_project_type: string;
   site_capture_support: CaptureSupport;
+  /** "finished" when Hub's milestone says the project is done, cancelled or on hold (isFinishedMilestone). */
+  stage: "active" | "finished";
 }
 export interface ProjectFile {
   file_id: string;
@@ -91,7 +93,30 @@ export function toSummary(p: HubProject): ProjectSummary | null {
     hub_project_type: kind.name,
     // A job type Hub or the mapping settled on is always set up, whatever the type text says.
     site_capture_support: hubJob || mapped ? "set_up" : kind.support,
+    stage: isFinishedMilestone(p.milestone) ? "finished" : "active",
   };
+}
+
+/**
+ * Hub's own list of milestones where a CP's work is over (CP_WORKLOAD_COMPLETED_MILESTONES in Hub's
+ * src/services/admin/cpOverdueRules.ts), plus its casing and spelling variants ("Project Completed", "Completed-Due
+ * Pymnt"). Such projects are not downloaded by themselves (the engineer can still open and download one).
+ */
+export const FINISHED_MILESTONES = [
+  "Plan Check Completed/Done",
+  "Completed/Done",
+  "On Hold",
+  "Cancelled",
+  "Completed-Due Pymnt.",
+  "Completed_issue Payment",
+  "Construction Support",
+] as const;
+export function isFinishedMilestone(m: unknown): boolean {
+  if (typeof m !== "string") return false;
+  const s = m.trim().toLowerCase();
+  if (!s || s === "n/a") return false;
+  if (FINISHED_MILESTONES.some((x) => x.toLowerCase() === s)) return true;
+  return /^(project )?completed\b|^plan check completed|^cancel|^on hold|^construction support/.test(s);
 }
 
 // Hub classifications (getShortCodeForClassification in Hub) -> our kinds.

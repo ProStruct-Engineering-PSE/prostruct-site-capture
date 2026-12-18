@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HubHttpClient } from "../src/hub/http.js";
-import { hubProjectType, jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
+import { hubProjectType, isFinishedMilestone, jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
 import { StandInHub } from "../src/hub/standin.js";
 import type { HubAuth, HubClient, HubFile, HubProject, HubTokens, FileStream } from "../src/hub/types.js";
 import { HubUnauthorizedError, HubUnavailableError } from "../src/hub/types.js";
@@ -32,6 +32,7 @@ test("toSummary strips projectName and every client/PM field; job type from serv
     scope_summary: "Convert garage to a bedroom (made up)",
     hub_project_type: "Garage conversion",
     site_capture_support: "set_up",
+    stage: "active",
   });
   const text = JSON.stringify(s);
   for (const bad of ["Doe", "Made Up PM", "pm@example", "555-123"]) assert.ok(!text.includes(bad), bad);
@@ -87,6 +88,18 @@ test("toFiles: Hub's updatedAt goes along as updated_at (so the app can spot a n
   assert.equal(out[0].updated_at, "2026-12-18T10:00:00.000Z");
   assert.equal("updated_at" in out[1], false);
   assert.equal("updated_at" in out[2], false);
+});
+
+test("isFinishedMilestone: Hub's finished milestones and their variants; everything else is active", () => {
+  for (const m of ["Completed/Done", "completed/done", "Completed-Due Pymnt.", "Completed_issue Payment", "Project Completed",
+    "Project Completed Payment Pending", "Cancelled", "On Hold", "Plan Check Completed/Done", "Construction Support"]) {
+    assert.equal(isFinishedMilestone(m), true, m);
+  }
+  for (const m of ["Design Phase", "EOR Review", "Client Review", "N/A", "", null, undefined, 3, "Not completed_issue_payment"]) {
+    assert.equal(isFinishedMilestone(m), false, String(m));
+  }
+  assert.equal(toSummary({ projectId: "1", recordId: "2026090105", milestone: "Completed/Done" })!.stage, "finished");
+  assert.equal(toSummary({ projectId: "1", recordId: "2026090105", milestone: "Design Phase" })!.stage, "active");
 });
 
 test("cityOf gives the city only", () => {
