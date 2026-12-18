@@ -9,7 +9,10 @@
     ],
     "ios": {
       "bundleIdentifier": "com.prostructengineering.sitecapture",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "extra": {
       "eas": {
