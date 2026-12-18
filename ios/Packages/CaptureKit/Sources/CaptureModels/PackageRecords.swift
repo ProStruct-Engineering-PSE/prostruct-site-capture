@@ -24,7 +24,7 @@ public enum ChimneyMaterial: String, Codable, CaseIterable, Sendable {
     case brick, block, stone, concrete, metalFlue = "metal_flue", other
 }
 
-// Round 3 (D-39). "Unknown", "can't see", "can't tell" and "no stamp visible" are never enum words: they are null
+// Round 3 (D-CL-1). "Unknown", "can't see", "can't tell" and "no stamp visible" are never enum words: they are null
 // with a reason.
 
 /// What covers the outside walls. Brittle finishes crack when a wall moves; flexible ones bend.

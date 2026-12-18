@@ -62,7 +62,7 @@ extension KeyedDecodingContainer {
     }
 }
 
-/// A field added after package format 0.1 first shipped (round 3, D-39): optional in the schema. It is written when
+/// A field added after package format 0.1 first shipped (round 3, D-CL-1): optional in the schema. It is written when
 /// it has a value. With no value, the key is left out, so a package from before the field existed reads and writes
 /// back unchanged. `Record` writes it as an explicit `null` when the record gives a reason for it ("null with a
 /// reason"); see `RecordValues.optionalValueFields`.

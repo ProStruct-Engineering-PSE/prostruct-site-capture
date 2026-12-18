@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import CaptureModels
 
-/// Round 3 (D-39): fields added after format 0.1 first shipped. They are optional, so a package from before them
+/// Round 3 (D-CL-1): fields added after format 0.1 first shipped. They are optional, so a package from before them
 /// still reads and writes back unchanged; present and null still needs a reason.
 final class Round3FieldsTests: XCTestCase {
     private let ev = Evidence(method: .measured, recordedBy: "ENG-0007", recordedAt: "2026-12-18T17:00:00Z")

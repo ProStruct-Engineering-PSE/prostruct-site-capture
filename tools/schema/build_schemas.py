@@ -121,7 +121,7 @@ HEADER_REQ = ["format_version", "project_number", "visit_id"]
 CONDITION = val({"enum": ["good", "fair", "poor", "damaged", None]})
 YES_NO = {"type": ["boolean", "null"]}
 
-# Round 3 (D-39): optional additions. Never required; "unknown / can't see / can't tell / no stamp" is null + a reason.
+# Round 3 (D-CL-1): optional additions. Never required; "unknown / can't see / can't tell / no stamp" is null + a reason.
 FLOOR_OPTIONAL = {
     # Top of the wall's top plate above this floor. Not the same as a room's ceiling height.
     "plate_height_ft": num(0),
@@ -233,7 +233,7 @@ structure = top("structure.json", HEADER_REQ + ["members", "foundations", "sheat
         "layers": int_val(1),
         "roof_sheathing": val({"enum": ["skip_boards", "plywood", "osb", "boards", "unknown", None]}),
     })),
-    # Round 3 (D-39), optional list: what exists TODAY at a place where the scope puts a new post (never the new post).
+    # Round 3 (D-CL-1), optional list: what exists TODAY at a place where the scope puts a new post (never the new post).
     "post_supports": arr(record("PS", {
         "location": {"type": "string", "minLength": 2}, "wall_id": idref("W", nullable=True),
         "support_kind": val({"enum": ["slab", "footing", "girder", None]}),

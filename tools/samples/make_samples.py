@@ -9,7 +9,7 @@ sample questions (samples/site_questions_SAMPLE_v2.json) so the validator can ch
 Package 2: a correction of package 1 that rechecks the north footing and the exterior wall finish; everything else is
 carried over with its original who and when.
 
-Round 3 (D-39) fields are optional in the schema. Each appears here at least once with a value and at least once as
+Round 3 (D-CL-1) fields are optional in the schema. Each appears here at least once with a value and at least once as
 null with a reason; some records leave some of them out, as a package written before round 3 would.
 
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.

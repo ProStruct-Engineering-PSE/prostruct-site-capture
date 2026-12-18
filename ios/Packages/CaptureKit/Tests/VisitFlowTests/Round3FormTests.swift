@@ -307,6 +307,13 @@ final class Round3FormTests: XCTestCase {
         XCTAssertEqual(footing.values.footingWidthIn, 16)
         XCTAssertEqual(footing.evidence.nullReasons, ["footing_depth_in": PostSupportForm.footingHidden])
         XCTAssertEqual(PostSupportForm(editing: footing).supportKind.value, .footing)
+        // "Can't check" on what is there also closes the three sizes (their rows are not on screen then).
+        var hidden = PostSupportForm(); hidden.location = "South end of the kitchen wall"
+        hidden.supportKind = .cantCheck(PostSupportForm.cantSee)
+        let h = try hidden.build(id: "PS-2", stamp: stamp)
+        XCTAssertEqual(h.evidence.nullReasons.count, 4)
+        XCTAssertEqual(h.evidence.nullReasons["footing_depth_in"], PostSupportForm.cantSee)
+        XCTAssertEqual(h.evidenceProblems(), [])
     }
 
     func testPostSupportsCompleteREM4OnlyFromARealAnswer() throws {
@@ -404,5 +411,15 @@ final class Round3ScreenHelperTests: XCTestCase {
         XCTAssertFalse(FoundationForm().askingForJob(sampleDraft()).showsMoistureBarrier)
         var ch = ChimneyForm(); ch.setServes(ChimneyForm.servesChoices[1])
         XCTAssertEqual(ch.serves.value, "Furnace flue")
+    }
+}
+
+final class Round3DownloadedChecklistTests: XCTestCase {
+    /// The server's checklist has no "required if present" field yet, so REM-4 is known by its ID: closing it as
+    /// "Not present" (no bearing wall removed) is offered first.
+    func testREM4IsRequiredIfPresentWhenDownloaded() throws {
+        XCTAssertTrue(ChecklistConversion.requiredIfPresentIDs.contains(PostSupportForm.itemID))
+        let bundled = try StandardChecklists.bundledFile()
+        XCTAssertEqual(bundled.extras["remodel"]?.first { $0.id == "REM-4" }?.requiredIfPresent, true)
     }
 }

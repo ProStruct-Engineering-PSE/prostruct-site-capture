@@ -636,13 +636,18 @@ public struct PostSupportForm: RecordForm, Equatable {
     public func build(id: String, stamp: Stamp) throws -> Record<PostSupportValues> {
         var a = RecordAssembler()
         let loc = a.require("location", "Where", location, minLength: 2)
+        // What is there can't be seen: then no footing size can be seen either. The sizes left empty take the same
+        // reason (their rows are only on screen for a footing).
+        func size(_ f: FieldInput<Double>) -> FieldInput<Double> {
+            supportKind.cantCheck && f.value == nil && !f.cantCheck ? .cantCheck(supportKind.reason) : f
+        }
         let v = PostSupportValues(location: loc, wallID: wallID,
                                   supportKind: a.take("support_kind", "What is under it", supportKind),
-                                  footingWidthIn: a.take("footing_width_in", "Footing width", footingWidthIn,
+                                  footingWidthIn: a.take("footing_width_in", "Footing width", size(footingWidthIn),
                                                          check: Checks.positive),
-                                  footingLengthIn: a.take("footing_length_in", "Footing length", footingLengthIn,
+                                  footingLengthIn: a.take("footing_length_in", "Footing length", size(footingLengthIn),
                                                           check: Checks.positive),
-                                  footingDepthIn: a.take("footing_depth_in", "Footing depth", footingDepthIn,
+                                  footingDepthIn: a.take("footing_depth_in", "Footing depth", size(footingDepthIn),
                                                          check: Checks.positive))
         let e = a.evidence(evidence, recordedBy: stamp.by, recordedAt: stamp.at)
         return try a.finish(Record(id: id, values: v, evidence: e))
