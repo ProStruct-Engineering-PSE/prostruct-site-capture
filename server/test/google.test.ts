@@ -153,7 +153,9 @@ test("google: a Hub CP signs in with Google, gets the same engineer as with a co
     const signedIn = h.logs.events("auth.signed_in");
     assert.equal(signedIn.at(-1)!.method, "google");
     const all = h.logs.raw.join("\n");
-    for (const secret of [GOOD_CODE, VERIFIER, FB_KEY, "fb-", "hub-access-", CP]) assert.ok(!all.includes(secret), `${secret} must not be logged`);
+    // Not the bare "fb-": random request IDs (UUIDs) can contain it by chance. The Firebase token is `fb-<email>`,
+    // so checking the email and the Firebase user ID covers it.
+    for (const secret of [GOOD_CODE, VERIFIER, FB_KEY, "fb-uid", `fb-${CP}`, "hub-access-", CP]) assert.ok(!all.includes(secret), `${secret} must not be logged`);
   } finally {
     await h.close();
   }
