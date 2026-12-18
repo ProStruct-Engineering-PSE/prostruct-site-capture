@@ -4,6 +4,24 @@ BUILD STATUS: WAITING FOR DEVICE TEST
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
 
+## Round 3 (branch `claude/site-capture-round3`, from `claude/site-capture-v1`)
+
+Checklist items, visit modes, pins on drawings, framing on the plan, plan generator export, draft sheets. Everything on
+the phone is **NEEDS DEVICE TEST** (`docs/DEVICE_TEST.md`). Never push this work to `main` or `claude/site-capture-v1`.
+Linux Swift toolchain for this round came from the `swift:6.0-noble` image layers on `mirror.gcr.io`
+(download.swift.org was blocked in the session).
+
+| Part | Status | Note |
+|---|---|---|
+| A 9 checklist items | done, NEEDS DEVICE TEST | New items BLD-4, FL-2, GC-6, GC-7, REM-4; WT-1, FN-1, FN-2, RF-1, RF-3 extended; `plangen_map` on items (hidden from the engineer); optional package fields; review list for the US engineer in `docs/CHECKLIST.md` §8 |
+| B Visit modes | done, NEEDS DEVICE TEST | `visit_mode` full / structure_only / verify_drawings (`CaptureModels/VisitMode.swift`, `VisitFlow/VisitModes.swift`); mode-optional items carry `mode_scope`; structure-only sample `V20261229-S5N4H8ZD`; site records may have no wall (null + reason) |
+| C Pins on drawings | in progress | |
+| D1 Framing on the plan | in progress | |
+| D2 Plan generator export | done (draft, waits for Utsav, Q-EXP-1..8) | `tools/plangen_export/`, sample in `samples/plangen_export/` |
+| E Draft sheets | in progress | |
+| F Documents | in progress | `docs/FIELD_STUDY.md` done |
+| Review of each Part | todo | |
+
 ## v1 fixes ready for retest
 
 **v1 fixes ready for retest at commit `c1dcf52`** (branch `claude/site-capture-v1`): A1-A8 done, `make test` green,
@@ -249,4 +267,4 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   and iPad, `tools/demo/mux_demo.py` lays the voice over it; videos go to the branch `claude/demo-media`. Commit
   message tag `[demo-video]`. Test builds' screenshot mode now shows a dot where the screen is touched
   (`AppShell/TouchDots.swift`, not in Release). Camera and LiDAR can't run on a simulator: narrated, not shown.
-
+- 2026-12-18: Round 3 started on `claude/site-capture-round3`. Parts A, B, D2 merged (Swift 513, server 227, validator 78 tests; ci green, app compiles on macos-15). Fixed a chance failure in `server/test/google.test.ts`.
