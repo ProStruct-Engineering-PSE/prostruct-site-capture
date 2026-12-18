@@ -41,6 +41,12 @@ services:
         value: standin
       - key: ALERT_MODE
         value: log
+      # Sign in with Google (docs/GOOGLE_SIGNIN.md). Render asks for both when the Blueprint is applied; leave them
+      # empty for the email code only.
+      - key: GOOGLE_IOS_CLIENT_ID
+        sync: false
+      - key: FIREBASE_WEB_API_KEY
+        sync: false
       # PostHog (docs/ANALYTICS.md). Render asks for the key when the Blueprint is applied; leave it empty to keep
       # analytics off. Same PostHog project as the Hub (US region).
       - key: POSTHOG_API_KEY

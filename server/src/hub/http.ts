@@ -1,4 +1,5 @@
-// Real Hub client. GET endpoints only, plus Hub's sign-in endpoints (CP check, otp send/verify, auth refresh).
+// Real Hub client. GET endpoints only, plus Hub's sign-in endpoints (CP check, otp send/verify, Google token check,
+// email kind, auth refresh).
 // Verified against the Hub backend (read-only clone):
 //   POST /v1/cp/verify {email}         src/routes/cp/index.ts:27, src/controllers/cp/verifyController.ts; no auth,
 //                                      read-only, {success: true|false} (the delivery hub's own "is this a CP?" gate)
@@ -12,6 +13,10 @@
 //   POST /v1/cp/otp/verify {email,otp} src/controllers/cp/otpController.ts:51, response {data: {userId, email, accessToken, refreshToken}}
 //   GET  /v1/cp/auth/me                src/controllers/cp/authController.ts:50, response {userId, email, ...}
 //   POST /v1/cp/auth/refresh {refreshToken} src/controllers/cp/authController.ts:211, response {accessToken, refreshToken}
+//   POST /v1/email/detect {email}      src/controllers/emailProviderController.ts:34, no auth, read-only (an MX lookup):
+//                                      {success, data: {provider: "Google Workspace" | ..., forceOtp}}
+//   POST /v1/cp/auth/verify {idToken}  src/controllers/cp/authController.ts:225 (Firebase ID token, as Delivery Hub's
+//                                      Google button sends it), response {valid, accessToken, refreshToken}; 401/403 refused
 // Hub tokens are Bearer HS256 JWTs (src/utils/jwt.ts). They are never logged.
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
@@ -28,6 +33,8 @@ const HUB_ENDPOINTS: readonly [string, RegExp][] = [
   ["POST", /^\/v1\/cp\/otp\/verify$/],
   ["GET", /^\/v1\/cp\/auth\/me$/],
   ["POST", /^\/v1\/cp\/auth\/refresh$/],
+  ["POST", /^\/v1\/email\/detect$/],
+  ["POST", /^\/v1\/cp\/auth\/verify$/],
   ["GET", /^\/v1\/cp\/projects_v2$/],
   ["GET", /^\/v1\/cp\/all-files\/[A-Za-z0-9_%-]+$/],
 ];
@@ -129,6 +136,24 @@ export class HubHttpClient implements HubClient, HubAuth {
     if (r.status !== 200) return null;
     const d = r.json as { accessToken?: unknown; refreshToken?: unknown };
     if (typeof d?.accessToken !== "string" || typeof d?.refreshToken !== "string") return null;
+    return { accessToken: d.accessToken, refreshToken: d.refreshToken };
+  }
+
+  async emailProvider(email: string): Promise<"google" | "code"> {
+    try {
+      const r = await this.call("POST", "/v1/email/detect", { body: { email } });
+      const d = (r.json as { success?: unknown; data?: { provider?: unknown; forceOtp?: unknown } } | null) ?? null;
+      return r.status === 200 && d?.success === true && d.data?.provider === "Google Workspace" && d.data?.forceOtp !== true ? "google" : "code";
+    } catch {
+      return "code";
+    }
+  }
+
+  async verifyFirebase(firebaseIdToken: string): Promise<{ accessToken: string; refreshToken: string } | null> {
+    const r = await this.call("POST", "/v1/cp/auth/verify", { body: { idToken: firebaseIdToken } });
+    if (r.status !== 200) return null;
+    const d = r.json as { valid?: unknown; accessToken?: unknown; refreshToken?: unknown } | null;
+    if (d?.valid !== true || typeof d.accessToken !== "string" || typeof d.refreshToken !== "string") return null;
     return { accessToken: d.accessToken, refreshToken: d.refreshToken };
   }
 

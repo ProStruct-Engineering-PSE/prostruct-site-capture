@@ -162,6 +162,22 @@ public final class HTTPServerAPI: ServerAPI, LogSender, @unchecked Sendable {
         return try api.decode(SessionTokens.self, d)
     }
 
+    private struct MethodAnswer: Decodable { var method: String; var google: GoogleSignInConfig? }
+
+    public func signInMethod(email: String) async throws -> SignInMethod {
+        let a = try api.decode(MethodAnswer.self, try await api.call("POST", "auth/method", body: body(["email": email]),
+                                                                     authenticated: false))
+        if a.method == "google", let g = a.google { return .google(g) }
+        return .code
+    }
+
+    public func signInWithGoogle(email: String, code: String, codeVerifier: String, deviceID: String) async throws -> SessionTokens {
+        let d = try await api.call("POST", "auth/google",
+                                   body: body(["email": email, "code": code, "code_verifier": codeVerifier, "device_id": deviceID]),
+                                   authenticated: false, fallback: .authCodeInvalid)
+        return try api.decode(SessionTokens.self, d)
+    }
+
     public func refresh(refreshToken: String) async throws -> SessionTokens {
         let d = try await api.call("POST", "auth/refresh", body: body(["refresh_token": refreshToken]),
                                    authenticated: false)

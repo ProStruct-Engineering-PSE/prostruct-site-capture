@@ -21,6 +21,10 @@ public protocol VisitWriter: AnyObject {
 public protocol ServerAPI: Sendable {
     func sendCode(email: String) async throws
     func verifyCode(email: String, code: String, deviceID: String) async throws -> SessionTokens
+    /// POST /auth/method. Default (SignInMethod.swift): `.code`.
+    func signInMethod(email: String) async throws -> SignInMethod
+    /// POST /auth/google. Default: not available.
+    func signInWithGoogle(email: String, code: String, codeVerifier: String, deviceID: String) async throws -> SessionTokens
     func refresh(refreshToken: String) async throws -> SessionTokens
     func projects() async throws -> [ProjectSummary]
     func project(_ projectNumber: String) async throws -> ProjectDetail

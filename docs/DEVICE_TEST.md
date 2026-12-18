@@ -93,7 +93,7 @@ Checked on a simulator with a made-up room only. On the phone (LiDAR), in **Room
 
 ## C. Walk-through with the demo server (no server needed)
 
-9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Send me a code** → any 6 digits
+9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Continue** → any 6 digits
    except 000000 → **Sign in** (T-02). Expect the home screen with your (made-up) name.
 10. **Projects**: three projects marked "(made up)" (T-03). Open **0000000001** → pick the job type → **Download for
     offline use**. Expect "Ready offline".

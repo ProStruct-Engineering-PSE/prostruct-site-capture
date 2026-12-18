@@ -2,8 +2,9 @@ import CaptureModels
 import SwiftUI
 import VisitFlow
 
-/// C-01 Sign in with an email code. Needed once; after that the app works offline. In Debug builds the engineer can
-/// pick the demo server (STAND-IN, made-up projects) to run the whole flow with no server.
+/// C-01 Sign in like Delivery Hub: the email first, then "Sign in with Google" for a Google email, or a code by email.
+/// Needed once; after that the app works offline. In Debug builds the engineer can pick the demo server (STAND-IN,
+/// made-up projects) to run the whole flow with no server.
 struct SignInScreen: View {
     @Bindable var app: AppModel
     @State private var model: SignInModel?
@@ -12,6 +13,7 @@ struct SignInScreen: View {
     @State private var error: String?
     @State private var email = ""
     @State private var code = ""
+    @State private var googlePage = GoogleWebAuthorizer()
 
     /// The dev server address, editable in test builds (the default is only a placeholder).
     private var devServerURL: Binding<String> {
@@ -34,7 +36,7 @@ struct SignInScreen: View {
                     .listRowBackground(Color.clear)
                 }
                 Section {
-                    Text("Use the same email as in Delivery Hub. We'll send you a code.")
+                    Text("Use the same email as in Delivery Hub.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 switch step {
@@ -43,11 +45,30 @@ struct SignInScreen: View {
                         TextField("name@company.com", text: $email)
                             .keyboardType(.emailAddress).textContentType(.emailAddress)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .submitLabel(.send)
-                            .onSubmit { if !busy && !email.isEmpty { Task { await send() } } }
-                        Button("Send me a code") { Task { await send() } }
+                            .submitLabel(.continue)
+                            .onSubmit { if !busy && !email.isEmpty { Task { await next() } } }
+                        Button("Continue") { Task { await next() } }
                             .buttonStyle(.brandPrimary)
                             .disabled(busy || email.isEmpty)
+                    }
+                case .google(let address, _):
+                    Section {
+                        Text(address).font(.headline)
+                        Button { Task { await google() } } label: {
+                            HStack(spacing: 10) {
+                                Text("G").font(.title3.weight(.bold)).foregroundStyle(Color(red: 0.26, green: 0.52, blue: 0.96))
+                                Text("Sign in with Google")
+                            }
+                        }
+                        .buttonStyle(GoogleButtonStyle())
+                        .disabled(busy)
+                        .listRowSeparator(.hidden)
+                        Button("Email me a code instead") { Task { await codeInstead() } }
+                            .disabled(busy)
+                        Button("Use a different email") { model?.startOver(); sync() }
+                            .disabled(busy)
+                    } footer: {
+                        Text("Pick the Google account for this email.")
                     }
                 case .code(let sentTo):
                     Section("Code sent to \(sentTo)") {
@@ -115,10 +136,24 @@ struct SignInScreen: View {
         if case .signedIn = m.step { app.refreshSignedIn() }
     }
 
-    private func send() async {
+    private func next() async {
         let m = current()
         busy = true
-        await m.sendCode(email: email)
+        await m.continueWith(email: email)
+        sync()
+    }
+
+    private func google() async {
+        let m = current()
+        busy = true
+        await m.signInWithGoogle(using: googlePage)
+        sync()
+    }
+
+    private func codeInstead() async {
+        let m = current()
+        busy = true
+        await m.useCodeInstead()
         sync()
     }
 
@@ -127,5 +162,20 @@ struct SignInScreen: View {
         busy = true
         await m.verify(code: code)
         sync()
+    }
+}
+
+/// Google's look for its sign-in button: white, a thin grey border, dark text (as on Delivery Hub's sign-in page).
+private struct GoogleButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.headline)
+            .foregroundStyle(Color(white: 0.12))
+            .frame(maxWidth: .infinity, minHeight: Brand.fieldTapHeight)
+            .background(Color.white.opacity(configuration.isPressed ? 0.85 : 1),
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(white: 0.8), lineWidth: 1))
+            .opacity(isEnabled ? 1 : 0.5)
     }
 }

@@ -116,7 +116,7 @@ final class ScreenshotTour: XCTestCase {
         }
         email.tap()
         email.typeText("engineer@example.com")
-        tapIfExists(app.buttons["Send me a code"], wait: 2)
+        tapIfExists(app.buttons["Continue"], wait: 2)
         let code = app.textFields["Code from the email"]
         if code.waitForExistence(timeout: 10) {
             code.tap()

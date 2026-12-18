@@ -38,6 +38,18 @@ export interface HubAuth {
   me(accessToken: string): Promise<{ userId: string; email: string } | null>;
   /** null = refresh token not accepted */
   refresh(refreshToken: string): Promise<{ accessToken: string; refreshToken: string } | null>;
+  /**
+   * Google sign-in (docs/GOOGLE_SIGNIN.md), real Hub only; without these, sign-in is by email code only.
+   * Which kind of email this is, as Delivery Hub decides it (POST /v1/email/detect: a Google mail server gives
+   * "google"). Never throws: anything unexpected is "code", which always works.
+   */
+  emailProvider?(email: string): Promise<"google" | "code">;
+  /**
+   * Hub's POST /v1/cp/auth/verify: a Firebase ID token of the Hub's project -> Hub tokens, as Delivery Hub's Google
+   * button does. null = Hub refused it. Only for an email that is on our list or that isCp said yes to: for others,
+   * Hub may create a HubSpot contact.
+   */
+  verifyFirebase?(firebaseIdToken: string): Promise<{ accessToken: string; refreshToken: string } | null>;
 }
 
 /** One project as Hub's projects_v2 returns it. Only the fields we read are typed. */

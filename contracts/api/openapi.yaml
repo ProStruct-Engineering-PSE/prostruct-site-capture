@@ -213,6 +213,62 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
 paths:
+  /auth/method:
+    post:
+      security: []
+      summary: How this email signs in, as Delivery Hub decides it (Hub POST /v1/email/detect). Checks nothing about the person and sends no email
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, required: [email], properties: {email: {type: string}}}
+      responses:
+        '200':
+          description: "google: open Google's page with these values, then POST /auth/google. code: POST /auth/code/send"
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [method]
+                properties:
+                  method: {type: string, enum: [google, code]}
+                  google:
+                    type: object
+                    required: [client_id, auth_url, redirect_uri, callback_scheme]
+                    properties:
+                      client_id: {type: string, description: "Google's iOS OAuth client of the Hub's Firebase project (public)"}
+                      auth_url: {type: string}
+                      redirect_uri: {type: string}
+                      callback_scheme: {type: string}
+        '400': {$ref: '#/components/responses/Error'}
+        '429': {$ref: '#/components/responses/Error'}
+  /auth/google:
+    post:
+      security: []
+      summary: "Sign in with Google: the one-time code from Google's page (PKCE). Google -> Firebase (Hub's project) -> Hub POST /v1/cp/auth/verify, as Delivery Hub does; same people as the email code"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, code, code_verifier, device_id]
+              properties:
+                email: {type: string, description: The email typed in the app; the Google account must be the same}
+                code: {type: string}
+                code_verifier: {type: string, description: PKCE verifier, 43-128 characters}
+                device_id: {type: string, description: Random per-install ID, not a hardware ID}
+      responses:
+        '200':
+          description: Signed in
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Session'}
+        '400': {$ref: '#/components/responses/Error'}
+        '401': {$ref: '#/components/responses/Error'}
+        '403': {description: "AUTH_NOT_ALLOWED; details [google_email_mismatch] when another Google account was picked", content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '429': {$ref: '#/components/responses/Error'}
+        '503': {$ref: '#/components/responses/Error'}
   /auth/code/send:
     post:
       security: []

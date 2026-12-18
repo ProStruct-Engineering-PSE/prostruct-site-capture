@@ -1,3 +1,4 @@
+import { GOOGLE_CLIENT_ID, type GoogleConfig } from "./auth/google.js";
 import { isProduction } from "./standins.js";
 // Server configuration. Everything comes from environment variables (see server/README.md and server/.env.example).
 // No secrets in the repo: dev defaults are random per start or obviously fake.
@@ -79,6 +80,8 @@ export interface Config {
   alertMode: AlertMode;
   /** Product analytics (docs/ANALYTICS.md). null = off. */
   posthog: PostHogConfig | null;
+  /** "Sign in with Google" (docs/GOOGLE_SIGNIN.md). null = email code only. Needs the real Hub sign-in. */
+  google: GoogleConfig | null;
   smtp: SmtpConfig | null;
   /** STAND-IN fable_checklist when "standin". The provider reads the FABLE_* details itself (checklist/fable.ts). */
   fableMode: FableMode;
@@ -340,6 +343,17 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     posthog = { apiKey: text("POSTHOG_API_KEY"), host: phHost };
   } else if (text("POSTHOG_HOST")) problems.push("POSTHOG_HOST is set but POSTHOG_API_KEY is not");
 
+  // Google sign-in (docs/GOOGLE_SIGNIN.md): both settings, or neither (email code only). Only with the real Hub sign-in.
+  let google: GoogleConfig | null = null;
+  const gClient = text("GOOGLE_IOS_CLIENT_ID");
+  const fbKey = text("FIREBASE_WEB_API_KEY");
+  if (gClient || fbKey) {
+    if (!gClient || !fbKey) problems.push("GOOGLE_IOS_CLIENT_ID and FIREBASE_WEB_API_KEY must be set together");
+    else if (!GOOGLE_CLIENT_ID.test(gClient)) problems.push("GOOGLE_IOS_CLIENT_ID must look like 1234-abc.apps.googleusercontent.com");
+    else if (hubAuthMode !== "http") problems.push("Google sign-in needs HUB_AUTH_MODE=http");
+    else google = { iosClientId: gClient, firebaseApiKey: fbKey };
+  }
+
   const dataDir = resolve(text("DATA_DIR") || resolve(serverDir, ".data"));
   const config: Config = {
     nodeEnv,
@@ -371,6 +385,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     apiRateLimitPerMin: int("API_RATE_LIMIT_PER_MIN", 600, 1, 100_000),
     alertMode,
     posthog,
+    google,
     smtp,
     fableMode,
     questionsMode,
@@ -421,6 +436,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     apiRateLimitPerMin: 10_000,
     alertMode: "log",
     posthog: null,
+    google: null,
     smtp: null,
     fableMode: "standin",
     questionsMode: "sample",
