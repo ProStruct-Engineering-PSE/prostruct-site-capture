@@ -83,6 +83,23 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | A-7 | EOR signs off on 3 jobs | Aakash | F |
 | A-8 | Cost per visit well under $400 | Engineer time + Fable cost log + storage; Aakash | F |
 
+## 3a. Visit modes (round 3, Part B)
+
+| Requirement | Test | Kind |
+|---|---|---|
+| Mode chosen at start, default suggested from the job type | `VisitModeTests.testSuggestionFromTheJobType`, `VisitModeStepTests.testPickerChoices`, `VisitModeFlowTests.testStartStoresTheModeAndScopesTheChecklist` | U |
+| One rule says what each mode makes optional; plan gen, Fable and job-type extras never | `VisitModeTests` (rule), `VisitModeStepTests.testJobTypeExtrasPlanGenAndStructureStayRequiredInEveryMode`, `...testOptionalStepsAgreeWithTheItemRuleForEveryJobType` | U |
+| Step list, "x of y steps", Next, cards and "what's left" follow the mode | `VisitModeStepTests.testStepsForEachMode`, `testAStepCanExistInOneModeOnly` (the hook for Part C's step), `testNextAndPositionFollowTheMode`, `testProgressAndHeadlineCountOnlyWhatTheModeNeeds`, `testCardsTheModeDroppedSitUnderOneHeader` | U |
+| Review: "Still to do" from the mode's required set; one line "Not needed for this visit: N items" | `VisitModeStepTests.testReviewCountsAndTheNotNeededLine` | U |
+| Structure only, no room scan: finish, seal, package passes the Python validator; optional items done anyway stay done | `VisitModeFlowTests.testStructureOnlyVisitWithNoScansFinishesSealsAndValidates` | I |
+| The same visit as "Everything" is blocked | `VisitModeFlowTests.testTheSameVisitInFullModeIsBlocked` | I |
+| Check existing drawings: finish, seal, validator | `VisitModeFlowTests.testVerifyDrawingsVisitWithNoScansFinishesSealsAndValidates` | I |
+| Mode survives a crash; old drafts open as full; changing it never deletes data; locked after finishing | `VisitModeTests.testSetVisitModeIsJournaledAndNeverDeletesData`, `testOldDraftWithoutAModeDecodesAsFull`, `VisitModeFlowTests.testChangingTheModeDuringAVisitKeepsEverythingCaptured`, `testModeCannotChangeAfterTheVisitIsFinished` | U, I |
+| A correction keeps the original's mode | `VisitModeFlowTests.testCorrectionCarriesTheModeOfTheOriginalAndCanChangeIt` | I |
+| Package: `visit_mode` optional (absent = full), unknown mode refused, `mode_scope` rules, summary counts, tape checks | `tools/validator/test_visit_modes.py` (3 modes pass, 11 broken copies fail), `VisitModeStepTests.testPackageCheckerMirrorsTheValidatorsModeRules` | U |
+| Server accepts the optional field and refuses an unknown mode | `server/test/visits.test.ts` (integration uploads the structure-only sample; finalize rejects `visit_mode: "quick_look"`) | I |
+| Picker, "Optional for this visit" header, review line on a phone | DEVICE_TEST "Visit type" | D |
+
 ## 4. Device checks for Talha (iPhone 14 Pro Max first, then the iPad)
 
 T-01 app installs and opens · T-02 sign in (stand-in account) · T-03 project list · T-04 download, then airplane mode,

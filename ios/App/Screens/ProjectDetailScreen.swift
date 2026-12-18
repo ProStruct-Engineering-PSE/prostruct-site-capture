@@ -10,6 +10,8 @@ struct ProjectDetailScreen: View {
     let summary: ProjectRow?
     let onChange: () async -> Void
     @State private var jobType: JobType?
+    /// The visit type the engineer tapped, or nil to follow the suggestion for the job type.
+    @State private var mode: VisitMode?
     @State private var status: OfflineStatus = .notDownloaded
     @State private var entry: CachedProject?
     @State private var error: String?
@@ -39,6 +41,11 @@ struct ProjectDetailScreen: View {
             } header: { Text("Job type") } footer: {
                 Text(summary?.jobType == nil ? "Design Hub doesn't say. Pick what the job is."
                      : "From Design Hub. Change it if the job on site is different.")
+            }
+            if let jt = jobType {
+                Section {
+                    VisitModeRows(jobType: jt, selected: mode ?? VisitMode.suggested(for: jt)) { picked in mode = picked }
+                } header: { Text(VisitModes.pickerTitle) } footer: { Text(VisitModes.pickerFooter) }
             }
             // C-02b: newer drawings in Design Hub, not on this device yet (mobile data, or auto-download off).
             if case .updateAvailable(let what) = shown {
@@ -161,7 +168,7 @@ struct ProjectDetailScreen: View {
         guard let jt = jobType else { return }
         do {
             try app.startVisit(origin: .project(projectNumber: projectNumber), jobType: jt,
-                               projectAddress: summary?.address)
+                               projectAddress: summary?.address, mode: mode ?? VisitMode.suggested(for: jt))
         } catch { self.error = VisitViewModel.message(error) }
     }
 }

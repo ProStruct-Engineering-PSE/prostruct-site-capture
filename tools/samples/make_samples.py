@@ -9,6 +9,10 @@ sample questions (samples/site_questions_SAMPLE_v2.json) so the validator can ch
 Package 2: a correction of package 1 that rechecks the north footing; everything else is carried over with its
 original who and when.
 
+Package 3: a separate structure-only visit to the same fictional house (visit mode "structure_only"): no room scans, no
+tape checks; the rooms, wall types, floor levels, site plan and utilities items are out of scope for the mode. Two of
+them were done anyway (yard photos, electrical panel); the rest are closed with the mode's reason.
+
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.
 """
 import copy
@@ -25,6 +29,10 @@ QUESTIONS = json.loads((ROOT / "samples" / "site_questions_SAMPLE_v2.json").read
 PROJECT = "0000000001"
 VISIT_1 = "V20261218-K7Q2M9XA"
 VISIT_2 = "V20261222-P3R8T2WC"
+VISIT_3 = "V20261229-S5N4H8ZD"
+# The reason the app writes for an item the visit mode made optional and the engineer did not do.
+NOT_NEEDED = "Not needed for a structure-only visit"
+NO_SCAN = "No room scan in this visit"
 ENG = "ENG-0007"
 FV = "0.1"
 # A valid 1x1 grey JPEG (placeholder photo).
@@ -424,6 +432,86 @@ def build_visit_2(v1):
     return data, photos, notes, manifest
 
 
+def build_visit_3(v1):
+    """A structure-only visit (made up): framing, foundation, roof and damage; nothing scanned."""
+    data, photos, notes, manifest = copy.deepcopy(v1)
+    v, day = VISIT_3, "2026-12-29"
+
+    def redate(obj):
+        if isinstance(obj, dict):
+            return {k: redate(x) for k, x in obj.items()}
+        if isinstance(obj, list):
+            return [redate(x) for x in obj]
+        return obj.replace("2026-12-18T", day + "T") if isinstance(obj, str) else obj
+
+    data, photos, notes = redate(data), redate(photos), redate(notes)
+    for obj in data.values():
+        obj["visit_id"] = v
+
+    fp = data["floorplan.json"]
+    fp.update({"wall_types": [], "walls": [], "openings": [], "rooms": []})
+    fp["buildings"][0]["tape_check_ids"] = []
+    floor_fields = ["level_ft", "ceiling_height_ft", "floor_depth_in", "roof_slope_in_per_ft"]
+    first, second = fp["floors"]
+    # Floor levels are out of scope: the floors are still named (members point at them), every value "not needed".
+    first.update({f: None for f in floor_fields})
+    first.update({"method": None, "method_by_field": {}, "photos": [], "null_reasons": {f: NOT_NEEDED for f in floor_fields}})
+    # The roof slope belongs to the roof structure, so it is measured; the rest of the floor record is not needed.
+    second.update({"level_ft": None, "ceiling_height_ft": None, "floor_depth_in": None, "method_by_field": {},
+                   "null_reasons": {f: NOT_NEEDED for f in floor_fields[:3]}})
+
+    st = data["structure.json"]
+    for m in st["members"]:
+        m["room_id"] = None
+        if m["method_by_field"].get("span_ft") == "scan":      # no scan in this visit: the span was taped
+            del m["method_by_field"]["span_ft"]
+    for key in ("foundations", "sheathing"):
+        for rec in st[key]:
+            rec["wall_ids"] = []
+    for key in ("hardware", "chimneys"):
+        for rec in st[key]:
+            rec["wall_id"] = None
+    st["members"][4]["location"] = "Crawl space under the kitchen/living room wall, mid-length"
+
+    site = data["site.json"]
+    site.update({"ground_slopes": [], "property_lines": [], "nearby_structures": []})
+    # Done although the mode does not need it: the panel was next to the crawl space hatch.
+    panel = site["utilities"][0]
+    panel.update({"wall_id": None, "null_reasons": {"wall_id": NO_SCAN}})
+    site["utilities"] = [panel]
+    data["measurements.json"]["measurements"] = []
+
+    gone = {"IMG_010", "IMG_028", "IMG_029", "IMG_031", "IMG_032"}   # wall type, water heater, gas, shed, slope
+    photos = {k: p for k, p in photos.items() if k not in gone}
+    scoped = {"BLD-3", "WT-1", "RM-1", "RM-2", "RM-3", "FL-1", "ST-1", "ST-2", "ST-3", "ST-4", "UT-1", "UT-2", "UT-3"}
+    for p in photos.values():
+        p.update({"room_id": None, "pose": None})
+        p["null_reasons"] = {"pose": "Taken outside a room scan (shared scan frame is v2)"}
+        p["checklist_item_ids"] = [i for i in p["checklist_item_ids"] if i != "WT-1"]
+    for n in notes.values():
+        n["room_id"] = None
+
+    done_anyway = {"ST-4": ["IMG_030"], "UT-1": ["U-1", "IMG_027"]}
+    for it in data["checklist.json"]["items"]:
+        if it["id"] in scoped:
+            it.update({"required": False, "mode_scope": "optional_for_mode"})
+            if it["id"] in done_anyway:
+                it.update({"status": "done", "reason": None, "captures": done_anyway[it["id"]]})
+            else:
+                it.update({"status": "closed_with_reason", "reason": NOT_NEEDED, "captures": []})
+        if it["id"] == "FR-4":      # optional in every mode; no scanned wall to mark in this visit
+            it.update({"status": "not_done", "captures": []})
+        if it["id"] == "REM-1":     # a job-type extra stays required: closed with a reason of its own
+            it.update({"status": "closed_with_reason", "captures": [],
+                       "reason": "No room scan in this visit; the wall is named on demolition plan A2.1, keynote 3"})
+        it["captures"] = [c for c in it["captures"] if not c.startswith("W-")]
+    for a in data["site_answers.json"]["answers"]:
+        a["element_ids"] = [e for e in a["element_ids"] if not e.startswith("W-")]
+    manifest.update({"visit_id": v, "replaces": None, "date": day, "started_at": t("17:02", day),
+                     "ended_at": t("18:01", day), "visit_mode": "structure_only"})
+    return data, photos, notes, manifest
+
+
 CONTENT_TYPES = {".json": "application/json", ".jpg": "image/jpeg", ".m4a": "audio/mp4",
                  ".usdz": "model/vnd.usdz+zip"}
 
@@ -448,8 +536,9 @@ def render(pkg, rooms):
         files[f"scans/{r}.usdz"] = PLACEHOLDER
         files[f"scans/{r}.json"] = dumps({"_note": "PLACEHOLDER for Apple's RoomPlan room data (evidence only)",
                                           "room_id": r}).encode()
-    files["floorplan_first.usdz"] = PLACEHOLDER
-    files["floorplan_second.usdz"] = PLACEHOLDER
+    if rooms:
+        files["floorplan_first.usdz"] = PLACEHOLDER
+        files["floorplan_second.usdz"] = PLACEHOLDER
     items = data["checklist.json"]["items"]
     req = [i for i in items if i["required"]]
     opt = [i for i in items if not i["required"]]
@@ -463,6 +552,8 @@ def render(pkg, rooms):
     order = ["format", "format_version", "project_number", "visit_id", "replaces", "date", "started_at", "ended_at",
              "visited_by", "job_type", "address", "gps", "null_reasons", "device", "checklist_summary",
              "standins_active", "hub_project_link", "files"]
+    if "visit_mode" in m:       # optional: packages 1 and 2 have none, which means a full visit
+        order.insert(order.index("checklist_summary"), "visit_mode")
     files["manifest.json"] = dumps({k: m[k] for k in order}).encode()
     return files
 
@@ -471,7 +562,8 @@ def main():
     check = "--check" in sys.argv
     v1 = build_visit_1()
     rooms = ["R-1", "R-2", "R-3"]
-    packages = {VISIT_1: render(v1, rooms), VISIT_2: render(build_visit_2(v1), rooms)}
+    packages = {VISIT_1: render(v1, rooms), VISIT_2: render(build_visit_2(v1), rooms),
+                VISIT_3: render(build_visit_3(v1), [])}
     base = OUT / PROJECT
     if check:
         bad = []
@@ -486,8 +578,9 @@ def main():
             sys.exit(1)
         print("samples up to date")
         return
-    if base.exists():
-        shutil.rmtree(base)
+    for visit in packages:      # only the folders this script owns
+        if (base / visit).exists():
+            shutil.rmtree(base / visit)
     for visit, files in packages.items():
         for rel, content in files.items():
             p = base / visit / rel

@@ -224,6 +224,13 @@
         }
       },
       "minItems": 1
+    },
+    "visit_mode": {
+      "enum": [
+        "full",
+        "structure_only",
+        "verify_drawings"
+      ]
     }
   }
 }

@@ -11,6 +11,8 @@ import { ENG1, ENG2, harness, type Harness } from "./helpers.js";
 
 const SAMPLE = resolve(repoRoot, "samples/packages/0000000001/V20261218-K7Q2M9XA");
 const CORRECTION = resolve(repoRoot, "samples/packages/0000000001/V20261222-P3R8T2WC");
+/** A structure-only visit (manifest `visit_mode`, checklist `mode_scope`): no room scans, no tape checks. */
+const STRUCTURE_ONLY = resolve(repoRoot, "samples/packages/0000000001/V20261229-S5N4H8ZD");
 const QUESTIONS = resolve(repoRoot, "samples/site_questions_SAMPLE_v2.json");
 const VISIT = "V20261218-K7Q2M9XA";
 const OTHER = "V20261219-ABCDEFGH";
@@ -90,6 +92,14 @@ test("integration: the sample package goes through the real endpoints into the l
     assert.equal(c.finalize.status, 200, JSON.stringify(c.finalize.json));
     const v2 = validate(join(h.bucketDir, "0000000001", c.manifest.visit_id));
     assert.equal(v2.status, 0, v2.out);
+    // Visit modes: a structure-only package (optional manifest field visit_mode) is accepted and validates.
+    const so = await uploadPackage(h, s.access_token, STRUCTURE_ONLY);
+    assert.equal(so.manifest.visit_mode, "structure_only");
+    assert.equal(so.finalize.status, 200, JSON.stringify(so.finalize.json));
+    const stored = loadManifest(join(h.bucketDir, "0000000001", so.manifest.visit_id));
+    assert.equal(stored.visit_mode, "structure_only", "stored as sent");
+    const v3 = validate(join(h.bucketDir, "0000000001", so.manifest.visit_id));
+    assert.equal(v3.status, 0, v3.out);
     // No temp files or extras next to the packages.
     assert.deepEqual(readdirSync(h.bucketDir).filter((n) => n !== ".tmp"), ["0000000001"]);
   } finally {
@@ -311,6 +321,8 @@ test("finalize rejects: schema errors, wrong ids, unregistered or changed files,
       ["schema: missing field", { ...manifest, device: undefined }],
       ["schema: unknown field", { ...manifest, client_name: "x" }],
       ["schema: bad format_version", { ...manifest, format_version: "9.9" }],
+      ["schema: unknown visit mode", { ...manifest, visit_mode: "quick_look" }],
+      ["schema: visit mode null", { ...manifest, visit_mode: null }],
       ["visit id differs", { ...manifest, visit_id: "V20261219-ABCDEFGJ" }],
       ["project differs", { ...manifest, project_number: "0000000002" }],
       ["replaces differs", { ...manifest, replaces: VISIT }],

@@ -157,7 +157,7 @@ class BrokenPackagesFail(unittest.TestCase):
 
     def test_two_tape_checks(self):
         self.b.edit("floorplan.json", lambda o: o["buildings"][0].update({"tape_check_ids": ["M-1"]}))
-        self.assertFails("needs at least 2 items")
+        self.assertFails("needs at least 2 overall tape checks (has 1)")  # the validator's rule since visit modes
 
     def test_required_item_not_done(self):
         self.b.edit("checklist.json", lambda o: o["items"][0].update({"status": "not_done"}))

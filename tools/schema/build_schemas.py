@@ -124,7 +124,8 @@ floorplan = top("floorplan.json", HEADER_REQ + ["buildings", "floors", "wall_typ
         "y_axis": {"type": "string", "minLength": 3},
         "north_angle_deg": val({"type": ["number", "null"], "minimum": 0, "exclusiveMaximum": 360}),
         "floor_ids": arr({"enum": FLOOR_IDS}),
-        "tape_check_ids": {"type": "array", "items": idref("M"), "minItems": 2},
+        # At least 2 per building, checked by the validator (not here): a visit mode can make them optional.
+        "tape_check_ids": {"type": "array", "items": idref("M")},
     })),
     "floors": arr({"type": "object", "additionalProperties": False,
                    "required": ["id", "building_id", "level_ft", "ceiling_height_ft", "floor_depth_in",
@@ -250,9 +251,13 @@ checklist = top("checklist.json", HEADER_REQ + ["job_type", "standard_list_versi
                                  "required": {"type": "boolean"},
                                  "status": {"enum": ["done", "closed_with_reason", "not_done"]},
                                  "reason": {"type": ["string", "null"]},
-                                 "captures": {"type": "array", "items": {"type": "string"}}}}),
+                                 "captures": {"type": "array", "items": {"type": "string"}},
+                                 # Optional (visit modes): the mode made this item optional. Then required is false
+                                 # and an item not done is closed with a reason that names the mode.
+                                 "mode_scope": {"enum": ["optional_for_mode"]}}}),
 }, "Every checklist item with its status, reason if missed, and linked captures.")
 
+VISIT_MODES = ["full", "structure_only", "verify_drawings"]
 FILE_ENTRY = {"type": "object", "additionalProperties": False, "required": ["path", "bytes", "sha256", "content_type"],
               "properties": {"path": {"type": "string",
                                       "pattern": r"^(?!manifest\.json$)(?!/)(?!.*(^|/)\.\.(/|$))[A-Za-z0-9_\-./]+$"},
@@ -284,6 +289,8 @@ manifest = top("manifest.json", ["format", "format_version", "project_number", "
     "standins_active": {"type": "array", "items": {"type": "string"}},
     "hub_project_link": {"type": ["string", "null"]},
     "files": {"type": "array", "items": FILE_ENTRY, "minItems": 1},
+    # Optional (never in `required`): what kind of visit this was. Absent = "full" (every v0.1 package before modes).
+    "visit_mode": {"enum": VISIT_MODES},
 }, "Index of the package. Written last: its presence means the package is complete.")
 
 POSE = {"type": ["object", "null"], "additionalProperties": False, "required": ["frame", "transform"],

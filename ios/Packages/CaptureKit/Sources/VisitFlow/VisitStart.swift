@@ -62,8 +62,11 @@ public struct VisitStarter {
         cache.entry(projectNumber)?.jobType ?? cache.entry(projectNumber)?.checklistJobType
     }
 
+    /// The visit mode to show first on the start screen for a job type. A suggestion only.
+    public func suggestedMode(for jobType: JobType) -> VisitMode { VisitMode.suggested(for: jobType) }
+
     public func makeDraft(origin: VisitOrigin, jobType: JobType, engineer: EngineerRef, visitID: String,
-                          now: Date, projectAddress: String? = nil) throws -> VisitDraft {
+                          now: Date, projectAddress: String? = nil, mode: VisitMode = .full) throws -> VisitDraft {
         var projectNumber: String?
         var address: String
         var questions: SiteQuestionSet?
@@ -105,7 +108,10 @@ public struct VisitStarter {
         // UX-S5: the building exists from the start, so scanning and the site forms work at once. Its origin, axes
         // and north angle stay empty for the engineer: nothing is guessed, and the review asks for them.
         draft.floorplan.buildings = [BuildingSetup.starter(engineerID: engineer.engineerID, now: now)]
-        var fields = ["visit_id": visitID, "job_type": jobType.rawValue]
+        // The mode the engineer picked: stored with the visit, and the checklist is scoped for it.
+        draft.visitMode = mode
+        draft.checklist = VisitModeRules.apply(mode, to: draft.checklist)
+        var fields = ["visit_id": visitID, "job_type": jobType.rawValue, "visit_mode": mode.rawValue]
         if let pn = projectNumber { fields["project_number"] = pn }
         log.log(.visitStarted, fields)
         return draft
@@ -122,11 +128,12 @@ public struct VisitStarter {
 
     /// Start a visit: build the draft and create it on disk.
     public func start(origin: VisitOrigin, jobType: JobType, signedIn: SignedInEngineer?, repository: VisitRepository,
-                      now: Date = Date(), visitID: String? = nil, projectAddress: String? = nil) throws -> VisitWriter {
+                      now: Date = Date(), visitID: String? = nil, projectAddress: String? = nil,
+                      mode: VisitMode = .full) throws -> VisitWriter {
         guard let who = signedIn else { throw VisitStartError.notSignedIn }
         let draft = try makeDraft(origin: origin, jobType: jobType, engineer: who.engineer,
                                   visitID: visitID ?? Identifiers.newVisitID(date: now), now: now,
-                                  projectAddress: projectAddress)
+                                  projectAddress: projectAddress, mode: mode)
         return try repository.create(draft)
     }
 }

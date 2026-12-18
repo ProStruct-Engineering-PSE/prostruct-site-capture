@@ -77,8 +77,10 @@ public enum PackageChecker {
             seen.insert(id)
         }
 
+        let tapeChecksOutOfScope = d.checklist.contains { $0.id == "BLD-3" && $0.modeScope != nil }
         for b in f.buildings {
-            if b.values.tapeCheckIDs.count < 2 {
+            // Two tape checks per building, unless the visit mode made them optional (BLD-3 carries a mode_scope).
+            if b.values.tapeCheckIDs.count < 2 && !tapeChecksOutOfScope {
                 p.append("building \(b.id): needs at least 2 overall tape checks (has \(b.values.tapeCheckIDs.count))")
             }
             for t in b.values.tapeCheckIDs {
@@ -281,6 +283,12 @@ public enum PackageChecker {
             }
             if item.status == .closedWithReason && (item.reason ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
                 p.append("checklist \(item.id): closed_with_reason without a reason")
+            }
+            // Visit modes (same rules as the Python validator).
+            if item.modeScope != nil {
+                if d.mode == .full { p.append("checklist \(item.id): mode_scope on an item of a full visit") }
+                if item.required { p.append("checklist \(item.id): mode_scope on a required item") }
+                if item.status == .notDone { p.append("checklist \(item.id): out of scope for the mode but no reason") }
             }
         }
         return p

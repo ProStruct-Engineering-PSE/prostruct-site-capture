@@ -117,7 +117,12 @@ public struct StepProgress: Equatable, Sendable, Identifiable {
     public var state: StepState
     /// What is still missing, in plain words.
     public var missing: [String]
+    /// The visit mode made this whole step optional (listed under "Optional for this visit", not counted).
+    public var optionalForMode: Bool
     public var id: String { step.rawValue }
+    public init(step: VisitStep, state: StepState, missing: [String], optionalForMode: Bool = false) {
+        self.step = step; self.state = state; self.missing = missing; self.optionalForMode = optionalForMode
+    }
 }
 
 /// Walls the scan merge has not had assigned yet carry this reason (shared with Agent B's merge).
@@ -132,8 +137,10 @@ public enum WallAssignment {
 }
 
 public enum VisitSteps {
+    /// Every step of the visit's mode: the ones to work through in order, then the optional ones
+    /// (`optionalForMode`). See `steps(for:)` in VisitModes.swift.
     public static func progress(_ d: VisitDraft, review: ReviewOutcome? = nil) -> [StepProgress] {
-        VisitStep.allCases.map { progress(of: $0, in: d, review: review) }
+        plan(d).all.map { progress(of: $0, in: d, review: review) }
     }
 
     public static func progress(of step: VisitStep, in d: VisitDraft, review: ReviewOutcome? = nil) -> StepProgress {
@@ -161,26 +168,31 @@ public enum VisitSteps {
             if fp.buildings.isEmpty { missing.insert("Building origin and x/y directions", at: 0) }
             for b in fp.buildings {
                 if BuildingSetup.hasOriginWords(b) || b.values.northAngleDeg != nil { started = true }
-                for f in b.values.floorIDs where !fp.floors.contains(where: { $0.id == f.rawValue }) {
+                for f in b.values.floorIDs where d.isRequired("FL-1") && !fp.floors.contains(where: { $0.id == f.rawValue }) {
                     missing.append("\(b.values.name): \(f.label.lowercased()) details")
                 }
             }
         case .wallTypes:
-            if fp.wallTypes.isEmpty {
+            if !d.isRequired("WT-1") {
+                // The mode made wall types optional: nothing is demanded, with or without a scan.
+                if !fp.wallTypes.isEmpty { started = true }
+            } else if fp.wallTypes.isEmpty {
                 missing.insert(fp.walls.isEmpty ? "Wall types (scan a room first, then pick the wall you measured at)"
                                                 : "At least one wall type", at: 0)
             } else { started = true }
             // Walls get their type here, after the types are measured (the Rooms step comes first).
             let unassigned = fp.walls.filter { !WallAssignment.isAssigned($0) }
-            if !unassigned.isEmpty {
+            if !unassigned.isEmpty, d.isRequired("WT-1") {
                 missing.append("Give a wall type (or a reason) to \(unassigned.count) wall\(unassigned.count == 1 ? "" : "s")")
             }
         case .rooms:
-            if fp.rooms.isEmpty { missing.insert("Scan at least one room", at: 0) } else { started = true }
-            for r in fp.rooms where r.values.ceilingHeightFt == nil && r.evidence.nullReasons["ceiling_height_ft"] == nil {
+            if !fp.rooms.isEmpty { started = true } else if d.isRequired("RM-1") { missing.insert("Scan at least one room", at: 0) }
+            for r in fp.rooms where d.isRequired("RM-2") && r.values.ceilingHeightFt == nil
+                && r.evidence.nullReasons["ceiling_height_ft"] == nil {
                 missing.append("\(r.values.name): ceiling height")
             }
-            missing += FloorPlanChecks.roomsMissing(d) // A3: outline gaps, possible furniture, overlapping rooms
+            // A3: outline gaps, possible furniture, overlapping rooms
+            if d.isRequired("RM-1") { missing += FloorPlanChecks.roomsMissing(d) }
         case .structure:
             let s = d.structure
             if !(s.members.isEmpty && s.foundations.isEmpty && s.roofing.isEmpty) { started = true }
@@ -189,13 +201,14 @@ public enum VisitSteps {
         case .utilities:
             if !d.site.utilities.isEmpty { started = true }
         case .measurements:
-            if fp.buildings.isEmpty { missing.append("Set up the building first") }
+            let needed = d.isRequired("BLD-3")
+            if fp.buildings.isEmpty, needed { missing.append("Set up the building first") }
             for b in fp.buildings {
                 let n = d.measurements.measurements.filter {
                     $0.values.kind == .tapeCheck && $0.values.buildingID == b.id && $0.values.lengthFt != nil
                 }.count
                 if n > 0 { started = true }
-                if n < 2 { missing.append("\(b.values.name): \(n) of 2 measured") }
+                if n < 2, needed { missing.append("\(b.values.name): \(n) of 2 measured") }
             }
         case .questions:
             let list = QuestionListModel(draft: d)
@@ -206,8 +219,10 @@ public enum VisitSteps {
             missing = review?.blocking ?? []
             return StepProgress(step: step, state: .inProgress, missing: missing)
         }
-        let state: StepState = missing.isEmpty ? .done : (started ? .inProgress : .notStarted)
-        return StepProgress(step: step, state: state, missing: missing)
+        let optional = plan(d).optional.contains(step)
+        // An optional step nobody touched is "not started", never ticked as done.
+        let state: StepState = missing.isEmpty && (started || !optional) ? .done : (started ? .inProgress : .notStarted)
+        return StepProgress(step: step, state: state, missing: missing, optionalForMode: optional)
     }
 }
 

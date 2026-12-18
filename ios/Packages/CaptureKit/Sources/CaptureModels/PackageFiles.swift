@@ -111,16 +111,20 @@ public struct Manifest: Codable, Equatable, Sendable {
     public var standinsActive: [String]
     @Nullable public var hubProjectLink: String?
     public var files: [FileEntry]
+    /// What kind of visit this was. Optional in the file: packages written before modes existed have none, which
+    /// means a full visit (read it through `mode`).
+    public var visitMode: VisitMode?
+    public var mode: VisitMode { visitMode ?? .full }
 
     public init(projectNumber: String, visitID: String, replaces: String?, date: String, startedAt: String,
                 endedAt: String, visitedBy: VisitedBy, jobType: JobType, address: String, gps: GPSFix?,
                 nullReasons: [String: String], device: Device, checklistSummary: ChecklistSummary,
-                standinsActive: [String], hubProjectLink: String?, files: [FileEntry]) {
+                standinsActive: [String], hubProjectLink: String?, files: [FileEntry], visitMode: VisitMode? = nil) {
         self.projectNumber = projectNumber; self.visitID = visitID; self.replaces = replaces; self.date = date
         self.startedAt = startedAt; self.endedAt = endedAt; self.visitedBy = visitedBy; self.jobType = jobType
         self.address = address; self.gps = gps; self.nullReasons = nullReasons; self.device = device
         self.checklistSummary = checklistSummary; self.standinsActive = standinsActive
-        self.hubProjectLink = hubProjectLink; self.files = files
+        self.hubProjectLink = hubProjectLink; self.files = files; self.visitMode = visitMode
     }
 
     enum CodingKeys: String, CodingKey {
@@ -128,7 +132,7 @@ public struct Manifest: Codable, Equatable, Sendable {
         case replaces, date, startedAt = "started_at", endedAt = "ended_at", visitedBy = "visited_by"
         case jobType = "job_type", address, gps, nullReasons = "null_reasons", device
         case checklistSummary = "checklist_summary", standinsActive = "standins_active"
-        case hubProjectLink = "hub_project_link", files
+        case hubProjectLink = "hub_project_link", files, visitMode = "visit_mode"
     }
 }
 
@@ -151,10 +155,17 @@ public struct ChecklistFile: Codable, Equatable, Sendable {
         @Nullable public var reason: String?
         /// IDs of photos, notes, scans and elements that answer this item.
         public var captures: [String]
+        /// Set when the visit mode made this item optional (then `required` is false, and an item the engineer did
+        /// not do is closed with a reason that names the mode). Left out of the file otherwise.
+        public var modeScope: ModeScope?
         public init(id: String, source: Source, section: String, title: String, how: How, required: Bool,
-                    status: Status, reason: String?, captures: [String]) {
+                    status: Status, reason: String?, captures: [String], modeScope: ModeScope? = nil) {
             self.id = id; self.source = source; self.section = section; self.title = title; self.how = how
             self.required = required; self.status = status; self.reason = reason; self.captures = captures
+            self.modeScope = modeScope
+        }
+        enum CodingKeys: String, CodingKey {
+            case id, source, section, title, how, required, status, reason, captures, modeScope = "mode_scope"
         }
     }
     public struct Fable: Codable, Equatable, Sendable {

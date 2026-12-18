@@ -140,7 +140,7 @@ public enum PackageAssembler {
                 address: d.project.address, gps: d.arrivalGPS,
                 nullReasons: d.arrivalGPS == nil ? ["gps": d.arrivalGPSNullReason ?? ""] : [:],
                 device: d.device, checklistSummary: Manifest.ChecklistSummary(items: checklist.items),
-                standinsActive: d.standinsActive, hubProjectLink: pn, files: entries)
+                standinsActive: d.standinsActive, hubProjectLink: pn, files: entries, visitMode: d.mode)
             // Manifest last, then the whole folder appears at once.
             try fs.writeAndSync(PackageJSON.encode(manifest), to: staging.appendingPathComponent(PackageFormat.manifest))
             try fs.rename(staging, to: finalDir)
@@ -174,11 +174,18 @@ public enum PackageAssembler {
     }
 
     /// checklist.json from the downloaded items plus what the engineer recorded. Items without progress are not_done.
+    /// An item the visit mode made optional (`mode_scope`) that the engineer did not do is written as closed with a
+    /// reason that names the mode ("Not needed for a structure-only visit"), never as a silent gap. What the engineer
+    /// did or closed anyway is written as recorded.
     public static func checklistFile(_ d: VisitDraft) -> ChecklistFile {
         let items = d.checklist.map { e -> ChecklistFile.Item in
-            let p = d.progress[e.id] ?? ItemProgress()
+            var p = d.progress[e.id] ?? ItemProgress()
+            if e.modeScope != nil, p.status == .notDone || (p.status == .closedWithReason && !NullReason.isValid(p.reason)) {
+                p.status = .closedWithReason; p.reason = d.mode.notNeededReason
+            }
             return .init(id: e.id, source: e.source, section: e.section, title: e.title, how: e.how,
-                         required: e.required, status: p.status, reason: p.reason, captures: p.captures)
+                         required: e.required, status: p.status, reason: p.reason, captures: p.captures,
+                         modeScope: e.modeScope)
         }
         return ChecklistFile(projectNumber: d.project.projectNumber ?? "", visitID: d.visitID, jobType: d.project.jobType,
                              standardListVersion: d.standardListVersion, questionSetID: d.questions?.questionSetID,

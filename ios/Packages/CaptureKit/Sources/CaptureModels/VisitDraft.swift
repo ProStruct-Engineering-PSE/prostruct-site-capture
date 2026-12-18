@@ -48,12 +48,17 @@ public struct ChecklistEntry: Codable, Equatable, Sendable {
     public var alsoAskedBy: [ChecklistFile.Source]
     /// For plan gen items: the question key.
     public var questionKey: String?
+    /// Set when the visit mode made this item optional (then `required` is false). Nil otherwise, and in visits
+    /// saved before modes existed. Only `VisitModeRules.apply` writes it.
+    public var modeScope: ModeScope?
     public init(id: String, source: ChecklistFile.Source, section: String, title: String, where: String? = nil,
                 how: ChecklistFile.How, values: [String] = [], why: String? = nil, required: Bool,
-                requiredIfPresent: Bool = false, alsoAskedBy: [ChecklistFile.Source] = [], questionKey: String? = nil) {
+                requiredIfPresent: Bool = false, alsoAskedBy: [ChecklistFile.Source] = [], questionKey: String? = nil,
+                modeScope: ModeScope? = nil) {
         self.id = id; self.source = source; self.section = section; self.title = title; self.where = `where`
         self.how = how; self.values = values; self.why = why; self.required = required
         self.requiredIfPresent = requiredIfPresent; self.alsoAskedBy = alsoAskedBy; self.questionKey = questionKey
+        self.modeScope = modeScope
     }
 }
 
@@ -104,6 +109,9 @@ public struct VisitDraft: Codable, Equatable, Sendable {
     /// element ID map, tape-check end points). Opaque here; journaled like every other change so a crash can't lose it.
     /// Not written into the package.
     public var captureState: JSONValue?
+    /// What kind of visit this is (see VisitMode.swift). Nil in visits saved before modes existed = a full visit;
+    /// read it through `mode`. Changed only by `VisitChange.setVisitMode`, which also re-scopes the checklist.
+    public var visitMode: VisitMode?
 
     public init(visitID: String, project: ProjectRef, engineer: EngineerRef, replaces: String? = nil,
                 startedAt: String, device: Manifest.Device, standinsActive: [String], checklist: [ChecklistEntry],
@@ -119,6 +127,7 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         self.site = SiteFile(projectNumber: pn, visitID: visitID)
         self.measurements = MeasurementsFile(projectNumber: pn, visitID: visitID)
         self.photos = []; self.notes = []; self.scannedRooms = []; self.captureState = nil
+        self.visitMode = nil
     }
 
     /// Take a deleted photo or note ID out of everything that names it.
@@ -196,6 +205,9 @@ public enum VisitChange: Codable, Equatable, Sendable {
     case setItemProgress(itemID: String, progress: ItemProgress)
     case answerQuestion(SiteAnswer)
     case seal(endedAt: String)
+    /// Choose or change the visit mode. Items move between required and optional (`VisitModeRules.apply`); nothing
+    /// captured is deleted, and what the engineer recorded against an item stays.
+    case setVisitMode(VisitMode)
 
     /// Apply to a draft. Pure: no I/O. Sealed drafts accept nothing.
     public func apply(to d: inout VisitDraft) throws {
@@ -273,6 +285,9 @@ public enum VisitChange: Codable, Equatable, Sendable {
                 throw VisitChangeError.endBeforeStart
             }
             d.endedAt = at; d.state = .sealed
+        case .setVisitMode(let mode):
+            d.visitMode = mode
+            d.checklist = VisitModeRules.apply(mode, to: d.checklist)
         }
     }
 }

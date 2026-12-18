@@ -12,10 +12,32 @@ struct VisitScreen: View {
         let steps = vm.steps
         NavigationSplitView {
             List(selection: $vm.selectedStep) {
-                Section { VisitHeader(vm: vm, steps: steps) }
                 Section {
-                    ForEach(steps) { p in
+                    VisitHeader(vm: vm, steps: steps)
+                    // The one place the visit type is changed from; the sheet opens from this screen (Presenter.swift).
+                    Button { vm.sheet = .mode } label: {
+                        HStack {
+                            Text(VisitModes.pickerTitle).foregroundStyle(Color.primary)
+                            Spacer()
+                            Text(vm.draft.mode.label).foregroundStyle(Color.secondary)
+                            Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary)
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .disabled(vm.isSealed)
+                    .accessibilityIdentifier("visit-mode-row")
+                }
+                Section {
+                    ForEach(steps.filter { !$0.optionalForMode }) { p in
                         NavigationLink(value: p.step) { StepRow(progress: p, left: left(p), selected: vm.selectedStep == p.step) }
+                    }
+                }
+                // Steps the visit type does not need: still one tap away, never counted.
+                if steps.contains(where: { $0.optionalForMode }) {
+                    Section(VisitMode.optionalHeader) {
+                        ForEach(steps.filter { $0.optionalForMode }) { p in
+                            NavigationLink(value: p.step) { StepRow(progress: p, left: left(p), selected: vm.selectedStep == p.step) }
+                        }
                     }
                 }
             }
@@ -56,6 +78,7 @@ struct VisitScreen: View {
             case .walls: WallsSheet(vm: vm)
             case .media: MediaLibrarySheet(vm: vm)
             case .link: LinkProjectSheet(app: vm.app, visitID: vm.draft.visitID) { vm.refresh() }
+            case .mode: VisitModeSheet(vm: vm)
             }
         }
         .fullScreenCover(item: $vm.scanning, onDismiss: { vm.refresh() }) { r in
@@ -101,7 +124,9 @@ struct VisitHeader: View {
     let vm: VisitViewModel
     let steps: [StepProgress]
     var body: some View {
-        let done = steps.filter { $0.state == .done }.count
+        // Steps the visit type made optional are not counted.
+        let counted = steps.filter { !$0.optionalForMode }
+        let done = counted.filter { $0.state == .done }.count
         VStack(alignment: .leading, spacing: 8) {
             Text(vm.draft.project.address.isEmpty ? "Visit" : vm.draft.project.address).font(.title3.bold())
             Text([vm.draft.project.jobType.label,
@@ -111,8 +136,8 @@ struct VisitHeader: View {
             if vm.isSealed {
                 Label("Finished and locked", systemImage: "lock.fill").font(.subheadline.weight(.semibold))
             } else {
-                ProgressView(value: Double(done), total: Double(max(1, steps.count))) {
-                    Text("\(done) of \(steps.count) steps done").font(.subheadline.weight(.medium))
+                ProgressView(value: Double(done), total: Double(max(1, counted.count))) {
+                    Text("\(done) of \(counted.count) steps done").font(.subheadline.weight(.medium))
                 }
                 .tint(Brand.success)
             }

@@ -83,6 +83,7 @@ public enum LogEvent: String, CaseIterable, Codable, Sendable {
     case uploadVisitRegistered = "upload.visit_registered"
     case visitCorrectionStarted = "visit.correction_started"
     case visitLinked = "visit.linked"
+    case visitModeChanged = "visit.mode_changed"
     case visitResumed = "visit.resumed"
     case visitReviewBlocked = "visit.review_blocked"
     case visitSealed = "visit.sealed"

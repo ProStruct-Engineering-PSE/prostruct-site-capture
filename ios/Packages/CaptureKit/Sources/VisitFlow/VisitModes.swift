@@ -1,0 +1,167 @@
+import CaptureModels
+import Foundation
+
+// Visit modes in the visit flow (round 3, Part B). What a mode makes optional is decided in ONE place,
+// `VisitModeRules` (CaptureModels/VisitMode.swift); this file only turns that into the step list, the mode picker's
+// rows, changing the mode during a visit, and the review's "not needed" line.
+
+/// The steps of a visit in one mode: the ones to work through, and the ones the mode made optional.
+public struct StepPlan: Equatable, Sendable {
+    /// Steps to work through, in order. Review is always the last one.
+    public var required: [VisitStep]
+    /// Steps shown under "Optional for this visit": nothing in them is needed to finish.
+    public var optional: [VisitStep]
+    /// Every step of the mode: the required ones, then the optional ones.
+    public var all: [VisitStep] { required + optional }
+}
+
+extension VisitSteps {
+    /// Steps that only exist in some modes. Every step listed in `VisitStep.allCases` and not named here is used in
+    /// every mode.
+    ///
+    /// EXTENSION POINT (Part C): add `case drawings` to `VisitStep` (in the place it should have in the order), then
+    /// one line here, `.drawings: [.verifyDrawings]`. The step list, "Step n of N", Next, the progress bar and the
+    /// review all read `steps(for:)`, so nothing else needs to know.
+    static let onlyInModes: [VisitStep: Set<VisitMode>] = [:]
+
+    /// Steps the mode makes optional as a whole: every standard item they hold is optional in that mode
+    /// (`VisitModeRulesTests` checks this table against `VisitModeRules.isOptional` for every job type).
+    /// Site is not in the list for a structure-only visit: its site-plan cards are optional, but the work-area
+    /// photos and the ADU extras on that step are still needed.
+    static func optionalSteps(_ mode: VisitMode) -> Set<VisitStep> {
+        switch mode {
+        case .full: return []
+        case .structureOnly: return [.rooms, .wallTypes, .utilities, .measurements]
+        case .verifyDrawings: return [.rooms, .wallTypes, .measurements]
+        }
+    }
+
+    /// The step list for a mode. Pure: depends on the mode only.
+    public static func steps(for mode: VisitMode) -> StepPlan {
+        plan(mode, onlyInModes: onlyInModes, optional: optionalSteps(mode))
+    }
+
+    /// `steps(for:)` with its two tables passed in, so the rule itself can be tested with a step that exists in one
+    /// mode only (as Part C's will).
+    static func plan(_ mode: VisitMode, onlyInModes: [VisitStep: Set<VisitMode>], optional: Set<VisitStep>) -> StepPlan {
+        let used = VisitStep.allCases.filter { onlyInModes[$0]?.contains(mode) ?? true }
+        return StepPlan(required: used.filter { !optional.contains($0) }, optional: used.filter(optional.contains))
+    }
+
+    /// The step list of a visit.
+    public static func plan(_ d: VisitDraft) -> StepPlan { steps(for: d.mode) }
+
+    /// "Step 3 of 7": where a required step is among the required steps. Nil for an optional step.
+    public static func position(of step: VisitStep, in mode: VisitMode) -> (number: Int, of: Int)? {
+        let r = steps(for: mode).required
+        return r.firstIndex(of: step).map { ($0 + 1, r.count) }
+    }
+
+    /// The screen title of a step: "Step 3 of 7", or "Optional step".
+    public static func positionTitle(of step: VisitStep, in mode: VisitMode) -> String {
+        position(of: step, in: mode).map { "Step \($0.number) of \($0.of)" } ?? "Optional step"
+    }
+}
+
+extension VisitStep {
+    /// The step after this one in a mode. A required step leads to the next required step (optional steps are never
+    /// in the way); an optional step leads to the next optional one, and the last of them back to Review.
+    public func next(in mode: VisitMode) -> VisitStep? {
+        let plan = VisitSteps.steps(for: mode)
+        if let i = plan.required.firstIndex(of: self) { return i + 1 < plan.required.count ? plan.required[i + 1] : nil }
+        if let i = plan.optional.firstIndex(of: self) { return i + 1 < plan.optional.count ? plan.optional[i + 1] : .review }
+        return nil
+    }
+
+    /// "Next: Structure →" in a mode.
+    public func nextButtonTitle(in mode: VisitMode) -> String? { next(in: mode).map { "Next: \($0.title) →" } }
+}
+
+/// The mode picker (visit-start screen and the visit's own "Visit type" sheet) and changing the mode.
+public enum VisitModes {
+    public static let pickerTitle = "Visit type"
+    /// Under the picker on the start screen.
+    public static let pickerFooter = "Suggested from the job type. You can change it during the visit."
+
+    /// One row of the picker.
+    public struct Choice: Equatable, Sendable, Identifiable {
+        public var mode: VisitMode
+        public var title: String
+        public var help: String
+        /// The one suggested for this job type.
+        public var suggested: Bool
+        public var id: String { mode.rawValue }
+    }
+
+    /// The three choices, in a fixed order, with the suggestion for the job type marked.
+    public static func choices(for jobType: JobType?) -> [Choice] {
+        let s = jobType.map(VisitMode.suggested(for:))
+        return VisitMode.allCases.map { Choice(mode: $0, title: $0.label, help: $0.help, suggested: $0 == s) }
+    }
+
+    /// What changing to `mode` would do, in one plain sentence (shown before the engineer confirms).
+    public static func changeSummary(_ d: VisitDraft, to mode: VisitMode) -> String {
+        let now = Set(d.checklist.filter(\.required).map(\.id))
+        let then = Set(VisitModeRules.apply(mode, to: d.checklist).filter(\.required).map(\.id))
+        let added = then.subtracting(now).count, dropped = now.subtracting(then).count
+        var parts: [String] = []
+        if added > 0 { parts.append("\(added) more item\(added == 1 ? "" : "s") needed") }
+        if dropped > 0 { parts.append("\(dropped) item\(dropped == 1 ? "" : "s") become optional") }
+        return (parts.isEmpty ? "Nothing changes in what is needed" : parts.joined(separator: ", "))
+            + ". Nothing you recorded is deleted."
+    }
+
+    /// Change the mode of an open visit. Items move between required and optional; captured data, and what was
+    /// recorded against each item, stay. Refused on a finished visit (the store's rule for every change).
+    public static func change(_ writer: VisitWriter, to mode: VisitMode, log: FlowLog = NoFlowLog()) throws {
+        guard writer.draft.mode != mode || writer.draft.visitMode == nil else { return }
+        let from = writer.draft.mode
+        try writer.apply(.setVisitMode(mode))
+        try AutoProgress.apply(writer)
+        guard from != mode else { return }
+        var ctx = ["visit_id": writer.draft.visitID, "from": from.rawValue, "to": mode.rawValue]
+        if let pn = writer.draft.project.projectNumber { ctx["project_number"] = pn }
+        log.log(.visitModeChanged, ctx)
+    }
+}
+
+extension VisitModes {
+    /// Floors the building lists that have no record, when the mode made floor details optional (FL-1). The package
+    /// must still name every floor (members and walls point at them), so finishing the visit writes each one with
+    /// every value empty and the mode's reason: "not needed", never a guess. Returns the changes; empty when the
+    /// floor details are required (then the Building step asks for them) or nothing is missing.
+    public static func placeholderFloors(_ d: VisitDraft, now: Date) -> [VisitChange] {
+        guard d.checklist.contains(where: { $0.id == "FL-1" && $0.modeScope != nil }) else { return [] }
+        var out: [VisitChange] = []
+        for b in d.floorplan.buildings {
+            for f in b.values.floorIDs
+            where !d.floorplan.floors.contains(where: { $0.id == f.rawValue && $0.values.buildingID == b.id }) {
+                let reasons = Dictionary(uniqueKeysWithValues: FloorValues.valueFields.map { ($0, d.mode.notNeededReason) })
+                out.append(.upsertFloor(Record(
+                    id: f.rawValue,
+                    values: FloorValues(buildingID: b.id, levelFt: nil, ceilingHeightFt: nil, floorDepthIn: nil,
+                                        roofSlopeInPerFt: nil),
+                    evidence: Evidence(method: nil, recordedBy: d.engineer.engineerID, recordedAt: Timestamps.string(now),
+                                       nullReasons: reasons))))
+            }
+        }
+        return out
+    }
+}
+
+extension ReviewModel {
+    /// Items the mode made optional that are still open. They are counted in one line, never listed.
+    public var notNeeded: [Row] { sections.flatMap(\.rows).filter { $0.item.modeScope != nil && $0.state == .missing } }
+
+    /// "Not needed for this visit: 12 items", or nil when the mode dropped nothing (or all of it was done anyway).
+    public var notNeededLine: String? {
+        let n = notNeeded.count
+        return n == 0 ? nil : "Not needed for this visit: \(n) item\(n == 1 ? "" : "s")"
+    }
+
+    /// Required items only: how many are closed (done or with a reason) and how many there are. The progress ring.
+    public var requiredProgress: (closed: Int, total: Int) {
+        let req = sections.flatMap(\.rows).filter(\.item.required)
+        return (req.filter { $0.state != .missing }.count, req.count)
+    }
+}

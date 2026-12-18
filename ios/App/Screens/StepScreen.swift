@@ -49,7 +49,7 @@ struct StepScreen: View {
         }
         .background(Color(.systemGroupedBackground))
         .task(id: placeKey) { if step == .arrive { await vm.lookUpArrivalPlace() } }
-        .navigationTitle("Step \((VisitStep.allCases.firstIndex(of: step) ?? 0) + 1) of \(VisitStep.allCases.count)")
+        .navigationTitle(VisitSteps.positionTitle(of: step, in: vm.draft.mode))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { StepBar(vm: vm, step: step, ready: open == 0) }
     }
@@ -201,7 +201,7 @@ struct StepHeader: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            StepProgressBar(steps: steps, current: step)
+            StepProgressBar(steps: steps.filter { !$0.optionalForMode }, current: step)
             HStack(alignment: .firstTextBaseline) {
                 Text(step.title).font(.largeTitle.bold()).minimumScaleFactor(0.8).lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
@@ -260,7 +260,7 @@ struct StepBar: View {
                     .buttonStyle(.brandPrimary)
                     .disabled(!vm.reviewOutcome.canSeal)
             }
-        } else if let next = step.next {
+        } else if let next = step.next(in: vm.draft.mode) {
             if ready {
                 Button { vm.selectedStep = next } label: { Text("Next: \(next.title)") }.buttonStyle(.brandPrimary)
             } else {
@@ -285,6 +285,11 @@ struct ReviewContent: View {
             let left = model.leftByStep(in: vm.draft)
             let count = left.steps.reduce(0) { $0 + $1.left.count } + left.other.count
             summary(model, count)
+            // Items the visit type does not need: one line, never listed.
+            if let line = model.notNeededLine {
+                Label(line, systemImage: "minus.circle").font(.subheadline).foregroundStyle(Color.secondary)
+                    .padding(.horizontal, 4).accessibilityIdentifier("review-not-needed")
+            }
             ForEach(left.steps) { r in row(r) }
             ForEach(left.other) { t in other(t) }
             ForEach(model.outcome.warnings, id: \.self) { w in
@@ -308,11 +313,12 @@ struct ReviewContent: View {
 
     private func summary(_ m: ReviewModel, _ left: Int) -> some View {
         let c = m.counts
-        let total = max(1, c.done + c.closed + m.missingRequired.count)
+        // The ring follows what this visit type needs: required items closed, out of required items.
+        let needed = m.requiredProgress
         return HStack(spacing: 16) {
             ZStack {
                 Circle().stroke(Color(.systemGray5), lineWidth: 8)
-                Circle().trim(from: 0, to: Double(c.done + c.closed) / Double(total))
+                Circle().trim(from: 0, to: Double(needed.closed) / Double(max(1, needed.total)))
                     .stroke(Brand.success, style: StrokeStyle(lineWidth: 8, lineCap: .round)).rotationEffect(.degrees(-90))
                 if left == 0 { Image(systemName: "checkmark").font(.title2.bold()).foregroundStyle(Brand.success) }
                 else { Text("\(left)").font(.title2.bold()) }

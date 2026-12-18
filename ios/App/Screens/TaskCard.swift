@@ -200,6 +200,12 @@ struct CardPressStyle: ButtonStyle {
 struct StepProgressBar: View {
     let steps: [StepProgress]
     let current: VisitStep
+    /// "Step 3 of 6", counted among the steps shown; a step the visit type made optional has no number.
+    private var positionText: String {
+        if let i = steps.firstIndex(where: { $0.step == current }) { return "Step \(i + 1) of \(steps.count)" }
+        return "Optional step"
+    }
+
     var body: some View {
         HStack(spacing: 4) {
             ForEach(steps) { s in
@@ -209,6 +215,6 @@ struct StepProgressBar: View {
         }
         .frame(height: 6)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Step \((VisitStep.allCases.firstIndex(of: current) ?? 0) + 1) of \(steps.count), \(VisitSteps.headline(steps))")
+        .accessibilityLabel(positionText + ", " + VisitSteps.headline(steps))
     }
 }

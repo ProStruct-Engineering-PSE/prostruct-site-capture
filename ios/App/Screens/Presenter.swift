@@ -14,6 +14,8 @@ enum VisitSheet: Identifiable {
     case walls
     case media
     case link
+    /// Change the visit type (full, structure only, check drawings).
+    case mode
 
     var id: String {
         switch self {
@@ -23,6 +25,7 @@ enum VisitSheet: Identifiable {
         case .walls: return "walls"
         case .media: return "media"
         case .link: return "link"
+        case .mode: return "mode"
         }
     }
 }

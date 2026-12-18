@@ -68,6 +68,8 @@ public struct StepTask: Equatable, Sendable, Identifiable {
     public var records: [TaskRecord]
     /// Why it can't be opened yet ("Scan a room first."), or nil. Tapping the card then opens that step.
     public var blocked: String?
+    /// The visit mode made this card optional: it is shown under "Optional for this visit" and never counted.
+    public var optionalForMode: Bool = false
     public var blockedStep: VisitStep? {
         guard let b = blocked else { return nil }
         return b.hasPrefix("Scan") ? .rooms : b.hasPrefix("Measure") ? .wallTypes : .building
@@ -161,6 +163,13 @@ public enum StepTasks {
                 groups.append(StepGroup(title: optionalTitle, tasks: optional))
             }
         }
+        // Cards the visit mode made optional sit together under one header, after everything that is needed.
+        var notNeeded: [StepTask] = []
+        for i in groups.indices {
+            notNeeded += groups[i].tasks.filter(\.optionalForMode)
+            groups[i].tasks.removeAll(where: \.optionalForMode)
+        }
+        if !notNeeded.isEmpty { groups.append(StepGroup(title: VisitMode.optionalHeader, tasks: notNeeded)) }
         return groups.filter { !$0.tasks.isEmpty }
     }
 
@@ -201,13 +210,19 @@ public enum StepTasks {
         return items.isEmpty ? fallback : items.contains(where: \.required)
     }
 
+    /// `scope`: the checklist items that decide whether the card is needed, when the card itself stands for none
+    /// (the second floor's card follows FL-1, a second building's tape card follows BLD-3). Default: `items`.
     static func task(_ id: String, _ title: String, _ detail: String?, icon: String, items: [String],
                      action: StepTask.Action, button: String, records: [TaskRecord] = [], blocked: String? = nil,
-                     status: StepTask.Status? = nil, required: Bool? = nil, in d: VisitDraft) -> StepTask {
-        StepTask(id: id, title: title, detail: detail, icon: icon,
-                 status: status ?? Self.status(items, in: d, hasRecords: !records.isEmpty), action: action,
-                 actionTitle: button, itemIDs: items.filter { id in d.checklist.contains { $0.id == id } },
-                 required: required ?? isRequired(items, in: d), records: records, blocked: blocked)
+                     status: StepTask.Status? = nil, required: Bool? = nil, scope: [String]? = nil,
+                     in d: VisitDraft) -> StepTask {
+        let deciding = (scope ?? items).compactMap { id in d.checklist.first { $0.id == id } }
+        let needed = required ?? (deciding.isEmpty ? true : deciding.contains(where: \.required))
+        return StepTask(id: id, title: title, detail: detail, icon: icon,
+                        status: status ?? Self.status(items, in: d, hasRecords: !records.isEmpty), action: action,
+                        actionTitle: button, itemIDs: items.filter { id in d.checklist.contains { $0.id == id } },
+                        required: needed, records: records, blocked: blocked,
+                        optionalForMode: !needed && deciding.contains { $0.modeScope != nil })
     }
 
     static func name(_ id: String, _ d: VisitDraft) -> String { DisplayNames.element(id, in: d) }
@@ -263,7 +278,7 @@ public enum StepTasks {
                 out.append(task("floor-\(b.id)-\(f.rawValue)", f.label, detail.isEmpty ? "Recorded" : detail,
                                 icon: "square.stack.3d.up", items: first ? ["FL-1"] : [],
                                 action: .floor(f, buildingID: b.id), button: rec == nil ? "Add" : "Edit", status: s,
-                                required: true, in: d))
+                                scope: ["FL-1"], in: d))
             }
         }
         return out
@@ -322,7 +337,7 @@ public enum StepTasks {
                                 : "\(fp.walls.count - open) of \(fp.walls.count) walls done",
                             icon: "square.split.2x1", items: [], action: .walls, button: open == 0 ? "Edit" : "Match",
                             blocked: fp.wallTypes.isEmpty ? "Measure a wall first." : nil,
-                            status: open == 0 ? .done : .todo, required: true, in: d))
+                            status: open == 0 ? .done : .todo, scope: ["WT-1"], in: d))
         }
         return out
     }
@@ -455,7 +470,7 @@ public enum StepTasks {
                         taped == 0 ? "For example the full front and the full side" : "\(min(taped, 2)) of 2 measured",
                         icon: "ruler", items: n == 0 ? ["BLD-3"] : [], action: .tapeCheck(buildingID: b.id),
                         button: mine.isEmpty ? "Add" : "Add another", records: (mine + extra).map(record), status: s,
-                        required: true, in: d)
+                        scope: ["BLD-3"], in: d)
         }
     }
 

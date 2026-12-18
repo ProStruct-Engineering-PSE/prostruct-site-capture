@@ -18,9 +18,10 @@ extension VisitStep {
 }
 
 extension VisitSteps {
-    /// "3 of 10 steps done".
+    /// "3 of 10 steps done". Steps the visit mode made optional are not counted.
     public static func headline(_ p: [StepProgress]) -> String {
-        "\(p.filter { $0.state == .done }.count) of \(p.count) steps done"
+        let counted = p.filter { !$0.optionalForMode }
+        return "\(counted.filter { $0.state == .done }.count) of \(counted.count) steps done"
     }
 }
 
@@ -182,8 +183,11 @@ extension ReviewModel {
         return nil
     }
 
-    /// Items that are not required and still open ("worth doing if you can").
-    public var optionalOpen: [Row] { sections.flatMap(\.rows).filter { !$0.item.required && $0.state == .missing } }
+    /// Items that are not required and still open ("worth doing if you can"). Items the visit mode made optional
+    /// are not in here: they are counted once, in `notNeededLine`.
+    public var optionalOpen: [Row] {
+        sections.flatMap(\.rows).filter { !$0.item.required && $0.item.modeScope == nil && $0.state == .missing }
+    }
 
     /// Items done or closed with a reason (shown folded away on the review).
     public var finished: [Row] { sections.flatMap(\.rows).filter { $0.state != .missing } }

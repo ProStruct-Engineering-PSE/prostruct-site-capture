@@ -111,3 +111,34 @@ Timeout, API error, refusal, invalid JSON or wrong schema, or the stand-in is ac
 
 `checklist.json` (see `docs/PACKAGE_SCHEMA.md`): every item with source, status (`done`, `closed_with_reason`,
 `not_done`), reason, captures. Answers to plan gen questions go in `site_answers.json`.
+
+## 7. Visit modes: what each kind of visit needs
+
+Not every job needs everything. A study of 31 past site-survey deliverables found three kinds: a full drawing set, a
+structure-only set (foundation and framing plans), and markups on drawings that already exist. So the engineer picks a
+**visit type** when the visit starts (the app suggests one from the job type; one tap changes it, also later during
+the visit):
+
+| On screen | Stored as | Suggested for | Needed | Optional for this visit |
+|---|---|---|---|---|
+| Everything | `full` | garage conversion, remodel | every required item in §1 and §2 | nothing |
+| Structure only | `structure_only` | ADU, addition | Arrive, Building origin (BLD-1), Framing, Foundation, Roof, Work area, the job-type extras | Rooms (RM-1..3), Wall types (WT-1), Floors (FL-1), Site (ST-1..4), Utilities (UT-1..3), the two tape checks (BLD-3) |
+| Check existing drawings | `verify_drawings` | (never suggested yet) | as "Everything", except what needs a room scan | Rooms (RM-1..3), Wall types (WT-1), the two tape checks (BLD-3) |
+
+Rules (one place in the code: `VisitModeRules` in `CaptureModels/VisitMode.swift`):
+
+- Only **standard** items of the sections above become optional. Office (plan gen) questions, Fable items, a standard
+  item that plan gen or Fable also asked for, and the job-type extras (ADU-, GC-, ADD-, REM-) stay as they are in every
+  mode. Nothing is ever removed from the list (§3).
+- Items that are optional in every visit (Lateral, Damage, north angle, bearing walls) are not touched.
+- BLD-3 (two tape checks) is optional in both modes because the tape checks exist to check a room scan's scale.
+- Optional steps are listed under **Optional for this visit**; they are never counted in "x of y steps done", the
+  progress bar or "what's left". The review shows one line, "Not needed for this visit: N items".
+- Changing the visit type never deletes anything: items only move between needed and optional.
+- In the package, each such item says so (`mode_scope`) with a reason that names the mode
+  (`docs/PACKAGE_SCHEMA.md` §4a), so the office can tell "not needed" from "missed".
+- "Check existing drawings" today only makes the room scans optional. Pinning findings onto the drawings, and closing
+  an item by a pin, is a separate piece of work (round 3, Part C).
+
+**There is no "legalization" job type yet** (Hub has none that maps to it, see RISKS Q-18), so nothing suggests
+"Structure only" for it; the engineer picks it by hand.

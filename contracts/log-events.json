@@ -80,6 +80,7 @@
     "upload.visit_registered",
     "visit.correction_started",
     "visit.linked",
+    "visit.mode_changed",
     "visit.resumed",
     "visit.review_blocked",
     "visit.sealed",

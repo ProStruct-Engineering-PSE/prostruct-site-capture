@@ -97,8 +97,7 @@
             "items": {
               "type": "string",
               "pattern": "^M-[0-9A-Za-z]+$"
-            },
-            "minItems": 2
+            }
           },
           "method": {
             "enum": [

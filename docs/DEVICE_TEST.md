@@ -248,6 +248,34 @@ The app now uses the ProStruct green and logo, and many screens changed. Nothing
 - [ ] Project list → **Download all**: every active project downloads (on mobile data it asks first); the message says
       what happened; finished projects are listed last with "Finished" and are not downloaded.
 
+## Visit type: Everything / Structure only / Check existing drawings (round 3, NEEDS DEVICE TEST)
+
+Not run on a device yet. The demo project `0000000001` is a remodel, so it suggests **Everything**.
+
+- [ ] Open a project. Under **Job type** there is a section **Visit type** with three rows, each with one help line:
+      **Everything**, **Structure only**, **Check existing drawings**. One row is marked "(suggested)" and is selected.
+- [ ] Change **Job type** to ADU: "(suggested)" moves to **Structure only**. To Remodel: back to **Everything**.
+- [ ] Tap **Structure only**, then **Start visit**. The step list shows 6 steps (Arrive, Building setup, Structure,
+      Site, Office questions, Review and finish), then a header **Optional for this visit** with Rooms, Wall types,
+      Utilities and Tape checks. The top says "0 of 6 steps done" (or 1 of 6 when there are no office questions).
+- [ ] The row **Visit type** under the address shows "Structure only".
+- [ ] Open **Building setup**: the title says "Step 2 of 6"; the floor card sits under **Optional for this visit**.
+      **Next: Structure** skips Rooms.
+- [ ] Open **Site**: Work area photos is needed; Ground slope, Property lines, Nearby structures and Yard photos sit
+      under **Optional for this visit**.
+- [ ] Open **Rooms** (under the optional header): the title says "Optional step"; scanning still works.
+- [ ] Do the needed cards without scanning any room (skip what you can't do with ⋯ → **Can't do this**). Open
+      **Review and finish**: nothing asks for a room scan, wall types, utilities or tape checks. One line reads
+      "Not needed for this visit: N items". **Finish & lock visit** works.
+- [ ] Take one yard photo before finishing: the "Not needed" count goes down by one.
+- [ ] Tap the **Visit type** row → sheet **Visit type** → tap **Everything**: the sheet closes, the step list shows all
+      10 steps again, nothing you recorded is gone. Change back to **Structure only** the same way.
+- [ ] After **Finish & lock visit** the **Visit type** row is greyed out.
+- [ ] Visits → **+** (start from an address): the same **Visit type** section is there.
+- [ ] Upload the visit to the dev server (section D), then on the Mac:
+      `python3 tools/validator/validate_package.py <the stored package folder>` prints VALID, and `manifest.json` has
+      `"visit_mode": "structure_only"`.
+
 ## Face ID lock
 
 - [ ] Settings → **Lock with Face ID** on: Face ID is asked once to turn it on.

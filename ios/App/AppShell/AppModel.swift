@@ -150,9 +150,9 @@ final class AppModel {
     }
 
     /// Start a visit. Works offline.
-    func startVisit(origin: VisitOrigin, jobType: JobType, projectAddress: String?) throws {
+    func startVisit(origin: VisitOrigin, jobType: JobType, projectAddress: String?, mode: VisitMode) throws {
         let w = try starter.start(origin: origin, jobType: jobType, signedIn: signedIn, repository: deps.repository,
-                                  projectAddress: projectAddress)
+                                  projectAddress: projectAddress, mode: mode)
         open(w)
     }
 

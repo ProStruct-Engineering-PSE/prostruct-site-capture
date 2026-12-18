@@ -101,7 +101,8 @@ public enum ReviewGate {
 
         // 5. At least 2 tape checks per building (scale check).
         let tapeChecks = d.measurements.measurements.filter { $0.values.kind == .tapeCheck && $0.values.lengthFt != nil }
-        for b in d.floorplan.buildings {
+        // The visit mode can make the tape checks optional (BLD-3: they check a scan's scale); then nothing is demanded.
+        for b in d.floorplan.buildings where d.isRequired("BLD-3") {
             let ids = Set(tapeChecks.filter { $0.values.buildingID == b.id || b.values.tapeCheckIDs.contains($0.id) }.map(\.id))
             if ids.count < minTapeChecksPerBuilding {
                 blocking.append(ReviewIssue(elementID: b.id, message: "\(b.values.name): tape at least "

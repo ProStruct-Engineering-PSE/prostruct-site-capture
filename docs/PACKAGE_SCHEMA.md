@@ -2,7 +2,8 @@
 
 **Status: DRAFT until Utsav has loaded a sample package in psdraft and confirmed it.** Any change after that bumps
 `format_version`. Machine-readable schemas: `contracts/package-schema/v0.1/*.schema.json`. Validator:
-`tools/validator/validate_package.py`. Full made-up example: `samples/packages/0000000001/V20261218-K7Q2M9XA/`.
+`tools/validator/validate_package.py`. Full made-up example: `samples/packages/0000000001/V20261218-K7Q2M9XA/`
+(a full visit), its correction `V20261222-P3R8T2WC/`, and a structure-only visit `V20261229-S5N4H8ZD/` (§4a).
 
 Where this differs from `docs/SPEC.md`, the plan gen requirements win (listed in `docs/DECISIONS.md` D-02..D-09).
 
@@ -76,10 +77,12 @@ visit ID), `date` (local date of the visit), `started_at`, `ended_at`, `visited_
 app_build}`), `checklist_summary` (`{required_total, required_done, required_closed_with_reason, optional_total,
 optional_done}`), `standins_active` (names of stand-ins in use during this visit, e.g. `["question_source"]`),
 `hub_project_link` (Hub project ID), `files` (every file except the manifest: `{path, bytes, sha256, content_type}`).
+Optional: `visit_mode` (`full`, `structure_only`, `verify_drawings`; left out = `full`), see §4a.
 
 ### floorplan.json
 - `buildings[]`: `id`, `name`, `origin` (words), `x_axis` (words), `y_axis` (words), `north_angle_deg`,
-  `floor_ids`, `tape_check_ids` (at least 2 overall tape dimensions, see measurements.json).
+  `floor_ids`, `tape_check_ids` (at least 2 overall tape dimensions, see measurements.json; fewer only when the
+  visit mode made them optional, §4a).
 - `floors[]`: `id` (`basement`, `first`, `second`, `third`, `attic`), `building_id`, `level_ft` (top of this floor
   above the first floor), `ceiling_height_ft`, `floor_depth_in` (floor structure depth), `roof_slope_in_per_ft`
   (null + reason where a floor has no roof directly above).
@@ -132,7 +135,48 @@ merged plan) and `difference_in`.
 `job_type`, `standard_list_version`, `question_set_id` (or null), `fable` (`{status: "ok" | "failed" | "standin",
 schema_version}`), `items[]`: `id`, `source` (`standard`, `plan_gen`, `fable`), `section`, `title`, `how`
 (`scan`, `photo`, `measurement`, `note`, `form`), `required`, `status` (`done`, `closed_with_reason`, `not_done`),
-`reason`, `captures` (IDs of photos, notes, scans, elements).
+`reason`, `captures` (IDs of photos, notes, scans, elements). Optional per item: `mode_scope`
+(`"optional_for_mode"`), only on an item the visit mode made optional, see §4a.
+
+## 4a. Visit modes (optional fields, added after the first draft)
+
+A **visit mode** says what kind of visit it was. The engineer picks it when the visit starts.
+
+| `visit_mode` | Meaning | Items the mode makes optional |
+|---|---|---|
+| `full` (or left out) | No drawings of the house exist yet: everything | none |
+| `structure_only` | Foundation, framing, roof structure, damage and the job-type extras | room scans, wall types, floor levels, site plan, utilities, the 2 tape checks |
+| `verify_drawings` | Drawings exist; the engineer checks them on site | room scans, wall types, the 2 tape checks |
+
+How a reader tells **"not needed" from "missed"**:
+
+- An item the mode made optional carries `"mode_scope": "optional_for_mode"` and `"required": false`.
+- If the engineer did not do it, its `status` is `closed_with_reason` and the `reason` names the mode, e.g.
+  `"Not needed for a structure-only visit"`. It is never `not_done`.
+- If the engineer did it anyway, it is `done` like any other item (it keeps `mode_scope`).
+- An item **without** `mode_scope` that is `closed_with_reason` was needed and could not be done: the reason is the
+  engineer's own ("No attic access").
+- Office (plan gen) questions, Fable items and the job-type extras never get a `mode_scope`.
+
+```json
+{"id": "RM-1", "source": "standard", "section": "Rooms", "title": "Scan every room in the work area", "how": "scan",
+ "required": false, "status": "closed_with_reason", "reason": "Not needed for a structure-only visit",
+ "captures": [], "mode_scope": "optional_for_mode"}
+```
+
+What else differs in such a package (everything else is as in a full visit):
+
+- `checklist_summary` counts these items under `optional_total` / `optional_done` (they are `required: false`).
+- `floorplan.json` may have no `rooms`, `walls`, `openings` or `wall_types`, and there are no `scans/` files. Records
+  that normally point at a wall then have an empty `wall_ids`, or `wall_id: null` (with a reason where the schema
+  marks it as a value).
+- A building may list fewer than 2 `tape_check_ids`, but only when checklist item `BLD-3` carries `mode_scope`.
+- Every floor in a building's `floor_ids` still has a `floors[]` record (members point at it). Where floor levels
+  were not needed, its values are null and each reason is the mode's ("Not needed for a structure-only visit").
+
+A reader that knows nothing about modes still reads the package correctly: it sees normal items closed with a
+reason. Validator rules: an unknown `visit_mode` fails; `mode_scope` on an item fails when the mode is `full` or left
+out; an item with `mode_scope` fails if it is `required: true`, `not_done`, or closed without a reason.
 
 ### site_answers.json
 Exactly Utsav's format (`samples/site_answers_SAMPLE_v2.json`, `format_version` "0.2-draft"): top level

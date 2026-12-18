@@ -8,7 +8,8 @@ Exit code 0 = valid, 1 = invalid, 2 = usage error. Python 3.10+, standard librar
 Checks: JSON schemas (contracts/package-schema/v0.1), every listed file present with the right size and SHA-256, no
 unlisted files, project number and visit ID the same everywhere, null values have reasons, references point at real
 elements, tape checks, wall types, removal sources, site answers (every site-visit question closed, exact text, values
-equal to the elements they name), checklist review gate, and no email addresses or phone numbers in any text.
+equal to the elements they name), checklist review gate, visit mode (manifest visit_mode + checklist mode_scope), and
+no email addresses or phone numbers in any text.
 """
 from __future__ import annotations
 
@@ -325,7 +326,13 @@ def check_references(data, photos, notes, rep: Report, manifest):
         if value is not None and value not in pool:
             rep.err(where, f"{what} '{value}' does not exist in this package")
 
+    # Two overall tape checks per building, unless the visit mode made them optional (checklist item BLD-3 carries
+    # mode_scope). Was "minItems: 2" in the schema before visit modes.
+    tape_out_of_scope = any(isinstance(i, dict) and i.get("id") == "BLD-3" and i.get("mode_scope")
+                            for i in (data.get("checklist") or {}).get("items", []))
     for b in buildings.values():
+        if len(b.get("tape_check_ids", [])) < 2 and not tape_out_of_scope:
+            rep.err(f"building {b['id']}", f"needs at least 2 overall tape checks (has {len(b.get('tape_check_ids', []))})")
         tape = [measures.get(t) for t in b.get("tape_check_ids", [])]
         for t, m in zip(b.get("tape_check_ids", []), tape):
             if m is None:
@@ -520,12 +527,27 @@ def check_checklist(data, manifest, rep: Report):
     if not cl:
         return
     items = cl.get("items", [])
+    # Absent = full (every package written before visit modes). An unknown mode is a schema error on manifest.json.
+    mode = (manifest or {}).get("visit_mode") or "full"
     for it in items:
         where = f"checklist.json {it.get('id')}"
         if it.get("required") and it.get("status") == "not_done":
             rep.err(where, "required item not done and no reason: the review gate should have blocked this")
         if it.get("status") == "closed_with_reason" and not it.get("reason"):
             rep.err(where, "closed_with_reason without a reason")
+        # Visit modes: an item the mode made optional says so (mode_scope), is not required, and is never a silent
+        # gap: done, or closed with a reason (the app writes one that names the mode).
+        if it.get("mode_scope") is not None:
+            if mode == "full":
+                rep.err(where, "mode_scope on an item, but the visit mode is full (or not given): nothing is out of "
+                               "scope in a full visit")
+            if it.get("required"):
+                rep.err(where, "mode_scope on a required item: an item the mode made optional has required false")
+            if it.get("status") == "not_done":
+                rep.err(where, "out of scope for the visit mode but not_done: close it with a reason that names "
+                               "the mode, so a reader can tell 'not needed' from 'missed'")
+            elif it.get("status") == "closed_with_reason" and len(str(it.get("reason") or "").strip()) < 3:
+                rep.err(where, "out of scope for the visit mode but closed without a reason")
     if manifest and isinstance(manifest.get("checklist_summary"), dict):
         req = [i for i in items if i.get("required")]
         opt = [i for i in items if not i.get("required")]

@@ -173,6 +173,8 @@ public struct ReviewModel: Equatable, Sendable {
                                                       "blocking": "\(o.blocking.count)"]) { a, _ in a })
             throw Blocked(blocking: o.blocking)
         }
+        // Visit modes: floors the mode did not ask about are written as "not needed" (see VisitModes.swift).
+        for c in VisitModes.placeholderFloors(writer.draft, now: now) { try writer.apply(c) }
         try writer.apply(.seal(endedAt: Timestamps.string(now)))
         log.log(.visitSealed, ctx)
     }

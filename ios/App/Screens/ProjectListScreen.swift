@@ -145,6 +145,8 @@ struct StartFromAddressSheet: View {
     let app: AppModel
     @State private var address = ""
     @State private var jobType: JobType = .remodel
+    /// The visit type the engineer tapped, or nil to follow the suggestion for the job type.
+    @State private var mode: VisitMode?
     @State private var error: String?
     @State private var storageWarning: String?
     @Environment(\.dismiss) private var dismiss
@@ -155,7 +157,8 @@ struct StartFromAddressSheet: View {
 
     private func startNow() {
         do {
-            try app.startVisit(origin: .address(address), jobType: jobType, projectAddress: nil)
+            try app.startVisit(origin: .address(address), jobType: jobType, projectAddress: nil,
+                               mode: mode ?? VisitMode.suggested(for: jobType))
             dismiss()
         } catch { self.error = VisitViewModel.message(error) }
     }
@@ -171,6 +174,9 @@ struct StartFromAddressSheet: View {
                         ForEach(JobType.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                 }
+                Section {
+                    VisitModeRows(jobType: jobType, selected: mode ?? VisitMode.suggested(for: jobType)) { picked in mode = picked }
+                } header: { Text(VisitModes.pickerTitle) } footer: { Text(VisitModes.pickerFooter) }
                 Section {
                     Text("This visit is not linked to a Design Hub project yet. You can capture and finish it, but it "
                          + "can't be uploaded until you link it (Visits tab).").font(.callout)

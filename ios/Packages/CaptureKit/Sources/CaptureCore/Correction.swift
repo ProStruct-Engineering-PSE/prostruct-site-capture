@@ -55,6 +55,9 @@ public func startCorrection(from old: VisitSession, newVisitID: String, in store
     d.answers = o.answers.map { var a = $0; a.carriedFromVisit = a.carriedFromVisit ?? from; return a }
     d.progress = o.progress
     d.scannedRooms = o.scannedRooms
+    // The correction is the same kind of visit as the original (its checklist is already scoped for that mode).
+    // The engineer can still change it in the correction.
+    d.visitMode = o.visitMode
 
     // Files first (each atomic), then the visit that names them.
     let oldFiles = (try? store.fs.allFiles(under: old.visitFolder.appendingPathComponent(VisitFiles.files))) ?? []

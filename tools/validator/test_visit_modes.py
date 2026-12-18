@@ -1,0 +1,165 @@
+"""Visit modes (manifest `visit_mode`, checklist `mode_scope`): the three modes pass, each broken copy fails.
+
+    python3 -m unittest discover -s tools/validator -p 'test_*.py'
+"""
+import json
+import unittest
+
+import test_validate_package as base
+from test_validate_package import Broken, PKG, QUESTIONS, ROOT, vp
+
+STRUCTURE_ONLY = ROOT / "samples" / "packages" / "0000000001" / "V20261229-S5N4H8ZD"
+NOT_NEEDED = "Not needed for a structure-only visit"
+
+
+def item(obj, iid):
+    return next(i for i in obj["items"] if i["id"] == iid)
+
+
+def recount(b):
+    """Make checklist_summary match checklist.json again (after a test changed an item on purpose)."""
+    items = json.loads((b.dir / "checklist.json").read_text())["items"]
+    req = [i for i in items if i["required"]]
+    opt = [i for i in items if not i["required"]]
+
+    def edit(m):
+        m["checklist_summary"] = {
+            "required_total": len(req), "required_done": sum(i["status"] == "done" for i in req),
+            "required_closed_with_reason": sum(i["status"] == "closed_with_reason" for i in req),
+            "optional_total": len(opt), "optional_done": sum(i["status"] == "done" for i in opt)}
+    b.edit("manifest.json", edit)
+
+
+class ThreeModesPass(unittest.TestCase):
+    def test_no_visit_mode_means_full(self):
+        """Both older samples have no visit_mode and no mode_scope: still valid, read as a full visit."""
+        for pkg in (PKG, base.CORRECTION):
+            m = json.loads((pkg / "manifest.json").read_text())
+            self.assertNotIn("visit_mode", m)
+            self.assertEqual(vp.validate(pkg, QUESTIONS).errors, [])
+
+    def test_full_written_out(self):
+        b = Broken()
+        self.addCleanup(b.cleanup)
+        b.edit("manifest.json", lambda m: m.update({"visit_mode": "full"}))
+        self.assertEqual(b.errors(QUESTIONS), [])
+
+    def test_structure_only_sample(self):
+        rep = vp.validate(STRUCTURE_ONLY, QUESTIONS)
+        self.assertEqual(rep.errors, [])
+        m = json.loads((STRUCTURE_ONLY / "manifest.json").read_text())
+        self.assertEqual(m["visit_mode"], "structure_only")
+        self.assertFalse(any(f["path"].startswith("scans/") for f in m["files"]), "no room scans in this sample")
+        items = json.loads((STRUCTURE_ONLY / "checklist.json").read_text())["items"]
+        scoped = [i for i in items if i.get("mode_scope")]
+        self.assertTrue(scoped)
+        for i in scoped:
+            self.assertEqual(i["mode_scope"], "optional_for_mode")
+            self.assertFalse(i["required"], i["id"])
+            self.assertIn(i["status"], ("done", "closed_with_reason"), i["id"])
+        # A reader can tell "not needed" from "missed": the reason names the mode.
+        self.assertEqual({i["reason"] for i in scoped if i["status"] == "closed_with_reason"}, {NOT_NEEDED})
+        # Done anyway stays done.
+        self.assertEqual(sorted(i["id"] for i in scoped if i["status"] == "done"), ["ST-4", "UT-1"])
+        # Office questions and job-type extras are never out of scope.
+        for i in items:
+            if i["source"] != "standard" or i["id"].startswith(("REM-", "ADU-", "GC-", "ADD-")):
+                self.assertNotIn("mode_scope", i, i["id"])
+                self.assertTrue(i["required"], i["id"])
+        # The summary counts follow the split: mode-optional items count as optional.
+        s = m["checklist_summary"]
+        self.assertEqual(s["required_total"], sum(i["required"] for i in items))
+        self.assertEqual(s["optional_total"], sum(not i["required"] for i in items))
+        self.assertEqual(s["required_total"] + s["optional_total"], len(items))
+
+    def test_verify_drawings(self):
+        """The mode with room scans optional: the scan items closed with the mode's reason, the rest as in a full visit."""
+        b = Broken(STRUCTURE_ONLY)
+        self.addCleanup(b.cleanup)
+
+        def edit(o):
+            for i in o["items"]:
+                if i.get("mode_scope") and i["status"] == "closed_with_reason":
+                    i["reason"] = "Not needed for a check-existing-drawings visit"
+        b.edit("checklist.json", edit)
+        b.edit("manifest.json", lambda m: m.update({"visit_mode": "verify_drawings"}))
+        self.assertEqual(b.errors(QUESTIONS), [])
+        # And a package with every item done is valid in this mode too (nothing has to be out of scope).
+        full = Broken()
+        self.addCleanup(full.cleanup)
+        full.edit("manifest.json", lambda m: m.update({"visit_mode": "verify_drawings"}))
+        self.assertEqual(full.errors(QUESTIONS), [])
+
+
+class BrokenModes(unittest.TestCase):
+    def setUp(self):
+        self.b = Broken(STRUCTURE_ONLY)
+        self.addCleanup(self.b.cleanup)
+
+    def assertFails(self, text, questions=QUESTIONS):
+        errs = self.b.errors(questions)
+        self.assertTrue(any(text in e for e in errs), f"expected an error containing {text!r}, got {errs}")
+
+    def test_unknown_mode(self):
+        self.b.edit("manifest.json", lambda m: m.update({"visit_mode": "quick_look"}))
+        self.assertFails("manifest.json.visit_mode: 'quick_look' is not one of")
+
+    def test_mode_must_be_text(self):
+        self.b.edit("manifest.json", lambda m: m.update({"visit_mode": None}))
+        self.assertFails("manifest.json.visit_mode")
+
+    def test_mode_scope_in_a_full_visit(self):
+        self.b.edit("manifest.json", lambda m: m.update({"visit_mode": "full"}))
+        self.assertFails("mode_scope on an item, but the visit mode is full")
+
+    def test_mode_scope_without_a_visit_mode(self):
+        self.b.edit("manifest.json", lambda m: m.pop("visit_mode"))
+        self.assertFails("mode_scope on an item, but the visit mode is full (or not given)")
+
+    def test_unknown_mode_scope(self):
+        self.b.edit("checklist.json", lambda o: item(o, "RM-1").update({"mode_scope": "skipped"}))
+        self.assertFails("mode_scope: 'skipped' is not one of")
+
+    def test_mode_scope_on_a_required_item(self):
+        self.b.edit("checklist.json", lambda o: item(o, "RM-1").update({"required": True}))
+        recount(self.b)
+        self.assertFails("checklist.json RM-1: mode_scope on a required item")
+
+    def test_out_of_scope_item_left_not_done(self):
+        self.b.edit("checklist.json", lambda o: item(o, "RM-1").update({"status": "not_done", "reason": None}))
+        self.assertFails("checklist.json RM-1: out of scope for the visit mode but not_done")
+
+    def test_out_of_scope_item_closed_without_a_reason(self):
+        self.b.edit("checklist.json", lambda o: item(o, "RM-1").update({"reason": None}))
+        self.assertFails("checklist.json RM-1: closed_with_reason without a reason")
+        self.b.edit("checklist.json", lambda o: item(o, "RM-1").update({"reason": " ."}))
+        self.assertFails("checklist.json RM-1: out of scope for the visit mode but closed without a reason")
+
+    def test_summary_must_follow_the_required_optional_split(self):
+        """Dropping mode_scope and making the item required again without recounting: the summary no longer fits."""
+        def edit(o):
+            i = item(o, "RM-1")
+            i.pop("mode_scope")
+            i["required"] = True
+        self.b.edit("checklist.json", edit)
+        self.assertFails("manifest.json checklist_summary: required_total")
+        self.assertFails("manifest.json checklist_summary: optional_total")
+
+    def test_a_required_item_still_cannot_be_missed_in_a_mode(self):
+        self.b.edit("checklist.json", lambda o: item(o, "FN-1").update({"status": "not_done"}))
+        recount(self.b)
+        self.assertFails("checklist.json FN-1: required item not done and no reason")
+
+    def test_tape_checks_only_optional_when_the_mode_says_so(self):
+        """No tape checks is fine here because BLD-3 is out of scope; take that away and the building needs 2."""
+        def edit(o):
+            i = item(o, "BLD-3")
+            i.pop("mode_scope")
+            i.update({"required": True})
+        self.b.edit("checklist.json", edit)
+        recount(self.b)
+        self.assertFails("building B-1: needs at least 2 overall tape checks (has 0)")
+
+
+if __name__ == "__main__":
+    unittest.main()
