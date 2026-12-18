@@ -48,6 +48,11 @@ The app still shows feet-and-inches (`12' 1 1/4"`) to the engineer. Conversion i
 which way x and y run, and `north_angle_deg` (angle from x to true north, counter-clockwise; null with a reason if not
 checked). Points are `{"x_ft": .., "y_ft": ..}` in plan view. Floors stack by `level_ft`.
 
+**Plan generator frame:** the package keeps the frame above. `tools/plangen_export/export.py` writes the walls in the plan
+generator's frame (x east, y south, origin at the outside face of the west and north walls) and states the transform it
+used; see `tools/plangen_export/README.md`. The package does not say whether a wall's points are on its centreline or
+on one face (Q-13, Q-EXP-2); the export assumes centreline and says so.
+
 **direction** is the way a member runs: `"x"` or `"y"`, or a number of degrees counter-clockwise from x (e.g. `30`).
 
 ## 3. Evidence on every value (all records)
