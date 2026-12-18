@@ -18,7 +18,7 @@ Because stand-ins are on, it runs with `NODE_ENV=development`. The production se
 2. **Paid plan.** A disk needs a paid instance (`starter`). Render bills it monthly with the disk.
 3. **GitHub access.** The repository is on a personal account. Either give Render access to
    `talhaf2/prostruct-site-capture`, or move the repository to the ProStruct GitHub organisation first.
-4. **Branch.** `render.yaml` deploys the `claude/site-capture-render` branch. Push it first, or change `branch:`.
+4. **Branch.** `render.yaml` deploys the `claude/site-capture-v1` branch.
 
 ## Create the service
 
