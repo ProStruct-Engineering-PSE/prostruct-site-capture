@@ -21,7 +21,7 @@ step switches them off.
    `claude/site-capture-v1`, Starter plan, Oregon, 5 GB disk). When it asks for values:
    - `GOOGLE_IOS_CLIENT_ID`: the same value as in `server/.env` on the Mac (not secret)
    - `FIREBASE_WEB_API_KEY`: the same value as in `server/.env` on the Mac
-   - `SLACK_WEBHOOK_URL`: step 4 (can be added later)
+   - `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID`: step 4 (can be added later)
    - `POSTHOG_API_KEY`: optional
 3. **Apply**. When the service is green, open `https://<service>.onrender.com/ready`: it answers `ok`.
 4. Send Claude the address: it goes into the app (`SC_DEV_SERVER_URL` for test builds; the release address for TestFlight).
@@ -65,10 +65,13 @@ PlanCheck already calls Fable here: model `us.anthropic.claude-fable-5-2`, regio
 4. Render → Environment: `FABLE_MODE=bedrock`, `FABLE_MODEL_ID=us.anthropic.claude-fable-5-2`,
    `FABLE_AWS_REGION=us-east-2`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
 
-## 4. Slack alerts
+## 4. Slack alerts (the same setup as the Hub)
 
-api.slack.com/apps → Create New App → From scratch → "Site Capture" → Incoming Webhooks → On → Add New Webhook to
-Workspace → pick the channel → copy the URL → Render: `SLACK_WEBHOOK_URL`. Details: `docs/HANDOFF.md` 6.5.
+1. In Slack, make or pick the alerts channel (e.g. `#site-capture-alerts`) and invite the Hub's bot:
+   `/invite @<the Hub's bot>`.
+2. Channel name → **About** → copy the **Channel ID** (`C...`).
+3. Render: `SLACK_CHANNEL_ID` = that ID, `SLACK_BOT_TOKEN` = the Hub's bot token (copy it from the Hub's Render
+   service → Environment → `SLACK_BOT_TOKEN`). Details: `docs/HANDOFF.md` 6.5.
 
 ## 5. Office questions (Utsav)
 

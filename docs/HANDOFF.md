@@ -168,14 +168,19 @@ Seen while reading Hub's code (read-only clone). Our server works around each on
 
 ### 6.5 Alerts: Slack (Talha, 19 Dec 2026: Slack only, no email)
 
+The same way as the Hub's Slack messages: a Slack bot posts into a channel.
+
 | Setting | Value |
 |---|---|
-| `SLACK_WEBHOOK_URL` | a Slack **incoming webhook** for the alerts channel (`https://hooks.slack.com/services/...`). A secret: only in the host's settings. Setting it switches `ALERT_MODE` to `slack` |
+| `SLACK_BOT_TOKEN` | the Hub's bot token (`xoxb-...`, the Hub's `SLACK_BOT_TOKEN` on its Render service). A secret: only in the host's settings |
+| `SLACK_CHANNEL_ID` | the alerts channel's ID (`C...`): Slack → the channel → its name → **About** → Channel ID at the bottom |
+| `SLACK_WEBHOOK_URL` | instead of the two above, a Slack incoming webhook (optional) |
 
-- How to get one: Slack → the alerts channel → channel name → **Integrations** → **Add an app** → **Incoming WebHooks**
-  (or api.slack.com/apps → your app → Incoming Webhooks → Add New Webhook to Workspace) → pick the channel → copy the URL.
+- Setting them switches `ALERT_MODE` to `slack`.
+- **Invite the bot to the channel** (in the channel: `/invite @<the Hub's bot name>`), or Slack answers `not_in_channel`.
 - Real: one Slack message per alert (same dedupe and hourly digest as email): visit ID, project number, error code,
-  reason. Never an address, name or photo. If Slack can't be reached, the alert is logged as `monitor.alert_failed`.
+  reason. Never an address, name or photo. If Slack refuses or can't be reached, the alert is logged as
+  `monitor.alert_failed` with Slack's error (e.g. `slack_not_in_channel`).
 - Code: `server/src/monitor/slack.ts`; tests: `server/test/slack.test.ts`.
 
 ### 6.5.1 Alert emails (not used; kept as an option)

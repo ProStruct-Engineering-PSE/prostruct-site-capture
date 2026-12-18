@@ -49,7 +49,7 @@ export async function buildStorage(config: Config): Promise<StorageBackend> {
 }
 
 export function buildAlertSink(config: Config): AlertSink {
-  if (config.alertMode === "slack" && config.slackWebhookUrl) return new SlackAlertSink(config.slackWebhookUrl);
+  if (config.alertMode === "slack" && config.slack) return new SlackAlertSink(config.slack);
   return config.alertMode === "smtp" && config.smtp ? new EmailAlertSink(smtpTransport(config.smtp), config.smtp.from, config.smtp.to) : new LogAlertSink();
 }
 

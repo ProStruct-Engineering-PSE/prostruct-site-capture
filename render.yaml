@@ -39,9 +39,11 @@ services:
         value: sample
       - key: FABLE_MODE
         value: standin
-      # Alerts go to Slack as soon as a webhook is set (docs/HANDOFF.md 6.5); until then they are only log lines.
-      # Render asks for it when the Blueprint is applied.
-      - key: SLACK_WEBHOOK_URL
+      # Alerts go to Slack as soon as these are set (docs/HANDOFF.md 6.5), the same way as the Hub: its bot token, and
+      # the ID of the alerts channel (the bot must be in it). Until then alerts are only log lines.
+      - key: SLACK_BOT_TOKEN
+        sync: false
+      - key: SLACK_CHANNEL_ID
         sync: false
       # Sign in with Google (docs/GOOGLE_SIGNIN.md). Render asks for both when the Blueprint is applied; leave them
       # empty for the email code only.
