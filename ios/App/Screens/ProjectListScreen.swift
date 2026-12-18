@@ -17,6 +17,14 @@ struct ProjectListScreen: View {
         NavigationStack {
             List {
                 if let message { Section { Text(message).font(.callout).foregroundStyle(.secondary) } }
+                // C-02b: background downloads on Wi-Fi.
+                let busy = app.syncStatus.values.filter { if case .downloading = $0 { return true }; return false }.count
+                if busy > 0 {
+                    Section {
+                        Label("Getting your projects ready for offline use…", systemImage: "arrow.down.circle")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
                 let shown = rows.filter { $0.matches(search) }
                 Section {
                     if !loading && rows.isEmpty {
@@ -65,6 +73,9 @@ struct ProjectListScreen: View {
             .refreshable { await reload() }
             .overlay { if loading && rows.isEmpty { ProgressView("Loading your projects…") } }
             .task { await reload() }
+            .onChange(of: app.syncRevision) {
+                rows = rows.map { r in var r = r; r.offline = app.cache.status(r.projectNumber); return r }
+            }
             .sheet(isPresented: $showAddressStart) { StartFromAddressSheet(app: app) }
         }
     }
@@ -74,9 +85,10 @@ struct ProjectListScreen: View {
     }
 
     private func offlineLabel(_ row: ProjectRow) -> some View {
-        Label(row.offline.label, systemImage: row.offline.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
+        let s = app.syncStatus[row.projectNumber] ?? row.offline
+        return Label(s.label, systemImage: OfflineLook.icon(s))
             .font(.callout.weight(.semibold))
-            .foregroundStyle(row.offline.isReady ? Brand.success : Color.secondary)
+            .foregroundStyle(OfflineLook.color(s))
     }
 
     private func reload() async {
@@ -87,6 +99,7 @@ struct ProjectListScreen: View {
         rows = model.rows
         message = model.message
         loading = false
+        app.syncProjects()
     }
 }
 
@@ -152,6 +165,24 @@ struct StartFromAddressSheet: View {
                     Button("Start") { tryStart() }
                 }
             }
+        }
+    }
+}
+
+/// How a project's offline status looks (list and project screen).
+enum OfflineLook {
+    static func icon(_ s: OfflineStatus) -> String {
+        switch s {
+        case .updateAvailable: return "arrow.triangle.2.circlepath.icloud"
+        case .downloading: return "arrow.down.circle"
+        default: return s.isReady ? "checkmark.icloud" : "icloud.and.arrow.down"
+        }
+    }
+    static func color(_ s: OfflineStatus) -> Color {
+        switch s {
+        case .updateAvailable: return Brand.warning
+        case .downloading: return .secondary
+        default: return s.isReady ? Brand.success : .secondary
         }
     }
 }

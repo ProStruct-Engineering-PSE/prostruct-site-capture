@@ -81,7 +81,8 @@ final class SignInTests: XCTestCase {
         let keeper = SessionKeeper(tokens: MemoryTokenStore(), records: MemoryEngineerRecordStore(), now: { clock.now })
         try! keeper.completeSignIn(makeTokens(accessIn: 3600, refreshIn: 86400, now: clock.now), email: "e@x.co",
                                    server: .demo)
-        let api = FakeServerAPI(dir: tempDir())
+        // The server's clock is the test's: with the real clock this test failed once real time passed the test's.
+        let api = FakeServerAPI(dir: tempDir(), now: { clock.now })
         var access = await keeper.uploadAccess(api: api)
         XCTAssertEqual(access, .token("a"))
         clock.advance(3600)

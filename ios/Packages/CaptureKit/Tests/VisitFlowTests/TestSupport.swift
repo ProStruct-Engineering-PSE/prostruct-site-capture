@@ -33,7 +33,12 @@ final class FakeServerAPI: ServerAPI, @unchecked Sendable {
     var failRefresh: Error?
     var refreshCalls = 0
     var questionsOverride: JSONValue??
-    init(dir: URL) { inner = DemoServerAPI(fileDirectory: dir) }
+    /// Changes Hub's file list for a project (new, changed or removed drawings).
+    var editDetail: ((inout ProjectDetail) -> Void)?
+    /// Files fetched, in order, as "project number/file ID".
+    var fileCalls: [String] = []
+    /// `now`: the test's clock, so the sessions it hands out match the time the test pretends it is.
+    init(dir: URL, now: @escaping () -> Date = Date.init) { inner = DemoServerAPI(fileDirectory: dir, now: now) }
     func sendCode(email: String) async throws { try await inner.sendCode(email: email) }
     func verifyCode(email: String, code: String, deviceID: String) async throws -> SessionTokens {
         try await inner.verifyCode(email: email, code: code, deviceID: deviceID)
@@ -47,8 +52,14 @@ final class FakeServerAPI: ServerAPI, @unchecked Sendable {
         if let e = failProjects { throw e }
         return try await inner.projects()
     }
-    func project(_ projectNumber: String) async throws -> ProjectDetail { try await inner.project(projectNumber) }
+    func project(_ projectNumber: String) async throws -> ProjectDetail {
+        if let e = failProjects { throw e }
+        var d = try await inner.project(projectNumber)
+        editDetail?(&d)
+        return d
+    }
     func fileDownloadURL(projectNumber: String, fileID: String) async throws -> URL {
+        fileCalls.append("\(projectNumber)/\(fileID)")
         if failFileIDs.contains(fileID) { throw ServerError(code: .hubFileUnavailable) }
         return try await inner.fileDownloadURL(projectNumber: projectNumber, fileID: fileID)
     }

@@ -63,16 +63,21 @@ public struct ProjectSummary: Codable, Equatable, Sendable, Identifiable {
 }
 
 public struct ProjectFile: Codable, Equatable, Sendable, Identifiable {
-    public init(fileID: String, kind: String, bytes: Int64, contentType: String, label: String?) {
+    public init(fileID: String, kind: String, bytes: Int64, contentType: String, label: String?, updatedAt: String? = nil) {
         self.fileID = fileID; self.kind = kind; self.bytes = bytes; self.contentType = contentType; self.label = label
+        self.updatedAt = updatedAt
     }
     public var fileID: String
     public var kind: String
     public var bytes: Int64
     public var contentType: String
     public var label: String?
+    /// When Design Hub last changed the file (nil from older servers). With `fileID` and `bytes`: is it newer?
+    public var updatedAt: String?
     public var id: String { fileID }
-    enum CodingKeys: String, CodingKey { case fileID = "file_id", kind, bytes, contentType = "content_type", label }
+    enum CodingKeys: String, CodingKey {
+        case fileID = "file_id", kind, bytes, contentType = "content_type", label, updatedAt = "updated_at"
+    }
 }
 
 public struct ProjectDetail: Codable, Equatable, Sendable {

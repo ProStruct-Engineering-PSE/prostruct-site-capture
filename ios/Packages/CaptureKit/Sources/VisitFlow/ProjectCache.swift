@@ -11,6 +11,11 @@ import Foundation
 //
 // A download goes to `<project number>.partial/` first and replaces the old folder only when it finished, so a
 // failed download never breaks a project that was already ready offline.
+//
+// Updates (C-02b): each file keeps the size and the time Design Hub last changed it. A later check compares them with
+// Hub's list (`DrawingChanges`), so the engineer sees "Update available" or "Drawings updated". Downloading again only
+// fetches new or changed files; unchanged ones are copied from the earlier download. Files fetched by a download that
+// then failed wait in `Projects/.resume/<project number>/`, so the next try carries on instead of starting over.
 
 /// One downloaded file.
 public struct CachedFile: Codable, Equatable, Sendable, Identifiable {
@@ -20,6 +25,9 @@ public struct CachedFile: Codable, Equatable, Sendable, Identifiable {
     public var contentType: String
     /// Inside the project folder, e.g. "files/F1.pdf". nil when the download failed.
     public var relativePath: String?
+    /// Size and Hub's "last changed" time when it was downloaded (nil in downloads made before C-02b).
+    public var bytes: Int64? = nil
+    public var updatedAt: String? = nil
     public var id: String { fileID }
     public var downloaded: Bool { relativePath != nil }
     public var isPDF: Bool { contentType == "application/pdf" || label.lowercased().hasSuffix(".pdf") }
@@ -47,7 +55,70 @@ public struct CachedProject: Codable, Equatable, Sendable {
     /// Hub's project type and whether Site Capture has a checklist for it (nil in projects downloaded before this).
     public var hubProjectType: String? = nil
     public var siteCaptureSupport: String? = nil
+    /// Hub has newer drawings that are not on the device yet (found on mobile data, or auto-download is off).
+    public var updateAvailable: DrawingChanges? = nil
+    /// The last download that brought new or changed drawings.
+    public var lastUpdate: DrawingUpdate? = nil
     public var missingFiles: Int { files.filter { !$0.downloaded }.count }
+}
+
+/// What changed in Design Hub since a project was downloaded. Labels only ("Architectural plans 2").
+public struct DrawingChanges: Codable, Equatable, Sendable {
+    public var added: [String] = []
+    public var changed: [String] = []
+    public var removed: [String] = []
+    /// Files the last download couldn't get that Hub still lists (the next download tries them again).
+    public var missing: [String] = []
+    public init(added: [String] = [], changed: [String] = [], removed: [String] = [], missing: [String] = []) {
+        self.added = added; self.changed = changed; self.removed = removed; self.missing = missing
+    }
+
+    /// No new, changed or removed drawings (files that failed before don't count as an update).
+    public var isEmpty: Bool { added.isEmpty && changed.isEmpty && removed.isEmpty }
+    /// Something to fetch: an update, or files that failed last time.
+    public var needsDownload: Bool { !isEmpty || !missing.isEmpty }
+
+    /// "1 new drawing, 2 updated, 1 removed".
+    public var summary: String {
+        var parts: [String] = []
+        if !added.isEmpty { parts.append("\(added.count) new drawing\(added.count == 1 ? "" : "s")") }
+        if !changed.isEmpty { parts.append("\(changed.count) updated") }
+        if !removed.isEmpty { parts.append("\(removed.count) removed") }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Same file and same version? Needs at least one of size or "last changed" on both sides; otherwise unknown
+    /// (downloads made before C-02b), which counts as "not the same" for re-use but "not changed" for warnings.
+    static func sameVersion(bytes: Int64?, updatedAt: String?, as f: ProjectFile) -> Bool? {
+        var known = false
+        if let u = updatedAt, let v = f.updatedAt { if u != v { return false }; known = true }
+        if let b = bytes, b > 0, f.bytes > 0 { if b != f.bytes { return false }; known = true }
+        return known ? true : nil
+    }
+
+    public static func between(_ cached: CachedProject, _ latest: [ProjectFile]) -> DrawingChanges {
+        var c = DrawingChanges()
+        let old = Dictionary(cached.files.map { ($0.fileID, $0) }, uniquingKeysWith: { a, _ in a })
+        let now = Set(latest.map(\.fileID))
+        for f in latest {
+            let label = f.label ?? f.fileID
+            guard let o = old[f.fileID] else { c.added.append(label); continue }
+            if sameVersion(bytes: o.bytes, updatedAt: o.updatedAt, as: f) == false { c.changed.append(label) }
+            else if !o.downloaded { c.missing.append(label) }
+        }
+        c.removed = cached.files.filter { !now.contains($0.fileID) }.map(\.label)
+        return c
+    }
+}
+
+/// A download that brought new or changed drawings: shown once on the project ("Drawings updated 19 Dec").
+public struct DrawingUpdate: Codable, Equatable, Sendable {
+    public var at: String
+    public var changes: DrawingChanges
+    public var seen: Bool
+    public init(at: String, changes: DrawingChanges, seen: Bool = false) {
+        self.at = at; self.changes = changes; self.seen = seen
+    }
 }
 
 public struct CacheIndex: Codable, Equatable, Sendable {
@@ -63,6 +134,8 @@ public enum OfflineStatus: Equatable, Sendable {
     case downloading(percent: Int)
     case ready
     case readyMissingFiles(Int)
+    /// Ready offline, but Design Hub has newer drawings ("1 new drawing, 1 updated").
+    case updateAvailable(String)
     case failed(String)
 
     public var label: String {
@@ -71,13 +144,14 @@ public enum OfflineStatus: Equatable, Sendable {
         case .downloading(let p): return "Downloading \(p)%"
         case .ready: return "Ready offline"
         case .readyMissingFiles(let n): return "Ready offline (\(n) drawing\(n == 1 ? "" : "s") missing)"
+        case .updateAvailable(let what): return "Update available: \(what)"
         case .failed(let m): return "Download failed: \(m)"
         }
     }
 
     public var isReady: Bool {
         switch self {
-        case .ready, .readyMissingFiles: return true
+        case .ready, .readyMissingFiles, .updateAvailable: return true
         default: return false
         }
     }
@@ -137,6 +211,7 @@ public final class ProjectCache {
 
     public func status(_ projectNumber: String) -> OfflineStatus {
         guard let e = entry(projectNumber) else { return .notDownloaded }
+        if let u = e.updateAvailable, !u.isEmpty { return .updateAvailable(u.summary) }
         return e.missingFiles == 0 ? .ready : .readyMissingFiles(e.missingFiles)
     }
 
@@ -173,6 +248,73 @@ public final class ProjectCache {
         i.projects[projectNumber] = nil
         try writeIndex(i)
         if fm.fileExists(atPath: folder(projectNumber).path) { try fm.removeItem(at: folder(projectNumber)) }
+        clearResume(projectNumber)
+    }
+
+    /// Hub has newer drawings than this device (nil or empty: none). Only for a downloaded project.
+    public func markUpdateAvailable(_ projectNumber: String, _ changes: DrawingChanges?) {
+        var i = index()
+        guard var e = i.projects[projectNumber] else { return }
+        let value = (changes?.isEmpty ?? true) ? nil : changes
+        guard e.updateAvailable != value else { return }
+        e.updateAvailable = value
+        i.projects[projectNumber] = e
+        try? writeIndex(i)
+    }
+
+    /// The engineer has seen "Drawings updated" on the project.
+    public func markUpdateSeen(_ projectNumber: String) {
+        var i = index()
+        guard var e = i.projects[projectNumber], let u = e.lastUpdate, !u.seen else { return }
+        e.lastUpdate?.seen = true
+        i.projects[projectNumber] = e
+        try? writeIndex(i)
+    }
+
+    // MARK: resuming (files fetched by a download that did not finish)
+
+    private struct ResumeFile: Codable { var name: String; var bytes: Int64; var updatedAt: String? }
+    func resumeFolder(_ projectNumber: String) -> URL {
+        root.appendingPathComponent(".resume", isDirectory: true).appendingPathComponent(projectNumber, isDirectory: true)
+    }
+    private func resumeIndex(_ projectNumber: String) -> [String: ResumeFile] {
+        guard let d = try? Data(contentsOf: resumeFolder(projectNumber).appendingPathComponent("resume.json")),
+              let m = try? JSONDecoder().decode([String: ResumeFile].self, from: d) else { return [:] }
+        return m
+    }
+
+    /// Keep a fetched file until its download finishes (a failed download then resumes from here).
+    func rememberForResume(_ projectNumber: String, _ f: ProjectFile, from url: URL) {
+        guard Identifiers.isProjectNumber(projectNumber) else { return }
+        let dir = resumeFolder(projectNumber), name = Self.fileName(f)
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            let dest = dir.appendingPathComponent(name)
+            if fm.fileExists(atPath: dest.path) { try fm.removeItem(at: dest) }
+            try fm.copyItem(at: url, to: dest)
+            var m = resumeIndex(projectNumber)
+            m[f.fileID] = ResumeFile(name: name, bytes: f.bytes, updatedAt: f.updatedAt)
+            try PackageJSON.encode(m).write(to: dir.appendingPathComponent("resume.json"), options: .atomic)
+        } catch {}
+    }
+
+    func clearResume(_ projectNumber: String) {
+        guard Identifiers.isProjectNumber(projectNumber) else { return }
+        try? fm.removeItem(at: resumeFolder(projectNumber))
+    }
+
+    /// A copy of this exact version already on the device (the earlier download, or a failed one), or nil.
+    func reusableFile(_ projectNumber: String, _ f: ProjectFile, previous: CachedProject?) -> URL? {
+        guard Identifiers.isProjectNumber(projectNumber) else { return nil }
+        if let o = previous?.files.first(where: { $0.fileID == f.fileID }),
+           DrawingChanges.sameVersion(bytes: o.bytes, updatedAt: o.updatedAt, as: f) == true,
+           let u = fileURL(projectNumber, o) { return u }
+        if let r = resumeIndex(projectNumber)[f.fileID], r.name == Self.fileName(f),
+           DrawingChanges.sameVersion(bytes: r.bytes, updatedAt: r.updatedAt, as: f) == true {
+            let u = resumeFolder(projectNumber).appendingPathComponent(r.name)
+            if fm.fileExists(atPath: u.path) { return u }
+        }
+        return nil
     }
 
     /// File name for a downloaded file: the ID made safe, plus an extension from the content type.
@@ -253,11 +395,15 @@ public final class ProjectDownloader {
     /// Download `projectNumber` with the checklist for `jobType` (the engineer confirms the job type first).
     /// A file that can't be downloaded is noted and the rest goes on ("You can still start the visit").
     /// Fails only when the project detail or the checklist can't be fetched; an earlier download stays as it was.
+    /// Files already on the device in the same version are copied, not fetched again. `auto`: started by the
+    /// background download (C-02b), for the log only.
     @discardableResult
-    public func download(projectNumber: String, jobType: JobType,
+    public func download(projectNumber: String, jobType: JobType, auto: Bool = false,
                          progress: (DownloadProgress) -> Void = { _ in }) async throws -> CachedProject {
-        let ctx = ["project_number": projectNumber]
+        var ctx = ["project_number": projectNumber]
+        if auto { ctx["auto"] = "true" }
         log.log(.projectDownloadStarted, ctx)
+        let previous = cache.entry(projectNumber)
         do {
             let partial = try cache.beginPartial(projectNumber)
             let detail = try await api.project(projectNumber)
@@ -266,14 +412,23 @@ public final class ProjectDownloader {
             try PackageJSON.encode(detail).write(to: partial.appendingPathComponent("project.json"), options: .atomic)
 
             var files: [CachedFile] = []
+            var reused = 0
             for f in detail.files {
                 var cf = CachedFile(fileID: f.fileID, label: f.label ?? f.fileID, kind: f.kind,
-                                    contentType: f.contentType, relativePath: nil)
+                                    contentType: f.contentType, relativePath: nil,
+                                    bytes: f.bytes > 0 ? f.bytes : nil, updatedAt: f.updatedAt)
                 do {
-                    let url = try await api.fileDownloadURL(projectNumber: projectNumber, fileID: f.fileID)
-                    let data = try await fetcher.fetch(url)
                     let rel = "files/" + ProjectCache.fileName(f)
-                    try data.write(to: partial.appendingPathComponent(rel), options: .atomic)
+                    let dest = partial.appendingPathComponent(rel)
+                    if let have = cache.reusableFile(projectNumber, f, previous: previous) {
+                        try FileManager.default.copyItem(at: have, to: dest)
+                        reused += 1
+                    } else {
+                        let url = try await api.fileDownloadURL(projectNumber: projectNumber, fileID: f.fileID)
+                        let data = try await fetcher.fetch(url)
+                        try data.write(to: dest, options: .atomic)
+                        cache.rememberForResume(projectNumber, f, from: dest)
+                    }
                     cf.relativePath = rel
                 } catch {
                     let code = (error as? ServerError)?.code ?? .hubFileUnavailable
@@ -291,14 +446,21 @@ public final class ProjectDownloader {
             p.done += 1
             progress(p)
 
-            let entry = CachedProject(projectNumber: projectNumber, address: detail.address, jobType: detail.jobType,
+            var entry = CachedProject(projectNumber: projectNumber, address: detail.address, jobType: detail.jobType,
                                       checklistJobType: jobType, scopeSummary: detail.scopeSummary,
                                       downloadedAt: Timestamps.string(now()), files: files, questions: qs,
                                       fableStatus: checklist.fable.status,
                                       hubProjectType: detail.hubProjectType,
                                       siteCaptureSupport: detail.siteCaptureSupport)
+            // What this download brought compared with the earlier one ("Drawings updated"); kept until the next.
+            entry.lastUpdate = previous?.lastUpdate
+            if let previous {
+                let changes = DrawingChanges.between(previous, detail.files)
+                if !changes.isEmpty { entry.lastUpdate = DrawingUpdate(at: Timestamps.string(now()), changes: changes) }
+            }
             try cache.commitPartial(entry)
-            log.log(.projectDownloadDone, ctx.merging(["files": "\(files.count)",
+            cache.clearResume(projectNumber)
+            log.log(.projectDownloadDone, ctx.merging(["files": "\(files.count)", "files_reused": "\(reused)",
                                                        "files_missing": "\(entry.missingFiles)"]) { a, _ in a })
             return entry
         } catch {

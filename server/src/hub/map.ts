@@ -24,6 +24,8 @@ export interface ProjectFile {
   bytes: number;
   content_type: string;
   label: string;
+  /** When Hub last changed this file (ISO 8601). With file_id and bytes, the app spots a newer drawing. */
+  updated_at?: string;
 }
 export interface ProjectDetail extends ProjectSummary {
   files: ProjectFile[];
@@ -141,9 +143,17 @@ export function toFiles(files: HubFile[]): ProjectFile[] {
       bytes: typeof f.size === "number" && f.size >= 0 ? Math.floor(f.size) : 0,
       content_type: typeof f.mimeType === "string" && f.mimeType ? f.mimeType : "application/octet-stream",
       label: `${LABEL[kind]} ${n}`,
+      ...(isoTime(f.updatedAt) ? { updated_at: isoTime(f.updatedAt)! } : {}),
     });
   }
   return out;
+}
+
+/** Hub's updatedAt (ISO text or a date) as ISO 8601 UTC, or null when it isn't a real time. */
+export function isoTime(v: unknown): string | null {
+  if (typeof v !== "string" && !(v instanceof Date)) return null;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : null;
 }
 
 /** City only, for the checklist provider (never the street address). Expects "street, city, ST zip" shapes. */

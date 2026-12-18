@@ -28,6 +28,12 @@ struct SettingsScreen: View {
                     Text("A stand-in is a placeholder for something we don't have yet. Release builds are blocked while any is active.")
                 }
                 }
+                Section {
+                    Toggle("Download my projects on Wi-Fi", isOn: $app.autoDownloadProjects)
+                } header: { Text("Projects") } footer: {
+                    Text("On Wi-Fi, your projects and any new or changed drawings download by themselves, so they're ready "
+                         + "on site. On mobile data the app only tells you when drawings changed.")
+                }
                 // UX-S17: the low-storage limits, explained once.
                 Section("Space on this iPad") {
                     Text(StorageAdvice.explanation).font(.callout)

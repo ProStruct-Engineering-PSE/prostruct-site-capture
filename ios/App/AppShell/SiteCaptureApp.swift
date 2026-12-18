@@ -19,6 +19,7 @@ struct SiteCaptureApp: App {
 
 struct RootView: View {
     @Bindable var app: AppModel
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +36,8 @@ struct RootView: View {
             }
         }
         .onAppear { if AppDependencies.screenshotMode { app.serverChoice = .demo } }
+        // C-02b: the projects are checked each time the app comes to the front.
+        .onChange(of: scenePhase) { _, phase in if phase == .active, !AppDependencies.screenshotMode { app.syncProjects() } }
     }
 }
 

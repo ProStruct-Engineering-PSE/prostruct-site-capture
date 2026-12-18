@@ -78,6 +78,17 @@ test("toFiles: neutral labels, kinds from classification, never file names, cont
   for (const bad of ["DOE", "Smith", "Doe", ".pdf", "contract"]) assert.ok(!text.includes(bad), bad);
 });
 
+test("toFiles: Hub's updatedAt goes along as updated_at (so the app can spot a newer drawing); junk is dropped", () => {
+  const out = toFiles([
+    { id: "a", classification: "Floor Plans", updatedAt: "2026-12-18T10:00:00.000Z", size: 1 },
+    { id: "b", classification: "Floor Plans", updatedAt: "not a date", size: 1 },
+    { id: "c", classification: "Floor Plans", size: 1 },
+  ]);
+  assert.equal(out[0].updated_at, "2026-12-18T10:00:00.000Z");
+  assert.equal("updated_at" in out[1], false);
+  assert.equal("updated_at" in out[2], false);
+});
+
 test("cityOf gives the city only", () => {
   assert.equal(cityOf("100 Example Street, Sampletown, CA (made up)"), "Sampletown");
   assert.equal(cityOf("somewhere"), undefined);

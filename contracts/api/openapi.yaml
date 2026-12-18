@@ -114,6 +114,7 @@ components:
                   bytes: {type: integer}
                   content_type: {type: string}
                   label: {type: string, description: Neutral label, e.g. "Architectural plans 1"}
+                  updated_at: {type: string, format: date-time, description: When Hub last changed the file. With file_id and bytes, the app spots newer drawings}
     Checklist:
       type: object
       required: [project_number, job_type, standard_list_version, items, questions, question_set_id, fable]

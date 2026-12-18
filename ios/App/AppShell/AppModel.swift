@@ -21,12 +21,23 @@ final class AppModel {
     var visitsRevision = 0
     /// UX-S15: connection right now (offline line in the header, upload status).
     let network = NetworkStatus()
+    /// C-02b: projects being downloaded or checked in the background right now (project number -> status).
+    private(set) var syncStatus: [String: OfflineStatus] = [:]
+    /// Bumped after a background check finished (the project list reads the cache again).
+    private(set) var syncRevision = 0
+    @ObservationIgnored private var syncTask: Task<Void, Never>?
+    /// Download projects in the background on Wi-Fi (Settings). On by default.
+    var autoDownloadProjects: Bool {
+        didSet { UserDefaults.standard.set(autoDownloadProjects, forKey: Self.autoDownloadKey) }
+    }
+    static let autoDownloadKey = "autoDownloadProjects"
 
     init(deps: AppDependencies) {
         self.deps = deps
         keeper = SessionKeeper(tokens: deps.tokens, records: deps.records, log: deps.log)
         cache = ProjectCache(root: deps.paths.projects)
         deviceID = AppDependencies.installID(at: deps.paths.deviceID)
+        autoDownloadProjects = UserDefaults.standard.object(forKey: Self.autoDownloadKey) as? Bool ?? true
         // A sign-in for a server this build may not use (Release: plain http or the demo server) is dropped.
         keeper.enforceServerPolicy(isDebugBuild: AppDependencies.isDebugBuild)
         let record = keeper.signedIn
@@ -36,6 +47,7 @@ final class AppModel {
                                           : .live(baseURL: deps.defaultServerURL))
         deps.log.log(.appLaunched, ["app_version": AppDependencies.appVersion])
         network.start()
+        network.onChange = { [weak self] in self?.syncProjects() }
         for s in standins where StandIn(rawValue: s.name) != nil {
             deps.log.log(.appStandinActive, ["standin": s.name])
         }
@@ -66,6 +78,38 @@ final class AppModel {
         signedIn = keeper.signedIn
         // Downloaded projects belong to the engineer who downloaded them (security review AS-6).
         if let r = signedIn { cache.claim(forEngineer: r.engineer.engineerID) }
+        syncProjects()
+    }
+
+    /// C-02b: check every project in the background. On Wi-Fi (and with the setting on) it downloads projects that
+    /// aren't on the device and updates changed drawings; on mobile data it only marks "Update available". Called when
+    /// the app opens or comes back, after sign-in, when the connection changes and when the list is refreshed. Never
+    /// while a visit is open (it would compete with photos and scans), and one run at a time.
+    func syncProjects() {
+        // Not in screenshot mode: UI tests and the screenshot tour need the same screens every run.
+        guard !AppDependencies.screenshotMode, signedIn != nil, openVisit == nil, network.isOnline, syncTask == nil
+        else { return }
+        let allowed = autoDownloadProjects && network.isUnmetered
+        let hasDevice = deps.storage != nil
+        let sync = ProjectAutoSync(api: api, cache: cache, downloader: downloader(), log: deps.log,
+                                   freeBytes: { hasDevice ? try? DeviceFreeSpace().availableBytes() : nil })
+        syncTask = Task { [weak self] in
+            _ = await sync.run(downloadsAllowed: allowed) { n, s in
+                Task { @MainActor in self?.syncStatus[n] = s }
+            }
+            await MainActor.run {
+                guard let self else { return }
+                self.syncStatus = [:]
+                self.syncTask = nil
+                self.syncRevision += 1
+            }
+        }
+    }
+
+    /// True while a background download of this project is running (its screen waits instead of starting another).
+    func isSyncing(_ projectNumber: String) -> Bool {
+        if case .downloading = syncStatus[projectNumber] { return true }
+        return false
     }
 
     func signOut() {
@@ -114,6 +158,7 @@ final class AppModel {
     func closeVisit() {
         openVisit = nil
         visitsRevision += 1
+        syncProjects()
     }
 
     /// UX-S15: try every waiting upload now.

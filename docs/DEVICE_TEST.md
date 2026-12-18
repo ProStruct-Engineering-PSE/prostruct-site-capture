@@ -236,3 +236,13 @@ The app now uses the ProStruct green and logo, and many screens changed. Nothing
   visit: it says "Locked – …" with the reason it is waiting, and **Upload now** works when back online.
 - **U-11 v2 only:** on the 3D scan screen the map says "N gaps to fill" in words (no point or cell counts).
 
+## Automatic project download and newer drawings (C-02b)
+
+- [ ] On Wi-Fi, sign in: projects with a job type show "Getting your projects ready…", then "Ready offline", without a tap.
+- [ ] Turn Wi-Fi off (mobile data on), have the office upload a new drawing to a downloaded project, pull the list down:
+      the project shows "Update available: 1 new drawing" in orange; nothing downloads.
+- [ ] Turn Wi-Fi back on: the project updates by itself; opening it shows "Drawings updated <date>" once.
+- [ ] Settings → turn off "Download my projects on Wi-Fi": nothing downloads by itself any more.
+- [ ] Start a visit, then update the project's drawings in Hub and let the app update them (end the visit first, or
+      on another device): reopening the visit shows "Drawings changed in Design Hub after this visit started".
+

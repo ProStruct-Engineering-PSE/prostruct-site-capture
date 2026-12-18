@@ -1,5 +1,28 @@
 # Offline saving and upload
 
+## 0. Projects ready before the visit (automatic download, newer drawings)
+
+The app checks the engineer's projects by itself: when it opens or comes back, after sign-in, when the connection
+changes, and when the project list is pulled down. Never while a visit is open, and never two checks at once.
+Code: `VisitFlow/ProjectAutoSync.swift`, `VisitFlow/ProjectCache.swift`; tests: `ProjectAutoSyncTests`.
+
+- **On Wi-Fi** (not mobile data or Low Data Mode, and Settings → "Download my projects on Wi-Fi" on, the default):
+  - A project that isn't on the device is downloaded, when Design Hub gives its job type (the checklist depends on it;
+    otherwise the engineer picks the job type on the project, as before).
+  - A downloaded project whose drawings changed is updated. Only new and changed drawings are fetched; unchanged ones
+    are copied from the earlier download.
+  - Skipped when the device would have less than 2 GB free afterwards (room for photos and scans).
+- **On mobile data** (or with the setting off): nothing is downloaded; a changed project shows
+  **"Update available: 1 new drawing, 1 updated"** in orange, with **Update drawings now** on the project.
+- **What counts as changed:** Hub gives each file an ID, a size and when it last changed (`updated_at`). A new ID is a
+  new drawing (Hub archives the old version), a different size or time is an updated one, a missing ID is removed.
+  Downloads made before this have no size or time: they are not called "changed", and are fetched again in full.
+- **After an update:** the project shows **"Drawings updated 19 Dec: 1 updated"** and the names, once. A visit that
+  was started before the update shows "Drawings changed in Design Hub after this visit started" until it is finished.
+- **Resuming:** files fetched by a download that then failed are kept in `Projects/.resume/<project number>/`; the
+  next try uses them instead of fetching again. They are deleted when the download finishes or the project is removed.
+- Off in screenshot mode (UI tests and the screenshot tour need the same screens every run).
+
 ## 1. Saving (on the iPad)
 
 Each visit is a folder in the app container: `Visits/<visit id>/`. It holds:
