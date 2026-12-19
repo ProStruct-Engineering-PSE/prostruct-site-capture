@@ -15,12 +15,12 @@ Linux Swift toolchain for this round came from the `swift:6.0-noble` image layer
 |---|---|---|
 | A 9 checklist items | done, NEEDS DEVICE TEST | New items BLD-4, FL-2, GC-6, GC-7, REM-4; WT-1, FN-1, FN-2, RF-1, RF-3 extended; `plangen_map` on items (hidden from the engineer); optional package fields; review list for the US engineer in `docs/CHECKLIST.md` §8 |
 | B Visit modes | done, NEEDS DEVICE TEST | `visit_mode` full / structure_only / verify_drawings (`CaptureModels/VisitMode.swift`, `VisitFlow/VisitModes.swift`); mode-optional items carry `mode_scope`; structure-only sample `V20261229-S5N4H8ZD`; site records may have no wall (null + reason) |
-| C Pins on drawings | in progress | |
-| D1 Framing on the plan | in progress | |
+| C Pins on drawings | done, NEEDS DEVICE TEST | Optional package file `drawing_pins.json` (PACKAGE_SCHEMA §4c, D-PIN-1..11); `PinClosing`; Check drawings screens compiled on macOS, never run; sample `V20270105-D7W3K9PB` |
+| D1 Framing on the plan | done, NEEDS DEVICE TEST | Optional package file `framing_plan.json` (PACKAGE_SCHEMA §4b, D-FP-1..11); placing is optional and never blocks finishing; sketch grid for floors with no scan |
 | D2 Plan generator export | done (draft, waits for Utsav, Q-EXP-1..8) | `tools/plangen_export/`, sample in `samples/plangen_export/` |
-| E Draft sheets | in progress | |
-| F Documents | in progress | `docs/FIELD_STUDY.md` done |
-| Review of each Part | todo | |
+| E Draft sheets | done (draft, waits for Utsav and the drafters, Q-SH-1..5) | `tools/sheets/make_sheets.py`, sample output in `samples/sheets/` for three sample packages (D-SH-1..11) |
+| F Documents | done | `docs/FIELD_STUDY.md`, `docs/PLANGEN_HANDOFF_PROPOSAL.md`, round 3 sections in GO_LIVE, DECISIONS, DEVICE_TEST |
+| Review of each Part | in progress | One independent reviewer per Part (A, B, C, D, E, F) started 2026-12-19 from `3ef0535` |
 
 ## v1 fixes ready for retest
 
@@ -268,3 +268,6 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   message tag `[demo-video]`. Test builds' screenshot mode now shows a dot where the screen is touched
   (`AppShell/TouchDots.swift`, not in Release). Camera and LiDAR can't run on a simulator: narrated, not shown.
 - 2026-12-18: Round 3 started on `claude/site-capture-round3`. Parts A, B, D2 merged (Swift 513, server 227, validator 78 tests; ci green, app compiles on macos-15). Fixed a chance failure in `server/test/google.test.ts`.
+- 2026-12-19: Round 3 resumed by the watchdog (the first session stopped at `3ef0535` with Parts C, D1, E, F merged but
+  not marked). At `3ef0535`: `make test` green (Swift 615 test functions, server 227), ci green, app compiled on macOS at
+  `f01b8be` (no app change since). Independent review of each Part started.
