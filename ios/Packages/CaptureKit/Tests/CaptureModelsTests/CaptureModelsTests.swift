@@ -53,6 +53,7 @@ final class PackageRoundTripTests: XCTestCase {
             try assertRoundTrip(MeasurementsFile.self, pkg.appendingPathComponent("measurements.json"))
             try assertRoundTrip(ChecklistFile.self, pkg.appendingPathComponent("checklist.json"))
             try assertRoundTrip(SiteAnswersFile.self, pkg.appendingPathComponent("site_answers.json"))
+            try assertRoundTrip(FramingPlanFile.self, pkg.appendingPathComponent("framing_plan.json"))
             for name in try FileManager.default.contentsOfDirectory(atPath: pkg.appendingPathComponent("photos").path)
             where name.hasSuffix(".json") {
                 try assertRoundTrip(PhotoMeta.self, pkg.appendingPathComponent("photos/\(name)"))

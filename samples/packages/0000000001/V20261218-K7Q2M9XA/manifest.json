@@ -63,6 +63,12 @@
       "content_type": "model/vnd.usdz+zip"
     },
     {
+      "path": "framing_plan.json",
+      "bytes": 3816,
+      "sha256": "4fec2b7ebc0392d8577a90c10f3355d842d5dafc1153d86e9b20baa7ad5fe934",
+      "content_type": "application/json"
+    },
+    {
       "path": "measurements.json",
       "bytes": 1777,
       "sha256": "a6e91b01bcd3633df204722ca208064ae65b45dcc3800057ebaedc85aa2f4c6c",

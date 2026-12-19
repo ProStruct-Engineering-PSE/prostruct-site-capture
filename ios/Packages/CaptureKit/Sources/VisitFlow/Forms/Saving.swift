@@ -41,6 +41,8 @@ public struct FormSaver {
         if let wallType = built as? Record<WallTypeValues> {
             for change in WallTypes.changesAfterTypeUpdate(wallType, in: writer.draft) { try writer.apply(change) }
         }
+        // A wall marked bearing is on the framing plan; one that no longer is, is taken off it (FramingPlacement.swift).
+        if let wall = built as? Record<WallValues> { try FramingPlacement.syncBearingRun(wall, saver: self) }
         try markDone(itemIDs, capture: id)
         try AutoProgress.apply(writer)
         log.log(.captureFormSaved, ["visit_id": writer.draft.visitID, "element_id": id])

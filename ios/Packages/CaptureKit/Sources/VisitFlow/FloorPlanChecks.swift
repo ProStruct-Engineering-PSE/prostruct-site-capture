@@ -44,10 +44,11 @@ extension ReviewOutcome {
     /// This outcome plus the floor-plan blockers (each once). Used wherever the gate decides about sealing.
     public func addingFloorPlanChecks(_ d: VisitDraft) -> ReviewOutcome {
         let extra = FloorPlanChecks.sealBlockers(d).filter { !blocking.contains($0) }
-        guard !extra.isEmpty else { return self }
+        guard !extra.isEmpty else { return addingFramingChecks(d) }
         var t = targets
         let originWords = Set(BuildingSetup.missingOrigin(d))
         for m in extra { t[m] = ReviewTarget(step: originWords.contains(m) ? .building : .rooms) }
         return ReviewOutcome(canSeal: false, blocking: blocking + extra, warnings: warnings, targets: t)
+            .addingFramingChecks(d)
     }
 }

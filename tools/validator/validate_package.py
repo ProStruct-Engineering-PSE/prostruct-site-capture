@@ -8,14 +8,15 @@ Exit code 0 = valid, 1 = invalid, 2 = usage error. Python 3.10+, standard librar
 Checks: JSON schemas (contracts/package-schema/v0.1), every listed file present with the right size and SHA-256, no
 unlisted files, project number and visit ID the same everywhere, null values have reasons, references point at real
 elements, tape checks, wall types, removal sources, site answers (every site-visit question closed, exact text, values
-equal to the elements they name), checklist review gate, visit mode (manifest visit_mode + checklist mode_scope), and
-no email addresses or phone numbers in any text.
+equal to the elements they name), checklist review gate, visit mode (manifest visit_mode + checklist mode_scope),
+framing on the plan (the optional framing_plan.json), and no email addresses or phone numbers in any text.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import math
 import pathlib
 import re
 import sys
@@ -24,6 +25,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA_DIRS = [HERE / "schemas" / "v0.1", HERE.parents[1] / "contracts" / "package-schema" / "v0.1"]
 DATA_FILES = {"floorplan.json": "floorplan", "structure.json": "structure", "site.json": "site",
               "measurements.json": "measurements", "checklist.json": "checklist", "site_answers.json": "site_answers"}
+# Files a package may have (added after format 0.1 first shipped). Missing = fine.
+OPTIONAL_DATA_FILES = {"framing_plan.json": "framing_plan"}
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<![\w.])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w.])")
 TYPE_MAP = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
@@ -247,6 +250,12 @@ def validate(folder: pathlib.Path, questions_path: pathlib.Path | None = None,
             for i, rec in enumerate(obj.get(list_key, []) or []):
                 if isinstance(rec, dict):
                     check_evidence(rec, rec_schema, f"{name} {list_key}[{i}] {rec.get('id', '')}".strip(), rep)
+    for name, schema_name in OPTIONAL_DATA_FILES.items():
+        if (folder / name).exists():
+            obj = load_json(folder / name, rep)
+            if obj is not None:
+                data[schema_name] = obj
+                check_schema(obj, schemas[schema_name], name, rep)
     photos, notes = {}, {}
     for p in sorted(folder.glob("photos/*.json")):
         obj = load_json(p, rep)
@@ -293,6 +302,7 @@ def validate(folder: pathlib.Path, questions_path: pathlib.Path | None = None,
     check_references(data, photos, notes, rep, manifest)
     check_site_answers(data, questions_path, photos, rep)
     check_checklist(data, manifest, rep)
+    check_framing_plan(data, rep)
 
     for name, obj in data.items():
         scan_text(obj, name + ".json", rep)
@@ -569,6 +579,205 @@ def check_checklist(data, manifest, rep: Report):
             if manifest["checklist_summary"].get(k) != v:
                 rep.err("manifest.json checklist_summary", f"{k} is {manifest['checklist_summary'].get(k)}, "
                                                            f"checklist.json gives {v}")
+
+
+# ---------------------------------------------------------------- framing on the plan (framing_plan.json, optional)
+
+FRAMING_SHAPE = {"joists": "area", "ceiling_joists": "area", "rafters": "area", "beam": "line", "girder": "line",
+                 "header": "line", "post": "point", "bearing_wall": "line"}
+FRAMING_MEMBER = {"joists": "joist", "ceiling_joists": "ceiling_joist", "rafters": "rafter", "beam": "beam",
+                  "girder": "girder", "header": "header", "post": "post"}
+# A point this far outside the building's walls on its floor is probably a slip: a warning, never an error.
+FRAMING_OUTSIDE_FT = 5.0
+# A beam drawn this many degrees away from its member's recorded direction: a warning.
+FRAMING_DIRECTION_DEG = 10.0
+
+
+def _reason_ok(reasons, field):
+    return len(str(reasons.get(field) or "").strip()) >= 3
+
+
+def _distinct(points):
+    out = []
+    for p in points:
+        if p not in out:
+            out.append(p)
+    return len(out)
+
+
+def check_framing_plan(data, rep: Report):
+    """Rules of framing_plan.json (docs/PACKAGE_SCHEMA.md). The Swift copy is CaptureModels/FramingPlan.swift."""
+    plan = data.get("framing_plan")
+    if not isinstance(plan, dict):
+        return
+    fp = data.get("floorplan") or {}
+    walls = {w.get("id"): w for w in fp.get("walls", []) if isinstance(w, dict)}
+    rooms = {r.get("id"): r for r in fp.get("rooms", []) if isinstance(r, dict)}
+    buildings = {b.get("id") for b in fp.get("buildings", []) if isinstance(b, dict)}
+    building_floors = {(f.get("building_id"), f.get("id")) for f in fp.get("floors", []) if isinstance(f, dict)}
+    members = {m.get("id"): m for m in (data.get("structure") or {}).get("members", []) if isinstance(m, dict)}
+    scanned = {(w.get("building_id"), w.get("floor_id")) for w in walls.values()}
+    element_ids = set(all_elements(data))
+
+    def floor_frame(rec):
+        return "floorplan" if (rec.get("building_id"), rec.get("floor_id")) in scanned else "sketch"
+
+    seen = set()
+    sketches = {}
+    for i, s in enumerate(plan.get("sketch_rooms") or []):
+        if not isinstance(s, dict):
+            continue
+        where = f"framing_plan.json sketch_rooms[{i}] {s.get('id', '')}".strip()
+        if s.get("id") in seen or s.get("id") in element_ids:
+            rep.err(where, "ID is used twice")
+        seen.add(s.get("id"))
+        sketches[s.get("id")] = s
+        if s.get("building_id") not in buildings:
+            rep.err(where, f"building '{s.get('building_id')}' does not exist in this package")
+        if (s.get("building_id"), s.get("floor_id")) not in building_floors:
+            rep.err(where, f"floor '{s.get('floor_id')}' does not exist in this package")
+        if floor_frame(s) != "sketch":
+            rep.err(where, "this floor has scanned walls, so it can't have a sketch")
+        if isinstance(s.get("points"), list) and _distinct(s["points"]) < 3:
+            rep.err(where, "needs at least 3 different corners")
+        if s.get("method") != "estimated":
+            rep.err(where, "a sketch is always method 'estimated'")
+        if s.get("null_reasons") or s.get("method_by_field"):
+            rep.err(where, "null_reasons and method_by_field must be empty")
+
+    bearing_walls = set()
+    for i, r in enumerate(plan.get("runs") or []):
+        if not isinstance(r, dict):
+            continue
+        where = f"framing_plan.json runs[{i}] {r.get('id', '')}".strip()
+        kind, shape, frame, points = r.get("kind"), r.get("shape"), r.get("frame"), r.get("points")
+        reasons = r.get("null_reasons") or {}
+        if r.get("id") in seen or r.get("id") in element_ids:
+            rep.err(where, "ID is used twice")
+        seen.add(r.get("id"))
+        if kind in FRAMING_SHAPE and shape != FRAMING_SHAPE[kind]:
+            rep.err(where, f"a {kind} run is drawn as {FRAMING_SHAPE[kind]}, not {shape}")
+        if r.get("building_id") not in buildings:
+            rep.err(where, f"building '{r.get('building_id')}' does not exist in this package")
+        if (r.get("building_id"), r.get("floor_id")) not in building_floors:
+            rep.err(where, f"floor '{r.get('floor_id')}' does not exist in this package")
+        # One frame per floor: the scanned plan where the floor has walls, the sketch where it has none.
+        if frame != floor_frame(r):
+            rep.err(where, "frame must be 'sketch': this floor has no scanned walls" if floor_frame(r) == "sketch"
+                    else "frame must be 'floorplan': this floor has scanned walls (frames are never mixed on a floor)")
+
+        wall_holds_position = False
+        member = None
+        if kind == "bearing_wall":
+            if r.get("member_id") is not None:
+                rep.err(where, "a bearing wall run has no member_id")
+            wid = r.get("wall_id")
+            if wid is not None:
+                wall = walls.get(wid)
+                if wall is None:
+                    rep.err(where, f"wall '{wid}' does not exist in this package")
+                else:
+                    wall_holds_position = True
+                    if wall.get("bearing") is not True:
+                        rep.err(where, f"wall '{wid}' is not marked bearing: true (only walls confirmed on site)")
+                    if (wall.get("building_id"), wall.get("floor_id")) != (r.get("building_id"), r.get("floor_id")):
+                        rep.err(where, f"wall '{wid}' is on another floor or building")
+                    if wid in bearing_walls:
+                        rep.err(where, f"wall '{wid}' already has a bearing wall run")
+                    bearing_walls.add(wid)
+                if frame == "sketch":
+                    rep.err(where, "a run on the sketch can't name a scanned wall")
+            elif frame == "floorplan":
+                rep.err(where, "a bearing wall on the scanned plan needs wall_id")
+            elif not _reason_ok(reasons, "wall_id"):
+                rep.err(where, "'wall_id' is null without a reason in null_reasons")
+        else:
+            if r.get("wall_id") is not None:
+                rep.err(where, "only a bearing wall run has wall_id")
+            mid = r.get("member_id")
+            if mid is None:
+                rep.err(where, "needs member_id (sizes and spacing live on the member)")
+            elif mid not in members:
+                rep.err(where, f"member '{mid}' does not exist in this package")
+            else:
+                member = members[mid]
+                if member.get("type") != FRAMING_MEMBER.get(kind):
+                    rep.err(where, f"kind {kind} does not match member '{mid}' ({member.get('type')})")
+        if "wall_id" in reasons and (r.get("wall_id") is not None or kind != "bearing_wall"):
+            rep.err(where, "null_reasons gives a reason for 'wall_id', which only a bearing wall on the sketch needs")
+
+        rid = r.get("room_id")
+        if rid is not None:
+            if frame == "sketch":
+                rep.err(where, "a run on the sketch can't name a scanned room")
+            if rid not in rooms:
+                rep.err(where, f"room '{rid}' does not exist in this package")
+            elif rooms[rid].get("floor_id") != r.get("floor_id"):
+                rep.err(where, f"room '{rid}' is on another floor")
+        sid = r.get("sketch_room_id")
+        if sid is not None:
+            if frame != "sketch":
+                rep.err(where, "sketch_room_id only on the sketch")
+            s = sketches.get(sid)
+            if s is None:
+                rep.err(where, f"sketch room '{sid}' does not exist in this package")
+            elif (s.get("building_id"), s.get("floor_id")) != (r.get("building_id"), r.get("floor_id")):
+                rep.err(where, f"sketch room '{sid}' is on another floor or building")
+
+        if isinstance(points, list):
+            if wall_holds_position:
+                rep.err(where, "a bearing wall that names its wall has points: null (the wall holds the position)")
+            if "points" in reasons:
+                rep.err(where, "null_reasons gives a reason for 'points' but it has a value")
+            n = _distinct(points)
+            if shape == "area" and n < 3:
+                rep.err(where, "an area needs at least 3 different points")
+            if shape == "line" and (len(points) != 2 or n != 2):
+                rep.err(where, "a line needs exactly 2 different points")
+            if shape == "point" and len(points) != 1:
+                rep.err(where, "a point needs exactly 1 point")
+            if r.get("method") is None:
+                rep.err(where, "has a position but no method")
+            if frame == "sketch" and r.get("method") != "estimated":
+                rep.err(where, "a position on the sketch is always method 'estimated' (never a measurement)")
+        elif points is None:
+            if wall_holds_position:
+                if "points" in reasons:
+                    rep.err(where, "null_reasons gives a reason for 'points', but the wall holds the position")
+            elif "points" not in reasons:
+                rep.err(where, "'points' is null without a reason in null_reasons (never a guess)")
+            elif not _reason_ok(reasons, "points"):
+                rep.err(where, "the reason for 'points' is blank or too short (at least 3 characters)")
+            if r.get("method") is not None:
+                rep.err(where, "no position, so no method")
+        for f in reasons:
+            if f not in ("points", "wall_id"):
+                rep.err(where, f"null_reasons names unknown field '{f}'")
+        if r.get("method_by_field"):
+            rep.err(where, "method_by_field must be empty")
+
+        # Warnings: likely slips, never errors.
+        if frame == "floorplan" and isinstance(points, list):
+            ends = [p for w in walls.values() if (w.get("building_id"), w.get("floor_id")) ==
+                    (r.get("building_id"), r.get("floor_id")) for p in (w.get("start"), w.get("end"))
+                    if isinstance(p, dict)]
+            if ends:
+                lo_x, hi_x = min(p["x_ft"] for p in ends), max(p["x_ft"] for p in ends)
+                lo_y, hi_y = min(p["y_ft"] for p in ends), max(p["y_ft"] for p in ends)
+                m = FRAMING_OUTSIDE_FT
+                if any(isinstance(p, dict) and not (lo_x - m <= p.get("x_ft", 0) <= hi_x + m
+                                                    and lo_y - m <= p.get("y_ft", 0) <= hi_y + m) for p in points):
+                    rep.warn(where, f"a point is more than {m:g} ft outside the walls of this floor: check where it "
+                                    "was placed")
+        if shape == "line" and member and isinstance(points, list) and len(points) == 2 \
+                and member.get("direction") is not None and all(isinstance(p, dict) for p in points):
+            want = {"x": 0.0, "y": 90.0}.get(member["direction"], member["direction"])
+            drawn = math.degrees(math.atan2(points[1]["y_ft"] - points[0]["y_ft"],
+                                            points[1]["x_ft"] - points[0]["x_ft"])) % 180
+            off = abs(drawn - float(want) % 180)
+            if min(off, 180 - off) > FRAMING_DIRECTION_DEG:
+                rep.warn(where, f"the line is drawn {min(off, 180 - off):.0f} degrees away from the direction "
+                                f"recorded on member '{r.get('member_id')}'")
 
 
 def main(argv=None):
