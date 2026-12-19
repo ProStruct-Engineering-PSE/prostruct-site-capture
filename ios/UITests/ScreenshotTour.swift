@@ -521,7 +521,7 @@ final class ScreenshotTour: XCTestCase {
                        app.navigationBars["On the plan"].waitForExistence(timeout: 4) {
                         pause(1)
                         shot(name + "-placed-sheet")
-                        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Along x'")).firstMatch, wait: 1)
+                        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Left to right'")).firstMatch, wait: 1)
                         pause(1)
                         tap(app.navigationBars["On the plan"].buttons["Done"], wait: 2)
                         pause(1.5)

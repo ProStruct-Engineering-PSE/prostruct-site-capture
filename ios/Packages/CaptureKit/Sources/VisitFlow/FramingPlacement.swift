@@ -381,11 +381,9 @@ public enum FramingPlacement {
     }
 
     public static func directionWords(_ dir: Direction) -> String {
-        switch dir {
-        case .x: return "along x"
-        case .y: return "along y"
-        case .degrees(let v): return "\(StepTasks.plain(v))° from x toward y"
-        }
+        // Plain words on the plan (round 3 review); the stored direction is unchanged.
+        let w = PlanDirectionWords.words(dir)
+        return w.prefix(1).lowercased() + w.dropFirst()
     }
 
     /// The building and floors that can hold framing, in order.

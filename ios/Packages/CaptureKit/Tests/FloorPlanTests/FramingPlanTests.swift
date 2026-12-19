@@ -103,11 +103,16 @@ final class FramingPlanTests: XCTestCase {
         XCTAssertEqual(at(84).direction, .degrees(84))
         XCTAssertEqual(at(174).direction, .degrees(174))
         // The screen says what happened, and the exact angle can be kept instead.
-        XCTAssertEqual(at(3).text, "Along x (you drew 3° off; within 5° counts as x)")
-        XCTAssertEqual(at(86).text, "Along y (you drew 4° off; within 5° counts as y)")
+        XCTAssertEqual(at(3).text, "Left to right on the plan (you drew 3° off; within 5° counts as left to right)")
+        XCTAssertEqual(at(86).text, "Up and down on the plan (you drew 4° off; within 5° counts as up and down)")
         XCTAssertEqual(at(3).exactDirection, .degrees(3))
-        XCTAssertEqual(at(0).text, "Along x")
-        XCTAssertEqual(at(30).text, "30° from x toward y")
+        XCTAssertEqual(at(0).text, "Left to right on the plan")
+        XCTAssertEqual(at(30).text, "At an angle: 30° up from left to right")
+        // Round 3 review: no "x", "y" or "from x toward y" on the plan screen.
+        for t in [at(0).text, at(3).text, at(86).text, at(30).text, PlanDirectionWords.footer,
+                  PlanDirectionWords.leftRightButton, PlanDirectionWords.upDownButton] {
+            XCTAssertFalse(t.contains(" x") || t.contains(" y") || t.hasPrefix("x") || t.contains("toward y"), t)
+        }
     }
 
     // MARK: shapes

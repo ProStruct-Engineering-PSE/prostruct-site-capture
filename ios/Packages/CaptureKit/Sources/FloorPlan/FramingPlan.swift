@@ -58,17 +58,38 @@ public struct TappedDirection: Equatable, Sendable {
     /// The angle as saved when the engineer does not want the axis: rounded to a whole degree.
     public var exactDirection: Direction { Direction.fromDegrees(exactDegrees.rounded()) }
 
-    /// One line for the screen, e.g. `Along x (you drew 3° off; within 5° counts as x)`.
+    /// One line for the screen, e.g. `Left to right on the plan (you drew 3° off; within 5° counts as left to right)`.
     public var text: String {
         let off: Double
         switch direction {
         case .x: off = min(exactDegrees, 180 - exactDegrees)
         case .y: off = abs(exactDegrees - 90)
-        case .degrees(let d): return "\(Int(d))° from x toward y"
+        case .degrees: return PlanDirectionWords.words(direction)
         }
-        let axis = direction == .x ? "x" : "y"
-        guard snapped else { return "Along \(axis)" }
-        return "Along \(axis) (you drew \(Int(off.rounded()))° off; within \(Int(FramingGeometry.axisSnapDegrees))° counts as \(axis))"
+        let axis = direction == .x ? "left to right" : "up and down"
+        guard snapped else { return PlanDirectionWords.words(direction) }
+        return PlanDirectionWords.words(direction)
+            + " (you drew \(Int(off.rounded()))° off; within \(Int(FramingGeometry.axisSnapDegrees))° counts as \(axis))"
+    }
+}
+
+/// Direction words on the framing plan screen (round 3 review: "Along x →", "N° from x toward y" were not plain).
+/// The plan is drawn with the building's x to the right and y up the page, so the screen says left to right and up
+/// and down. The stored direction is unchanged: "x", "y" or degrees counter-clockwise from x.
+public enum PlanDirectionWords {
+    public static let leftRightButton = "Left to right on the plan  ↔"
+    public static let upDownButton = "Up and down on the plan  ↕"
+    public static let footer = "Left to right on this plan is the building's first direction from Building setup "
+        + "(usually along the front wall); up and down is the second. An angle is measured from left to right, turning up."
+
+    public static func words(_ d: Direction) -> String {
+        switch d {
+        case .x: return "Left to right on the plan"
+        case .y: return "Up and down on the plan"
+        case .degrees(let v):
+            let n = v == v.rounded() ? String(Int(v)) : String(format: "%.1f", v)
+            return "At an angle: \(n)° up from left to right"
+        }
     }
 }
 

@@ -665,8 +665,8 @@ struct FramingRunSheet: View {
         if let m = member, !vm.isSealed {
             if r.values.shape != .point {
                 Section {
-                    Button("Along x  →") { setDirection(m.id, .x) }.frame(minHeight: 44)
-                    Button("Along y  ↑") { setDirection(m.id, .y) }.frame(minHeight: 44)
+                    Button(PlanDirectionWords.leftRightButton) { setDirection(m.id, .x) }.frame(minHeight: 44)
+                    Button(PlanDirectionWords.upDownButton) { setDirection(m.id, .y) }.frame(minHeight: 44)
                     if r.values.shape == .line, let pts = r.values.points, pts.count == 2,
                        let t = FramingGeometry.direction(from: pts[0], to: pts[1]) {
                         Button("Same as the line drawn (\(t.text))") { setDirection(m.id, t.direction) }.frame(minHeight: 44)
@@ -674,7 +674,7 @@ struct FramingRunSheet: View {
                     if r.values.points != nil {
                         Button("Tap two points on the plan") { onTwoTaps(m.id); dismiss() }.frame(minHeight: 44)
                     }
-                } header: { Text("Which way it runs") } footer: { Text(DirectionRow.plainHelp) }
+                } header: { Text("Which way it runs") } footer: { Text(PlanDirectionWords.footer) }
             }
             Section {
                 Button("Edit size and spacing") {

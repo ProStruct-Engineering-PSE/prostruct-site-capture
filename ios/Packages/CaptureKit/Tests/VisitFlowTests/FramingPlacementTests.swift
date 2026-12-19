@@ -172,7 +172,7 @@ final class FramingPlacementTests: XCTestCase {
         // The run has no direction field at all.
         guard case .object(let o)? = try? PackageJSON.tree(run(id)!) else { return XCTFail() }
         XCTAssertNil(o["direction"])
-        XCTAssertEqual(FramingPlacement.detail(run: run(id)!, in: d), "Runs along y")
+        XCTAssertEqual(FramingPlacement.detail(run: run(id)!, in: d), "Runs up and down on the plan")
         XCTAssertEqual(FramingDrawing.marks(buildingID: "B-1", floor: .first, in: d)[0].arrow?.map(\.xFt), [6.25, 6.25])
     }
 
