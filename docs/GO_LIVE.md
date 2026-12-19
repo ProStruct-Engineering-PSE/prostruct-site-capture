@@ -120,6 +120,16 @@ round 3 against the dev server on the Mac, started from the round 3 checkout (`d
 3. When it passes, the branch is merged into the v1 work (one pull request, opened only when Talha asks). Render then
    deploys the server with the round 3 schema; until that deploy is live, do not use a round 3 app against Render.
 
+### Deploy order (decided by Talha, D-R3-6): server first, then the app
+
+1. **First** deploy the round 3 server (Render, after the merge into v1) and check it is live.
+2. **Only then** give anyone a round 3 app build (TestFlight or Expo).
+
+Why: the v1 server refuses every package that has `visit_mode` in its manifest (`PACKAGE_INVALID`), and the round 3
+app writes `visit_mode` in every visit. A round 3 app against a v1 server can't finish a single visit. The other way
+round is safe: the round 3 server accepts packages from the v1 app (checked on all six sample packages). Never roll
+the server back to v1 while round 3 apps are in use.
+
 ## 9. Plan generator hand-off (Utsav)
 
 Send Utsav `docs/PLANGEN_HANDOFF_PROPOSAL.md` (one page) with the sample folders `samples/plangen_export/` and
