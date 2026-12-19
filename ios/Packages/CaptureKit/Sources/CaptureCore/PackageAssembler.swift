@@ -107,6 +107,8 @@ public enum PackageAssembler {
             let checklist = checklistFile(d)
             try put(PackageJSON.encode(checklist), PackageFormat.checklist)
             try put(SiteQuestionsFormat.writeAnswers(siteAnswersFile(d)), PackageFormat.siteAnswers)
+            // Optional file: only a visit with drawing pins has it.
+            if let pins = d.drawingPinsFile { try put(PackageJSON.encode(pins), PackageFormat.drawingPins) }
             for p in d.photos {
                 try put(PackageJSON.encode(p), PackageFormat.photoMeta(p.id))
                 try copy(p.file)
@@ -185,7 +187,8 @@ public enum PackageAssembler {
             }
             return .init(id: e.id, source: e.source, section: e.section, title: e.title, how: e.how,
                          required: e.required, status: p.status, reason: p.reason, captures: p.captures,
-                         modeScope: e.modeScope)
+                         modeScope: e.modeScope,
+                         closedByPins: p.status == .closedWithReason ? p.closedByPins : nil)
         }
         return ChecklistFile(projectNumber: d.project.projectNumber ?? "", visitID: d.visitID, jobType: d.project.jobType,
                              standardListVersion: d.standardListVersion, questionSetID: d.questions?.questionSetID,

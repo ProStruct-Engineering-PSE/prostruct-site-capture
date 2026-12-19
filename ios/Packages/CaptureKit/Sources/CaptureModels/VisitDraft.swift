@@ -67,8 +67,12 @@ public struct ItemProgress: Codable, Equatable, Sendable {
     public var status: ChecklistFile.Status
     public var reason: String?
     public var captures: [String]
-    public init(status: ChecklistFile.Status = .notDone, reason: String? = nil, captures: [String] = []) {
-        self.status = status; self.reason = reason; self.captures = captures
+    /// Set only while the item is closed by drawing pins (status `closedWithReason`, the reason written from the
+    /// pins): the pins that closed it. Nil otherwise. Only `PinClosing` (VisitFlow/DrawingPins.swift) writes it.
+    public var closedByPins: [String]?
+    public init(status: ChecklistFile.Status = .notDone, reason: String? = nil, captures: [String] = [],
+                closedByPins: [String]? = nil) {
+        self.status = status; self.reason = reason; self.captures = captures; self.closedByPins = closedByPins
     }
 }
 
@@ -112,6 +116,8 @@ public struct VisitDraft: Codable, Equatable, Sendable {
     /// What kind of visit this is (see VisitMode.swift). Nil in visits saved before modes existed = a full visit;
     /// read it through `mode`. Changed only by `VisitChange.setVisitMode`, which also re-scopes the checklist.
     public var visitMode: VisitMode?
+    /// Drawing pins (see DrawingPins.swift). Nil in visits with no pin yet; read them through `pins`.
+    public var drawingPins: DrawingPinsDraft?
 
     public init(visitID: String, project: ProjectRef, engineer: EngineerRef, replaces: String? = nil,
                 startedAt: String, device: Manifest.Device, standinsActive: [String], checklist: [ChecklistEntry],
@@ -128,6 +134,7 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         self.measurements = MeasurementsFile(projectNumber: pn, visitID: visitID)
         self.photos = []; self.notes = []; self.scannedRooms = []; self.captureState = nil
         self.visitMode = nil
+        self.drawingPins = nil
     }
 
     /// Take a deleted photo or note ID out of everything that names it.
@@ -148,6 +155,7 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         for i in answers.indices { answers[i].photos.removeAll { $0 == id } }
         for k in progress.keys { progress[k]?.captures.removeAll { $0 == id } }
         for i in notes.indices where notes[i].photoID == id { notes[i].photoID = nil }
+        for i in (drawingPins?.pins ?? []).indices { drawingPins?.pins[i].photos.removeAll { $0 == id } }
     }
 
     /// Every element ID in the draft (walls, members, ...), for reference checks and pickers.
@@ -211,6 +219,11 @@ public enum VisitChange: Codable, Equatable, Sendable {
     /// Choose or change the visit mode. Items move between required and optional (`VisitModeRules.apply`); nothing
     /// captured is deleted, and what the engineer recorded against an item stays.
     case setVisitMode(VisitMode)
+    /// Add or change a drawing pin, with the drawing it is on. A place outside the page is refused: a pin is only
+    /// ever where the engineer tapped.
+    case upsertPin(DrawingPin, drawing: PinnedDrawing)
+    /// Delete a pin. Its number is not given again.
+    case removePin(id: String)
 
     /// Apply to a draft. Pure: no I/O. Sealed drafts accept nothing.
     public func apply(to d: inout VisitDraft) throws {
@@ -293,6 +306,16 @@ public enum VisitChange: Codable, Equatable, Sendable {
         case .setVisitMode(let mode):
             d.visitMode = mode
             d.checklist = VisitModeRules.apply(mode, to: d.checklist)
+        case .upsertPin(let pin, let drawing):
+            guard pin.isOnPage, pin.drawingFileID == drawing.fileID else { throw VisitChangeError.pinOutsidePage }
+            var state = d.drawingPins ?? DrawingPinsDraft()
+            if let i = state.pins.firstIndex(where: { $0.id == pin.id }) { state.pins[i] = pin } else { state.pins.append(pin) }
+            if let i = state.drawings.firstIndex(where: { $0.fileID == drawing.fileID }) { state.drawings[i] = drawing }
+            else { state.drawings.append(drawing) }
+            state.lastNumber = max(state.lastNumber, pin.number)
+            d.drawingPins = state
+        case .removePin(let id):
+            d.drawingPins?.pins.removeAll { $0.id == id }
         }
     }
 }
@@ -303,4 +326,6 @@ public enum VisitChangeError: Error, Equatable, Sendable {
     case removalNeedsSource
     /// The end time is before the start time (the device clock moved backwards).
     case endBeforeStart
+    /// A drawing pin whose place is not on the page (or that names another drawing than the one given).
+    case pinOutsidePage
 }

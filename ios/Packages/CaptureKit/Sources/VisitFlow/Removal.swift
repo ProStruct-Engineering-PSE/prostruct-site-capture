@@ -33,6 +33,9 @@ public enum Removal {
         if d.answers.contains(where: { $0.elementIDs.contains(id) }) {
             return "An office question's answer is about this. Change that answer first."
         }
+        if let pin = d.pins.first(where: { $0.elementIDs.contains(id) }) {
+            return "Pin \(pin.number) on a drawing says this is different from the drawing. Change or delete that pin first."
+        }
         guard d.allElementIDs.contains(id) else { return "This is no longer in the visit." }
         return nil
     }

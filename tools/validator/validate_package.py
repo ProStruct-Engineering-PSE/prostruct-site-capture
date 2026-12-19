@@ -8,8 +8,9 @@ Exit code 0 = valid, 1 = invalid, 2 = usage error. Python 3.10+, standard librar
 Checks: JSON schemas (contracts/package-schema/v0.1), every listed file present with the right size and SHA-256, no
 unlisted files, project number and visit ID the same everywhere, null values have reasons, references point at real
 elements, tape checks, wall types, removal sources, site answers (every site-visit question closed, exact text, values
-equal to the elements they name), checklist review gate, visit mode (manifest visit_mode + checklist mode_scope), and
-no email addresses or phone numbers in any text.
+equal to the elements they name), checklist review gate, visit mode (manifest visit_mode + checklist mode_scope),
+drawing pins (the optional drawing_pins.json + checklist closed_by_pins), and no email addresses or phone numbers in any
+text.
 """
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 SCHEMA_DIRS = [HERE / "schemas" / "v0.1", HERE.parents[1] / "contracts" / "package-schema" / "v0.1"]
 DATA_FILES = {"floorplan.json": "floorplan", "structure.json": "structure", "site.json": "site",
               "measurements.json": "measurements", "checklist.json": "checklist", "site_answers.json": "site_answers"}
+# Files a package may have. Checked like the data files when present (schema, project and visit IDs, photo IDs, text).
+OPTIONAL_DATA_FILES = {"drawing_pins.json": "drawing_pins"}
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<![\w.])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w.])")
 TYPE_MAP = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
@@ -247,6 +250,13 @@ def validate(folder: pathlib.Path, questions_path: pathlib.Path | None = None,
             for i, rec in enumerate(obj.get(list_key, []) or []):
                 if isinstance(rec, dict):
                     check_evidence(rec, rec_schema, f"{name} {list_key}[{i}] {rec.get('id', '')}".strip(), rep)
+    for name, schema_name in OPTIONAL_DATA_FILES.items():
+        if (folder / name).is_file():
+            obj = load_json(folder / name, rep)
+            if obj is not None:
+                check_schema(obj, schemas[schema_name], name, rep)
+                if isinstance(obj, dict):
+                    data[schema_name] = obj
     photos, notes = {}, {}
     for p in sorted(folder.glob("photos/*.json")):
         obj = load_json(p, rep)
@@ -293,6 +303,7 @@ def validate(folder: pathlib.Path, questions_path: pathlib.Path | None = None,
     check_references(data, photos, notes, rep, manifest)
     check_site_answers(data, questions_path, photos, rep)
     check_checklist(data, manifest, rep)
+    check_drawing_pins(data, rep)
 
     for name, obj in data.items():
         scan_text(obj, name + ".json", rep)
@@ -569,6 +580,138 @@ def check_checklist(data, manifest, rep: Report):
             if manifest["checklist_summary"].get(k) != v:
                 rep.err("manifest.json checklist_summary", f"{k} is {manifest['checklist_summary'].get(k)}, "
                                                            f"checklist.json gives {v}")
+
+
+def _same(a, b):
+    """Equal as JSON values (Python treats True == 1, so the kind is compared too)."""
+    return a == b and isinstance(a, bool) == isinstance(b, bool)
+
+
+def check_drawing_pins(data, rep: Report):
+    """drawing_pins.json (optional, any visit mode) and the checklist items its pins close.
+
+    A pin is only ever where the engineer tapped (x_frac / y_frac within 0..1 of a real page). `confirmed` carries no
+    values (the drawing holds them), `different` copies values from a record of this package (the two must be equal,
+    as for site answers) or says the difference in a note, `cant_verify` gives a reason. A pin with no item is a note.
+    """
+    dp = data.get("drawing_pins") or {}
+
+    def rows(key):      # a wrong type is already a schema error; never crash on it
+        return [x for x in dp.get(key) or [] if isinstance(x, dict)] if isinstance(dp.get(key), list) else []
+
+    pins = rows("pins")
+    drawings = {}
+    for i, d in enumerate(rows("drawings")):
+        where = f"drawing_pins.json drawings[{i}] {d.get('file_id')}"
+        fid = d.get("file_id") if isinstance(d.get("file_id"), str) else None
+        if fid in drawings:
+            rep.err(where, "drawing listed twice")
+        drawings[fid] = d
+        reasons = d.get("null_reasons") if isinstance(d.get("null_reasons"), dict) else {}
+        for f in ("pages", "bytes", "updated_at"):
+            if d.get(f) is None and len(str(reasons.get(f) or "").strip()) < 3:
+                rep.err(where, f"'{f}' is null without a reason in null_reasons")
+        for f in reasons:
+            if f not in ("pages", "bytes", "updated_at") or d.get(f) is not None:
+                rep.err(where, f"null_reasons gives a reason for '{f}', which has a value or is not a field")
+    items = {i.get("id"): i for i in (data.get("checklist") or {}).get("items", []) if isinstance(i, dict)}
+    # Every record with an ID, floors included (floors share IDs between buildings, so there may be several).
+    records = {}
+    for name in ("floorplan", "structure", "site", "measurements"):
+        for value in (data.get(name) or {}).values():
+            if isinstance(value, list):
+                for rec in value:
+                    if isinstance(rec, dict) and "id" in rec:
+                        records.setdefault(str(rec["id"]), []).append(rec)
+
+    def text(v):
+        return len(str(v or "").strip()) >= 3
+
+    by_id, numbers = {}, set()
+    for i, p in enumerate(pins):
+        where = f"drawing_pins.json pins[{i}] {p.get('id')}"
+        pid = p.get("id") if isinstance(p.get("id"), str) else None
+        number = p.get("number") if isinstance(p.get("number"), int) and not isinstance(p.get("number"), bool) else None
+        if pid in by_id:
+            rep.err(where, "pin ID is used twice")
+        by_id[pid] = p
+        if number in numbers:
+            rep.err(where, f"pin number {number} is used twice")
+        numbers.add(number)
+        if pid != f"PIN-{number}":
+            rep.err(where, f"ID does not match number {p.get('number')}")
+        for f in ("x_frac", "y_frac"):
+            v = p.get(f)
+            if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v <= 1:
+                rep.err(where, f"{f} must be 0 to 1: a pin is only where the engineer tapped on the page")
+        page = p.get("page")
+        d = drawings.get(p.get("drawing_file_id")) if isinstance(p.get("drawing_file_id"), str) else None
+        if d is None:
+            rep.err(where, f"drawing '{p.get('drawing_file_id')}' is not in the drawings list")
+        elif isinstance(page, int) and isinstance(d.get("pages"), int) and page > d["pages"]:
+            rep.err(where, f"page {page} is past the drawing's {d['pages']} page(s)")
+        if not p.get("photos") and not text(p.get("photo_null_reason")):
+            rep.err(where, "add a photo or photo_null_reason")
+        if p.get("photos") and "photo_null_reason" in p:
+            rep.err(where, "has a photo and a photo_null_reason")
+        values = p.get("values") if isinstance(p.get("values"), dict) or p.get("values") is None else {}
+        elements = [e for e in p.get("element_ids") or [] if isinstance(e, str)] \
+            if isinstance(p.get("element_ids"), list) else []
+        if p.get("item_id") is None:
+            if p.get("status") is not None:
+                rep.err(where, "a pin with no checklist item (a note pin) has no status")
+            if not text(p.get("note")):
+                rep.err(where, "a pin with no checklist item needs a note")
+            if values is not None or elements or p.get("reason") is not None:
+                rep.err(where, "a pin with no checklist item has no values, element_ids or reason")
+            continue
+        if not isinstance(p["item_id"], str) or p["item_id"] not in items:
+            rep.err(where, f"checklist item '{p['item_id']}' is not in checklist.json")
+        status = p.get("status")
+        if status is None:
+            rep.err(where, "needs a status (confirmed, different or cant_verify)")
+            continue
+        if status != "cant_verify" and p.get("reason") is not None:
+            rep.err(where, "only a cant_verify pin has a reason")
+        if status == "confirmed" and (values is not None or elements):
+            rep.err(where, "a confirmed pin has no values or element_ids (the drawing holds the values)")
+        if status == "cant_verify":
+            if not text(p.get("reason")):
+                rep.err(where, "cant_verify needs a reason")
+            if values is not None or elements:
+                rep.err(where, "a cant_verify pin has no values or element_ids")
+        if status == "different":
+            if not elements:
+                if values:
+                    rep.err(where, "values without element_ids: the corrected values live in a record")
+                elif not text(p.get("note")):
+                    rep.err(where, "different needs values with element_ids, or a note that says what differs")
+            elif not values:
+                rep.err(where, "different names a record (element_ids) but copies no values from it")
+            for eid in elements:
+                found = records.get(eid)
+                if not found:
+                    rep.err(where, f"element '{eid}' does not exist in this package")
+                    continue
+                for f, v in (values or {}).items():
+                    if not any(f not in el or _same(el[f], v) for el in found):
+                        rep.err(where, f"'{f}' = {v!r} differs from element {eid}: the two must match")
+    # The checklist side: pins named in captures exist; an item closed by pins names its own pins.
+    for iid, it in items.items():
+        where = f"checklist.json {iid}"
+        for c in it.get("captures") if isinstance(it.get("captures"), list) else []:
+            if isinstance(c, str) and c.startswith("PIN-") and c not in by_id:
+                rep.err(where, f"pin '{c}' is not in drawing_pins.json")
+        if "closed_by_pins" not in it:
+            continue
+        if it.get("status") != "closed_with_reason":
+            rep.err(where, "closed_by_pins on an item that is not closed_with_reason")
+        for c in it.get("closed_by_pins") if isinstance(it.get("closed_by_pins"), list) else []:
+            pin = by_id.get(c) if isinstance(c, str) else None
+            if pin is None:
+                rep.err(where, f"closed by pin '{c}', which is not in drawing_pins.json")
+            elif pin.get("item_id") != iid:
+                rep.err(where, f"closed by pin '{c}', which is about another item ({pin.get('item_id')})")
 
 
 def main(argv=None):

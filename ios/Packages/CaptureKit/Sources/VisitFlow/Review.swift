@@ -135,7 +135,8 @@ public struct ReviewModel: Equatable, Sendable {
             throw FormErrors([FormProblem(field: "reason", message: "Say why (at least 3 letters).")])
         }
         var p = writer.draft.progress[itemID] ?? ItemProgress()
-        p.status = .closedWithReason; p.reason = ReasonText.clean(reason)
+        // The engineer's own reason: from now on drawing pins leave this item alone.
+        p.status = .closedWithReason; p.reason = ReasonText.clean(reason); p.closedByPins = nil
         try writer.apply(.setItemProgress(itemID: itemID, progress: p))
     }
 
@@ -147,12 +148,17 @@ public struct ReviewModel: Equatable, Sendable {
             throw FormErrors([FormProblem(field: "status", message: why)])
         }
         var p = writer.draft.progress[itemID] ?? ItemProgress()
-        p.status = .done; p.reason = nil
+        p.status = .done; p.reason = nil; p.closedByPins = nil
         try writer.apply(.setItemProgress(itemID: itemID, progress: p))
     }
 
-    /// Back to missing (keeps captures).
+    /// Back to missing (keeps captures). An item closed by drawing pins reopens when its pins are deleted or
+    /// changed on the drawing, not here (the pin would close it again at once).
     public static func reopen(_ itemID: String, writer: VisitWriter) throws {
+        if let label = PinClosing.cardLabel([itemID], in: writer.draft) {
+            throw FormErrors([FormProblem(field: "status", message: "\(label.text). Open the drawing and change or "
+                                          + "delete the pin to reopen this.")])
+        }
         var p = writer.draft.progress[itemID] ?? ItemProgress()
         p.status = .notDone; p.reason = nil
         try writer.apply(.setItemProgress(itemID: itemID, progress: p))

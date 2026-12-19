@@ -19,10 +19,9 @@ extension VisitSteps {
     /// Steps that only exist in some modes. Every step listed in `VisitStep.allCases` and not named here is used in
     /// every mode.
     ///
-    /// EXTENSION POINT (Part C): add `case drawings` to `VisitStep` (in the place it should have in the order), then
-    /// one line here, `.drawings: [.verifyDrawings]`. The step list, "Step n of N", Next, the progress bar and the
-    /// review all read `steps(for:)`, so nothing else needs to know.
-    static let onlyInModes: [VisitStep: Set<VisitMode>] = [:]
+    /// "Check drawings" (Part C) is the first: only a check-existing-drawings visit has it. The step list, "Step n of
+    /// N", Next, the progress bar and the review all read `steps(for:)`, so nothing else needs to know.
+    static let onlyInModes: [VisitStep: Set<VisitMode>] = [.drawings: [.verifyDrawings]]
 
     /// Steps the mode makes optional as a whole: every standard item they hold is optional in that mode
     /// (`VisitModeRulesTests` checks this table against `VisitModeRules.isOptional` for every job type).
@@ -131,7 +130,16 @@ extension VisitModes {
     /// every value empty and the mode's reason: "not needed", never a guess. Returns the changes; empty when the
     /// floor details are required (then the Building step asks for them) or nothing is missing.
     public static func placeholderFloors(_ d: VisitDraft, now: Date) -> [VisitChange] {
-        guard d.checklist.contains(where: { $0.id == "FL-1" && $0.modeScope != nil }) else { return [] }
+        // The same holds when drawing pins closed FL-1 ("floor levels are as drawn"): the floors are written with
+        // the pins' own reason, never with a value nobody measured.
+        let reason: String
+        if d.checklist.contains(where: { $0.id == "FL-1" && $0.modeScope != nil }) {
+            reason = d.mode.notNeededReason
+        } else if PinClosing.isPinClosed("FL-1", in: d), let r = d.progress["FL-1"]?.reason {
+            reason = r
+        } else {
+            return []
+        }
         var out: [VisitChange] = []
         for b in d.floorplan.buildings {
             for f in b.values.floorIDs
@@ -139,7 +147,7 @@ extension VisitModes {
                 // Only the values every floor record must carry. The later, optional ones (plate height, attic clear
                 // height) are left out: not recorded, so no reason is made up for them.
                 let always = FloorValues.valueFields.filter { !FloorValues.optionalValueFields.contains($0) }
-                let reasons = Dictionary(uniqueKeysWithValues: always.map { ($0, d.mode.notNeededReason) })
+                let reasons = Dictionary(uniqueKeysWithValues: always.map { ($0, reason) })
                 out.append(.upsertFloor(Record(
                     id: f.rawValue,
                     values: FloorValues(buildingID: b.id, levelFt: nil, ceilingHeightFt: nil, floorDepthIn: nil,

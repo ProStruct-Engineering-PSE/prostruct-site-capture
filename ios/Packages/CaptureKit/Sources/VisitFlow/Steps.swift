@@ -6,13 +6,15 @@ import Foundation
 // the engineer can open any step at any time (e.g. come back to Wall types after scanning the room with the opening).
 
 public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
-    case arrive, building, rooms, wallTypes, structure, site, utilities, measurements, questions, review
+    /// `drawings` ("Check drawings") exists only in a check-existing-drawings visit (`VisitSteps.onlyInModes`).
+    case arrive, building, drawings, rooms, wallTypes, structure, site, utilities, measurements, questions, review
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
         case .arrive: return "Arrive"
         case .building: return "Building setup"
+        case .drawings: return "Check drawings"
         case .wallTypes: return "Wall types"
         case .rooms: return "Rooms"
         case .structure: return "Structure"
@@ -32,6 +34,9 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         case .building:
             return "\"Main house\" is set up for you. Pick the outside corner every distance is measured from (the origin), "
                 + "which way x and y run, and the north angle (or why you couldn't get it). Then each floor's level and depth."
+        case .drawings:
+            return "Open a drawing, tap Add pin, then tap the place you checked. Say if it is as drawn, different, "
+                + "or can't be verified, and take a photo. A pin can close a checklist item."
         case .wallTypes:
             return "Measure each kind of wall once, at a door or window, so the thickness is exact. Say if finishes "
                 + "(drywall, plaster, siding) are included, and the stud size if you can see it."
@@ -61,6 +66,7 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .arrive: return ["Arrive"]
         case .building: return ["Building", "Floors"]
+        case .drawings: return []
         case .wallTypes: return ["Wall types"]
         case .rooms: return ["Rooms", "Walls"]
         case .structure: return ["Framing", "Foundation", "Lateral", "Roof", "Damage"]
@@ -154,6 +160,7 @@ public enum VisitSteps {
         }
         let fp = d.floorplan
         switch step {
+        case .drawings: return drawingsProgress(d)
         case .arrive:
             if d.arrivalGPS != nil || d.arrivalGPSNullReason != nil { started = true } else if
                 let gps = items.first(where: { $0.id == Arrive.gpsItem }) {
@@ -233,7 +240,19 @@ public enum VisitSteps {
 /// "not done" when the data no longer does (a value removed, a record deleted). Value items (e.g. FN-3) follow their
 /// linked records the same way. Never touches an item the engineer closed with a reason.
 public enum AutoProgress {
+    /// Every change that brings the checklist in step with the data: the evidence rules, then how drawing pins
+    /// close items (`PinClosing`, which never overrides evidence or a reason the engineer gave).
     public static func changes(_ d: VisitDraft) -> [VisitChange] {
+        let out = evidenceChanges(d)
+        // Only a visit with pins (or an item that pins once closed) has anything more to do.
+        guard d.drawingPins != nil else { return out }
+        var after = d
+        for c in out { try? c.apply(to: &after) }
+        return out + PinClosing.changes(after)
+    }
+
+    /// The evidence rules alone (see `ItemEvidence`).
+    static func evidenceChanges(_ d: VisitDraft) -> [VisitChange] {
         var out: [VisitChange] = []
         let ids = Set(d.checklist.map(\.id))
         /// Set a rule item to what the rule says.

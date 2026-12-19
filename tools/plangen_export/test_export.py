@@ -448,8 +448,9 @@ class SampleAndCliTests(unittest.TestCase):
                 self.assertNotRegex(a["key"], r"Q\d+$")
                 self.assertNotIn("[]", a["key"])
             json.loads(out["not_verified.json"])
-            mode = read_json(os.path.join(folder, "manifest.json")).get("visit_mode")
-            if mode != "structure_only":
+            # A package with scanned walls exports them. Visits with no room scan (the structure-only sample, the
+            # check-existing-drawings sample with its drawing pins) have none.
+            if read_json(os.path.join(folder, "floorplan.json")).get("walls"):
                 self.assertTrue(walls["walls"], folder)
             text = "".join(out.values())
             self.assertNotIn("Example Street", text)

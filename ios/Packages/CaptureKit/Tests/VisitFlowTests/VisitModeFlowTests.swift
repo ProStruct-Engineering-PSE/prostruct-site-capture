@@ -72,7 +72,7 @@ func modeDraft(_ mode: VisitMode, jobType: JobType = .addition, questions: SiteQ
 final class VisitModeStepTests: XCTestCase {
     func testStepsForEachMode() {
         let full = VisitSteps.steps(for: .full)
-        XCTAssertEqual(full.required, VisitStep.allCases, "a full visit is exactly today's list")
+        XCTAssertEqual(full.required, VisitStep.allCases.filter { $0 != .drawings }, "a full visit is exactly today's list")
         XCTAssertEqual(full.optional, [])
 
         let s = VisitSteps.steps(for: .structureOnly)
@@ -80,29 +80,32 @@ final class VisitModeStepTests: XCTestCase {
         XCTAssertEqual(s.optional, [.rooms, .wallTypes, .utilities, .measurements])
 
         let v = VisitSteps.steps(for: .verifyDrawings)
-        XCTAssertEqual(v.required, [.arrive, .building, .structure, .site, .utilities, .questions, .review])
+        XCTAssertEqual(v.required, [.arrive, .building, .drawings, .structure, .site, .utilities, .questions, .review],
+                       "Part C: Check drawings comes before the steps its pins can close")
         XCTAssertEqual(v.optional, [.rooms, .wallTypes, .measurements])
 
         for mode in VisitMode.allCases {
             let p = VisitSteps.steps(for: mode)
             XCTAssertEqual(p.required.last, .review, "Review is always the last step to work through")
             XCTAssertEqual(Set(p.all).count, p.all.count, "each step once")
-            XCTAssertEqual(Set(p.all), Set(VisitStep.allCases), "no step disappears: optional ones are still reachable")
+            // "Check drawings" exists only in a check-existing-drawings visit.
+            XCTAssertEqual(Set(p.all), Set(VisitStep.allCases.filter { $0 != .drawings || mode == .verifyDrawings }),
+                           "no step disappears: optional ones are still reachable")
         }
     }
 
     /// The hook Part C uses: a step that exists in one mode only is in that mode's list, in its place in the order,
     /// and in no other mode's list.
     func testAStepCanExistInOneModeOnly() {
-        let table: [VisitStep: Set<VisitMode>] = [.utilities: [.verifyDrawings]]
+        let table: [VisitStep: Set<VisitMode>] = [.utilities: [.verifyDrawings], .drawings: [.verifyDrawings]]
         let v = VisitSteps.plan(.verifyDrawings, onlyInModes: table, optional: VisitSteps.optionalSteps(.verifyDrawings))
-        XCTAssertEqual(v.required, [.arrive, .building, .structure, .site, .utilities, .questions, .review])
+        XCTAssertEqual(v.required, [.arrive, .building, .drawings, .structure, .site, .utilities, .questions, .review])
         for mode in [VisitMode.full, .structureOnly] {
             let p = VisitSteps.plan(mode, onlyInModes: table, optional: VisitSteps.optionalSteps(mode))
             XCTAssertFalse(p.all.contains(.utilities), "\(mode)")
             XCTAssertEqual(p.required.last, .review)
         }
-        XCTAssertEqual(VisitSteps.onlyInModes, [:], "Part B: every step exists in every mode")
+        XCTAssertEqual(VisitSteps.onlyInModes, [.drawings: [.verifyDrawings]], "Part C's step is the only one so far")
     }
 
     /// The step table follows the one rule: a step is optional exactly when the mode leaves nothing required in it,
@@ -112,7 +115,7 @@ final class VisitModeStepTests: XCTestCase {
             for mode in VisitMode.allCases {
                 let d = try modeDraft(mode, jobType: jobType)
                 let plan = VisitSteps.plan(d)
-                for step in VisitStep.allCases where step != .review && step != .questions {
+                for step in VisitStep.allCases where step != .review && step != .questions && step != .drawings {
                     let items = d.checklist.filter { VisitStep.step(for: $0) == step }
                     XCTAssertFalse(items.isEmpty, "\(step) has items")
                     let anyRequired = items.contains(where: \.required)
@@ -164,7 +167,7 @@ final class VisitModeStepTests: XCTestCase {
 
     func testProgressAndHeadlineCountOnlyWhatTheModeNeeds() throws {
         let full = try modeDraft(.full)
-        XCTAssertEqual(VisitSteps.progress(full).map(\.step), VisitStep.allCases)
+        XCTAssertEqual(VisitSteps.progress(full).map(\.step), VisitStep.allCases.filter { $0 != .drawings })
         XCTAssertTrue(VisitSteps.progress(full).allSatisfy { !$0.optionalForMode })
         // (The questions step has no questions in this draft, so it counts as done in every mode.)
         XCTAssertEqual(VisitSteps.headline(VisitSteps.progress(full)), "1 of 10 steps done")
@@ -190,7 +193,7 @@ final class VisitModeStepTests: XCTestCase {
         XCTAssertEqual(StepTasks.openCount(.measurements, in: d), 0)
 
         let v = try modeDraft(.verifyDrawings)
-        XCTAssertEqual(VisitSteps.headline(VisitSteps.progress(v)), "1 of 7 steps done")
+        XCTAssertEqual(VisitSteps.headline(VisitSteps.progress(v)), "1 of 8 steps done")
         XCTAssertEqual(VisitSteps.progress(of: .utilities, in: v).optionalForMode, false)
         XCTAssertTrue(VisitSteps.progress(of: .building, in: v).missing.contains("Main house: first floor details"))
     }

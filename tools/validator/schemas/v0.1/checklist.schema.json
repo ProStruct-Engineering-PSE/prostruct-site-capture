@@ -136,6 +136,14 @@
             "enum": [
               "optional_for_mode"
             ]
+          },
+          "closed_by_pins": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^PIN-[0-9]+$"
+            },
+            "minItems": 1
           }
         }
       }

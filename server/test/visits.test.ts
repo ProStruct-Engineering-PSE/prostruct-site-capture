@@ -13,6 +13,7 @@ const SAMPLE = resolve(repoRoot, "samples/packages/0000000001/V20261218-K7Q2M9XA
 const CORRECTION = resolve(repoRoot, "samples/packages/0000000001/V20261222-P3R8T2WC");
 /** A structure-only visit (manifest `visit_mode`, checklist `mode_scope`): no room scans, no tape checks. */
 const STRUCTURE_ONLY = resolve(repoRoot, "samples/packages/0000000001/V20261229-S5N4H8ZD");
+const PINNED = resolve(repoRoot, "samples/packages/0000000001/V20270105-D7W3K9PB");
 const QUESTIONS = resolve(repoRoot, "samples/site_questions_SAMPLE_v2.json");
 const VISIT = "V20261218-K7Q2M9XA";
 const OTHER = "V20261219-ABCDEFGH";
@@ -100,6 +101,15 @@ test("integration: the sample package goes through the real endpoints into the l
     assert.equal(stored.visit_mode, "structure_only", "stored as sent");
     const v3 = validate(join(h.bucketDir, "0000000001", so.manifest.visit_id));
     assert.equal(v3.status, 0, v3.out);
+    // Drawing pins: the optional file drawing_pins.json is uploaded and listed like any other file; nothing in the
+    // server names package files, so no allow-list had to change.
+    const dp = await uploadPackage(h, s.access_token, PINNED);
+    assert.equal(dp.manifest.visit_mode, "verify_drawings");
+    assert.ok(dp.manifest.files.some((f) => f.path === "drawing_pins.json"));
+    assert.equal(dp.finalize.status, 200, JSON.stringify(dp.finalize.json));
+    assert.ok(existsSync(join(h.bucketDir, "0000000001", dp.manifest.visit_id, "drawing_pins.json")));
+    const v4 = validate(join(h.bucketDir, "0000000001", dp.manifest.visit_id));
+    assert.equal(v4.status, 0, v4.out);
     // No temp files or extras next to the packages.
     assert.deepEqual(readdirSync(h.bucketDir).filter((n) => n !== ".tmp"), ["0000000001"]);
   } finally {

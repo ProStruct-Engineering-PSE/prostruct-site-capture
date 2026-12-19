@@ -22,6 +22,7 @@ VISIT_ID = r"^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
 PROJECT_NUMBER = r"^[0-9]{10}$"
 PHOTO_ID = r"^IMG_[0-9]{3,}$"
 NOTE_ID = r"^NOTE_[0-9]{3,}$"
+PIN_ID = r"^PIN-[0-9]+$"
 ENGINEER_ID = r"^ENG-[0-9A-Z]{4,}$"
 TIMESTAMP = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z$"
 DATE = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
@@ -298,7 +299,10 @@ checklist = top("checklist.json", HEADER_REQ + ["job_type", "standard_list_versi
                                  "captures": {"type": "array", "items": {"type": "string"}},
                                  # Optional (visit modes): the mode made this item optional. Then required is false
                                  # and an item not done is closed with a reason that names the mode.
-                                 "mode_scope": {"enum": ["optional_for_mode"]}}}),
+                                 "mode_scope": {"enum": ["optional_for_mode"]},
+                                 # Optional (drawing pins): the item was closed by these pins of drawing_pins.json
+                                 # (then status is closed_with_reason and the reason names the pins).
+                                 "closed_by_pins": {"type": "array", "items": s(PIN_ID), "minItems": 1}}}),
 }, "Every checklist item with its status, reason if missed, and linked captures.")
 
 VISIT_MODES = ["full", "structure_only", "verify_drawings"]
@@ -401,9 +405,40 @@ site_answers = {"$schema": "https://json-schema.org/draft/2020-12/schema",
                                         "note": {"type": ["string", "null"]},
                                         "carried_from_visit": EVIDENCE["carried_from_visit"]}})}}
 
+# Optional file (round 3, D-PIN-1): numbered pins the engineer dropped on a downloaded drawing. Written only when the
+# visit has pins. x_frac / y_frac are fractions of the page as shown, from its top-left corner; a pin is only ever where
+# the engineer tapped. The drawing itself is not in the package: `drawings` names the Hub file and its version.
+drawing_pins = top("drawing_pins.json", HEADER_REQ + ["drawings", "pins"], {
+    **HEADER,
+    "drawings": arr({"type": "object", "additionalProperties": False,
+                     "required": ["file_id", "kind", "pages", "bytes", "updated_at", "null_reasons"],
+                     "properties": {"file_id": {"type": "string", "minLength": 1}, "kind": {"enum": ["pdf", "image"]},
+                                    "pages": {"type": ["integer", "null"], "minimum": 1},
+                                    "bytes": {"type": ["integer", "null"], "minimum": 0},
+                                    "updated_at": {"type": ["string", "null"]},
+                                    "null_reasons": EVIDENCE["null_reasons"]}}),
+    "pins": arr({"type": "object", "additionalProperties": False,
+                 "required": ["id", "number", "drawing_file_id", "page", "x_frac", "y_frac", "item_id", "status",
+                              "values", "reason", "photos", "element_ids", "recorded_by", "recorded_at", "note"],
+                 "properties": {"id": s(PIN_ID), "number": {"type": "integer", "minimum": 1},
+                                "drawing_file_id": {"type": "string", "minLength": 1},
+                                "page": {"type": "integer", "minimum": 1},
+                                "x_frac": {"type": "number", "minimum": 0, "maximum": 1},
+                                "y_frac": {"type": "number", "minimum": 0, "maximum": 1},
+                                "item_id": {"type": ["string", "null"]},
+                                "status": {"enum": ["confirmed", "different", "cant_verify", None]},
+                                "values": {"type": ["object", "null"], "additionalProperties": ANSWER_VALUE},
+                                "reason": {"type": ["string", "null"]},
+                                "photos": arr(s(PHOTO_ID)), "photo_null_reason": {"type": "string", "minLength": 3},
+                                "element_ids": arr({"type": "string"}),
+                                "recorded_by": s(ENGINEER_ID), "recorded_at": s(TIMESTAMP),
+                                "note": {"type": ["string", "null"]},
+                                "carried_from_visit": EVIDENCE["carried_from_visit"]}}),
+}, "Optional. Numbered pins on downloaded drawings: confirmed as drawn, different, or can't verify.")
+
 SCHEMAS = {"manifest": manifest, "floorplan": floorplan, "structure": structure, "site": site,
            "measurements": measurements, "checklist": checklist, "photo": photo, "note": note,
-           "site_answers": site_answers}
+           "site_answers": site_answers, "drawing_pins": drawing_pins}
 
 
 def render(obj):

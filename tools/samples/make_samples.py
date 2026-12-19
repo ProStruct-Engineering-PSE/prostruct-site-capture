@@ -16,6 +16,11 @@ Package 3: a separate structure-only visit to the same fictional house (visit mo
 tape checks; the rooms, wall types, floor levels, site plan and utilities items are out of scope for the mode. Two of
 them were done anyway (one property line, yard photos, electrical panel); the rest are closed with the mode's reason.
 
+Package 4: a separate check-existing-drawings visit to the same fictional house (visit mode "verify_drawings"), built
+from package 3's data (nothing scanned). It has the optional file drawing_pins.json: seven pins on two made-up drawings
+(as drawn, different, can't verify, and a free note), three items closed by pins, and one "different" pin tied to a
+real record. Pin number 4 is missing on purpose: a deleted pin's number is never used again.
+
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.
 """
 import copy
@@ -33,6 +38,7 @@ PROJECT = "0000000001"
 VISIT_1 = "V20261218-K7Q2M9XA"
 VISIT_2 = "V20261222-P3R8T2WC"
 VISIT_3 = "V20261229-S5N4H8ZD"
+VISIT_4 = "V20270105-D7W3K9PB"
 # The reason the app writes for an item the visit mode made optional and the engineer did not do.
 NOT_NEEDED = "Not needed for a structure-only visit"
 NO_SCAN = "No room scan in this visit"
@@ -625,6 +631,91 @@ def build_visit_3(v1):
     return data, photos, notes, manifest
 
 
+def build_visit_4(v3):
+    """A check-existing-drawings visit (made up): the engineer pins what was checked on two downloaded drawings."""
+    data, photos, notes, manifest = copy.deepcopy(v3)
+    v, day = VISIT_4, "2027-01-05"
+
+    def redate(obj):
+        if isinstance(obj, dict):
+            return {k: redate(x) for k, x in obj.items()}
+        if isinstance(obj, list):
+            return [redate(x) for x in obj]
+        return obj.replace("2026-12-29T", day + "T") if isinstance(obj, str) else obj
+
+    data, photos, notes = redate(data), redate(photos), redate(notes)
+    for obj in data.values():
+        obj["visit_id"] = v
+
+    drawing, sketch = "FILE-SAMPLE-1", "FILE-SAMPLE-2"      # made-up Hub file IDs (never file names)
+
+    def pin(n, file, page, x, y, item, status, at, photos=(), values=None, reason=None, elements=(), note=None,
+            no_photo=None):
+        rec = {"id": f"PIN-{n}", "number": n, "drawing_file_id": file, "page": page, "x_frac": x, "y_frac": y,
+               "item_id": item, "status": status, "values": values, "reason": reason, "photos": list(photos)}
+        if no_photo:
+            rec["photo_null_reason"] = no_photo
+        rec.update({"element_ids": list(elements), "recorded_by": ENG, "recorded_at": t(at, day), "note": note})
+        return rec
+
+    pins = [
+        pin(1, drawing, 3, 0.412, 0.655, "FL-1", "confirmed", "17:12", ["IMG_016"]),
+        # The drawing shows anchor bolts at 72 in; 48 in was measured. The value lives in record F-2.
+        pin(2, drawing, 2, 0.18, 0.47, "FN-3", "different", "17:33", ["IMG_020"],
+            values={"anchor_bolt_spacing_in": 48}, elements=["F-2"],
+            note="Drawing S1 shows 72 in on centre at this wall"),
+        pin(3, drawing, 1, 0.805, 0.23, "UT-2", "cant_verify", "17:50", reason="Water heater closet was locked",
+            no_photo="Closet locked: nothing to photograph"),
+        pin(5, drawing, 1, 0.9, 0.31, "ST-3", "confirmed", "17:53", ["IMG_030"]),
+        pin(6, drawing, 1, 0.52, 0.08, "ST-1", "confirmed", "17:54", ["IMG_030"]),
+        pin(7, drawing, 1, 0.77, 0.6, "UT-3", "confirmed", "17:55", ["IMG_001"]),
+        pin(8, sketch, 1, 0.25, 0.75, None, None, "17:38", ["IMG_020"],
+            note="Hairline crack in the garage slab near this corner (made-up sample)"),
+    ]
+    data["drawing_pins.json"] = {
+        **header(v),
+        "drawings": [
+            {"file_id": drawing, "kind": "pdf", "pages": 3, "bytes": 482113, "updated_at": "2026-12-10T09:00:00Z",
+             "null_reasons": {}},
+            {"file_id": sketch, "kind": "image", "pages": 1, "bytes": None, "updated_at": None,
+             "null_reasons": {"bytes": "Not recorded when the drawing was downloaded",
+                              "updated_at": "Not recorded when the drawing was downloaded"}}],
+        "pins": pins}
+
+    def place(n):
+        p = next(x for x in pins if x["number"] == n)
+        return f"pin {n} on drawing {p['drawing_file_id']}, page {p['page']}"
+
+    # Floor levels were confirmed against the section drawing, not measured again: null, with the pin's own reason
+    # (the app writes the same words on the floor records as on checklist item FL-1).
+    as_drawn = "Confirmed as drawn: " + place(1)
+    for floor in data["floorplan.json"]["floors"]:
+        floor["null_reasons"] = {f: (as_drawn if r == NOT_NEEDED else r) for f, r in floor["null_reasons"].items()}
+
+    # What the app writes for an item closed by pins: status closed_with_reason, a reason that names the pins, and
+    # closed_by_pins. Evidence wins: FN-3 has a record with values, so it is done and only links its pin.
+    closed = {"FL-1": ("Confirmed as drawn: " + place(1), ["PIN-1"]),
+              "ST-1": ("Confirmed as drawn: " + place(6), ["PIN-6"]),
+              "ST-3": ("Confirmed as drawn: " + place(5), ["PIN-5"]),
+              "UT-3": ("Confirmed as drawn: " + place(7), ["PIN-7"]),
+              "UT-2": ("Can't verify against the drawing: " + place(3) + ": Water heater closet was locked", ["PIN-3"])}
+    still_scoped = {"BLD-3", "WT-1", "RM-1", "RM-2", "RM-3"}    # what a check-existing-drawings visit makes optional
+    for it in data["checklist.json"]["items"]:
+        if it.get("mode_scope") and it["id"] not in still_scoped:
+            it.pop("mode_scope")
+            it["required"] = True
+        elif it.get("mode_scope"):
+            it["reason"] = "Not needed for a check-existing-drawings visit"
+        if it["id"] in closed:
+            reason, by = closed[it["id"]]
+            it.update({"status": "closed_with_reason", "reason": reason, "captures": by, "closed_by_pins": by})
+        if it["id"] == "FN-3":
+            it["captures"] = it["captures"] + ["PIN-2"]
+    manifest.update({"visit_id": v, "replaces": None, "date": day, "started_at": t("17:02", day),
+                     "ended_at": t("18:01", day), "visit_mode": "verify_drawings"})
+    return data, photos, notes, manifest
+
+
 CONTENT_TYPES = {".json": "application/json", ".jpg": "image/jpeg", ".m4a": "audio/mp4",
                  ".usdz": "model/vnd.usdz+zip"}
 
@@ -675,8 +766,9 @@ def main():
     check = "--check" in sys.argv
     v1 = build_visit_1()
     rooms = ["R-1", "R-2", "R-3"]
+    v3 = build_visit_3(v1)
     packages = {VISIT_1: render(v1, rooms), VISIT_2: render(build_visit_2(v1), rooms),
-                VISIT_3: render(build_visit_3(v1), [])}
+                VISIT_3: render(v3, []), VISIT_4: render(build_visit_4(v3), [])}
     base = OUT / PROJECT
     if check:
         bad = []

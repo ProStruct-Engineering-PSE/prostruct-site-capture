@@ -72,6 +72,10 @@ public struct StepTask: Equatable, Sendable, Identifiable {
     public var blocked: String?
     /// The visit mode made this card optional: it is shown under "Optional for this visit" and never counted.
     public var optionalForMode: Bool = false
+    /// "Closed by pin 3" when drawing pins closed (some of) this card's items; nil otherwise.
+    public var pinLabel: String? = nil
+    /// Every one of those pins says "as drawn": the card shows a tick instead of the "skipped" dash.
+    public var pinConfirmed: Bool = false
     public var blockedStep: VisitStep? {
         guard let b = blocked else { return nil }
         return b.hasPrefix("Scan") ? .rooms : b.hasPrefix("Measure") ? .wallTypes : .building
@@ -90,6 +94,7 @@ extension VisitStep {
         switch self {
         case .arrive: return "Two photos before you go in."
         case .building: return "Set where measuring starts, then each floor."
+        case .drawings: return "Pin each thing you check on the drawings."
         case .rooms: return "Walk each room slowly with the camera."
         case .wallTypes: return "Measure each kind of wall once, at a door or window."
         case .structure: return "Record what you can see. Skip what you can't."
@@ -105,6 +110,7 @@ extension VisitStep {
         switch self {
         case .arrive: return "mappin.and.ellipse"
         case .building: return "house"
+        case .drawings: return "mappin.circle"
         case .rooms: return "camera.metering.matrix"
         case .wallTypes: return "square.split.2x1"
         case .structure: return "square.grid.3x3"
@@ -151,7 +157,9 @@ public enum StepTasks {
         case .utilities: groups = [StepGroup(title: nil, tasks: utilities(d))]
         case .measurements: groups = [StepGroup(title: nil, tasks: measurements(d))]
         case .questions: groups = [StepGroup(title: nil, tasks: questions(d))]
-        case .review: return []
+        // "Check drawings" has one card per downloaded drawing (`DrawingPins.cards`), built by the screen from the
+        // project download; it stands for no checklist item of its own.
+        case .review, .drawings: return []
         }
         // Items no card above stands for: damage photos, job-type extras, extra checklist items.
         let used = Set(groups.flatMap(\.tasks).flatMap(\.itemIDs))
@@ -227,11 +235,13 @@ public enum StepTasks {
                      in d: VisitDraft) -> StepTask {
         let deciding = (scope ?? items).compactMap { id in d.checklist.first { $0.id == id } }
         let needed = required ?? (deciding.isEmpty ? true : deciding.contains(where: \.required))
+        let pin = PinClosing.cardLabel(items, in: d)
         return StepTask(id: id, title: title, detail: detail, icon: icon,
                         status: status ?? Self.status(items, in: d, hasRecords: !records.isEmpty), action: action,
                         actionTitle: button, itemIDs: items.filter { id in d.checklist.contains { $0.id == id } },
                         required: needed, records: records, blocked: blocked,
-                        optionalForMode: !needed && deciding.contains { $0.modeScope != nil })
+                        optionalForMode: !needed && deciding.contains { $0.modeScope != nil },
+                        pinLabel: pin?.text, pinConfirmed: pin?.confirmed ?? false)
     }
 
     static func name(_ id: String, _ d: VisitDraft) -> String { DisplayNames.element(id, in: d) }

@@ -21,6 +21,7 @@ public enum PackageChecker {
         p += references(d, fileExists: fileExists)
         p += siteAnswers(d)
         p += checklist(d)
+        p += drawingPins(d)
         p += textScan(d)
         return p
     }
@@ -327,6 +328,7 @@ public enum PackageChecker {
         tree(d.floorplan, "floorplan.json"); tree(d.structure, "structure.json"); tree(d.site, "site.json")
         tree(d.measurements, "measurements.json"); tree(PackageAssembler.checklistFile(d), "checklist.json")
         tree(PackageAssembler.siteAnswersFile(d), "site_answers.json")
+        if let pins = d.drawingPinsFile { tree(pins, PackageFormat.drawingPins) }
         for ph in d.photos { tree(ph, "photos/\(ph.id).json") }
         for n in d.notes { tree(n, "notes/\(n.id).json") }
         scan(.string(d.project.address), "manifest.json.address")

@@ -6,12 +6,8 @@ import Foundation
 // MARK: S9 next step and the header count
 
 extension VisitStep {
-    /// The step after this one, or nil after Review.
-    public var next: VisitStep? {
-        let all = Self.allCases
-        guard let i = all.firstIndex(of: self), i + 1 < all.count else { return nil }
-        return all[i + 1]
-    }
+    /// The step after this one in a full visit, or nil after Review. (Screens use `next(in:)` with the visit's mode.)
+    public var next: VisitStep? { next(in: .full) }
 
     /// "Next: Building setup →"
     public var nextButtonTitle: String? { next.map { "Next: \($0.title) →" } }

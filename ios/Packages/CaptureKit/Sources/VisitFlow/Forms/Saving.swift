@@ -64,7 +64,7 @@ public struct FormSaver {
             } else {
                 counts = true
             }
-            if counts { p.status = .done; p.reason = nil }
+            if counts { p.status = .done; p.reason = nil; p.closedByPins = nil }
             try writer.apply(.setItemProgress(itemID: item, progress: p))
         }
         try AutoProgress.apply(writer)

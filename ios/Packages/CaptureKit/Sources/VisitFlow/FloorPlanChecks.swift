@@ -43,11 +43,13 @@ public enum FloorPlanChecks {
 extension ReviewOutcome {
     /// This outcome plus the floor-plan blockers (each once). Used wherever the gate decides about sealing.
     public func addingFloorPlanChecks(_ d: VisitDraft) -> ReviewOutcome {
-        let extra = FloorPlanChecks.sealBlockers(d).filter { !blocking.contains($0) }
+        // Drawing pins that can't be packaged as they are (Part C) block the same way, and point at their step.
+        let pins = DrawingPins.sealBlockers(d)
+        let extra = (FloorPlanChecks.sealBlockers(d) + pins).filter { !blocking.contains($0) }
         guard !extra.isEmpty else { return self }
         var t = targets
         let originWords = Set(BuildingSetup.missingOrigin(d))
-        for m in extra { t[m] = ReviewTarget(step: originWords.contains(m) ? .building : .rooms) }
+        for m in extra { t[m] = ReviewTarget(step: pins.contains(m) ? .drawings : originWords.contains(m) ? .building : .rooms) }
         return ReviewOutcome(canSeal: false, blocking: blocking + extra, warnings: warnings, targets: t)
     }
 }

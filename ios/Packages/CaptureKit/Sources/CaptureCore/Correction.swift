@@ -59,6 +59,11 @@ public func startCorrection(from old: VisitSession, newVisitID: String, in store
     // The correction is the same kind of visit as the original (its checklist is already scoped for that mode).
     // The engineer can still change it in the correction.
     d.visitMode = o.visitMode
+    // Drawing pins come along like records: each keeps who/when and says which visit it was carried from.
+    d.drawingPins = o.drawingPins
+    for i in (d.drawingPins?.pins ?? []).indices {
+        d.drawingPins?.pins[i].carriedFromVisit = o.drawingPins?.pins[i].carriedFromVisit ?? from
+    }
 
     // Files first (each atomic), then the visit that names them.
     let oldFiles = (try? store.fs.allFiles(under: old.visitFolder.appendingPathComponent(VisitFiles.files))) ?? []

@@ -158,14 +158,20 @@ public struct ChecklistFile: Codable, Equatable, Sendable {
         /// Set when the visit mode made this item optional (then `required` is false, and an item the engineer did
         /// not do is closed with a reason that names the mode). Left out of the file otherwise.
         public var modeScope: ModeScope?
+        /// Set when the item was closed by drawing pins (status `closed_with_reason`, the reason names the pins): the
+        /// pin IDs. A reader looks the pins up in drawing_pins.json to tell "confirmed as drawn" from "could not
+        /// check". Left out of the file otherwise.
+        public var closedByPins: [String]?
         public init(id: String, source: Source, section: String, title: String, how: How, required: Bool,
-                    status: Status, reason: String?, captures: [String], modeScope: ModeScope? = nil) {
+                    status: Status, reason: String?, captures: [String], modeScope: ModeScope? = nil,
+                    closedByPins: [String]? = nil) {
             self.id = id; self.source = source; self.section = section; self.title = title; self.how = how
             self.required = required; self.status = status; self.reason = reason; self.captures = captures
-            self.modeScope = modeScope
+            self.modeScope = modeScope; self.closedByPins = closedByPins
         }
         enum CodingKeys: String, CodingKey {
             case id, source, section, title, how, required, status, reason, captures, modeScope = "mode_scope"
+            case closedByPins = "closed_by_pins"
         }
     }
     public struct Fable: Codable, Equatable, Sendable {
