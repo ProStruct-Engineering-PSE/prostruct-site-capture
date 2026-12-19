@@ -654,17 +654,24 @@ def layout_views(scene, boxes, sketch=False, top_room=50.0, bottom_room=46.0):
     ids = list(boxes)
     widths = [max(boxes[i][2] - boxes[i][0], 1.0) for i in ids]
     heights = [max(boxes[i][3] - boxes[i][1], 1.0) for i in ids]
-    avail_w = (x1 - x0) - 2 * PAD * len(ids) - BUILDING_GAP * (len(ids) - 1)
+    # Many buildings: first the gap between them shrinks, then the room around each, so that the row still
+    # fits between the sheet border and the side panel (it used to run off the sheet from five buildings on).
+    n, pad, gap = len(ids), PAD, BUILDING_GAP
+    spare = (x1 - x0) - 15.0 * n
+    if 2 * pad * n + gap * (n - 1) > spare:
+        gap = max((spare - 2 * pad * n) / max(n - 1, 1), 0.0)
+        pad = min(pad, max(spare / (2.0 * n), 0.0))
+    avail_w = (x1 - x0) - 2 * pad * n - gap * (n - 1)
     avail_h = (y1 - y0) - 2 * PAD
     scene.scale_text, scale = choose_scale(sum(widths), max(heights), avail_w, avail_h, sketch)
-    total = sum(w * scale + 2 * PAD for w in widths) + BUILDING_GAP * (len(ids) - 1)
+    total = sum(w * scale + 2 * pad for w in widths) + gap * (n - 1)
     left = x0 + ((x1 - x0) - total) / 2.0
     views = {}
     for i, w, h in zip(ids, widths, heights):
         top = y0 + ((y1 - y0) - h * scale) / 2.0
-        views[i] = View(scale, left + PAD, top, boxes[i][0], boxes[i][1] + h)
-        views[i].box = (left + PAD, top, left + PAD + w * scale, top + h * scale)
-        left += w * scale + 2 * PAD + BUILDING_GAP
+        views[i] = View(scale, left + pad, top, boxes[i][0], boxes[i][1] + h)
+        views[i].box = (left + pad, top, left + pad + w * scale, top + h * scale)
+        left += w * scale + 2 * pad + gap
     return views
 
 
@@ -686,6 +693,39 @@ def label_buildings(scene, pkg, views):
                    key=f"building:{bid}")
     scene.note("Buildings are drawn side by side. Each building has its own origin; how far apart they stand "
                "and how they are turned to each other is not in the package.")
+
+
+def keep_text_inside(scene, inset=2.0):
+    """Slide a label on the drawing along its own direction until it is inside the drawing area. A label that
+    is too long for that is cut, ends in "..." and a note mark, and the note carries the whole text (nothing
+    is dropped). Called before the side panel is written, so the note is printed."""
+    box = ((scene.area[0] + inset, scene.area[2] - inset), (scene.area[1] + inset, scene.area[3] - inset))
+    for item in scene.items:
+        if item["t"] != "text" or item["layer"] in ("panel", "title"):
+            continue
+        full, keep, mark = item["s"], len(item["s"]), None
+        a = math.radians(item["angle"])
+        u = (math.cos(a), -math.sin(a))
+        while True:
+            width = text_width(item["s"], item["size"], item["bold"])
+            start = {"start": 0.0, "middle": -width / 2.0, "end": -width}[item["anchor"]]
+            lo, hi = float("-inf"), float("inf")
+            for axis in (0, 1):
+                if abs(u[axis]) < 1e-9:
+                    continue  # sliding along the text does not move it this way
+                for along in (start, start + width):
+                    p = item["at"][axis] + u[axis] * along
+                    t0, t1 = sorted(((box[axis][0] - p) / u[axis], (box[axis][1] - p) / u[axis]))
+                    lo, hi = max(lo, t0), min(hi, t1)
+            if lo <= hi or keep <= 1:
+                break
+            if mark is None:
+                mark = scene.note(f"Label cut to fit the sheet. In full: {full}")
+            keep -= 1
+            item["s"] = full[:keep].rstrip() + "... " + mark
+        if lo <= hi:
+            t = min(max(0.0, lo), hi)
+            item["at"] = (item["at"][0] + u[0] * t, item["at"][1] + u[1] * t)
 
 
 def empty_frame(scene, lines, key="empty"):
@@ -980,6 +1020,19 @@ def sheet_floor_plan(pkg, floor_id, first_floor_sheet):
     for w in bad:
         scene.note(f"{w.get('id')} is not drawn: the package has no usable start and end point for it.")
         scene.unknown()
+    # An opening whose wall is not drawn has no place on any plan: it is listed (D-SH-5), on its wall's floor,
+    # or on the first floor sheet when the package does not say which wall it is in.
+    wall_floor = {w.get("id"): w.get("floor_id") for w in pkg.walls if isinstance(w.get("id"), str)}
+    for o in pkg.openings:
+        wid = o.get("wall_id") if isinstance(o.get("wall_id"), str) else None
+        if wid in pkg.wall_line or (wall_floor.get(wid) != floor_id if wid in wall_floor else not first_floor_sheet):
+            continue
+        why = (f"its wall {wid} has no usable start and end point" if wid in wall_floor else
+               f"its wall {wid} is not in floorplan.json" if wid is not None else
+               f"the package names no wall for it ({reason_or_none_given(o, 'wall_id')})")
+        scene.note(f"{o.get('id')} ({o.get('kind')}) is not drawn: {why}. Size {opening_label(scene, o)}.")
+        scene.unknown()
+        scene.count("openings_not_placed")
     scene.top_lines = floor_data_lines(scene, pkg, floor_id)
     bids = [b for b in pkg.building_ids() if pkg.walls_on(floor_id, b)]
     if not walls:
@@ -1017,6 +1070,7 @@ def sheet_floor_plan(pkg, floor_id, first_floor_sheet):
     tapes = tape_check_lines(pkg, {w["id"] for w in walls}, pkg.building_ids(), first_floor_sheet)
     if tapes:
         scene.section("OVERALL TAPE CHECKS (tape against the stored plan)", tapes)
+    keep_text_inside(scene)
     return scene
 
 
@@ -1265,7 +1319,7 @@ def run_placeable(pkg, run, frame):
         # A bearing wall on a scanned floor has no points of its own: its wall holds the position.
         if not (run.get("wall_id") in pkg.wall_line and run_frame(run) == "floorplan"):
             return null_reason(run, "points") or "no points, and its wall has no stored line in this package"
-    elif run_points(run) is None:
+    elif run_points(run) is None or (run.get("kind") == "bearing_wall" and len(run_points(run)) < 2):
         return null_reason(run, "points") or ("no points recorded" if run.get("points") is None else
                                                "its points are not usable for its shape")
     if run_frame(run) != frame:
@@ -1415,6 +1469,7 @@ def sheet_framing(pkg, floor_id, frame, stem, list_unplaced):
                 scene.count("not_placed")
         if lines:
             scene.section("NOT PLACED ON THE PLAN", lines)
+    keep_text_inside(scene)
     return scene
 
 
@@ -1630,6 +1685,7 @@ def sheet_foundation(pkg, columns=1):
             scene.count("not_placed")
     if lines:
         scene.section("GIRDERS AND POSTS NOT PLACED ON THE PLAN", lines)
+    keep_text_inside(scene)
     return scene
 
 

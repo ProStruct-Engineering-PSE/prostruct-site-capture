@@ -1056,5 +1056,228 @@ class Outputs(Case):
         self.assertEqual(by_file["E-3_second.svg"]["counts"], {"north_arrows": 1, "not_placed": 1, "runs_placed": 1})
 
 
+# ---------------------------------------------------------------------------------------------------------------------
+# Round 3 review: cases the first tests did not try
+
+def text_ends(item):
+    """Both ends of a text item's baseline on the sheet (its width from the tool's own font table)."""
+    width = ms.text_width(item["s"], item["size"], item["bold"])
+    start = {"start": 0.0, "middle": -width / 2.0, "end": -width}[item["anchor"]]
+    a = math.radians(item["angle"])
+    x, y = item["at"]
+    return [(x + math.cos(a) * k, y - math.sin(a) * k) for k in (start, start + width)]
+
+
+class Review3(Case):
+    def assert_drawing_inside_its_area(self, scene):
+        """Everything of the drawing itself (not the side panel, the title block or the border) is inside the
+        drawing area: on the sheet, and not over the side panel or the title block."""
+        x0, y0, x1, y1 = scene.area
+        for i in scene.items:
+            if i["layer"] in ("panel", "title", "frame"):
+                continue
+            pts = text_ends(i) if i["t"] == "text" else ([i["a"], i["b"]] if "a" in i else i["pts"])
+            for x, y in pts:
+                self.assertTrue(x0 - 0.01 <= x <= x1 + 0.01 and y0 - 0.01 <= y <= y1 + 0.01,
+                                (scene.file_stem, i.get("key"), i.get("s"), round(x), round(y)))
+
+    def test_review3_long_names_stay_inside_the_drawing_area_and_lose_nothing(self):
+        long_name = "Made-up long room name " * 12
+        rooms = [{"id": "R-1", "name": long_name, "floor_id": "first", "wall_ids": ["W-1", "W-2", "W-3", "W-4"],
+                  "ceiling_height_ft": 8, "null_reasons": {}}]
+        buildings = [building(name="N" * 300), building("B-2", name="M" * 300)]
+        fp = floorplan(box_walls() + box_walls(bid="B-2", prefix="X-"), buildings=buildings,
+                       floors=[floor(), floor(bid="B-2")], rooms=rooms)
+        members = [member("P-1", "post", nominal="6x6 made-up treated post " * 6),
+                   member("J-1", "joist", nominal="2x12 " * 40)]
+        runs = [run("FP-1", "post", "point", [(40, 30)], "P-1"),
+                run("FP-2", "joists", "area", [(38, 0), (40, 0), (40, 30), (38, 30)], "J-1")]
+        folder = self.package(floorplan=fp, structure={"members": members},
+                              framing_plan={"format_version": "0.1", "runs": runs})
+        scenes = self.scenes(folder)
+        for s in scenes.values():
+            if not s.text_only:
+                self.assert_drawing_inside_its_area(s)
+        e1 = scenes["E-1_first"]
+        self.assertRegex(self.one(e1, "room:R-1")["s"], r"^Made-up long room name .*\.\.\. \[\d+\]$")
+        everything = " ".join(t for s in scenes.values() for t in s.texts())
+        self.assertIn("M" * 300, everything.replace(" ", ""))  # the whole name is still on the sheets (wrapped)
+        self.assertIn(("2x12 " * 40).strip().replace(" ", ""), everything.replace(" ", ""))
+        # a short label near the edge is moved, not cut
+        folder = self.package(name="edge", floorplan=floorplan(box_walls(900, 20)), structure={"members": [
+            member("P-1", "post", nominal="6x6")]}, framing_plan={"runs": [run("FP-1", "post", "point", [(900, 20)],
+                                                                                "P-1")]})
+        e3 = self.scenes(folder)["E-3_first"]
+        self.assert_drawing_inside_its_area(e3)
+        self.assertEqual(self.one(e3, "run-label:FP-1")["s"], "6x6 POST (P-1)")
+
+    def test_review3_sketch_room_with_a_long_name_stays_inside(self):
+        rooms = [{"id": "SK-1", "name": "A made-up long sketch room name " * 10, "building_id": "B-1",
+                  "floor_id": "first", "points": [{"x_ft": 0, "y_ft": 0}, {"x_ft": 12, "y_ft": 0},
+                                                  {"x_ft": 12, "y_ft": 30}, {"x_ft": 0, "y_ft": 30}]}]
+        runs = [run("FP-1", "joists", "area", [(0, 0), (12, 0), (12, 30), (0, 30)], "J-1", frame="sketch")]
+        folder = self.package(floorplan=floorplan([]), structure={"members": [member("J-1", "joist")]},
+                              framing_plan={"runs": runs, "sketch_rooms": rooms})
+        s = self.scenes(folder)["E-3_first"]
+        self.assertEqual(s.scale_text, ms.NOT_TO_SCALE_SKETCH)
+        self.assert_drawing_inside_its_area(s)
+
+    def test_review3_five_to_eight_buildings_stay_on_the_sheet(self):
+        for n in (5, 6, 8):
+            walls, buildings, floors = [], [], []
+            for k in range(n):
+                walls += box_walls(30 + 3 * k, 20 + 2 * k, bid=f"B-{k}", prefix=f"W{k}-")
+                buildings.append(building(f"B-{k}"))
+                floors.append(floor(bid=f"B-{k}"))
+            folder = self.package(name=f"b{n}", floorplan=floorplan(walls, buildings=buildings, floors=floors))
+            scenes = self.scenes(folder)
+            for stem in ("E-1_first", "E-2_foundation"):
+                self.assert_drawing_inside_its_area(scenes[stem])
+            s = scenes["E-1_first"]
+            self.assertEqual(s.counts["walls"], 4 * n)
+            # still side by side, never on top of each other
+            for k in range(n - 1):
+                right = max(p[0] for p in self.one(s, f"wall:W{k}-2")["pts"])
+                left = min(p[0] for p in self.one(s, f"wall:W{k + 1}-4")["pts"])
+                self.assertLess(right + 60, left, (n, k))
+
+    def test_review3_opening_on_a_wall_that_is_not_drawn_is_listed(self):
+        openings = [{"id": "O-1", "wall_id": "W-9", "kind": "door", "offset_ft": 1, "width_ft": 3, "height_ft": 7,
+                     "null_reasons": {}},
+                    {"id": "O-2", "wall_id": "W-404", "kind": "window", "offset_ft": 1, "width_ft": 3,
+                     "height_ft": 4, "sill_height_ft": 3, "null_reasons": {}},
+                    {"id": "O-3", "wall_id": None, "kind": "door", "offset_ft": None, "width_ft": 2.5,
+                     "height_ft": None, "null_reasons": {"wall_id": "Wall not scanned", "height_ft": "Blocked"}}]
+        walls = box_walls() + box_walls(fid="second", prefix="U-") + [wall("W-9", 5, 5, 5, 5, fid="second")]
+        fp = floorplan(walls, floors=[floor(), floor("second")], openings=openings)
+        scenes = self.scenes(self.package(floorplan=fp))
+        first, second = scenes["E-1_first"], scenes["E-1_second"]
+        self.assertTrue(any(n.startswith("O-1 (door) is not drawn: its wall W-9 has no usable start and end point. "
+                                         "Size D 3'-0\" x 7'-0\"") for n in second.notes), second.notes)
+        self.assertFalse(any(n.startswith("O-1 ") for n in first.notes))
+        self.assertTrue(any(n.startswith("O-2 (window) is not drawn: its wall W-404 is not in floorplan.json")
+                            for n in first.notes), first.notes)
+        self.assertTrue(any(n.startswith("O-3 (door) is not drawn: the package names no wall for it (Wall not "
+                                         "scanned). Size D 2'-6\" x ?") for n in first.notes), first.notes)
+        self.assertIn("O-3 height_ft not verified: Blocked", first.notes)
+        self.assertFalse(any(n.startswith(("O-2 ", "O-3 ")) for n in second.notes))
+        self.assertEqual((first.counts["openings_not_placed"], second.counts["openings_not_placed"]), (2, 1))
+        for o in ("O-1", "O-2", "O-3"):
+            self.assertEqual(first.find(f"opening:{o}") + second.find(f"opening:{o}"), [])
+
+    def test_review3_bearing_wall_run_with_one_point_is_listed_not_a_crash(self):
+        runs = [run("FP-1", "bearing_wall", "point", [(5, 5)])]
+        folder = framing_package(self, runs=runs)
+        s = self.scenes(folder)["E-3_first"]
+        self.assertEqual(s.find("run:FP-1"), [])
+        self.assertIn("FP-1: bearing wall None. Not placed: its points are not usable for its shape",
+                      self.panel_text(s))
+        ms.build_outputs(folder)
+
+    # -- a small PDF reader (standard library only): follows the file the way a viewer does
+    def read_pdf(self, data):
+        """{object number: body bytes} read through the xref table, plus the trailer text."""
+        xref_at = int(re.search(rb"startxref\n(\d+)\n%%EOF\n$", data).group(1))
+        m = re.match(rb"xref\n0 (\d+)\n", data[xref_at:])
+        count = int(m.group(1))
+        table = data[xref_at + m.end():]
+        trailer = table[20 * count:]
+        self.assertTrue(trailer.startswith(b"trailer\n"), trailer[:20])
+        objects, starts = {}, []
+        for n in range(1, count):
+            off = int(table[20 * n:20 * n + 10])
+            head = b"%d 0 obj\n" % n
+            self.assertEqual(data[off:off + len(head)], head)
+            starts.append(off)
+            objects[n] = off + len(head)
+        ends = sorted(starts)[1:] + [xref_at]
+        for n, end in zip(sorted(objects, key=lambda k: objects[k]), ends):
+            body = data[objects[n]:end]
+            self.assertTrue(body.endswith(b"\nendobj\n"), n)  # objects touch: no bytes outside any object
+            objects[n] = body[:-len(b"\nendobj\n")]
+        return objects, trailer
+
+    def pdf_strings(self, stream):
+        """The literal strings shown by Tj in a content stream, unescaped; checks the brackets balance."""
+        out, i = [], 0
+        while True:
+            i = stream.find(b"(", i)
+            if i < 0:
+                return out
+            j, cur = i + 1, bytearray()
+            while stream[j:j + 1] != b")":
+                self.assertNotIn(stream[j:j + 1], (b"(", b"\n", b""), "unescaped bracket or line end in a string")
+                if stream[j:j + 1] == b"\\":
+                    if stream[j + 1:j + 2] in (b"(", b")", b"\\"):
+                        cur += stream[j + 1:j + 2]
+                        j += 2
+                    else:
+                        cur.append(int(stream[j + 1:j + 4], 8))
+                        j += 4
+                else:
+                    cur += stream[j:j + 1]
+                    j += 1
+            self.assertEqual(stream[j:j + 4], b") Tj")
+            out.append(cur.decode("latin-1"))
+            i = j + 1
+
+    def test_review3_pdf_page_tree_fonts_streams_and_draft_on_every_page(self):
+        odd = 'K\u00fcche (a\\b) ((un)balanced)) \\( <&> "q" \u4e2d\u6587 \u00e9\u00df'
+        rooms = [{"id": "R-1", "name": odd, "floor_id": "first", "wall_ids": ["W-1", "W-2", "W-3", "W-4"],
+                  "ceiling_height_ft": None, "null_reasons": {"ceiling_height_ft": odd + " " + "long note " * 400}}]
+        odd_folder = self.package(floorplan=floorplan(box_walls(), rooms=rooms),
+                                  manifest_doc=manifest(visit_id="V(1)\\\u4e2d", project_number="<P&\">"))
+        for folder in SAMPLES + [framing_package(self, name="fr"), odd_folder]:
+            outputs = ms.build_outputs(folder)
+            svgs = [n for n in outputs if n.endswith(".svg")]
+            objects, trailer = self.read_pdf(outputs["sheets.pdf"])
+            self.assertEqual(len(objects), 5 + 2 * len(svgs))
+            self.assertIn(b"/Size %d " % (len(objects) + 1), trailer)
+            root = int(re.search(rb"/Root (\d+) 0 R", trailer).group(1))
+            self.assertIn(b"/Type /Catalog", objects[root])
+            pages = int(re.search(rb"/Pages (\d+) 0 R", objects[root]).group(1))
+            self.assertIn(b"/Type /Pages", objects[pages])
+            kids = [int(k) for k in re.findall(rb"(\d+) 0 R", re.search(rb"/Kids \[(.*?)\]", objects[pages]).group(1))]
+            self.assertEqual(len(kids), len(svgs))
+            self.assertEqual(len(set(kids)), len(kids))
+            self.assertIn(b"/Count %d " % len(kids), objects[pages])
+            info = int(re.search(rb"/Info (\d+) 0 R", trailer).group(1))
+            self.assertIn(b"/Title (", objects[info])
+            seen_contents = set()
+            for kid, svg_name in zip(kids, svgs):
+                page = objects[kid]
+                self.assertIn(b"/Type /Page ", page)
+                self.assertIn(b"/Parent %d 0 R" % pages, page)
+                self.assertIn(b"/MediaBox [0 0 1224 792]", page)
+                for font in re.findall(rb"/F\d (\d+) 0 R", page):
+                    self.assertIn(b"/Type /Font", objects[int(font)])
+                    self.assertRegex(objects[int(font)], rb"/BaseFont /Helvetica(-Bold)? ")
+                contents = int(re.search(rb"/Contents (\d+) 0 R", page).group(1))
+                self.assertNotIn(contents, seen_contents)
+                seen_contents.add(contents)
+                m = re.match(rb"<< /Length (\d+) >>\nstream\n", objects[contents])
+                stream = objects[contents][m.end():]
+                self.assertEqual(stream[int(m.group(1)):], b"endstream")
+                stream = stream[:int(m.group(1))]
+                self.assertEqual(set(re.findall(rb"/(F\d) ", stream)) - set(re.findall(rb"/(F\d) \d+ 0 R", page)),
+                                 set())
+                strings = self.pdf_strings(stream)
+                self.assertIn(ms.DRAFT_TEXT, strings, svg_name)
+                # the page says what its SVG says, text for text (same sheet, both back-ends)
+                svg = ET.fromstring(outputs[svg_name])
+                svg_texts = [t.text or "" for t in svg.iter("{http://www.w3.org/2000/svg}text")]
+                self.assertIn(ms.DRAFT_TEXT, svg_texts, svg_name)
+                self.assertEqual(sorted(strings), sorted(svg_texts), svg_name)
+        self.assertTrue(any('K\u00fcche (a\\b) ((un)balanced)) \\( <&> "q" ??' in t for t in svg_texts + strings))
+
+    def test_review3_no_address_gps_or_names_with_every_optional_file(self):
+        for folder in SAMPLES:
+            m = read_json(os.path.join(folder, "manifest.json"))
+            secrets = [m["address"], m["visited_by"]["name"], str(m["gps"]["lat"]), str(m["gps"]["lon"])]
+            for name, data in ms.build_outputs(folder).items():
+                for secret in secrets:
+                    self.assertNotIn(secret.encode("utf-8"), data, (name, secret))
+
+
 if __name__ == "__main__":
     unittest.main()
