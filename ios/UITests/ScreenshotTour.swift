@@ -88,7 +88,7 @@ final class ScreenshotTour: XCTestCase {
             form("Foundation", "form-foundation", max: 9)
             form("Roofing", "form-roofing", max: 4)
             form("Chimney", "form-chimney", max: 8)
-            form("Under each new post", "form-under-new-post", max: 4)
+            form("Under a new post", "form-under-new-post", max: 4)
             framingOnPlan("framing-on-plan", place: false)
         }
         for step in ["Site", "Utilities", "Tape checks", "Office questions"] where openStep(step) {

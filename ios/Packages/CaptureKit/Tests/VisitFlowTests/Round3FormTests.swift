@@ -337,6 +337,9 @@ final class Round3FormTests: XCTestCase {
         XCTAssertEqual(status(w, "REM-4"), .done)
         XCTAssertEqual(card(w.draft, .structure, "postsupports")?.records.map(\.detail), ["Floor slab"])
         XCTAssertEqual(DisplayNames.element("PS-1", in: w.draft), "Under a new post, South end of the kitchen wall")
+        // Round 3 review: the card and the form use the same words.
+        let rem4 = try XCTUnwrap(w.draft.checklist.first { $0.id == "REM-4" })
+        XCTAssertEqual(StepTasks.shortTitle(rem4), "Under a new post")
         XCTAssertEqual(VisitStep.step(forElement: "PS-1", in: w.draft), .structure)
         // Deleting the record reopens the item.
         try w.apply(.removeElement(id: "PS-1"))

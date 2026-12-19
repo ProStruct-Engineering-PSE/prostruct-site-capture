@@ -188,7 +188,7 @@ How each new item is completed in the app:
 | RF-1, RF-3 | Structure, **Roofing** and **Chimney** | As before |
 | GC-6 | Structure, **Foundation**, **Moisture barrier visible under the slab?** (garage conversions only) | A foundation record says yes or no |
 | GC-7 | Structure, **Attic clear height** card (garage conversions only) | A floor has an attic clear height |
-| REM-4 | Structure, **Under each new post** card (remodels only) | A record says slab, footing or girder |
+| REM-4 | Structure, **Under a new post** card (remodels only) | A record says slab, footing or girder |
 
 Any of them can be closed with a reason from the card's **...** menu, **Can't do this**.
 

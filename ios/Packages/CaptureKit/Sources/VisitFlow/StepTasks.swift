@@ -139,7 +139,7 @@ public enum StepTasks {
         "UT-1": "Electrical panel", "UT-2": "Water heater", "UT-3": "Gas meter",
         "DM-1": "Damage photos", "WA-1": "Work area photos",
         "BLD-4": "Outside wall finish", "FL-2": "Plate height", "GC-6": "Slab moisture barrier",
-        "GC-7": "Attic clear height", "REM-4": "Under each new post",
+        "GC-7": "Attic clear height", "REM-4": "Under a new post",
     ]
 
     public static func shortTitle(_ item: ChecklistEntry) -> String {

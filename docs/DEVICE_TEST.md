@@ -205,7 +205,7 @@ it is finalized.
   length**, **Footing depth**). Fill some, tap **Can't check the rest**, pick a reason, **Save**. Material now offers
   **Concrete**. Structure, **Roofing**: **Roof sheathing** offers Plywood, OSB, Solid boards, Skip boards (gaps
   between); "Can't tell" is gone, use the **...** and **Can't see the roof sheathing**.
-- **N3-8 Under each new post (remodel only).** Structure has a card **Under each new post**. Tap it: type **Where**,
+- **N3-8 Under a new post (remodel only).** Structure has a card **Under a new post**. Tap it: type **Where**,
   pick **Wall being removed**, pick **What is under it** = **Girder** and **Save** (no footing fields shown). Add
   another with **Footing**: **Footing width**, **Footing length**, **Footing depth** appear. The card lists both, and
   the item is done. On a job with no new post: the card's **...**, **Can't do this**, **Not present**.
