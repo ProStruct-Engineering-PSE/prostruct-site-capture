@@ -382,6 +382,9 @@ struct PinSheet: View {
     /// Photos on the pin when the sheet opened; ones taken since are offered for deletion on Cancel (as FormSheet does).
     @State private var initialPhotos: Set<String>?
     @State private var confirmDiscard = false
+    /// The form as it was when the sheet opened: anything typed since is asked about on Cancel.
+    @State private var startForm: PinForm?
+    private var changed: Bool { startForm.map { form.hasChanges(since: $0) } ?? false }
     private var newPhotos: [String] { form.photos.filter { !(initialPhotos ?? []).contains($0) } }
 
     private var item: ChecklistEntry? { form.itemID.flatMap { id in vm.draft.checklist.first { $0.id == id } } }
@@ -431,23 +434,31 @@ struct PinSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(vm.isSealed ? "Close" : "Cancel") {
-                        if newPhotos.isEmpty { dismiss() } else { confirmDiscard = true }
+                        if newPhotos.isEmpty && !changed { dismiss() } else { confirmDiscard = true }
                     }
                 }
                 if !vm.isSealed {
                     ToolbarItem(placement: .confirmationAction) { Button("Save") { save() }.bold().disabled(showList) }
                 }
             }
-            .interactiveDismissDisabled(!newPhotos.isEmpty)
-            .confirmationDialog("Discard this pin?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard and delete \(photoCountText)", role: .destructive) {
-                    for id in newPhotos { _ = vm.removeMedia(id) }
-                    dismiss()
+            .interactiveDismissDisabled(changed || !newPhotos.isEmpty)
+            .confirmationDialog(PinForm.discardTitle, isPresented: $confirmDiscard, titleVisibility: .visible) {
+                if newPhotos.isEmpty {
+                    Button("Discard changes", role: .destructive) { dismiss() }
+                } else {
+                    Button("Discard and delete \(photoCountText)", role: .destructive) {
+                        for id in newPhotos { _ = vm.removeMedia(id) }
+                        dismiss()
+                    }
+                    Button("Discard, keep \(photoCountText)") { dismiss() }
                 }
-                Button("Discard, keep \(photoCountText)") { dismiss() }
                 Button("Keep editing", role: .cancel) {}
             } message: {
-                Text("You took \(photoCountText) for this pin. Delete \(newPhotos.count == 1 ? "it" : "them") too?")
+                if newPhotos.isEmpty {
+                    Text("What you entered for this pin is not saved.")
+                } else {
+                    Text("You took \(photoCountText) for this pin. Delete \(newPhotos.count == 1 ? "it" : "them") too?")
+                }
             }
             .confirmationDialog("Delete this pin?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) { delete() }
@@ -460,6 +471,7 @@ struct PinSheet: View {
         .onAppear {
             noteOnly = form.original != nil && form.itemID == nil
             if initialPhotos == nil { initialPhotos = Set(form.photos) }
+            if startForm == nil { startForm = form }
         }
     }
 

@@ -159,6 +159,11 @@ public struct PinForm: Equatable, Sendable {
         elementIDs = [c.elementID]
     }
 
+    /// Anything chosen or typed since the sheet opened (item, status, reason, note, values, photos)? Cancel then asks
+    /// before throwing it away.
+    public func hasChanges(since start: PinForm) -> Bool { self != start }
+    public static let discardTitle = "Discard this pin?"
+
     /// What stops this pin from being saved, by field. Empty = fine.
     public func problems(in d: VisitDraft) -> [FormProblem] {
         var p: [FormProblem] = []

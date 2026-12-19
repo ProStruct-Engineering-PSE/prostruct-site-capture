@@ -143,6 +143,22 @@ final class FixR3PinSizeTests: XCTestCase {
     }
 }
 
+/// Round 3 review: Cancel on a pin threw away what was typed unless photos were taken.
+final class FixR3PinCancelTests: XCTestCase {
+    func testTypedValuesCountAsChanges() {
+        let drawing = PinnedDrawing(fileID: "FILE-TEST-1", kind: .pdf, pages: 1, bytes: 10, updatedAt: "2026-12-10T09:00:00Z")
+        let start = PinForm(drawing: drawing, page: 1, at: .init(x: 0.5, y: 0.5))
+        var f = start
+        XCTAssertFalse(f.hasChanges(since: start))
+        f.itemID = "FR-1"; f.status = .cantVerify; f.reason = "No access"
+        XCTAssertTrue(f.hasChanges(since: start))
+        var g = start
+        g.note = "Made-up note"
+        XCTAssertTrue(g.hasChanges(since: start))
+        XCTAssertEqual(PinForm.discardTitle, "Discard this pin?")
+    }
+}
+
 final class DrawingPinClosingTests: XCTestCase {
     func testNumbersAreStableAndNeverUsedAgain() throws {
         let w = try pinVisit()
