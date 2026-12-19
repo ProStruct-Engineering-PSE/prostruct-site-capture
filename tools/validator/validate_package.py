@@ -547,6 +547,23 @@ def check_site_answers(data, questions_path, photos, rep: Report):
                     rep.err(where, "value is not one of the choices (use null with a reason)")
 
 
+# What each visit mode may make optional (docs/DECISIONS.md D-MODE-2, D-MODE-6). A copy of the app's one rule,
+# `VisitModeRules` in ios/.../CaptureModels/VisitMode.swift; test_visit_modes.py checks the two say the same.
+_SCAN_SECTIONS = {"Rooms", "Walls", "Wall types"}
+MODE_OPTIONAL_SECTIONS = {"full": set(), "structure_only": _SCAN_SECTIONS | {"Floors", "Site", "Utilities"},
+                          "verify_drawings": set(_SCAN_SECTIONS)}
+MODE_OPTIONAL_ITEMS = {"BLD-3"}          # the two tape checks: they check a scan's scale
+MODE_ALWAYS_NEEDED_ITEMS = {"FL-2"}      # plate height: in "Floors", but a structure fact
+
+
+def mode_may_drop(item, mode):
+    """Can this visit mode make this checklist item optional? Only standard items, never an office or Fable one."""
+    if mode not in MODE_OPTIONAL_SECTIONS or mode == "full" or item.get("source") != "standard" \
+            or item.get("id") in MODE_ALWAYS_NEEDED_ITEMS:
+        return False
+    return item.get("section") in MODE_OPTIONAL_SECTIONS[mode] or item.get("id") in MODE_OPTIONAL_ITEMS
+
+
 def check_checklist(data, manifest, rep: Report):
     cl = data.get("checklist")
     if not cl:
@@ -566,6 +583,9 @@ def check_checklist(data, manifest, rep: Report):
             if mode == "full":
                 rep.err(where, "mode_scope on an item, but the visit mode is full (or not given): nothing is out of "
                                "scope in a full visit")
+            elif mode in MODE_OPTIONAL_SECTIONS and not mode_may_drop(it, mode):
+                rep.err(where, f"mode_scope on an item that a {mode} visit does not make optional: it is needed, so "
+                               "it is done or closed with the engineer's own reason")
             if it.get("required"):
                 rep.err(where, "mode_scope on a required item: an item the mode made optional has required false")
             if it.get("status") == "not_done":

@@ -79,9 +79,16 @@ class ThreeModesPass(unittest.TestCase):
 
         def edit(o):
             for i in o["items"]:
-                if i.get("mode_scope") and i["status"] == "closed_with_reason":
+                if i.get("mode_scope") and i["section"] not in ("Rooms", "Walls", "Wall types") and i["id"] != "BLD-3":
+                    # Site, utilities and floor levels are needed in this mode: closed by the engineer, not the mode.
+                    i.pop("mode_scope")
+                    i["required"] = True
+                    if i["status"] == "closed_with_reason":
+                        i["reason"] = "Shown on the existing drawings"
+                elif i.get("mode_scope") and i["status"] == "closed_with_reason":
                     i["reason"] = "Not needed for a check-existing-drawings visit"
         b.edit("checklist.json", edit)
+        recount(b)
         b.edit("manifest.json", lambda m: m.update({"visit_mode": "verify_drawings"}))
         self.assertEqual(b.errors(QUESTIONS), [])
         # And a package with every item done is valid in this mode too (nothing has to be out of scope).
@@ -188,6 +195,64 @@ class BrokenModes(unittest.TestCase):
         self.b.edit("checklist.json", edit)
         recount(self.b)
         self.assertFails("building B-1: needs at least 2 overall tape checks (has 0)")
+
+
+class Review3WhichItemsAModeMayDrop(unittest.TestCase):
+    """Round 3 review: `mode_scope` is only believed on an item the mode really makes optional (D-MODE-2)."""
+
+    def setUp(self):
+        self.b = Broken(STRUCTURE_ONLY)
+        self.addCleanup(self.b.cleanup)
+
+    def scope(self, iid):
+        self.b.edit("checklist.json", lambda o: item(o, iid).update(
+            {"mode_scope": "optional_for_mode", "required": False, "status": "closed_with_reason",
+             "reason": NOT_NEEDED, "captures": []}))
+        recount(self.b)
+
+    def assertRefused(self, iid):
+        errs = self.b.errors(QUESTIONS)
+        self.assertTrue(any(f"checklist.json {iid}: mode_scope on an item that" in e for e in errs), errs)
+
+    def test_review3_structure_only_cannot_drop_a_foundation_item(self):
+        """Foundation is what a structure-only visit is for: FN-1 marked 'not needed' is a missed item in disguise."""
+        self.scope("FN-1")
+        self.assertRefused("FN-1")
+
+    def test_review3_plate_height_stays_needed_in_a_structure_only_visit(self):
+        self.scope("FL-2")
+        self.assertRefused("FL-2")
+
+    def test_review3_job_type_extras_and_office_questions_cannot_be_dropped(self):
+        items = json.loads((STRUCTURE_ONLY / "checklist.json").read_text())["items"]
+        extra = next(i["id"] for i in items if i["id"].startswith(("REM-", "ADU-", "GC-", "ADD-")))
+        office = next(i["id"] for i in items if i["source"] == "plan_gen")
+        for iid in (extra, office):
+            self.scope(iid)
+            self.assertRefused(iid)
+
+    def test_review3_verify_drawings_cannot_drop_site_or_utilities(self):
+        """The sample's Site and Utilities scopes are right for structure only, wrong for check-existing-drawings."""
+        self.b.edit("manifest.json", lambda m: m.update({"visit_mode": "verify_drawings"}))
+        errs = self.b.errors(QUESTIONS)
+        for iid in ("ST-1", "UT-2", "FL-1"):
+            self.assertTrue(any(f"checklist.json {iid}: mode_scope on an item that" in e for e in errs), errs)
+        for iid in ("RM-1", "WT-1", "BLD-3"):
+            self.assertFalse(any(f"checklist.json {iid}: mode_scope" in e for e in errs), errs)
+
+    def test_review3_validator_and_app_use_the_same_table(self):
+        """The validator's table is a copy of the app's one rule (VisitModeRules in VisitMode.swift)."""
+        import re
+        swift = (ROOT / "ios/Packages/CaptureKit/Sources/CaptureModels/VisitMode.swift").read_text()
+
+        def names(var):
+            m = re.search(rf"static let {var}: Set<String> = \[([^\]]*)\]", swift)
+            self.assertIsNotNone(m, var)
+            return set(re.findall(r'"([^"]+)"', m.group(1)))
+        scan, extra = names("scanSections"), names("structureOnlyExtraSections")
+        self.assertEqual(vp.MODE_OPTIONAL_SECTIONS, {"full": set(), "structure_only": scan | extra, "verify_drawings": scan})
+        self.assertEqual(vp.MODE_OPTIONAL_ITEMS, names("scanItemIDs"))
+        self.assertEqual(vp.MODE_ALWAYS_NEEDED_ITEMS, names("alwaysNeededItemIDs"))
 
 
 if __name__ == "__main__":

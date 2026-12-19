@@ -116,6 +116,7 @@ public enum VisitModes {
         guard writer.draft.mode != mode || writer.draft.visitMode == nil else { return }
         let from = writer.draft.mode
         try writer.apply(.setVisitMode(mode))
+        for c in floorReasonChanges(writer.draft) { try writer.apply(c) }
         try AutoProgress.apply(writer)
         guard from != mode else { return }
         var ctx = ["visit_id": writer.draft.visitID, "from": from.rawValue, "to": mode.rawValue]
@@ -125,6 +126,32 @@ public enum VisitModes {
 }
 
 extension VisitModes {
+    /// Floor values that are empty with a mode's "not needed" reason (written by the floor form, or by finishing a
+    /// visit that was then corrected), brought in step with the visit's mode after it changed. Where the mode no
+    /// longer makes floor levels optional (FL-1), that reason is taken off: the value is asked for again and the
+    /// review blocks until it is entered or given the engineer's own reason. A package never says "not needed for a
+    /// structure-only visit" in a visit that is not one. Where the mode does make them optional, an empty value
+    /// with no reason (or another mode's) gets this mode's. Measured values and the engineer's reasons are not touched.
+    static func floorReasonChanges(_ d: VisitDraft) -> [VisitChange] {
+        let scoped = d.checklist.contains { $0.id == "FL-1" && $0.modeScope != nil }
+        let modeReasons = Set(VisitMode.allCases.map(\.notNeededReason))
+        let fields = Set(FloorValues.valueFields.filter { !FloorValues.optionalValueFields.contains($0) })
+        var out: [VisitChange] = []
+        for floor in d.floorplan.floors {
+            var r = floor
+            for f in floor.nullValueFields() where fields.contains(f) {
+                let now = floor.evidence.nullReasons[f]
+                if scoped {
+                    if now == nil || modeReasons.contains(now ?? "") { r.evidence.nullReasons[f] = d.mode.notNeededReason }
+                } else if let now, modeReasons.contains(now) {
+                    r.evidence.nullReasons[f] = nil
+                }
+            }
+            if r != floor { out.append(.upsertFloor(r)) }
+        }
+        return out
+    }
+
     /// Floors the building lists that have no record, when the mode made floor details optional (FL-1). The package
     /// must still name every floor (members and walls point at them), so finishing the visit writes each one with
     /// every value empty and the mode's reason: "not needed", never a guess. Returns the changes; empty when the

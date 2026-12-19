@@ -304,6 +304,9 @@ public enum PackageChecker {
             // Visit modes (same rules as the Python validator).
             if item.modeScope != nil {
                 if d.mode == .full { p.append("checklist \(item.id): mode_scope on an item of a full visit") }
+                else if let e = d.checklist.first(where: { $0.id == item.id }), !VisitModeRules.isOptional(e, in: d.mode) {
+                    p.append("checklist \(item.id): mode_scope on an item this visit mode does not make optional")
+                }
                 if item.required { p.append("checklist \(item.id): mode_scope on a required item") }
                 if item.status == .notDone { p.append("checklist \(item.id): out of scope for the mode but no reason") }
             }
