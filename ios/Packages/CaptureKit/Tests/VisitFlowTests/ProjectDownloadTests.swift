@@ -137,7 +137,7 @@ final class DemoServerTests: XCTestCase {
         let c2 = try await api.checklist(projectNumber: "0000000002", jobType: .adu)
         XCTAssertNil(c2.questions ?? nil)
         XCTAssertTrue(c2.items.contains { $0.id == "ADU-1" })
-        XCTAssertEqual(DemoServerAPI.standardEntries(for: .remodel).filter(\.requiredIfPresent).map(\.id), ["RF-3", "ST-3"])
+        XCTAssertEqual(DemoServerAPI.standardEntries(for: .remodel).filter(\.requiredIfPresent).map(\.id), ["RF-3", "ST-3", "REM-4"])
     }
 
     func testProjectTypeAdviceAndOlderServerAnswers() throws {

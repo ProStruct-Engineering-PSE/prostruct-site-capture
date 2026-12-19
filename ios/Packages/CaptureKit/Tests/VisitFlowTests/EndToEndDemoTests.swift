@@ -138,7 +138,7 @@ final class EndToEndDemoTests: XCTestCase {
         let review = ReviewModel(draft: w.draft, gate: BasicReviewGate())
         // FN-2/FN-3: every value was "can't check" (A6: an empty record no longer completes an item). RF-2 is done by
         // its rule from the floor's roof slope.
-        XCTAssertEqual(review.missingRequired.map(\.id), ["FR-2", "FR-3", "FN-2", "FN-3", "RMV-1"],
+        XCTAssertEqual(review.missingRequired.map(\.id), ["FR-2", "FR-3", "FN-2", "FN-3", "RMV-1", "REM-4"],
                        "not captured in this test")
         for r in review.missingRequired { try ReviewModel.close(r.id, reason: "Not in the work area", writer: w) }
 

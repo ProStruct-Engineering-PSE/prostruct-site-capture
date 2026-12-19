@@ -162,10 +162,21 @@ public struct DemoServerAPI: ServerAPI {
                                        required: true))
             list.append(ChecklistEntry(id: "GAR-2", source: .standard, section: "Framing",
                                        title: "Garage door header: size and span", how: .form, required: true))
+            // Round 3 job-type items, worded as in the bundled standard list (Checklist/Resources/standard-v0.1.json),
+            // so a downloaded demo project shows their cards and form rows too.
+            list.append(ChecklistEntry(id: "GC-6", source: .standard, section: "Garage conversion",
+                                       title: "Garage slab: moisture barrier visible?", how: .form, required: true))
+            list.append(ChecklistEntry(id: "GC-7", source: .standard, section: "Garage conversion",
+                                       title: "Attic clear height above the ceiling joists", how: .form,
+                                       required: true))
         case .remodel:
             list.append(ChecklistEntry(id: "RMV-1", source: .standard, section: "Walls",
                                        title: "Walls to be removed (scope or plan sheet named), framing above each",
                                        how: .form, required: true))
+            // Round 3 (see the garage conversion note above).
+            list.append(ChecklistEntry(id: "REM-4", source: .standard, section: "Remodel",
+                                       title: "Removed bearing wall: what is under each new post location today",
+                                       how: .form, required: true, requiredIfPresent: true))
         }
         return list
     }
