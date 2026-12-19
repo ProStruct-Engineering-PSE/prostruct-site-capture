@@ -237,5 +237,38 @@ class Warnings(unittest.TestCase):
         self.assertTrue(any("degrees away from the direction" in x for x in w), w)
 
 
+class WrongShapesNeverCrash(unittest.TestCase):
+    def test_review3_wrong_types_are_reported_not_crashed_on(self):
+        """Whatever is in framing_plan.json, the validator answers with errors, never with a Python exception."""
+        edits = [
+            lambda o: run(o, "FP-3").update({"points": [{"x_ft": 1}, {"x_ft": 2, "y_ft": 3}]}),
+            lambda o: run(o, "FP-3").update({"points": [{"x_ft": "a", "y_ft": 1}, {"x_ft": 2, "y_ft": 3}]}),
+            lambda o: run(o, "FP-4").update({"points": [{"x_ft": "a", "y_ft": None}]}),
+            lambda o: run(o, "FP-1").update({"id": ["FP-1"]}),
+            lambda o: run(o, "FP-1").update({"member_id": {"a": 1}, "room_id": ["R-1"], "sketch_room_id": {"b": 2}}),
+            lambda o: run(o, "FP-1").update({"building_id": ["B-1"], "floor_id": {"c": 3}}),
+            lambda o: run(o, "FP-5").update({"wall_id": ["W-5"]}),
+            lambda o: run(o, "FP-1").update({"kind": ["joists"], "null_reasons": ["points"]}),
+            lambda o: o.update({"sketch_rooms": [{"id": ["SK-1"], "building_id": {"a": 1}, "floor_id": [1], "points": 5}]}),
+        ]
+        for i, edit in enumerate(edits):
+            b = Broken()
+            self.addCleanup(b.cleanup)
+            b.edit(FILE, edit)
+            self.assertTrue(b.errors(QUESTIONS), i)
+
+    def test_review3_warnings_do_not_crash_on_a_bad_wall_point_or_member_direction(self):
+        """The two warnings read other files; a wrong value there is that file's error, not a crash here."""
+        b = Broken()
+        self.addCleanup(b.cleanup)
+        b.edit("floorplan.json", lambda o: o["walls"][0].update({"start": {"y_ft": 0}}))
+        self.assertTrue(b.errors(QUESTIONS))
+        c = Broken()
+        self.addCleanup(c.cleanup)
+        member = run(json.loads((PKG / FILE).read_text()), "FP-3")["member_id"]
+        c.edit("structure.json", lambda o: next(m for m in o["members"] if m["id"] == member).update({"direction": "z"}))
+        self.assertTrue(c.errors(QUESTIONS))
+
+
 if __name__ == "__main__":
     unittest.main()

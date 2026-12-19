@@ -763,18 +763,41 @@ def _distinct(points):
     return len(out)
 
 
+FRAMING_TEXT_FIELDS = ("id", "kind", "building_id", "floor_id", "member_id", "wall_id", "room_id", "sketch_room_id")
+
+
+def _text_fields(rec):
+    """The record with every ID-like field that is not text set to None, so a wrong type (already reported by the
+    schema check) can't crash the rules below."""
+    return {**rec, **{k: None for k in FRAMING_TEXT_FIELDS if not isinstance(rec.get(k), (str, type(None)))}}
+
+
+def _xy(p):
+    """True when `p` is a point with two real numbers."""
+    return isinstance(p, dict) and all(isinstance(p.get(k), (int, float)) and not isinstance(p.get(k), bool)
+                                       for k in ("x_ft", "y_ft"))
+
+
 def check_framing_plan(data, rep: Report):
     """Rules of framing_plan.json (docs/PACKAGE_SCHEMA.md). The Swift copy is CaptureModels/FramingPlan.swift."""
     plan = data.get("framing_plan")
     if not isinstance(plan, dict):
         return
     fp = data.get("floorplan") or {}
-    walls = {w.get("id"): w for w in fp.get("walls", []) if isinstance(w, dict)}
-    rooms = {r.get("id"): r for r in fp.get("rooms", []) if isinstance(r, dict)}
-    buildings = {b.get("id") for b in fp.get("buildings", []) if isinstance(b, dict)}
-    building_floors = {(f.get("building_id"), f.get("id")) for f in fp.get("floors", []) if isinstance(f, dict)}
-    members = {m.get("id"): m for m in (data.get("structure") or {}).get("members", []) if isinstance(m, dict)}
-    scanned = {(w.get("building_id"), w.get("floor_id")) for w in walls.values()}
+    def records(source, key):
+        """Records with a text ID (anything else is the schema check's error)."""
+        found = (source or {}).get(key) if isinstance(source, dict) else None
+        return [x for x in (found if isinstance(found, list) else []) if isinstance(x, dict) and isinstance(x.get("id"), str)]
+
+    def text(v):
+        return v if isinstance(v, str) else None
+
+    walls = {w["id"]: w for w in records(fp, "walls")}
+    rooms = {r["id"]: r for r in records(fp, "rooms")}
+    buildings = {b["id"] for b in records(fp, "buildings")}
+    building_floors = {(text(f.get("building_id")), f["id"]) for f in records(fp, "floors")}
+    members = {m["id"]: m for m in records(data.get("structure"), "members")}
+    scanned = {(text(w.get("building_id")), text(w.get("floor_id"))) for w in walls.values()}
     element_ids = set(all_elements(data))
 
     def floor_frame(rec):
@@ -782,11 +805,12 @@ def check_framing_plan(data, rep: Report):
 
     seen = set()
     sketches = {}
-    for i, s in enumerate(plan.get("sketch_rooms") or []):
+    for i, s in enumerate(plan.get("sketch_rooms") if isinstance(plan.get("sketch_rooms"), list) else []):
         if not isinstance(s, dict):
             continue
+        s = _text_fields(s)
         where = f"framing_plan.json sketch_rooms[{i}] {s.get('id', '')}".strip()
-        if s.get("id") in seen or s.get("id") in element_ids:
+        if s.get("id") is not None and (s.get("id") in seen or s.get("id") in element_ids):
             rep.err(where, "ID is used twice")
         seen.add(s.get("id"))
         sketches[s.get("id")] = s
@@ -804,13 +828,14 @@ def check_framing_plan(data, rep: Report):
             rep.err(where, "null_reasons and method_by_field must be empty")
 
     bearing_walls = set()
-    for i, r in enumerate(plan.get("runs") or []):
+    for i, r in enumerate(plan.get("runs") if isinstance(plan.get("runs"), list) else []):
         if not isinstance(r, dict):
             continue
+        r = _text_fields(r)
         where = f"framing_plan.json runs[{i}] {r.get('id', '')}".strip()
         kind, shape, frame, points = r.get("kind"), r.get("shape"), r.get("frame"), r.get("points")
-        reasons = r.get("null_reasons") or {}
-        if r.get("id") in seen or r.get("id") in element_ids:
+        reasons = r.get("null_reasons") if isinstance(r.get("null_reasons"), dict) else {}
+        if r.get("id") is not None and (r.get("id") in seen or r.get("id") in element_ids):
             rep.err(where, "ID is used twice")
         seen.add(r.get("id"))
         if kind in FRAMING_SHAPE and shape != FRAMING_SHAPE[kind]:
@@ -918,17 +943,18 @@ def check_framing_plan(data, rep: Report):
         if frame == "floorplan" and isinstance(points, list):
             ends = [p for w in walls.values() if (w.get("building_id"), w.get("floor_id")) ==
                     (r.get("building_id"), r.get("floor_id")) for p in (w.get("start"), w.get("end"))
-                    if isinstance(p, dict)]
+                    if _xy(p)]
             if ends:
                 lo_x, hi_x = min(p["x_ft"] for p in ends), max(p["x_ft"] for p in ends)
                 lo_y, hi_y = min(p["y_ft"] for p in ends), max(p["y_ft"] for p in ends)
                 m = FRAMING_OUTSIDE_FT
-                if any(isinstance(p, dict) and not (lo_x - m <= p.get("x_ft", 0) <= hi_x + m
-                                                    and lo_y - m <= p.get("y_ft", 0) <= hi_y + m) for p in points):
+                if any(_xy(p) and not (lo_x - m <= p["x_ft"] <= hi_x + m and lo_y - m <= p["y_ft"] <= hi_y + m)
+                       for p in points):
                     rep.warn(where, f"a point is more than {m:g} ft outside the walls of this floor: check where it "
                                     "was placed")
         if shape == "line" and member and isinstance(points, list) and len(points) == 2 \
-                and member.get("direction") is not None and all(isinstance(p, dict) for p in points):
+                and (member.get("direction") in ("x", "y") or _xy({"x_ft": member.get("direction"), "y_ft": 0})) \
+                and all(_xy(p) for p in points):
             want = {"x": 0.0, "y": 90.0}.get(member["direction"], member["direction"])
             drawn = math.degrees(math.atan2(points[1]["y_ft"] - points[0]["y_ft"],
                                             points[1]["x_ft"] - points[0]["x_ft"])) % 180

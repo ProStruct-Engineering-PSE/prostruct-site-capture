@@ -232,6 +232,22 @@ final class FramingPlacementTests: XCTestCase {
                        [.captureFramingPlaced])
     }
 
+    /// Review 3: a wall marked bearing before framing could be placed (an older visit, a correction of an older
+    /// package, or a crash between the wall change and its run) has no run. The plan must still offer to put it on.
+    func testReview3_BearingWallWithoutARunIsStillOfferedOnThePlan() throws {
+        try start()
+        XCTAssertEqual(d.floorplan.walls.first { $0.id == "W-5" }!.values.bearing, true)
+        XCTAssertEqual(d.runs, [])
+        var o = FramingPlacement.options(at: pt(12.6, 10), buildingID: "B-1", floor: .first, in: d)
+        XCTAssertEqual(o.wallID, "W-5"); XCTAssertEqual(o.existing, [])
+        XCTAssertTrue(FramingPlacement.kinds(forDrag: false, options: o).contains(.bearingWall),
+                      "a bearing wall with no run must be offered, or it can never get on the framing plan")
+        let id = try FramingPlacement.confirmBearing(wallID: "W-5", saver: saver)
+        o = FramingPlacement.options(at: pt(12.6, 10), buildingID: "B-1", floor: .first, in: d)
+        XCTAssertEqual(o.existing, [id])
+        XCTAssertFalse(FramingPlacement.kinds(forDrag: false, options: o).contains(.bearingWall))
+    }
+
     // MARK: deleting
 
     func testDeletingAMemberRemovesItsRuns() throws {
@@ -349,7 +365,8 @@ final class FramingPlacementTests: XCTestCase {
         o = FramingPlacement.options(at: pt(39.5, 10), buildingID: "B-1", floor: .first, in: d)
         XCTAssertEqual(o.wallID, "W-2"); XCTAssertFalse(o.wallIsBearing)
         XCTAssertTrue(FramingPlacement.kinds(forDrag: false, options: o).contains(.bearingWall))
-        // W-5 is already bearing: not offered again.
+        // W-5 is already bearing and on the framing plan: not offered again.
+        try FramingPlacement.confirmBearing(wallID: "W-5", saver: saver)
         o = FramingPlacement.options(at: pt(12.6, 10), buildingID: "B-1", floor: .first, in: d)
         XCTAssertEqual(o.wallID, "W-5"); XCTAssertTrue(o.wallIsBearing)
         XCTAssertFalse(FramingPlacement.kinds(forDrag: false, options: o).contains(.bearingWall))

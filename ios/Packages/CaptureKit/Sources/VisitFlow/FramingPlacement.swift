@@ -281,7 +281,8 @@ public enum FramingPlacement {
         public var sketchRoomID: String?
         /// The scanned wall near the tap.
         public var wallID: String?
-        /// That wall is already marked bearing.
+        /// That wall is already marked bearing AND already on the framing plan (it has its run). A wall marked
+        /// bearing that has no run yet (an older visit, or a correction of an older package) is still offered.
         public var wallIsBearing: Bool
     }
 
@@ -295,6 +296,7 @@ public enum FramingPlacement {
             o.roomID = FramingGeometry.room(at: p, floor: floor, in: d.floorplan)
             o.wallID = FramingGeometry.wall(near: p, buildingID: buildingID, floor: floor, in: d.floorplan, within: within)
             o.wallIsBearing = o.wallID.flatMap { id in d.floorplan.walls.first { $0.id == id }?.values.bearing } == true
+                && d.runs.contains { $0.values.kind == .bearingWall && $0.values.wallID == o.wallID }
         } else {
             o.sketchRoomID = d.sketches
                 .filter { $0.values.buildingID == buildingID && $0.values.floorID == floor && FramingGeometry.contains($0.values.points, p) }

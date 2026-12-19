@@ -265,6 +265,18 @@ class WallTests(unittest.TestCase):
         self.assertNotIn("W-9", p.walls)
         self.assertEqual([e["record_ids"] for e in p.nv if e["kind"] == "wall_position"], [["W-9"]])
 
+    def test_review3_building_listed_twice_does_not_write_its_walls_twice(self):
+        p = Pkg(self, {"buildings": [building(), building()], "walls": rectangle(40, 30)}).run()
+        self.assertEqual([w["id"] for w in p.walls_doc["walls"]], ["W-1", "W-2", "W-3", "W-4"])
+        self.assertEqual([t["building_id"] for t in p.walls_doc["transform"]], ["B-1"])
+
+    def test_review3_building_id_of_a_wrong_type_does_not_crash(self):
+        walls = rectangle(40, 30) + [wall("W-9", 0, 0, 5, 0, building={"a": 1}), wall("W-10", 0, 0, 5, 0, building=None)]
+        p = Pkg(self, {"buildings": [building()], "walls": walls}).run()
+        self.assertEqual(len(p.walls_doc["walls"]), 6)
+        self.assertEqual([t["building_id"] for t in p.walls_doc["transform"]], ["B-1", None])
+        self.assertEqual(p.walls["W-9"]["building_id"], None)
+
     def test_centreline_assumption_is_stated(self):
         p = Pkg(self, {"buildings": [building()], "walls": rectangle(40, 30)}).run()
         self.assertTrue(any("ASSUMES" in a and "centreline" in a for a in p.walls_doc["assumptions"]))
