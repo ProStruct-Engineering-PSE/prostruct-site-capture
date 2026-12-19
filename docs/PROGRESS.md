@@ -11,6 +11,10 @@ the phone is **NEEDS DEVICE TEST** (`docs/DEVICE_TEST.md`). Never push this work
 Linux Swift toolchain for this round came from the `swift:6.0-noble` image layers on `mirror.gcr.io`
 (download.swift.org was blocked in the session).
 
+**Round 3 complete at commit `ae63c57`** (2026-12-19): Parts A to F done, each reviewed by a separate reviewer,
+`make test` green, both CI workflows green on that commit (`ci`; `ios-build` on macos-15 and macos-15-intel). Compiled,
+never run on a device: everything on the phone is NEEDS DEVICE TEST. Not merged anywhere; no pull request opened.
+
 | Part | Status | Note |
 |---|---|---|
 | A 9 checklist items | done, NEEDS DEVICE TEST | New items BLD-4, FL-2, GC-6, GC-7, REM-4; WT-1, FN-1, FN-2, RF-1, RF-3 extended; `plangen_map` on items (hidden from the engineer); optional package fields; review list for the US engineer in `docs/CHECKLIST.md` §8 |
@@ -317,3 +321,5 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   with failing-first tests, documents corrected, open findings listed above. `make test` green: Swift 632, server 227,
   validator 178, accuracy 31, expo 3, export 38, sheets 101. App files touched by the reviews (uncompiled on Linux):
   `Screens/DrawingPinViews.swift`, `Screens/RecordForms.swift`.
+- 2026-12-19: Round 3 complete at `ae63c57`: ci and ios-build green. Next: Talha's device test of the round 3
+  sections, Utsav's answers, then decide on the open review findings.
