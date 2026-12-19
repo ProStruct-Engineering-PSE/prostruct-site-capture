@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="17in" height="11in" viewBox="0 0 1224 792" font-family="Helvetica, Arial, sans-serif">
+<title>E-3 FRAMING PLAN: first</title>
+<rect x="0" y="0" width="1224" height="792" fill="#ffffff"/>
+<g id="layer-frame">
+<polygon points="24,24 1200,24 1200,768 24,768" fill="none" stroke="#000000" stroke-width="1.2"/>
+<line x1="930" y1="24" x2="930" y2="768" stroke="#000000" stroke-width="0.8"/>
+</g>
+<g id="layer-outline">
+<line x1="207" y1="600.5" x2="747" y2="600.5" stroke="#8c8c8c" stroke-width="0.6"/>
+<line x1="747" y1="600.5" x2="747" y2="195.5" stroke="#8c8c8c" stroke-width="0.6"/>
+<line x1="747" y1="195.5" x2="207" y2="195.5" stroke="#8c8c8c" stroke-width="0.6"/>
+<line x1="207" y1="195.5" x2="207" y2="600.5" stroke="#8c8c8c" stroke-width="0.6"/>
+<line x1="375.75" y1="600.5" x2="375.75" y2="195.5" stroke="#8c8c8c" stroke-width="0.6"/>
+</g>
+<g id="layer-framing">
+<polyline points="375.75,600.5 375.75,195.5" fill="none" stroke="#000000" stroke-width="3"/>
+<line x1="380.25" y1="592" x2="371.25" y2="597" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="580" x2="371.25" y2="585" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="568" x2="371.25" y2="573" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="556" x2="371.25" y2="561" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="544" x2="371.25" y2="549" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="532" x2="371.25" y2="537" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="520" x2="371.25" y2="525" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="508" x2="371.25" y2="513" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="496" x2="371.25" y2="501" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="484" x2="371.25" y2="489" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="472" x2="371.25" y2="477" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="460" x2="371.25" y2="465" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="448" x2="371.25" y2="453" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="436" x2="371.25" y2="441" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="424" x2="371.25" y2="429" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="412" x2="371.25" y2="417" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="400" x2="371.25" y2="405" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="388" x2="371.25" y2="393" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="376" x2="371.25" y2="381" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="364" x2="371.25" y2="369" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="352" x2="371.25" y2="357" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="340" x2="371.25" y2="345" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="328" x2="371.25" y2="333" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="316" x2="371.25" y2="321" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="304" x2="371.25" y2="309" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="292" x2="371.25" y2="297" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="280" x2="371.25" y2="285" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="268" x2="371.25" y2="273" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="256" x2="371.25" y2="261" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="244" x2="371.25" y2="249" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="232" x2="371.25" y2="237" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="220" x2="371.25" y2="225" stroke="#000000" stroke-width="0.5"/>
+<line x1="380.25" y1="208" x2="371.25" y2="213" stroke="#000000" stroke-width="0.5"/>
+<text x="389.2" y="398" font-size="7" text-anchor="middle" font-weight="bold" transform="rotate(-90 389.2 398)">W-5 BRG (confirmed on site)</text>
+</g>
+<g id="layer-dims">
+<line x1="202" y1="600.5" x2="212" y2="600.5" stroke="#000000" stroke-width="0.5"/>
+<line x1="207" y1="595.5" x2="207" y2="605.5" stroke="#000000" stroke-width="0.5"/>
+<text x="198" y="614.5" font-size="5.5" text-anchor="end">0,0</text>
+<line x1="896" y1="80" x2="896" y2="48" stroke="#000000" stroke-width="0.9"/>
+<polygon points="896,48 898.1,54 893.9,54" fill="#000000"/>
+<text x="896" y="44.15" font-size="9" text-anchor="middle" font-weight="bold">N</text>
+<line x1="40" y1="722" x2="66" y2="722" stroke="#000000" stroke-width="0.6"/>
+<polygon points="66,722 60,724.1 60,719.9" fill="#000000"/>
+<line x1="40" y1="722" x2="40" y2="696" stroke="#000000" stroke-width="0.6"/>
+<polygon points="40,696 42.1,702 37.9,702" fill="#000000"/>
+<text x="69" y="724.5" font-size="7">x</text>
+<text x="38" y="693" font-size="7">y</text>
+</g>
+<g id="layer-panel">
+<text x="938" y="39" font-size="7.5" font-weight="bold">NOT PLACED ON THE PLAN</text>
+<text x="938" y="48" font-size="7">H-1, span 5'-6&quot;: 4x10 HDR, runs x. Where: Over window O-2. Not placed: this</text>
+<text x="946" y="57" font-size="7">package has no framing_plan.json (framing positions were not recorded)</text>
+<text x="938" y="66" font-size="7">P-1, span 1'-8&quot;: 4x4 POST. Where: Crawl space under W-5, mid-length. Not</text>
+<text x="946" y="75" font-size="7">placed: this package has no framing_plan.json (framing positions were not</text>
+<text x="946" y="84" font-size="7">recorded)</text>
+</g>
+<g id="layer-title">
+<text x="32" y="44" font-size="12" font-weight="bold">E-3  FRAMING PLAN: first</text>
+<text x="32" y="56" font-size="8">Scale: 3/16&quot; = 1'-0&quot; when printed at 17 x 11 in (100%)</text>
+<text x="84" y="751.5" font-size="6.5">Plan x runs to the right, plan y runs up the page (as in the app's plan preview). Light lines: walls as scanned (see E-1).</text>
+<text x="84" y="760" font-size="6.5">Arrows show the way the members run. Sizes and spacing come from structure.json; each member is on the floor the package files it under.</text>
+<polygon points="930,636 1200,636 1200,768 930,768" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="938" y="650" font-size="8.5" font-weight="bold">DRAFT from Site Capture, not for construction</text>
+<text x="938" y="672" font-size="9.5" font-weight="bold">E-3 FRAMING PLAN: first</text>
+<text x="938" y="685.7" font-size="7.5">Project number: 0000000001</text>
+<text x="938" y="697.4" font-size="7.5">Visit: V20261218-K7Q2M9XA</text>
+<text x="938" y="709.1" font-size="7.5">Visit date: 2026-12-18</text>
+<text x="938" y="720.8" font-size="7.5">Visit mode: full (not stated in the package)</text>
+<text x="938" y="732.5" font-size="7.5">Engineer ID: ENG-0007</text>
+<text x="938" y="744.2" font-size="6.5">Sheet 4 of 6 Sheet size 17 x 11 in Package format 0.1</text>
+<line x1="930" y1="657" x2="1200" y2="657" stroke="#000000" stroke-width="0.6"/>
+</g>
+</svg>
