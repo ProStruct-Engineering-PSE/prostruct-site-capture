@@ -415,9 +415,17 @@ public enum FramingPlacement {
     }
 
     /// Placeable members, and how many of them have at least one run.
-    public static func progress(_ d: VisitDraft) -> (placed: Int, total: Int) {
-        let total = d.structure.members.filter { FramingKind(memberType: $0.values.type) != nil }.count
-        return (total - FramingPlanChecks.notPlaced(d).count, total)
+    /// Members drawn on the plan (at least one run with a position), members the engineer marked "not placed on the
+    /// plan" (runs with no position only), and all members that can be placed. A "not placed" mark is an answer, not
+    /// a placement (round 3 review).
+    public static func progress(_ d: VisitDraft) -> (placed: Int, total: Int, markedNotPlaced: Int) {
+        let members = d.structure.members.filter { FramingKind(memberType: $0.values.type) != nil }
+        var placed = 0, marked = 0
+        for m in members {
+            let runs = d.runs.filter { $0.values.memberID == m.id }
+            if runs.contains(where: { $0.values.points != nil }) { placed += 1 } else if !runs.isEmpty { marked += 1 }
+        }
+        return (placed, members.count, marked)
     }
 
     // MARK: the card and the review
@@ -429,11 +437,13 @@ public enum FramingPlacement {
         var status: StepTask.Status = .todo
         if check > 0 { status = .partly("\(check) to check: the plan changed") }
         else if p.total > 0, p.placed == p.total { status = .done }
+        else if p.markedNotPlaced > 0 { status = .partly("\(p.markedNotPlaced) not placed") }
         else if p.placed > 0 { status = .partly("\(p.placed) of \(p.total) placed") }
-        return StepTasks.task("framingplan", cardTitle,
-                              p.total == 0 ? "Show where each joist, beam and post is" : "\(p.placed) of \(p.total) placed",
+        var detail = p.total == 0 ? "Show where each joist, beam and post is" : "\(p.placed) of \(p.total) placed"
+        if p.markedNotPlaced > 0 { detail += ", \(p.markedNotPlaced) marked not placed" }
+        return StepTasks.task("framingplan", cardTitle, detail,
                               icon: "square.dashed.inset.filled", items: [], action: .framingPlan,
-                              button: p.placed == 0 ? "Open" : "Edit",
+                              button: p.placed == 0 && p.markedNotPlaced == 0 ? "Open" : "Edit",
                               blocked: d.floorplan.buildings.isEmpty ? "Set up the building first." : nil,
                               status: status, required: false, in: d)
     }

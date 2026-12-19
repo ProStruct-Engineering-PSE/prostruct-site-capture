@@ -465,8 +465,15 @@ final class FramingPlacementTests: XCTestCase {
         c = try XCTUnwrap(card())
         XCTAssertEqual(c.status, .partly("1 of 5 placed")); XCTAssertEqual(c.actionTitle, "Edit")
         try FramingPlacement.markRestNotPlaced(buildingID: "B-1", saver: saver)
-        XCTAssertEqual(try XCTUnwrap(card()).status, .done)
+        // Round 3 review: "Not placed on the plan" is an answer, not a placement.
+        c = try XCTUnwrap(card())
+        XCTAssertEqual(c.detail, "1 of 5 placed, 4 marked not placed")
+        XCTAssertEqual(c.status, .partly("4 not placed"))
+        XCTAssertEqual(FramingPlacement.progress(d).placed, 1)
         XCTAssertEqual(StepTasks.openCount(.structure, in: d), open, "never counted as something left to do")
+        // Placing one of them for real counts it.
+        try FramingPlacement.place(memberID: "P-1", buildingID: "B-1", floor: .first, at: .point(pt(5, 5)), saver: saver)
+        XCTAssertEqual(try XCTUnwrap(card()).detail, "2 of 5 placed, 3 marked not placed")
     }
 
     func testReviewSaysWhatIsNotPlacedAndNeverBlocksOnIt() throws {
