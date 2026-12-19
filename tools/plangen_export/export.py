@@ -165,13 +165,16 @@ def export_walls(floorplan, not_verified):
     buildings_in = [b for b in as_list(floorplan.get("buildings")) if isinstance(b, dict)]
     walls_in = [w for w in as_list(floorplan.get("walls")) if isinstance(w, dict)]
     by_building = {}
-    order = [b.get("id") for b in buildings_in]
+    order, known = [], {}
+    for b in buildings_in:                                  # a building listed twice is handled once
+        if isinstance(b.get("id"), str) and b["id"] not in known:
+            order.append(b["id"])
+            known[b["id"]] = b
     for w in walls_in:
-        bid = w.get("building_id")
+        bid = w.get("building_id") if isinstance(w.get("building_id"), str) else None   # not text = not known
         if bid not in order:
             order.append(bid)
         by_building.setdefault(bid, []).append(w)
-    known = {b.get("id"): b for b in buildings_in}
 
     buildings_out, walls_out = [], []
     for bid in order:
