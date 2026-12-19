@@ -726,4 +726,18 @@ final class VisitModeFlowTests: XCTestCase {
         XCTAssertEqual(VisitModes.confirmButton, "Change")
         XCTAssertNil(VisitModes.confirmation(d, to: .structureOnly), "same type: nothing to ask")
     }
+
+    /// Demo server: the ADU extras are filed under "ADU" with the real list's titles, so a structure-only demo visit
+    /// does not show them as optional site or utilities items (round 3 review).
+    func testFixR3_DemoADUItemsMatchTheRealChecklist() throws {
+        let real = try StandardChecklists.bundledFile().extras.values.flatMap { $0 }
+        let demo = DemoServerAPI.standardEntries(for: .adu).filter { $0.id.hasPrefix("ADU-") }
+        XCTAssertFalse(demo.isEmpty)
+        for e in demo {
+            let r = try XCTUnwrap(real.first { $0.id == e.id }, e.id)
+            XCTAssertEqual(e.section, r.section, e.id); XCTAssertEqual(e.title, r.title, e.id); XCTAssertEqual(e.how, r.how, e.id)
+        }
+        let d = VisitModeRules.apply(.structureOnly, to: DemoServerAPI.standardEntries(for: .adu))
+        XCTAssertTrue(d.filter { $0.id.hasPrefix("ADU-") }.allSatisfy { $0.required && $0.modeScope == nil })
+    }
 }

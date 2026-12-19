@@ -147,11 +147,13 @@ public struct DemoServerAPI: ServerAPI {
         }
         switch jobType {
         case .adu:
-            list.append(ChecklistEntry(id: "ADU-1", source: .standard, section: "Site",
-                                       title: "Distance from the main house and to each property line near the ADU pad",
+            // Filed under "ADU" with the bundled list's titles, as the real checklist does (round 3 review).
+            list.append(ChecklistEntry(id: "ADU-1", source: .standard, section: "ADU",
+                                       title: "Detached ADU: distance from the main house to the ADU pad",
                                        how: .measurement, required: true))
-            list.append(ChecklistEntry(id: "ADU-2", source: .standard, section: "Utilities",
-                                       title: "Utility routes to the ADU (photo)", how: .photo, required: true))
+            list.append(ChecklistEntry(id: "ADU-2", source: .standard, section: "ADU",
+                                       title: "Distance to every property line near the ADU pad", how: .measurement,
+                                       required: true))
         case .addition:
             list.append(ChecklistEntry(id: "ADD-1", source: .standard, section: "Framing",
                                        title: "Tie-in wall: framing, sheathing and foundation where the new part joins",
