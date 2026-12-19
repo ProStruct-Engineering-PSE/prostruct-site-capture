@@ -435,6 +435,7 @@ class Scene:
         self.text_only = text_only
         self.columns = columns
         self.label_spots = []  # sheet points already taken by labels and heavy lines
+        self._spot_grid = {}   # the same points by grid cell, so a free-spot check looks only at nearby points
         panel_w = 0.0 if text_only else COL_W * columns
         self.area = (MARGIN, MARGIN, SHEET_W - MARGIN - panel_w, SHEET_H - MARGIN)
         self.legend = []  # small print along the bottom of the drawing area
@@ -491,10 +492,22 @@ class Scene:
 
     # -- keeping labels off each other: `label_spots` holds points that are already taken
     def claim(self, points):
-        self.label_spots += list(points)
+        points = list(points)
+        self.label_spots += points
+        for p in points:
+            self._spot_grid.setdefault((math.floor(p[0] / SPOT_CELL), math.floor(p[1] / SPOT_CELL)), []).append(p)
 
     def is_free(self, points, clearance):
-        return all(dist(p, q) >= clearance for p in points for q in self.label_spots)
+        """Same answer as comparing with every taken point, but only the grid cells within `clearance` are read."""
+        reach = int(math.ceil(clearance / SPOT_CELL))
+        for p in points:
+            cx, cy = math.floor(p[0] / SPOT_CELL), math.floor(p[1] / SPOT_CELL)
+            for gx in range(cx - reach, cx + reach + 1):
+                for gy in range(cy - reach, cy + reach + 1):
+                    for q in self._spot_grid.get((gx, gy), ()):
+                        if dist(p, q) < clearance:
+                            return False
+        return True
 
     def place_label(self, candidates, text, direction=(1.0, 0.0), size=7.0, bold=True, clearance=7.0,
                     layer="framing", key=None):
@@ -555,14 +568,62 @@ PACKAGE_FILES = (("floorplan", "floorplan.json"), ("structure", "structure.json"
                  ("framing_plan", "framing_plan.json"), ("drawing_pins", "drawing_pins.json"))
 
 
+# A position or size further than this from the plan's zero is not a building: refused, never drawn. (A beam run
+# 1e12 ft long made the sheet hold billions of points and the process ran out of memory.)
+MAX_FEET = 10000.0
+SPOT_CELL = 8.0  # sheet points; grid cell for label_spots
+
+
+class _NotFinite(ValueError):
+    pass
+
+
+def _refuse_constant(name):
+    raise _NotFinite(name)
+
+
+def _finite_float(text):
+    v = float(text)
+    if not math.isfinite(v):
+        raise _NotFinite(text)
+    return v
+
+
+def _too_far(obj, where=""):
+    """The first `*_ft` number beyond MAX_FEET (or `*_in` beyond 12 times that), as a path, or None."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if is_number(v) and ((k.endswith("_ft") and abs(v) > MAX_FEET)
+                                 or (k.endswith("_in") and abs(v) > 12 * MAX_FEET)):
+                return f"{where}{k}"
+            found = _too_far(v, f"{where}{k}.")
+            if found:
+                return found
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            found = _too_far(v, f"{where}[{i}].")
+            if found:
+                return found
+    return None
+
+
 def load_json(path, what):
+    """NaN, Infinity and numbers too large for a float are not JSON: refused. So is a size or position beyond
+    MAX_FEET. The caller ends with exit code 2 and writes nothing."""
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f, parse_constant=_refuse_constant, parse_float=_finite_float)
     except OSError as e:
         raise SheetError(f"cannot read {what}: {e.strerror or e}") from None
+    except _NotFinite as e:
+        raise SheetError(f"{what} holds {e}, which is not a finite number") from None
     except ValueError as e:
         raise SheetError(f"{what} is not valid JSON: {e}") from None
+    far = _too_far(data)
+    if far:
+        raise SheetError(f"{what}: {far} is more than {MAX_FEET:.0f} ft from the plan's zero; "
+                         "this is not a building position (check the package)")
+    return data
 
 
 class Package:
