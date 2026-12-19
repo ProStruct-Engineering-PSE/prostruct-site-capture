@@ -204,7 +204,8 @@ struct PinPageView: UIViewRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: PinPageView
         private var shown: [PinMarker] = []
-        private var zoomObserver: NSObjectProtocol?
+        /// Removed in deinit, which is not on the main actor; only ever set on the main actor.
+        nonisolated(unsafe) private var zoomObserver: NSObjectProtocol?
 
         init(_ parent: PinPageView) { self.parent = parent }
 
@@ -226,7 +227,7 @@ struct PinPageView: UIViewRepresentable {
             guard let doc = v.document else { return }
             let side = CGFloat(PinGeometry.markerSide(screenScale: Double(v.scaleFactor)))
             for pin in parent.pins {
-                guard let found = place(of: pin, in: doc) else { continue }
+                guard let found = spot(of: pin, in: doc) else { continue }
                 let (page, centre) = found
                 let rect = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
                 let a = PinMarker(bounds: rect, forType: .square, withProperties: nil)
@@ -239,7 +240,7 @@ struct PinPageView: UIViewRepresentable {
         }
 
         /// A pin's page and its centre in page units, or nil when it is not on a page of this document.
-        private func place(of pin: DrawingPin, in doc: PDFDocument) -> (PDFPage, CGPoint)? {
+        private func spot(of pin: DrawingPin, in doc: PDFDocument) -> (PDFPage, CGPoint)? {
             guard pin.page >= 1, pin.page <= doc.pageCount, let page = doc.page(at: pin.page - 1) else { return nil }
             let box: CGRect = page.bounds(for: .cropBox)
             guard let c = PinGeometry.pdfPoint(PinGeometry.Fraction(x: pin.xFrac, y: pin.yFrac), boxX: Double(box.minX),
@@ -253,8 +254,8 @@ struct PinPageView: UIViewRepresentable {
             let location: CGPoint = g.location(in: v)
             // A tap within 22 pt of a pin opens it (also while adding: a pin is not dropped on top of another by
             // mistake). Measured on screen, so it is the same at every zoom.
-            let onScreen: [(id: String, x: Double, y: Double)] = parent.pins.compactMap { pin in
-                guard let found = place(of: pin, in: doc) else { return nil }
+            let onScreen: [(id: String, x: Double, y: Double)] = parent.pins.compactMap { pin -> (id: String, x: Double, y: Double)? in
+                guard let found = spot(of: pin, in: doc) else { return nil }
                 let p = v.convert(found.1, from: found.0)
                 return (pin.id, Double(p.x), Double(p.y))
             }
