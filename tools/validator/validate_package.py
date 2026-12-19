@@ -188,11 +188,33 @@ def sha256_of(path: pathlib.Path) -> str:
     return h.hexdigest()
 
 
+class NotFiniteNumber(ValueError):
+    pass
+
+
+def _refuse_constant(name):
+    raise NotFiniteNumber(f"{name} is not a finite number (not valid JSON)")
+
+
+def _finite_float(text):
+    v = float(text)
+    if math.isinf(v):
+        raise NotFiniteNumber(f"{text} is not a finite number (too large)")
+    return v
+
+
+def strict_loads(text):
+    """json.loads, but NaN, Infinity, -Infinity and numbers too large for a float are refused (Python accepts them)."""
+    return json.loads(text, parse_constant=_refuse_constant, parse_float=_finite_float)
+
+
 def load_json(path: pathlib.Path, rep: Report):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return strict_loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         rep.err(path.name, "file missing")
+    except NotFiniteNumber as e:
+        rep.err(path.name, str(e))
     except json.JSONDecodeError as e:
         rep.err(path.name, f"not valid JSON ({e})")
     return None

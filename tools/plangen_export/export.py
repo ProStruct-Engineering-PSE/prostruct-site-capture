@@ -72,10 +72,28 @@ def as_dict(v):
     return v if isinstance(v, dict) else {}
 
 
+class _NotFinite(ValueError):
+    pass
+
+
+def _refuse_constant(name):
+    raise _NotFinite(name)
+
+
+def _finite_float(text):
+    v = float(text)
+    if not math.isfinite(v):
+        raise _NotFinite(text)
+    return v
+
+
 def load_json(path, what):
+    """NaN, Infinity, -Infinity and numbers too large for a float are not JSON numbers: refused (exit code 2)."""
     try:
         with open(path, encoding="utf-8") as f:
-            return json.load(f)
+            return json.load(f, parse_constant=_refuse_constant, parse_float=_finite_float)
+    except _NotFinite as e:
+        raise ExportError(f"{what} holds {e}, which is not a finite number; nothing was written") from None
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         raise ExportError(f"{what} could not be read: {type(e).__name__}") from e
 
