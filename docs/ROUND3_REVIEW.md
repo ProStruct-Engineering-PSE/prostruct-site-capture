@@ -24,6 +24,7 @@ test that failed first comes with it. Nothing here has been run on a device: eve
 | `e4ea226` | REM-4: card and form both say "Under a new post" |
 | `d2902dc` | Small iPhone: wall picker and "How you got these values" put the answer on its own line (no more "No walls y…room first", "Seen, not…easured"); a disabled main button is grey with readable grey text in dark mode; "···" buttons 44 x 44 pt |
 | `240d841` | Demo server only: ADU-1 and ADU-2 filed under "ADU" with the real list's titles |
+| `4aceaa8`, `756aa35` | iOS build fixes for the two commits above that did not compile on the Mac (`db2a4c6`, `c4ad53f`): a name clash in the pin viewer, and the photo sheet's initializer. `ios-build` now also prints every error line |
 | `4516498` | Screenshot tour: the visit-type sheet on iPhone (it scrolled under the bar before), the confirmation, the Optional badge, a pin opened by a tap, a beam and a post placed on the plan |
 
 **Still open** (need a package format change or a lead decision; not touched):
