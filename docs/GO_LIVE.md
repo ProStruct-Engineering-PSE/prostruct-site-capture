@@ -13,6 +13,8 @@ step switches them off.
 | 5 | Office questions per project | Utsav | His export URL |
 | 6 | Standard checklists approved | Talha + one US engineer | The review sheet |
 | 7 | Stand-ins off, release build, TestFlight | Claude | 1-6 done |
+| 8 | Round 3 (visit types, pins, framing on the plan) tested on the phone and merged | Talha, then Claude | `docs/DEVICE_TEST.md`, round 3 sections |
+| 9 | Plan generator hand-off agreed | Utsav | `docs/PLANGEN_HANDOFF_PROPOSAL.md` |
 
 ## 1. Server on Render (about 15 minutes)
 
@@ -88,9 +90,12 @@ Then Render: `QUESTIONS_SOURCE=http`, `QUESTIONS_URL_TEMPLATE=<his URL>`, and `Q
 
 ## 6. Standard checklists approved
 
-Review sheet: https://claude.ai/artifact/55hA8yVBJDtG31e3b6VeCT (share it with the engineer). Each of the 48 items:
-Approve, Change or Remove, with a comment. Claude then updates `shared/checklists/standard-v0.1.json` and marks it
-approved.
+Review sheet: https://claude.ai/artifact/55hA8yVBJDtG31e3b6VeCT (share it with the engineer). Each item: Approve, Change
+or Remove, with a comment. Claude then updates `shared/checklists/standard-v0.1.json` and marks it approved.
+
+**Round 3 added 5 items and changed 5** (now 34 standard items plus the job-type extras). They are not on the review
+sheet above yet: the engineer reviews them in `docs/CHECKLIST.md` section 8 (13 rows, one per new or changed value,
+with an approve column). Also to decide there: which items a "Check existing drawings" visit needs (Q-MODE-5, Q-PIN-6).
 
 ## 7. Last step (Claude)
 
@@ -98,3 +103,18 @@ approved.
 2. Render: `NODE_ENV=production`. The server refuses to start if anything is still a stand-in, and says which.
 3. Put the Render address into the release build; `make expo-production` → TestFlight.
 4. One real visit end to end, and Utsav reads the package.
+
+## 8. Round 3 on the phone (Talha)
+
+Round 3 is on the branch `claude/site-capture-round3`, not on `claude/site-capture-v1`, and Render deploys the v1
+branch. Nothing in round 3 changes the server's API: the server already accepts the new optional package files. Order:
+
+1. Build the app from `claude/site-capture-round3` and run the round 3 sections of `docs/DEVICE_TEST.md`.
+2. Report what fails; Claude fixes it on the same branch.
+3. When it passes, the branch is merged into the v1 work (one pull request, opened only when Talha asks).
+
+## 9. Plan generator hand-off (Utsav)
+
+Send Utsav `docs/PLANGEN_HANDOFF_PROPOSAL.md` (one page) with the sample folders `samples/plangen_export/` and
+`samples/sheets/`. Until he answers, the export and the draft sheets are drafts: useful to look at, not wired into
+anything. Going live for visits (steps 1 to 7) does not wait for this.
