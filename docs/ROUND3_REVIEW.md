@@ -22,6 +22,9 @@ with a 6.0.3 toolchain, the server, the validator, the export, the sheets and th
 and the new tests. I wrote failing tests for whatever looked weak.
 
 Baseline at `9a36c27`: 632 Swift tests, 227 server tests and every Python suite passed.
+On this branch: `make test` passes locally (637 Swift tests, 227 server tests, every Python suite). On GitHub, `ci`
+passed on `cb8636a`. `ios-build` passed on both macOS runners on `7acb44b`, the last commit that changed `ios/`; it
+does not run for docs-only commits.
 
 ### A. Nine checklist items
 
