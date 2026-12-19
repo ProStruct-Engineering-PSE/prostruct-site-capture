@@ -100,6 +100,9 @@ public enum AnswerRecorder {
         /// The record with the answer's values and their evidence written in, or nil if no field overlaps.
         func updated<V: RecordValues>(_ r: Record<V>) throws -> Record<V>? {
             guard let values = answer.answer, case .object(var o)? = try? PackageJSON.tree(r.values) else { return nil }
+            // A round 3 optional value is left out of the tree while it has no value (never recorded, or "can't
+            // check" with a reason). The record still has the field, so an answer for it is written like any other.
+            for f in V.optionalValueFields where o[f] == nil { o[f] = .null }
             let overlap = values.keys.filter { o[$0] != nil }.sorted()
             guard !overlap.isEmpty else { return nil }
             for f in overlap { o[f] = values[f] }

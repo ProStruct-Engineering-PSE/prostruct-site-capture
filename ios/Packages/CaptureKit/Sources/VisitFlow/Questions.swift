@@ -288,7 +288,8 @@ public enum ElementLookup {
         let fields = Set(q.answerFields)
         func add<V>(_ list: [Record<V>], _ label: (Record<V>) -> String = { _ in "" }) {
             for r in list {
-                let keys = (try? PackageJSON.tree(r))?.objectValue.map { Set($0.keys) } ?? []
+                // A round 3 optional value nobody recorded yet is left out of the tree; the record still has the field.
+                let keys = ((try? PackageJSON.tree(r))?.objectValue.map { Set($0.keys) } ?? []).union(V.optionalValueFields)
                 // UX-S11: by plain name, never the ID.
                 out.append(ElementOption(id: r.id, label: DisplayNames.element(r.id, in: d),
                                          suggested: !fields.intersection(keys).subtracting(["value"]).isEmpty))

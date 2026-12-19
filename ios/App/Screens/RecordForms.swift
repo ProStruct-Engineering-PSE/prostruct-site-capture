@@ -828,7 +828,7 @@ struct PostSupportFormView: View {
                 }
                 .fieldID("support_kind")
             }
-            if form.supportKind.value == .footing {
+            if form.showsFootingSize {
                 Section("Footing size (if you can see it)") {
                     InchesRow(label: "Footing width", input: $form.footingWidthIn, presets: [PostSupportForm.footingHidden],
                               field: "footing_width_in")

@@ -202,6 +202,9 @@ public struct FoundationForm: RecordForm, Equatable {
     public static let cantTellBarrier = "Can't tell: slab edge not exposed"
     public static let outsideLower = "Outside ground is lower than the crawl-space ground"
     public static let noCrawlSpace = "No crawl space"
+    /// How the reasons that `setType` fills in start and end (so a later pick of the type can take them back).
+    static let noSlabPrefix = "No slab: "
+    static let noCrawlSpaceSuffix = ": no crawl space"
     /// The checklist item that asks about the slab moisture barrier.
     public static let moistureBarrierItem = "GC-6"
     public static let help = [
@@ -274,16 +277,25 @@ public struct FoundationForm: RecordForm, Equatable {
     /// Pick the type and pre-close the fields that don't exist for it (the engineer can change them).
     public mutating func setType(_ t: FoundationType) {
         type = FieldInput(t, method: type.method)
+        // Reasons an earlier pick of the type filled in are taken back first, so a slab on grade is not left with
+        // "No slab: crawl space". A reason the engineer gave is kept.
+        func reopen<T>(_ f: inout FieldInput<T>) {
+            if f.cantCheck, f.reason.hasPrefix(Self.noSlabPrefix) || f.reason.hasSuffix(Self.noCrawlSpaceSuffix) {
+                f = FieldInput(method: f.method)
+            }
+        }
+        reopen(&crawlSpaceHeightIn); reopen(&crippleWallHeightIn); reopen(&exteriorGradeAboveCrawlIn)
+        reopen(&slabThicknessIn); reopen(&slabMoistureBarrierVisible)
         switch t {
         case .slabOnGrade:
-            noCrawlSpace("Slab on grade: no crawl space")
+            noCrawlSpace("Slab on grade" + Self.noCrawlSpaceSuffix)
         case .crawlspace, .pierAndBeam:
-            if slabThicknessIn.value == nil { slabThicknessIn = .cantCheck("No slab: \(t.label.lowercased())") }
+            if slabThicknessIn.value == nil { slabThicknessIn = .cantCheck(Self.noSlabPrefix + t.label.lowercased()) }
             if asksMoistureBarrier, slabMoistureBarrierVisible.value == nil {
-                slabMoistureBarrierVisible = .cantCheck("No slab: \(t.label.lowercased())")
+                slabMoistureBarrierVisible = .cantCheck(Self.noSlabPrefix + t.label.lowercased())
             }
         case .basement:
-            noCrawlSpace("Basement: no crawl space")
+            noCrawlSpace("Basement" + Self.noCrawlSpaceSuffix)
         case .other: break
         }
     }
@@ -631,6 +643,9 @@ public struct PostSupportForm: RecordForm, Equatable {
         adjust(&footingWidthIn); adjust(&footingLengthIn); adjust(&footingDepthIn)
     }
 
+    /// Show the three footing size rows: only while the answer is "Footing". `build` saves a size only then.
+    public var showsFootingSize: Bool { supportKind.value == .footing && !supportKind.cantCheck }
+
     public func newID(in d: VisitDraft) -> String { Identifiers.next(prefix: .postSupport, existing: Array(d.allElementIDs)) }
 
     public func build(id: String, stamp: Stamp) throws -> Record<PostSupportValues> {
@@ -638,8 +653,14 @@ public struct PostSupportForm: RecordForm, Equatable {
         let loc = a.require("location", "Where", location, minLength: 2)
         // What is there can't be seen: then no footing size can be seen either. The sizes left empty take the same
         // reason (their rows are only on screen for a footing).
+        // A size typed while "Footing" was picked is not on screen any more once the answer is a slab, a girder or
+        // "can't check": it is not saved either (the form keeps it, so picking "Footing" again shows it).
         func size(_ f: FieldInput<Double>) -> FieldInput<Double> {
-            supportKind.cantCheck && f.value == nil && !f.cantCheck ? .cantCheck(supportKind.reason) : f
+            if supportKind.cantCheck { return f.cantCheck ? f : .cantCheck(supportKind.reason) }
+            if let k = supportKind.value, k != .footing, f.value != nil {
+                return .cantCheck(Self.notAFootingPrefix + k.label.lowercased())
+            }
+            return f
         }
         let v = PostSupportValues(location: loc, wallID: wallID,
                                   supportKind: a.take("support_kind", "What is under it", supportKind),
