@@ -20,7 +20,46 @@ Linux Swift toolchain for this round came from the `swift:6.0-noble` image layer
 | D2 Plan generator export | done (draft, waits for Utsav, Q-EXP-1..8) | `tools/plangen_export/`, sample in `samples/plangen_export/` |
 | E Draft sheets | done (draft, waits for Utsav and the drafters, Q-SH-1..5) | `tools/sheets/make_sheets.py`, sample output in `samples/sheets/` for three sample packages (D-SH-1..11) |
 | F Documents | done | `docs/FIELD_STUDY.md`, `docs/PLANGEN_HANDOFF_PROPOSAL.md`, round 3 sections in GO_LIVE, DECISIONS, DEVICE_TEST |
-| Review of each Part | in progress | One independent reviewer per Part (A, B, C, D, E, F) started 2026-12-19 from `3ef0535` |
+| Review of each Part | done | One independent reviewer per Part (A, B, C, D, E, F), 2026-12-19. Fixes merged with failing-first tests (`testReview3_*`, `test_review3_*`); what was left open is listed below |
+
+### Round 3 review (2026-12-19): fixed
+
+- **A**: office answers now write the new optional values to the record (and refuse a value that does not fit); the
+  record picker offers records that have not recorded the value yet; a post support saved as slab / girder no longer
+  keeps a hidden footing size; changing the foundation type takes back the old type's reasons.
+- **B**: validator and on-device check accept "not needed for this visit type" (`mode_scope`) only on the items the
+  mode really makes optional; changing the visit type removes (and, changing back, restores) the "not needed for a
+  structure-only visit" reasons on floors.
+- **C**: evidence overriding a pin keeps the rule's record IDs; editing a pin's correction keeps the fields entered
+  before; a pin on an office question is refused (validator + app check); a second building's floor is looked up by
+  building in the pin sheet.
+- **D**: a wall already marked bearing but without a run is offered on the plan; the validator reports wrong types
+  in `framing_plan.json` instead of crashing; the export no longer writes a twice-listed building's walls twice.
+- **E**: long names stay inside the drawing area (cut with the full text in a note); 5 to 8 buildings fit the sheet;
+  openings on a wall that is not drawn are listed; a one-point bearing-wall run is listed, not a crash; a PDF
+  structure test with a standard-library reader.
+- **F**: documents checked against the repo (labels, job types, counts, sample names); GO_LIVE §8 corrected: the v1
+  server refuses round 3 packages because every round 3 manifest has `visit_mode`.
+
+### Round 3 review: found, not fixed (needs a decision or a larger change)
+
+| Part | What | Why left |
+|---|---|---|
+| A | An office answer giving a concrete strength cannot give its source record; the engineer is asked for it in the foundation form | Should the question carry the source? (product) |
+| A | The validator accepts `serves: ""` and a strength of 0 (the app refuses both); a list that is `null` crashes it; duplicate IDs in one list are not reported | Validator-wide, older than round 3 |
+| B | App: changing the visit type while on "Check drawings" leaves the screen on a step that is gone ("Optional step") | Needs Xcode to fix and check; NEEDS DEVICE TEST |
+| B | App: the visit type changes on tap with no "13 more items needed" confirmation (`VisitModes.changeSummary` is unused) | Screen decision |
+| B | The server checks `visit_mode` by schema only; it does not run the full validator at finalize | Larger change |
+| C | Floors share IDs between buildings: a "different" pin on a floor cannot say which building (two-building visits) | Needs a contract field on the pin |
+| C | `ios/App/Screens/StepScreen.swift`: the floor card of a second building opens the first building's record | Same root cause, outside Part C, needs Xcode |
+| C | A rescan can remove a record a pin points at; finishing is then refused with the raw checker text | Needs a plain-words blocker |
+| C | A "can't verify" pin's photo counts as evidence on photo-only items (ARR-1, WA-1, DM-1) | Rule decision |
+| C | A new pin updates the drawing's version for all pins on it; a carried pin whose record is edited still reads as carried | Ask Utsav (Q-PIN-2) |
+| D1 | Beams, posts and dragged areas are not flagged "check it" when the plan's frame moves (origin, alignment, rescan); only room-tapped areas are | Product decision |
+| D1 | A floor that loses all its walls after framing was placed blocks finishing with raw rule text; "Not placed" runs count as placed on the card | Wording / screen decisions |
+| D2 | `walls.json` does not say whether a thickness includes finishes; with no exterior walls the `origin` words still say "outside faces" (the truth is in the README and `walls_bounded_without_thickness`) | Q-EXP-2, Utsav |
+| E | More than 8 buildings on one floor get crowded; a cut label can still overlap other items; the correction sample has no stored sheets | Layout decisions |
+| all | The validator accepts `NaN` / `Infinity` as numbers | Validator-wide |
 
 ## v1 fixes ready for retest
 
@@ -57,7 +96,7 @@ Apple's own small model and coaching are switched off. Debug builds started with
 | L-04 Schemas | done | `contracts/package-schema/v0.1/` generated from `tools/schema/build_schemas.py` |
 | L-05 API contract, errors, log events, stand-ins | done | `contracts/api/openapi.yaml`, `errors.json`, `log-events.json`, `standins.json`; Swift generated; server skeleton (4 tests) |
 | L-06 Sample package + validator | done | 2 made-up packages (remodel + correction); validator 26 tests incl. 18 broken-package cases |
-| E-01 Standard lists (DRAFT) | done | merged; `shared/checklists/standard-v0.1.json`, 32 items + job-type extras; tests check every package value field is asked for |
+| E-01 Standard lists (DRAFT) | done | merged; `shared/checklists/standard-v0.1.json`, 34 items since round 3 (32 before) + job-type extras; tests check every package value field is asked for |
 | E-02 Plan gen questions | done | merged; `SampleQuestionSource` STAND-IN; `HttpQuestionSource` untested live |
 | E-03 Merge, review gate, answer recorder | done | merged; Utsav's 5 sample questions end to end |
 | E-04 Fable call on Bedrock | done (fake client) | merged; never called live: no AWS access (STAND-IN `fable_checklist`). Bedrock acceptance of our JSON schema unconfirmed |
@@ -132,13 +171,16 @@ Apple's own small model and coaching are switched off. Debug builds started with
 | `storage_bucket` | GCS bucket | Talha (HANDOFF §4) |
 | `standard_checklist_approval` | Approved standard lists | Aakash + US engineer (Q-07) |
 | `apple_team` | Company Apple Developer team | Aakash |
-| `alert_email` | Alert emails (alerts are log lines now) | Talha: choose the mail service |
+| `alert_email` | Alerts (log lines until Slack or email is set up; Slack is the choice, D-ALERT-1) | Talha: Slack bot token + channel ID |
 | `server_address` | Production server address in Release builds (placeholder `https://invalid.invalid/v1`) | Aakash: hosting (Q-08) |
 
 Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and `npm run check:<name>`.
 
 ## Blockers
 
+- Round 3 (`claude/site-capture-round3`): waiting for Talha's device test of the round 3 sections of
+  `docs/DEVICE_TEST.md`, and for Utsav's answers (Q-EXP-*, Q-SH-*, Q-PIN-*, Q-MODE-*, Q-CL-*). The Render test server
+  runs the v1 branch and refuses round 3 visits (`docs/GO_LIVE.md` §8): use the dev server from the round 3 checkout.
 - Waiting for Talha's retest (`docs/DEVICE_TEST.md`). No coding blocker. Parts A and B done and reviewed. v2 is
   on its own branch `claude/site-capture-v2` (see its PROGRESS.md).
 
@@ -271,3 +313,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-19: Round 3 resumed by the watchdog (the first session stopped at `3ef0535` with Parts C, D1, E, F merged but
   not marked). At `3ef0535`: `make test` green (Swift 615 test functions, server 227), ci green, app compiled on macOS at
   `f01b8be` (no app change since). Independent review of each Part started.
+- 2026-12-19: Independent review of every round 3 Part (six reviewers, each in its own worktree). 16 defects fixed
+  with failing-first tests, documents corrected, open findings listed above. `make test` green: Swift 632, server 227,
+  validator 178, accuracy 31, expo 3, export 38, sheets 101. App files touched by the reviews (uncompiled on Linux):
+  `Screens/DrawingPinViews.swift`, `Screens/RecordForms.swift`.
