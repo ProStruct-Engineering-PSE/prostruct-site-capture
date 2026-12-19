@@ -16,7 +16,7 @@ PDF, the PDF's date is the visit date), so the sample output in `samples/sheets/
 
 **Status: a draft to show the drafters and the plan generator's owner. Not for construction, and the title block
 says so on every sheet.** Open points are questions `Q-SH-1` to `Q-SH-6` in `docs/RISKS_AND_QUESTIONS.md`; the
-choices made are `D-SH-1` to `D-SH-10` in `docs/DECISIONS.md`.
+choices made are `D-SH-1` to `D-SH-11` in `docs/DECISIONS.md`.
 
 The sheets never hold the address, the GPS position or a person's name (the engineer ID is shown). They do hold
 room names, the building name, the words that say where the origin is, and the engineer's own reasons, as the
@@ -99,12 +99,20 @@ run and reported by `--check`. Other files in the folder are left alone.
 - Posts: a filled square with `4x4 POST (P-1)`.
 - Bearing walls (walls that carry load): heavy line with cross ticks and `BRG (confirmed on site)`. Drawn for a
   `bearing_wall` run and for a wall whose record says `bearing: true`.
-- Sizes and spacing always come from the linked record in `structure.json`. A null there is `?` with its reason.
-- "NOT PLACED ON THE PLAN" in the notes column: every run without points and every member without a run, with its
-  size, the words that say where it is, and the reason. Nothing is ever drawn at a guessed place. A package with
-  no `framing_plan.json` gets framing sheets with everything in this list.
+- Sizes, spacing and the way a member runs always come from the linked member in `structure.json` (a run stores
+  none of them). A null there is `?` with its reason; a member with no known direction gets no arrow.
+- A run is drawn on the floor plan the engineer placed it on, which can be another floor than its member's: the
+  second-floor joists are drawn over the first-floor room they span, and the label then says
+  `J-1 JOISTS, second-floor framing`. A member with no run at all is listed on its own floor's sheet.
+- A bearing-wall run on a scanned floor has no points of its own; the wall's stored line is used.
+- "NOT PLACED ON THE PLAN" in the notes column: every member without a run, and every run without points whose
+  member is not drawn by another run, with its size, the words that say where it is, and the reason. Nothing is
+  ever drawn at a guessed place. A package with no `framing_plan.json` gets framing sheets with everything in
+  this list.
 - A run placed on the engineer's sketch (`frame: "sketch"`) is drawn on a sheet stamped "SKETCH, NOT TO SCALE:
-  positions are the engineer's sketch, not measured", without the scanned walls and without a north arrow.
+  positions are the engineer's sketch, not measured", without a north arrow. The rooms the engineer sketched for
+  orientation (`sketch_rooms`) are light dotted outlines with their names. A bearing wall on the sketch is the
+  line the engineer drew, labelled `BRG WALL (confirmed on site)`.
 
 **N-1 not verified**
 - Every `null_reasons` entry of every record in `floorplan.json`, `structure.json`, `site.json`,
@@ -124,7 +132,7 @@ run and reported by `--check`. Other files in the folder are left alone.
 | `measurements.json` | tape checks; N-1 |
 | `site.json` | N-1 only |
 | `checklist.json` | N-1 |
-| `framing_plan.json` (optional) | `runs[]`: `id`, `member_id`, `wall_id`, `kind`, `building_id`, `floor_id`, `shape`, `points[].x_ft/y_ft`, `direction`, `frame`, `null_reasons` |
+| `framing_plan.json` (optional) | `runs[]`: `id`, `member_id`, `wall_id`, `kind`, `building_id`, `floor_id`, `shape`, `points[].x_ft/y_ft`, `frame`, `null_reasons`; `sketch_rooms[]`: `id`, `name`, `building_id`, `floor_id`, `points` |
 | `drawing_pins.json` (optional) | `pins[]`: `id`, `number`, `item_id`, `page`, `status`, `reason` |
 
 Any file may be missing. Any other file in the package is ignored. Photos, scans and voice notes are not read.
@@ -154,5 +162,6 @@ dimension text for wall W-1 is 40'-0"") and the structure of both outputs.
 python3 -m unittest discover -s tools/sheets -p 'test_*.py'
 ```
 
-The sample packages contain no `framing_plan.json` yet at the time of writing, so the placed-framing drawing is
-tested on made-up packages built inside the tests.
+Placed framing is tested on the sample packages (the first sample places framing on the scanned plan, the
+structure-only sample on the sketch) and on made-up packages built inside the tests for the cases the samples do
+not have (angled direction, doubled beams, several buildings, bad points).

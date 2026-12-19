@@ -198,7 +198,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 1224 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 11 0 R >>
 endobj
 11 0 obj
-<< /Length 6781 >>
+<< /Length 6570 >>
 stream
 1.2 w [] 0 d 0 G 24 768 m 1200 768 l 1200 24 l 24 24 l h S
 0.8 w [] 0 d 0 G 930 768 m 930 24 l S
@@ -208,6 +208,8 @@ stream
 0.6 w [] 0 d 0.55 G 207 596.5 m 207 191.5 l S
 2 w [8 3] 0 d 0 G 747 596.5 m 207 596.5 l S
 2 w [8 3] 0 d 0 G 207 596.5 m 207 191.5 l S
+0.7 w [] 0 d 0 G 0 g 372.25 397.5 m 379.25 397.5 l 379.25 390.5 l 372.25 390.5 l h B
+BT /F2 7 Tf 0 g 1 0 0 1 387.75 402.55 Tm (4x4 POST \(P-1, span 1'-8"\)) Tj ET
 0.5 w [] 0 d 0 G 202 191.5 m 212 191.5 l S
 0.5 w [] 0 d 0 G 207 196.5 m 207 186.5 l S
 BT /F1 5.5 Tf 0 g 1 0 0 1 190.35 177.5 Tm (0,0) Tj ET
@@ -268,10 +270,6 @@ BT /F1 7 Tf 0 g 1 0 0 1 946 358.8 Tm (footing ? x ? x ? deep) Tj ET
 BT /F2 7.5 Tf 0 g 1 0 0 1 938 344.4 Tm (CHIMNEY FOOTINGS \(no position in the package; not placed\)) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 938 335.4 Tm (CH-1 brick chimney at W-4: footing ? x ? x ? deep) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 938 326.4 Tm (CH-2 concrete chimney: footing 24" x 24" x 12" deep) Tj ET
-BT /F2 7.5 Tf 0 g 1 0 0 1 938 312 Tm (GIRDERS AND POSTS NOT PLACED ON THE PLAN) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 938 303 Tm (P-1, span 1'-8": 4x4 POST. Where: Crawl space under W-5, mid-length. Not) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 294 Tm (placed: this package has no framing_plan.json \(framing positions were not) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 285 Tm (recorded\)) Tj ET
 BT /F2 12 Tf 0 g 1 0 0 1 32 748 Tm (E-2  FOUNDATION PLAN) Tj ET
 BT /F1 8 Tf 0 g 1 0 0 1 32 736 Tm (Scale: 3/16" = 1'-0" when printed at 17 x 11 in \(100%\)) Tj ET
 BT /F1 6.5 Tf 0 g 1 0 0 1 84 40.5 Tm (Plan x runs to the right, plan y runs up the page \(as in the app's plan preview\). Light lines: lowest-floor exterior walls as scanned. Heavy dashed lines: walls a foundation record names.) Tj ET
@@ -292,7 +290,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 1224 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 13 0 R >>
 endobj
 13 0 obj
-<< /Length 4291 >>
+<< /Length 4522 >>
 stream
 1.2 w [] 0 d 0 G 24 768 m 1200 768 l 1200 24 l 24 24 l h S
 0.8 w [] 0 d 0 G 930 768 m 930 24 l S
@@ -301,6 +299,10 @@ stream
 0.6 w [] 0 d 0.55 G 747 596.5 m 207 596.5 l S
 0.6 w [] 0 d 0.55 G 207 596.5 m 207 191.5 l S
 0.6 w [] 0 d 0.55 G 375.75 191.5 m 375.75 596.5 l S
+2.4 w [] 0 d 0 G 544.5 191.5 m 612 191.5 l S
+BT /F2 7 Tf 0 g 1 0 0 1 532.71 180.05 Tm (4x10 HDR \(H-1, span 5'-6"\)) Tj ET
+0.7 w [] 0 d 0 G 0 g 372.25 397.5 m 379.25 397.5 l 379.25 390.5 l 372.25 390.5 l h B
+BT /F2 7 Tf 0 g 1 0 0 1 387.75 402.55 Tm (4x4 POST \(P-1, span 1'-8"\)) Tj ET
 3 w [] 0 d 0 G 375.75 191.5 m 375.75 596.5 l S
 0.5 w [] 0 d 0 G 380.25 200 m 371.25 195 l S
 0.5 w [] 0 d 0 G 380.25 212 m 371.25 207 l S
@@ -335,7 +337,14 @@ stream
 0.5 w [] 0 d 0 G 380.25 560 m 371.25 555 l S
 0.5 w [] 0 d 0 G 380.25 572 m 371.25 567 l S
 0.5 w [] 0 d 0 G 380.25 584 m 371.25 579 l S
-BT /F2 7 Tf 0 g 0 1 -1 0 389.2 345.93 Tm (W-5 BRG \(confirmed on site\)) Tj ET
+BT /F2 7 Tf 0 g 0 1 -1 0 367.2 345.93 Tm (W-5 BRG \(confirmed on site\)) Tj ET
+0.5 w [4 3] 0 d 0 G 207 191.5 m 375.75 191.5 l 375.75 596.5 l 207 596.5 l h S
+0.9 w [] 0 d 0 G 219.66 316 m 363.09 316 l S
+0 g 363.09 316 m 357.09 313.9 l 357.09 318.1 l h f
+0 g 219.66 316 m 225.66 318.1 l 225.66 313.9 l h f
+BT /F2 7.5 Tf 0 g 1 0 0 1 265.13 321.38 Tm (2x8 @ 16" o.c.) Tj ET
+BT /F1 6.5 Tf 0 g 1 0 0 1 242.25 305.73 Tm (J-1 JOISTS, second-floor framing,) Tj ET
+BT /F1 6.5 Tf 0 g 1 0 0 1 269.73 297.73 Tm (span 12'-1 1/4") Tj ET
 0.5 w [] 0 d 0 G 202 191.5 m 212 191.5 l S
 0.5 w [] 0 d 0 G 207 196.5 m 207 186.5 l S
 BT /F1 5.5 Tf 0 g 1 0 0 1 190.35 177.5 Tm (0,0) Tj ET
@@ -348,16 +357,10 @@ BT /F2 9 Tf 0 g 1 0 0 1 892.52 747.85 Tm (N) Tj ET
 0 g 40 96 m 42.1 90 l 37.9 90 l h f
 BT /F1 7 Tf 0 g 1 0 0 1 69 67.5 Tm (x) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 38 99 Tm (y) Tj ET
-BT /F2 7.5 Tf 0 g 1 0 0 1 938 753 Tm (NOT PLACED ON THE PLAN) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 938 744 Tm (H-1, span 5'-6": 4x10 HDR, runs x. Where: Over window O-2. Not placed: this) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 735 Tm (package has no framing_plan.json \(framing positions were not recorded\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 938 726 Tm (P-1, span 1'-8": 4x4 POST. Where: Crawl space under W-5, mid-length. Not) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 717 Tm (placed: this package has no framing_plan.json \(framing positions were not) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 708 Tm (recorded\)) Tj ET
 BT /F2 12 Tf 0 g 1 0 0 1 32 748 Tm (E-3  FRAMING PLAN: first) Tj ET
 BT /F1 8 Tf 0 g 1 0 0 1 32 736 Tm (Scale: 3/16" = 1'-0" when printed at 17 x 11 in \(100%\)) Tj ET
 BT /F1 6.5 Tf 0 g 1 0 0 1 84 40.5 Tm (Plan x runs to the right, plan y runs up the page \(as in the app's plan preview\). Light lines: walls as scanned \(see E-1\).) Tj ET
-BT /F1 6.5 Tf 0 g 1 0 0 1 84 32 Tm (Arrows show the way the members run. Sizes and spacing come from structure.json; each member is on the floor the package files it under.) Tj ET
+BT /F1 6.5 Tf 0 g 1 0 0 1 84 32 Tm (Arrows show the way the members run. Sizes, spacing and direction come from the member in structure.json. A run is drawn on the plan the engineer placed it on; when its member belongs to another floor, the label names that floor.) Tj ET
 1 w [] 0 d 0 G 930 156 m 1200 156 l 1200 24 l 930 24 l h S
 BT /F2 8.5 Tf 0 g 1 0 0 1 938 142 Tm (DRAFT from Site Capture, not for construction) Tj ET
 BT /F2 9.5 Tf 0 g 1 0 0 1 938 120 Tm (E-3 FRAMING PLAN: first) Tj ET
@@ -374,7 +377,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 1224 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 15 0 R >>
 endobj
 15 0 obj
-<< /Length 3005 >>
+<< /Length 2873 >>
 stream
 1.2 w [] 0 d 0 G 24 768 m 1200 768 l 1200 24 l 24 24 l h S
 0.8 w [] 0 d 0 G 930 768 m 930 24 l S
@@ -382,6 +385,12 @@ stream
 0.6 w [] 0 d 0.55 G 747 191.5 m 747 596.5 l S
 0.6 w [] 0 d 0.55 G 747 596.5 m 207 596.5 l S
 0.6 w [] 0 d 0.55 G 207 596.5 m 207 191.5 l S
+0.5 w [4 3] 0 d 0 G 207 191.5 m 747 191.5 l 747 596.5 l 207 596.5 l h S
+0.9 w [] 0 d 0 G 477 221.88 m 477 566.12 l S
+0 g 477 566.12 m 479.1 560.12 l 474.9 560.12 l h f
+0 g 477 221.88 m 474.9 227.88 l 479.1 227.88 l h f
+BT /F2 7.5 Tf 0 g 0 1 -1 0 471.62 367.76 Tm (2x6 @ 16" o.c.) Tj ET
+BT /F1 6.5 Tf 0 g 0 1 -1 0 487.27 343.82 Tm (CJ-1 CLG JOISTS, span 14'-7 1/4") Tj ET
 0.5 w [] 0 d 0 G 202 191.5 m 212 191.5 l S
 0.5 w [] 0 d 0 G 207 196.5 m 207 186.5 l S
 BT /F1 5.5 Tf 0 g 1 0 0 1 190.35 177.5 Tm (0,0) Tj ET
@@ -395,19 +404,13 @@ BT /F2 9 Tf 0 g 1 0 0 1 892.52 747.85 Tm (N) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 69 67.5 Tm (x) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 38 99 Tm (y) Tj ET
 BT /F2 7.5 Tf 0 g 1 0 0 1 938 753 Tm (NOT PLACED ON THE PLAN) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 938 744 Tm (J-1 JOISTS, span 12'-1 1/4": 2x8 @ 16" o.c., runs x. Where: Over the kitchen.) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 735 Tm (Not placed: this package has no framing_plan.json \(framing positions were not) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 726 Tm (recorded\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 938 717 Tm (CJ-1 CLG JOISTS, span 14'-7 1/4": 2x6 @ 16" o.c., runs y. Where: Attic over) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 708 Tm (the bedroom. Not placed: this package has no framing_plan.json \(framing) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 699 Tm (positions were not recorded\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 938 690 Tm (RF-1 RAFTERS, span 16'-2 3/8": 2x6 @ 24" o.c., runs y. Where: Whole roof.) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 681 Tm (Not placed: this package has no framing_plan.json \(framing positions were not) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 946 672 Tm (recorded\)) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 938 744 Tm (RF-1 RAFTERS, span 16'-2 3/8": 2x6 @ 24" o.c., runs y. Where: Whole roof.) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 946 735 Tm (Not placed: Rafters seen from the attic hatch only; where they stop over the) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 946 726 Tm (plan was not followed) Tj ET
 BT /F2 12 Tf 0 g 1 0 0 1 32 748 Tm (E-3  FRAMING PLAN: second) Tj ET
 BT /F1 8 Tf 0 g 1 0 0 1 32 736 Tm (Scale: 3/16" = 1'-0" when printed at 17 x 11 in \(100%\)) Tj ET
 BT /F1 6.5 Tf 0 g 1 0 0 1 84 40.5 Tm (Plan x runs to the right, plan y runs up the page \(as in the app's plan preview\). Light lines: walls as scanned \(see E-1\).) Tj ET
-BT /F1 6.5 Tf 0 g 1 0 0 1 84 32 Tm (Arrows show the way the members run. Sizes and spacing come from structure.json; each member is on the floor the package files it under.) Tj ET
+BT /F1 6.5 Tf 0 g 1 0 0 1 84 32 Tm (Arrows show the way the members run. Sizes, spacing and direction come from the member in structure.json. A run is drawn on the plan the engineer placed it on; when its member belongs to another floor, the label names that floor.) Tj ET
 1 w [] 0 d 0 G 930 156 m 1200 156 l 1200 24 l 930 24 l h S
 BT /F2 8.5 Tf 0 g 1 0 0 1 938 142 Tm (DRAFT from Site Capture, not for construction) Tj ET
 BT /F2 9.5 Tf 0 g 1 0 0 1 938 120 Tm (E-3 FRAMING PLAN: second) Tj ET
@@ -424,7 +427,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 1224 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 17 0 R >>
 endobj
 17 0 obj
-<< /Length 8200 >>
+<< /Length 8515 >>
 stream
 1.2 w [] 0 d 0 G 24 768 m 1200 768 l 1200 24 l 24 24 l h S
 BT /F1 7 Tf 0 g 1 0 0 1 32 719 Tm (Every value the package holds as not verified, with the reason the package gives.) Tj ET
@@ -491,13 +494,16 @@ BT /F2 7.5 Tf 0 g 1 0 0 1 32 162.8 Tm (NULL VALUES IN site.json \(record: fields
 BT /F1 7 Tf 0 g 1 0 0 1 32 153.8 Tm (property_lines PL-4: distance_ft: Locked side gate; no access to that side) Tj ET
 BT /F2 7.5 Tf 0 g 1 0 0 1 32 139.4 Tm (NULL VALUES IN measurements.json \(record: fields: the package's reason\)) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 32 130.4 Tm (measurements M-3: plan_length_ft: Not a tape check) Tj ET
-BT /F2 7.5 Tf 0 g 1 0 0 1 32 116 Tm (CHECKLIST ITEMS CLOSED WITH A REASON \(needed, could not be done\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 107 Tm (BLD-4 Exterior wall finish: Back and sides were behind scaffold wrap on the day) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 98 Tm (REM-3 Headers over openings to be widened: No openings are widened in the scope) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 89 Tm (PG-stage1:Q2 What are the width and depth of the existing footing under the north) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 40 80 Tm (exterior wall?: Footing is below grade and could not be dug out during the visit) Tj ET
-BT /F2 7.5 Tf 0 g 1 0 0 1 32 65.6 Tm (CHECKLIST ITEMS NOT DONE \(no reason in the package\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 56.6 Tm (DM-1 Cracks, rot, settlement, water damage \(optional\)) Tj ET
+BT /F2 7.5 Tf 0 g 1 0 0 1 32 116 Tm (NULL VALUES IN framing_plan.json \(record: fields: the package's reason\)) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 107 Tm (runs FP-6: points: Rafters seen from the attic hatch only; where they stop over the plan) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 98 Tm (was not followed) Tj ET
+BT /F2 7.5 Tf 0 g 1 0 0 1 32 83.6 Tm (CHECKLIST ITEMS CLOSED WITH A REASON \(needed, could not be done\)) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 74.6 Tm (BLD-4 Exterior wall finish: Back and sides were behind scaffold wrap on the day) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 65.6 Tm (REM-3 Headers over openings to be widened: No openings are widened in the scope) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 56.6 Tm (PG-stage1:Q2 What are the width and depth of the existing footing under the north) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 47.6 Tm (exterior wall?: Footing is below grade and could not be dug out during the visit) Tj ET
+BT /F2 7.5 Tf 0 g 1 0 0 1 326 719 Tm (CHECKLIST ITEMS NOT DONE \(no reason in the package\)) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 710 Tm (DM-1 Cracks, rot, settlement, water damage \(optional\)) Tj ET
 BT /F2 12 Tf 0 g 1 0 0 1 32 748 Tm (N-1  NOT VERIFIED) Tj ET
 1 w [] 0 d 0 G 930 156 m 1200 156 l 1200 24 l 930 24 l h S
 BT /F2 8.5 Tf 0 g 1 0 0 1 938 142 Tm (DRAFT from Site Capture, not for construction) Tj ET
@@ -525,14 +531,14 @@ xref
 0000006378 00000 n 
 0000011277 00000 n 
 0000011416 00000 n 
-0000018249 00000 n 
-0000018388 00000 n 
-0000022731 00000 n 
-0000022870 00000 n 
-0000025927 00000 n 
-0000026066 00000 n 
+0000018038 00000 n 
+0000018177 00000 n 
+0000022751 00000 n 
+0000022890 00000 n 
+0000025815 00000 n 
+0000025954 00000 n 
 trailer
 << /Size 18 /Root 1 0 R /Info 5 0 R >>
 startxref
-34318
+34521
 %%EOF

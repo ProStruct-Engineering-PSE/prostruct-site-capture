@@ -14,7 +14,8 @@
   "structure.json",
   "site.json",
   "measurements.json",
-  "checklist.json"
+  "checklist.json",
+  "framing_plan.json"
  ],
  "sheets": [
   {
@@ -61,7 +62,7 @@
    "counts": {
     "foundations": 3,
     "north_arrows": 1,
-    "not_placed": 1,
+    "runs_placed": 1,
     "unknown_values": 36
    }
   },
@@ -74,9 +75,8 @@
    "frame": "floorplan",
    "keyed_notes": 0,
    "counts": {
-    "bearing_walls": 1,
     "north_arrows": 1,
-    "not_placed": 2
+    "runs_placed": 4
    }
   },
   {
@@ -89,7 +89,8 @@
    "keyed_notes": 0,
    "counts": {
     "north_arrows": 1,
-    "not_placed": 3
+    "not_placed": 1,
+    "runs_placed": 1
    }
   },
   {
@@ -101,7 +102,7 @@
    "frame": null,
    "keyed_notes": 0,
    "counts": {
-    "text_lines": 71
+    "text_lines": 74
    }
   }
  ],
@@ -110,7 +111,7 @@
   "checklist_closed_with_reason": 3,
   "checklist_not_done": 1,
   "checklist_not_needed_for_mode": 0,
-  "null_value_lines": 44,
+  "null_value_lines": 45,
   "pins_cant_verify": 0
  }
 }

@@ -84,11 +84,14 @@ def member(mid, mtype, nominal="2x8", spacing=16, direction="x", fid="first", **
     return m
 
 
-def run(rid, kind, shape, points, member_id=None, direction=None, frame="floorplan", fid="first", bid="B-1",
+def run(rid, kind, shape, points, member_id=None, _unused=None, frame="floorplan", fid="first", bid="B-1",
         **extra):
-    r = {"id": rid, "member_id": member_id, "kind": kind, "building_id": bid, "floor_id": fid, "room_id": None,
-         "shape": shape, "points": None if points is None else [{"x_ft": x, "y_ft": y} for x, y in points],
-         "direction": direction, "frame": frame, "null_reasons": {}}
+    """A framing_plan.json run. A run has no direction of its own (the member holds it); the sixth argument is
+    kept only so the calls read `(id, kind, shape, points, member, way the member runs)`."""
+    r = {"id": rid, "member_id": member_id, "wall_id": None, "kind": kind, "building_id": bid, "floor_id": fid,
+         "room_id": None, "shape": shape,
+         "points": None if points is None else [{"x_ft": x, "y_ft": y} for x, y in points],
+         "frame": frame, "null_reasons": {}}
     r.update(extra)
     return r
 
@@ -151,7 +154,7 @@ def framing_package(case, **kw):
             run("FP-2", "joists", "area", [(20, 0), (40, 0), (40, 30), (20, 30)], "J-2", "y"),
             run("FP-3", "beam", "line", [(20, 0), (20, 30)], "BM-1", "y"),
             run("FP-4", "post", "point", [(20, 15)], "P-1"),
-            run("FP-5", "bearing_wall", "line", None, wall_id="W-1"),
+            run("FP-5", "bearing_wall", "line", None, wall_id="W-1"),  # no points: the wall holds the position
             run("FP-6", "header", "line", None, "H-1", null_reasons={"points": "Position not sketched on site"}),
             run("FP-7", "girder", "line", [(0, 15), (40, 15)], "G-1", "x"),
             run("FP-8", "rafters", "area", [(0, 0), (40, 0), (40, 30), (0, 30)], "RF-1", 30)]
@@ -529,9 +532,17 @@ class FramingSheet(Case):
         self.assertEqual(self.one(self.s, "brg:W-1")["s"], "W-1 BRG (confirmed on site)")
 
     def test_bearing_flag_on_a_wall_is_drawn_without_a_run(self):
-        s = self.scenes(FIRST)["E-3_first"]
+        walls = box_walls() + [wall("W-5", 12.5, 0, 12.5, 30, side="interior", bearing=True)]
+        s = self.scenes(self.package(floorplan=floorplan(walls)))["E-3_first"]
         self.assertEqual(len(s.find("brg-wall:W-5")), 1)
         self.assertEqual(self.one(s, "brg:W-5")["s"], "W-5 BRG (confirmed on site)")
+
+    def test_bearing_wall_run_and_flag_are_drawn_once(self):
+        s = self.scenes(FIRST)["E-3_first"]
+        self.assertEqual(len(s.find("run:FP-5")), 1)
+        self.assertEqual(s.find("brg-wall:W-5"), [])
+        self.assertEqual(self.one(s, "brg:W-5")["s"], "W-5 BRG (confirmed on site)")
+        self.assertNotIn("E-3_first_sketch", self.scenes(FIRST))
 
     def test_run_without_points_is_listed_never_drawn(self):
         self.assertEqual(self.s.find("run:FP-6"), [])
@@ -551,26 +562,96 @@ class FramingSheet(Case):
         self.assertEqual(s.counts["not_placed"], 6)
 
     def test_no_framing_plan_file_means_nothing_is_placed(self):
-        s = self.scenes(FIRST)["E-3_second"]
+        folder = self.package("noplan", floorplan=floorplan(box_walls()),
+                              structure={"members": [member("J-1", "joist", span_ft=12.1,
+                                                            location="Over the kitchen")]})
+        s = self.scenes(folder)["E-3_first"]
         self.assertEqual(s.counts.get("runs_placed", 0), 0)
         self.assertEqual([i for i in s.items if i["t"] == "arrow" and i["layer"] == "framing"], [])
         text = self.panel_text(s)
         self.assertIn('J-1 JOISTS, span 12\'-1 1/4": 2x8 @ 16" o.c., runs x. Where: Over the kitchen. Not placed: '
                       "this package has no framing_plan.json", text)
 
-    def test_run_direction_null_draws_no_arrow(self):
-        runs = [run("FP-1", "joists", "area", [(0, 0), (20, 0), (20, 30), (0, 30)], "J-9", None,
-                    null_reasons={"direction": "Could not see the joists"})]
+    def test_run_is_drawn_on_its_own_floor_and_names_the_members_floor(self):
+        # The first sample: J-1 is a second-floor joist, drawn over first-floor room R-1.
+        sheets = self.scenes(FIRST)
+        first, second = sheets["E-3_first"], sheets["E-3_second"]
+        self.assertEqual(len(first.find("run:FP-1")), 1)
+        self.assertEqual(second.find("run:FP-1"), [])
+        self.assertEqual(self.one(first, "run-label:FP-1")["s"], '2x8 @ 16" o.c.')
+        self.assertEqual(self.one(first, "run-detail:FP-1")["s"], "J-1 JOISTS, second-floor framing,")
+        self.assertIn("span 12'-1 1/4\"", first.texts())
+        self.assertNotIn("J-1", self.panel_text(second))  # placed elsewhere: not "not placed" on its own floor
+        self.assertEqual(self.one(second, "run-detail:FP-2")["s"], "CJ-1 CLG JOISTS, span 14'-7 1/4\"")
+        # arrows follow the member's direction: J-1 runs x, CJ-1 runs y
+        a = self.one(first, "arrow:FP-1")
+        self.assertAlmostEqual(a["a"][1], a["b"][1])
+        a = self.one(second, "arrow:FP-2")
+        self.assertAlmostEqual(a["a"][0], a["b"][0])
+        # labels and arrow stay inside the joist area
+        area = self.one(first, "run:FP-1")["pts"]
+        xs = [p[0] for p in area]
+        for key in ("run-label:FP-1", "run-detail:FP-1"):
+            item = self.one(first, key)
+            half = ms.text_width(item["s"], item["size"], item["bold"]) / 2.0
+            self.assertTrue(min(xs) <= item["at"][0] - half and item["at"][0] + half <= max(xs), key)
+
+    def test_sample_rafters_without_a_position_are_listed(self):
+        second = self.scenes(FIRST)["E-3_second"]
+        self.assertEqual(second.find("run:FP-6"), [])
+        self.assertIn('RF-1 RAFTERS, span 16\'-2 3/8": 2x6 @ 24" o.c., runs y. Where: Whole roof. Not placed: '
+                      "Rafters seen from the attic hatch only", self.panel_text(second))
+
+    def test_member_with_one_placed_run_is_not_listed_for_its_other_run(self):
+        runs = [run("FP-1", "joists", "area", [(0, 0), (20, 0), (20, 30), (0, 30)], "J-1"),
+                run("FP-2", "joists", "area", None, "J-1", null_reasons={"points": "Other side not reached"}),
+                run("FP-3", "joists", "area", [(20, 0), (40, 0), (40, 30), (20, 30)], "J-1")]
+        s = self.scenes(framing_package(self, name="multi", runs=runs))["E-3_first"]
+        self.assertEqual(s.counts["runs_placed"], 2)
+        self.assertNotIn("J-1", self.panel_text(s))
+        self.assertIn("BM-1", self.panel_text(s))
+
+    def test_structure_only_sample_sketch(self):
+        sheets = self.scenes(STRUCTURE_ONLY)
+        s = sheets["E-3_first"]
+        self.assertEqual(s.frame, "sketch")
+        self.assertEqual(len(s.find("sketch-stamp")), 1)
+        self.assertEqual(self.one(s, "sketch-room-name:SK-1")["s"], "Kitchen (sketch room SK-1)")
+        room = self.one(s, "sketch-room:SK-2")
+        self.assertIsNotNone(room["dash"])
+        self.assertGreater(room["grey"], 0.3)
+        self.assertEqual(len(s.find("run:FP-5")), 1)  # bearing wall drawn as a sketched line, no wall id
+        self.assertIn("BRG WALL (confirmed on site)", s.texts())
+        self.assertEqual(self.one(s, "run-label:FP-3")["s"], "4x10 HDR (H-1, span 5'-6\")")
+        self.assertEqual(s.counts["runs_placed"], 4)
+        self.assertEqual(s.counts["sketch_rooms"], 2)
+        e2 = sheets["E-2_foundation"]
+        self.assertEqual(e2.frame, "sketch")
+        self.assertEqual(len(e2.find("run:FP-4")), 1)
+        self.assertEqual(len(e2.find("sketch-room:SK-1")), 1)
+        self.assertEqual(e2.find("run:FP-3"), [])
+
+    def test_unknown_member_draws_no_arrow(self):
+        runs = [run("FP-1", "joists", "area", [(0, 0), (20, 0), (20, 30), (0, 30)], "J-9")]
         s = self.scenes(framing_package(self, name="nodir", runs=runs))["E-3_first"]
         self.assertEqual(s.find("arrow:FP-1"), [])
         self.assertRegex(self.one(s, "run-label:FP-1")["s"], r"^\? JOISTS \[1\], direction \? \[2\]$")
-        self.assertTrue(any("FP-1 direction not verified: Could not see the joists" in n for n in s.notes))
         self.assertTrue(any("member J-9 is not in structure.json" in n for n in s.notes))
 
-    def test_member_direction_is_used_when_the_run_has_none(self):
-        runs = [run("FP-1", "joists", "area", [(0, 0), (20, 0), (20, 30), (0, 30)], "J-2", None)]
-        arrow = self.one(self.scenes(framing_package(self, name="mdir", runs=runs))["E-3_first"], "arrow:FP-1")
-        self.assertAlmostEqual(arrow["a"][0], arrow["b"][0])
+    def test_member_direction_null_draws_no_arrow(self):
+        members = [member("J-1", "joist", direction=None, null_reasons={"direction": "Could not see the joists"})]
+        runs = [run("FP-1", "joists", "area", [(0, 0), (20, 0), (20, 30), (0, 30)], "J-1")]
+        folder = self.package("nullway", floorplan=floorplan(box_walls()), structure={"members": members},
+                              framing_plan={"runs": runs})
+        s = self.scenes(folder)["E-3_first"]
+        self.assertEqual(s.find("arrow:FP-1"), [])
+        self.assertRegex(self.one(s, "run-label:FP-1")["s"], r'^2x8 @ 16" o\.c\., direction \? \[1\]$')
+        self.assertIn("FP-1 direction not verified: Could not see the joists. No arrow is drawn.", s.notes)
+
+    def test_direction_comes_from_the_member_only(self):
+        r = dict(run("FP-1", "joists", "area", [(0, 0), (20, 0), (20, 30), (0, 30)], "J-2"), direction="x")
+        arrow = self.one(self.scenes(framing_package(self, name="mdir", runs=[r]))["E-3_first"], "arrow:FP-1")
+        self.assertAlmostEqual(arrow["a"][0], arrow["b"][0])  # J-2 runs y; a stray run.direction is ignored
 
     def test_sketch_frame_is_stamped_and_not_to_scale(self):
         runs = [run("FP-1", "joists", "area", [(0, 0), (4, 0), (4, 3), (0, 3)], "J-1", "x", frame="sketch"),
@@ -635,8 +716,13 @@ class FoundationSheet(Case):
         self.assertIn('PS-2 (wall W-5): Mid-length of wall W-5, at existing post P-1. Sits on: footing; footing '
                       '16" x 16" x 8" deep', text)
         self.assertIn("Sits on: ?; footing ? x ? x ? deep", text)
-        self.assertIn("GIRDERS AND POSTS NOT PLACED ON THE PLAN", text)
-        self.assertIn("4x4 POST", text)
+        self.assertNotIn("GIRDERS AND POSTS NOT PLACED ON THE PLAN", text)  # P-1 is placed in this sample
+        self.assertEqual(self.one(s, "run-label:FP-4")["s"], "4x4 POST (P-1, span 1'-8\")")
+
+    def test_post_without_a_run_is_listed_on_the_foundation_plan(self):
+        folder = self.package(floorplan=floorplan(box_walls()), structure={"members": [member("P-1", "post", "4x4")]})
+        text = self.panel_text(self.scenes(folder)["E-2_foundation"])
+        self.assertIn("GIRDERS AND POSTS NOT PLACED ON THE PLAN P-1: 4x4 POST", text)
 
     def test_girder_and_post_runs_on_the_lowest_floor_are_drawn(self):
         s = self.scenes(framing_package(self))["E-2_foundation"]
@@ -965,7 +1051,9 @@ class Outputs(Case):
         self.assertEqual(index["sheet_size_in"], [17, 11])
         self.assertEqual(index["not_verified"]["checklist_not_needed_for_mode"], 0)
         self.assertGreater(index["not_verified"]["null_value_lines"], 20)
-        self.assertNotIn("framing_plan.json", index["package_files_read"])
+        self.assertIn("framing_plan.json", index["package_files_read"])
+        self.assertEqual(by_file["E-3_first.svg"]["counts"]["runs_placed"], 4)
+        self.assertEqual(by_file["E-3_second.svg"]["counts"], {"north_arrows": 1, "not_placed": 1, "runs_placed": 1})
 
 
 if __name__ == "__main__":
