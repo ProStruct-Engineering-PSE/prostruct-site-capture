@@ -202,11 +202,14 @@ A **visit mode** says what kind of visit it was. The engineer picks it when the 
 How a reader tells **"not needed" from "missed"**:
 
 - An item the mode made optional carries `"mode_scope": "optional_for_mode"` and `"required": false`.
-- If the engineer did not do it, its `status` is `closed_with_reason` and the `reason` names the mode, e.g.
-  `"Not needed for a structure-only visit"`. It is never `not_done`.
+  **`mode_scope` is the marker a reader goes by**, not the reason's words.
+- If the engineer did not do it, its `status` is `closed_with_reason`. It is never `not_done`. The app writes a
+  reason that names the mode, e.g. `"Not needed for a structure-only visit"`; the validator only checks that there
+  is a reason of at least 3 characters, not its wording.
 - If the engineer did it anyway, it is `done` like any other item (it keeps `mode_scope`).
 - An item **without** `mode_scope` that is `closed_with_reason` was needed and could not be done: the reason is the
-  engineer's own ("No attic access").
+  engineer's own ("No attic access"). This holds whatever the mode: `closed_with_reason` alone never means "not
+  needed".
 - Office (plan gen) questions, Fable items and the job-type extras never get a `mode_scope`.
 
 ```json

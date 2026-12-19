@@ -331,7 +331,8 @@ Not run on a device yet. The demo project `0000000001` is a remodel, so it sugge
 
 ## Check drawings: pins on a downloaded drawing (round 3, NEEDS DEVICE TEST)
 
-Not run on a device yet, and not compiled on this machine: the screens are in `ios/App/Screens/DrawingPinViews.swift`.
+Not run on a device yet. The screens (`ios/App/Screens/DrawingPinViews.swift`) are compiled by the `ios-build` workflow on
+the macOS runners, and the screenshot tour shows them in the simulator; that is all.
 You need a project with at least one downloaded drawing: a PDF with two or more pages, and if you can an image (JPEG
 or PNG) and a PDF whose page is rotated (a landscape sheet stored sideways).
 
