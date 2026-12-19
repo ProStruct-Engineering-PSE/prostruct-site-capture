@@ -64,6 +64,20 @@ final class FramingPlacementTests: XCTestCase {
         XCTAssertEqual(d.runs.map(\.values.memberID), ["J-1", "J-1"])
     }
 
+    /// D-R3-3: a post flagged after a rescan shows why on its sheet, and "Keep it where it is" clears it.
+    func testFixR3_KeepAFlaggedPostWhereItIs() throws {
+        try start()
+        let post = try FramingPlacement.place(memberID: "P-1", buildingID: "B-1", floor: .first, at: .point(pt(12, 14)), saver: saver)
+        var state = try CaptureState.load(from: d)
+        state.framingRecheck[post] = [pt(12, 14)]
+        try writer.apply(try state.change())
+        XCTAssertEqual(FramingPlacement.detail(run: try XCTUnwrap(run(post)), in: d), FramingPlanChecks.planChanged)
+        XCTAssertEqual(FramingPlacement.card(d).status, .partly("1 to check: the plan changed"))
+        try FramingPlacement.keepWhereItIs(runID: post, writer: writer)
+        XCTAssertEqual(FramingPlanChecks.toCheck(d).count, 0)
+        XCTAssertEqual(run(post)?.values.points, [pt(12, 14)], "kept exactly where it was")
+    }
+
     func testDragLinePointAndRectangleAreStoredWhereDrawn() throws {
         try start()
         let line = try FramingPlacement.place(memberID: "H-1", buildingID: "B-1", floor: .first,

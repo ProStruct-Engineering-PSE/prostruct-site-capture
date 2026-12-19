@@ -397,14 +397,30 @@ public enum FramingPlanChecks {
 
     public static let roomChanged = "The room's outline changed since this was placed. Check it."
     public static let roomGone = "The room this was placed in is no longer on the plan. Check it."
+    public static let planChanged = "This floor was scanned again or re-aligned after this was placed. Check it."
+
+    /// D-R3-3: the engineer looked at a flagged run and keeps it where it is. The change to send.
+    public static func keep(runID: String, in d: VisitDraft) throws -> VisitChange {
+        var state = try CaptureState.load(from: d)
+        state.framingRecheck[runID] = nil
+        return try state.change()
+    }
+
+    /// Runs flagged after a rescan or re-alignment that are still where they were when flagged.
+    static func rechecks(_ d: VisitDraft) -> Set<String> {
+        guard let state = try? CaptureState.load(from: d), !state.framingRecheck.isEmpty else { return [] }
+        return Set(d.runs.filter { r in state.framingRecheck[r.id].map { $0 == r.values.points } ?? false }.map(\.id))
+    }
 
     /// Runs to look at again because the plan changed after they were placed. Their points are never moved for the
     /// engineer: an area placed "by room" keeps the outline it was given, and is listed here when the room's outline
     /// on the plan is now different, or the room is gone.
     public static func toCheck(_ d: VisitDraft) -> [ToCheck] {
         let gone = Set(d.framingToCheck ?? [])
+        let rescanned = rechecks(d)
         return d.runs.compactMap { r in
             if gone.contains(r.id) { return ToCheck(runID: r.id, why: roomGone) }
+            if rescanned.contains(r.id) { return ToCheck(runID: r.id, why: planChanged) }
             guard r.values.shape == .area, r.values.frame == .floorplan, let room = r.values.roomID,
                   let pts = r.values.points else { return nil }
             guard let now = FramingGeometry.outline(ofRoom: room, in: d.floorplan) else {

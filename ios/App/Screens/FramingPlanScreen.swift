@@ -691,6 +691,12 @@ struct FramingRunSheet: View {
                     }
                     .frame(minHeight: 44)
                 }
+                if changed, r.values.roomID == nil, r.values.points != nil {
+                    Button(FramingPlacement.keepButton) {
+                        act { try FramingPlacement.keepWhereItIs(runID: r.id, writer: vm.writer) }
+                    }
+                    .frame(minHeight: 44)
+                }
                 if let w = wall {
                     Button("Open the wall") { onOpen(.wall(w)); dismiss() }.frame(minHeight: 44)
                 } else {

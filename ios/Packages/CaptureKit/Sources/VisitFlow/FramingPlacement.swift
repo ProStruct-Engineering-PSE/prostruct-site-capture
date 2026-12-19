@@ -269,6 +269,13 @@ public enum FramingPlacement {
         CaptureEvents.record(.captureFramingRemoved, ["visit_id": writer.draft.visitID, "run_id": runID])
     }
 
+    /// D-R3-3: the engineer looked at a run flagged after a rescan or re-alignment and keeps it where it is.
+    public static let keepButton = "Keep it where it is"
+    public static func keepWhereItIs(runID: String, writer: VisitWriter) throws {
+        guard writer.draft.runs.contains(where: { $0.id == runID }) else { return }
+        try writer.apply(try FramingPlanChecks.keep(runID: runID, in: writer.draft))
+    }
+
     /// The engineer looked at a run the review flagged and chose the room's outline as it is now.
     public static func useRoomOutlineNow(runID: String, saver: FormSaver) throws {
         let d = saver.writer.draft

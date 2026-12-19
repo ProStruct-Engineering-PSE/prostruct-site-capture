@@ -78,16 +78,21 @@ public struct CaptureState: Codable, Equatable, Sendable {
     public var stubDecisions: [String: StubDecision]
     /// A5: walls whose side the engineer set (wall ID -> side). No merge changes these.
     public var engineerSides: [String: WallSide]
+    /// D-R3-3: framing runs to check because their floor was scanned again or re-aligned after they were placed.
+    /// Run ID -> the run's points when it was flagged. A run leaves the list when the engineer keeps it
+    /// (`FramingPlanChecks.keep`), moves it (its points differ) or deletes it. Never written into the package.
+    public var framingRecheck: [String: [PlanPoint]]
 
     public init() {
         version = Self.currentVersion; buildings = [:]; frameTransforms = [:]; rooms = [:]; pendingRooms = [:]
         roomBuildings = [:]; sources = ScanSourceMap(); tapeChecks = [:]
         openSpaceParts = [:]; separateRooms = []; gapDecisions = [:]; stubDecisions = [:]; engineerSides = [:]
+        framingRecheck = [:]
     }
 
     enum CodingKeys: String, CodingKey {
         case version, buildings, frameTransforms, rooms, pendingRooms, roomBuildings, sources, tapeChecks
-        case openSpaceParts, separateRooms, gapDecisions, stubDecisions, engineerSides
+        case openSpaceParts, separateRooms, gapDecisions, stubDecisions, engineerSides, framingRecheck
     }
 
     /// Fields added after the first device test are read with defaults, so a visit saved before keeps loading.
@@ -106,6 +111,18 @@ public struct CaptureState: Codable, Equatable, Sendable {
         gapDecisions = try c.decodeIfPresent([String: GapDecision].self, forKey: .gapDecisions) ?? [:]
         stubDecisions = try c.decodeIfPresent([String: StubDecision].self, forKey: .stubDecisions) ?? [:]
         engineerSides = try c.decodeIfPresent([String: WallSide].self, forKey: .engineerSides) ?? [:]
+        framingRecheck = try c.decodeIfPresent([String: [PlanPoint]].self, forKey: .framingRecheck) ?? [:]
+    }
+
+    /// D-R3-3: flag every post, line and dragged area placed on these floors of the building's scanned plan.
+    /// Areas placed by tapping a room are not listed: their outline is compared with the room's (`toCheck`).
+    mutating func flagFraming(buildingID: String, floors: Set<FloorID>, in d: VisitDraft) {
+        for r in d.runs where r.values.buildingID == buildingID && floors.contains(r.values.floorID)
+            && r.values.frame == .floorplan && r.values.kind != .bearingWall
+            && !(r.values.shape == .area && r.values.roomID != nil) {
+            guard let pts = r.values.points, !pts.isEmpty else { continue }
+            framingRecheck[r.id] = pts
+        }
     }
 
     public enum StateError: Error, Equatable, Sendable {
@@ -172,6 +189,10 @@ public enum CapturePlanner {
         }
         let onPlan = state.buildings[buildingID]?.referenceFrame == room.frame || state.frameTransforms[room.frame] != nil
         if onPlan {
+            // D-R3-3: a rescan of a room already on the plan moves walls under framing placed on that floor.
+            if state.rooms[room.roomID] != nil {
+                state.flagFraming(buildingID: buildingID, floors: [room.floor], in: draft)
+            }
             state.rooms[room.roomID] = room
             state.pendingRooms[room.roomID] = nil
             return (try remerge(buildingID: buildingID, floors: [room.floor], state: state, draft: draft,
@@ -199,23 +220,30 @@ public enum CapturePlanner {
         state.buildings[buildingID]?.origin = .points(origin: t.inverse.apply(.zero), xToward: t.inverse.apply(Vec2(1, 0)))
         // A4: a moved origin is provisional until the engineer says whether it is the corner from building setup.
         state.buildings[buildingID]?.originProvisional = true
-        var plan = try remerge(buildingID: buildingID, floors: nil, state: state, draft: draft, engineerID: engineerID,
-                               recordedAt: recordedAt, sink: sink)
-        // Round 3 review: the walls were re-numbered in the new frame; framing placed on this building's scanned plan
+        // Round 3 review: the walls are re-numbered in the new frame; framing placed on this building's scanned plan
         // is re-numbered the same way, so it stays on the building where the engineer put it. Sketch runs are not in
-        // the plan's frame and stay as they are.
+        // the plan's frame and stay as they are. A run flagged "check it" stays flagged (D-R3-3): its stored points
+        // are re-numbered too.
+        var movedRuns: [VisitChange] = []
         if let old {
             let move = old.inverse.then(t)
-            for r in draft.runs where r.values.buildingID == buildingID && r.values.frame == .floorplan {
-                guard let pts = r.values.points, !pts.isEmpty else { continue }
-                var moved = r
-                moved.values.points = pts.map { p in
+            func renumber(_ pts: [PlanPoint]) -> [PlanPoint] {
+                pts.map { p in
                     let m = move.apply(Vec2(p.xFt * WorldTransform.metresPerFoot, p.yFt * WorldTransform.metresPerFoot))
                     return PlanPoint(xFt: PlanMath.storeFeet(metres: m.x), yFt: PlanMath.storeFeet(metres: m.y))
                 }
-                if moved.values.points != pts { plan.changes.append(.upsertFramingRun(moved)) }
+            }
+            for r in draft.runs where r.values.buildingID == buildingID && r.values.frame == .floorplan {
+                guard let pts = r.values.points, !pts.isEmpty else { continue }
+                var moved = r
+                moved.values.points = renumber(pts)
+                if state.framingRecheck[r.id] != nil { state.framingRecheck[r.id] = moved.values.points }
+                if moved.values.points != pts { movedRuns.append(.upsertFramingRun(moved)) }
             }
         }
+        var plan = try remerge(buildingID: buildingID, floors: nil, state: state, draft: draft, engineerID: engineerID,
+                               recordedAt: recordedAt, sink: sink)
+        plan.changes += movedRuns
         return plan
     }
 
@@ -223,6 +251,13 @@ public enum CapturePlanner {
     public static func aligned(frame: String, transform: Transform2D, buildingID: String, in draft: VisitDraft,
                                engineerID: String, recordedAt: String, sink: CaptureEventSink? = nil) throws -> Plan {
         var state = try CaptureState.load(from: draft)
+        // D-R3-3: a re-alignment moves every room of that frame; a waiting rescan replaces a room on the plan.
+        var floors = Set<FloorID>()
+        if state.frameTransforms[frame] != nil {
+            floors.formUnion(state.rooms.values.filter { $0.frame == frame }.map(\.floor))
+        }
+        floors.formUnion(state.pendingRooms.values.filter { $0.frame == frame && state.rooms[$0.roomID] != nil }.map(\.floor))
+        if !floors.isEmpty { state.flagFraming(buildingID: buildingID, floors: floors, in: draft) }
         state.frameTransforms[frame] = transform
         for r in state.pendingRooms.values where r.frame == frame {
             state.rooms[r.roomID] = r
