@@ -170,7 +170,7 @@ enum PinDocument {
 }
 
 /// PDFKit's viewer with numbered pin markers and taps. The markers are annotations (notes PDFKit draws on a page),
-/// so they stay on their place at every zoom. Nothing is ever written into the downloaded file.
+/// so they stay on their place at every zoom; their size is set again at each zoom so they stay 34 pt on screen. Nothing is ever written into the downloaded file.
 struct PinPageView: UIViewRepresentable {
     let document: PDFDocument
     let pins: [DrawingPin]
@@ -191,6 +191,7 @@ struct PinPageView: UIViewRepresentable {
         tap.delegate = context.coordinator
         v.addGestureRecognizer(tap)
         context.coordinator.showPins(in: v)
+        context.coordinator.watchZoom(of: v)
         return v
     }
 
@@ -202,49 +203,70 @@ struct PinPageView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         var parent: PinPageView
-        private var shown: [PDFAnnotation] = []
+        private var shown: [PinMarker] = []
+        private var zoomObserver: NSObjectProtocol?
 
         init(_ parent: PinPageView) { self.parent = parent }
 
-        /// Draw one numbered marker per pin, centred on the place the engineer tapped.
+        deinit { if let zoomObserver { NotificationCenter.default.removeObserver(zoomObserver) } }
+
+        /// Markers keep one size on screen: drawn again whenever the zoom changes.
+        func watchZoom(of v: PDFView) {
+            zoomObserver = NotificationCenter.default.addObserver(forName: .PDFViewScaleChanged, object: v, queue: .main) {
+                [weak self, weak v] _ in
+                Task { @MainActor in if let self, let v { self.showPins(in: v) } }
+            }
+        }
+
+        /// Draw one numbered marker per pin, centred on the place the engineer tapped, `PinGeometry.markerScreenSide`
+        /// points wide on screen whatever the zoom.
         func showPins(in v: PDFView) {
             for a in shown { a.page?.removeAnnotation(a) }
             shown = []
             guard let doc = v.document else { return }
+            let side = CGFloat(PinGeometry.markerSide(screenScale: Double(v.scaleFactor)))
             for pin in parent.pins {
-                guard pin.page >= 1, pin.page <= doc.pageCount, let page = doc.page(at: pin.page - 1) else { continue }
-                let box: CGRect = page.bounds(for: .cropBox)
-                let place = PinGeometry.Fraction(x: pin.xFrac, y: pin.yFrac)
-                guard let centre = PinGeometry.pdfPoint(place, boxX: Double(box.minX), boxY: Double(box.minY),
-                                                        boxWidth: Double(box.width), boxHeight: Double(box.height),
-                                                        rotation: page.rotation) else { continue }
-                let side = CGFloat(PinGeometry.markerSide(boxWidth: Double(box.width), boxHeight: Double(box.height)))
-                let rect = CGRect(x: CGFloat(centre.x) - side / 2, y: CGFloat(centre.y) - side / 2, width: side, height: side)
-                let a = PDFAnnotation(bounds: rect, forType: .freeText, withProperties: nil)
-                a.contents = "\(pin.number)"
-                a.font = UIFont.boldSystemFont(ofSize: side * 0.6)
-                a.fontColor = UIColor.white
-                a.color = UIColor(named: "AccentColor") ?? UIColor.systemGreen
-                a.alignment = .center
+                guard let found = place(of: pin, in: doc) else { continue }
+                let (page, centre) = found
+                let rect = CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+                let a = PinMarker(bounds: rect, forType: .square, withProperties: nil)
+                a.number = pin.number
+                a.fill = UIColor(named: "AccentColor") ?? UIColor.systemGreen
                 a.userName = pin.id
                 page.addAnnotation(a)
                 shown.append(a)
             }
         }
 
+        /// A pin's page and its centre in page units, or nil when it is not on a page of this document.
+        private func place(of pin: DrawingPin, in doc: PDFDocument) -> (PDFPage, CGPoint)? {
+            guard pin.page >= 1, pin.page <= doc.pageCount, let page = doc.page(at: pin.page - 1) else { return nil }
+            let box: CGRect = page.bounds(for: .cropBox)
+            guard let c = PinGeometry.pdfPoint(PinGeometry.Fraction(x: pin.xFrac, y: pin.yFrac), boxX: Double(box.minX),
+                                               boxY: Double(box.minY), boxWidth: Double(box.width),
+                                               boxHeight: Double(box.height), rotation: page.rotation) else { return nil }
+            return (page, CGPoint(x: c.x, y: c.y))
+        }
+
         @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let v = g.view as? PDFView, let doc = v.document else { return }
             let location: CGPoint = g.location(in: v)
+            // A tap within 22 pt of a pin opens it (also while adding: a pin is not dropped on top of another by
+            // mistake). Measured on screen, so it is the same at every zoom.
+            let onScreen: [(id: String, x: Double, y: Double)] = parent.pins.compactMap { pin in
+                guard let found = place(of: pin, in: doc) else { return nil }
+                let p = v.convert(found.1, from: found.0)
+                return (pin.id, Double(p.x), Double(p.y))
+            }
+            if let id = PinGeometry.pin(atX: Double(location.x), y: Double(location.y), among: onScreen) {
+                parent.onTapPin(id)
+                return
+            }
             guard let page = v.page(for: location, nearest: false) else {
                 if parent.adding { parent.onTapPage(0, nil) }
                 return
             }
             let point: CGPoint = v.convert(location, to: page)
-            // A tap on a marker opens that pin (also while adding: a pin is not dropped on top of another by mistake).
-            if let a = page.annotation(at: point), let id = a.userName, DrawingPin.isPinID(id) {
-                parent.onTapPin(id)
-                return
-            }
             guard parent.adding else { return }
             let box: CGRect = page.bounds(for: .cropBox)
             let place = PinGeometry.fraction(pdfX: Double(point.x), pdfY: Double(point.y), boxX: Double(box.minX),
@@ -258,6 +280,36 @@ struct PinPageView: UIViewRepresentable {
                                shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
             true
         }
+    }
+}
+
+/// One pin marker: a filled circle with the pin's number in the system font (sans serif), drawn by us so PDFKit's
+/// own note fonts (a serif on the device) are never used. Kept in memory only; the downloaded file is not changed.
+final class PinMarker: PDFAnnotation {
+    var number = 0
+    var fill: UIColor = .systemGreen
+
+    override func draw(with box: PDFDisplayBox, in context: CGContext) {
+        let r = bounds
+        UIGraphicsPushContext(context)
+        context.saveGState()
+        context.setFillColor(fill.cgColor)
+        context.fillEllipse(in: r)
+        context.setStrokeColor(UIColor.white.cgColor)
+        context.setLineWidth(r.width * 0.08)
+        context.strokeEllipse(in: r.insetBy(dx: r.width * 0.04, dy: r.width * 0.04))
+        // A page is drawn with y up; text is drawn with y down. Flip around the marker so the number is upright.
+        context.translateBy(x: 0, y: r.minY + r.maxY)
+        context.scaleBy(x: 1, y: -1)
+        let text = "\(number)" as NSString
+        let attrs: [NSAttributedString.Key: Any] = [
+            .font: UIFont.systemFont(ofSize: r.height * (number < 100 ? 0.5 : 0.4), weight: .bold),
+            .foregroundColor: UIColor.white,
+        ]
+        let size = text.size(withAttributes: attrs)
+        text.draw(at: CGPoint(x: r.midX - size.width / 2, y: r.midY - size.height / 2), withAttributes: attrs)
+        context.restoreGState()
+        UIGraphicsPopContext()
     }
 }
 

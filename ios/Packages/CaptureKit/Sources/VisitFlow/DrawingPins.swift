@@ -92,6 +92,25 @@ public enum PinGeometry {
         max(14, min(boxWidth, boxHeight) / 40)
     }
 
+    /// Side of a pin marker on screen, in points, at every zoom (round 3 review: page-sized markers were about 10 pt
+    /// on an iPhone). At least 30 pt so the number can be read and the marker seen under a finger.
+    public static let markerScreenSide = 34.0
+    /// A tap this close to a pin's centre (points on screen) opens that pin: a 44 pt target.
+    public static let tapRadius = 22.0
+
+    /// Side of a marker in page units for the viewer's zoom (`scaleFactor`, screen points per page unit), so that it
+    /// is `markerScreenSide` on screen.
+    public static func markerSide(screenScale: Double) -> Double {
+        screenScale > 0 ? markerScreenSide / screenScale : markerScreenSide
+    }
+
+    /// The pin a tap opens: the nearest one within `tapRadius` of the tap, all in screen points. Nil when none.
+    public static func pin(atX x: Double, y: Double, among pins: [(id: String, x: Double, y: Double)]) -> String? {
+        pins.map { ($0.id, hypot($0.x - x, $0.y - y)) }
+            .filter { $0.1 <= tapRadius }
+            .min { $0.1 < $1.1 }?.0
+    }
+
     /// Fractions are stored to 5 decimal places (finer than anyone can tap).
     public static func rounded(_ v: Double) -> Double { (v * 100_000).rounded() / 100_000 }
 }

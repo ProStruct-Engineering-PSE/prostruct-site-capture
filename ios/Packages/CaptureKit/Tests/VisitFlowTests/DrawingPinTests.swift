@@ -120,6 +120,29 @@ final class PinGeometryTests: XCTestCase {
     }
 }
 
+/// Round 3 review: pins were about 10 pt on an iPhone and only the marker took a tap.
+final class FixR3PinSizeTests: XCTestCase {
+    /// A marker is the same size on screen at every zoom: at least 30 pt, its number in the system font.
+    func testMarkerHasAFixedScreenSizeWhateverTheZoom() {
+        XCTAssertGreaterThanOrEqual(PinGeometry.markerScreenSide, 30)
+        for zoom in [0.1, 0.25, 0.5, 1, 2, 8] {
+            let onPage = PinGeometry.markerSide(screenScale: zoom)
+            XCTAssertEqual(onPage * zoom, PinGeometry.markerScreenSide, accuracy: 1e-9, "zoom \(zoom)")
+        }
+        XCTAssertEqual(PinGeometry.markerSide(screenScale: 0), PinGeometry.markerScreenSide, "no zoom known: 1 to 1")
+    }
+
+    /// A tap within 22 pt of a pin's centre opens it; the nearest wins; further away, nothing.
+    func testTapWithin22PointsOpensTheNearestPin() {
+        XCTAssertEqual(PinGeometry.tapRadius, 22)
+        let pins = [("PIN-1", 100.0, 100.0), ("PIN-2", 130.0, 100.0)]
+        XCTAssertEqual(PinGeometry.pin(atX: 100, y: 121, among: pins), "PIN-1")
+        XCTAssertEqual(PinGeometry.pin(atX: 118, y: 100, among: pins), "PIN-2", "nearest wins")
+        XCTAssertNil(PinGeometry.pin(atX: 100, y: 123, among: pins))
+        XCTAssertNil(PinGeometry.pin(atX: 50, y: 50, among: []))
+    }
+}
+
 final class DrawingPinClosingTests: XCTestCase {
     func testNumbersAreStableAndNeverUsedAgain() throws {
         let w = try pinVisit()
