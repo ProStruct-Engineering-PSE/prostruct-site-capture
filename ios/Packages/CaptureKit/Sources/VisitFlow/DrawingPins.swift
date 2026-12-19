@@ -133,8 +133,10 @@ public struct PinForm: Equatable, Sendable {
     public static let noPhotoReasons = ["Nothing to see in a photo", "Too dark to photograph", "Owner did not allow photos"]
 
     /// Take the record a typed form just saved as this pin's corrected values.
+    /// Editing the same record again adds to the fields entered before (they are still in the record).
     public mutating func setCorrection(_ c: PinCorrection) {
-        elementIDs = [c.elementID]; values = c.values
+        values = elementIDs == [c.elementID] ? values.merging(c.values) { _, new in new } : c.values
+        elementIDs = [c.elementID]
     }
 
     /// What stops this pin from being saved, by field. Empty = fine.
@@ -500,16 +502,17 @@ public enum PinClosing {
             probe.progress[item.id] = p
         }
         // Rule 1: evidence wins. Ask the evidence rules what they make of the items now that no pin closes them.
-        var byEvidence = Set<String>()
+        // The rule's own result is kept whole: it also names the evidence in `captures`.
+        var byEvidence: [String: ItemProgress] = [:]
         for c in AutoProgress.evidenceChanges(probe) {
-            if case .setItemProgress(let id, let p) = c, p.status == .done { byEvidence.insert(id) }
+            if case .setItemProgress(let id, let p) = c, p.status == .done { byEvidence[id] = p }
         }
         for item in touched {
             var p = probe.progress[item.id] ?? ItemProgress()
             let mine = (byItem[item.id] ?? []).sorted { $0.number < $1.number }
             if p.status == .notDone {
-                if byEvidence.contains(item.id) {
-                    p.status = .done; p.reason = nil
+                if let done = byEvidence[item.id] {
+                    p = done; p.reason = nil; p.closedByPins = nil
                 } else if mine.contains(where: closes) {
                     p.status = .closedWithReason
                     p.reason = mine.map(line).joined(separator: "; ")

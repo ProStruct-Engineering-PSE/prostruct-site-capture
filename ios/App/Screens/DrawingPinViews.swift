@@ -280,7 +280,9 @@ extension PinCorrectionChoice {
             let record = id.flatMap { i in d.floorplan.buildings.first { $0.id == i } }
             return [PinCorrectionChoice(title: "Building", target: .building(record))]
         case .floor(let f, let b):
-            return [PinCorrectionChoice(title: f.label, target: .floor(f, b, d.floorplan.floors.first { $0.id == f.rawValue }))]
+            return [PinCorrectionChoice(title: f.label, target: .floor(f, b, d.floorplan.floors.first {
+                $0.id == f.rawValue && $0.values.buildingID == b   // floors share IDs between buildings
+            }))]
         case .wallType: return [PinCorrectionChoice(title: "Wall type", target: .wallType(nil))]
         case .members(let types):
             var out: [PinCorrectionChoice] = []

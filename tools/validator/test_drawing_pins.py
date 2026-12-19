@@ -230,6 +230,11 @@ class BrokenPins(unittest.TestCase):
     def test_note_pin_has_no_values(self):
         self.fails("has no values, element_ids or reason", lambda p: p.update({"reason": "Because"}), n=8)
 
+    def test_review3_office_question_is_never_pinned(self):
+        """PACKAGE_SCHEMA 4c: office (plan gen) questions are never pinned; the app's pin sheet refuses it too."""
+        self.b.edit("checklist.json", lambda o: item(o, "FL-1").update({"source": "plan_gen"}))
+        self.fails("is an office question: those are never pinned")
+
     def test_wrong_visit(self):
         self.fails("visit_id V20261218-K7Q2M9XA differs", lambda o: o.update({"visit_id": "V20261218-K7Q2M9XA"}), n=0)
 

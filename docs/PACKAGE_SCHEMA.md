@@ -385,7 +385,7 @@ reader can tell "confirmed against the drawing" from "could not check":
 
 Validator rules: the schema; `x_frac` and `y_frac` within 0..1; `page` at least 1 and not past `pages` when that is
 known; pin IDs and numbers unique, `id` = `PIN-<number>`; the drawing is in `drawings[]`; `item_id` is in
-`checklist.json`; photos exist; `confirmed` has no values, `cant_verify` has a reason, `different` has values with
+`checklist.json` and is not an office question; photos exist; `confirmed` has no values, `cant_verify` has a reason, `different` has values with
 their record (or a note); a note pin has a note and nothing else; an item's `closed_by_pins` names pins of this file
 that are about that item, and only on a `closed_with_reason` item; a `PIN-` ID in `captures` exists; a manifest that
 lists the file must have it, and a file on disk must be listed (the rule for every file); no phone numbers or
@@ -395,9 +395,8 @@ emails in any text. Sample: `samples/packages/0000000001/V20270105-D7W3K9PB/`.
 `B-` building · `WT-` wall type · `W-` wall · `O-` opening · `R-` room · `J-` joist · `CJ-` ceiling joist · `RF-`
 rafter · `BM-` beam · `H-` header · `G-` girder · `P-` post · `ST-` stud · `F-` foundation · `SH-` sheathing · `HW-`
 hardware · `CH-` chimney · `RC-` roofing · `PS-` what is under a new post location · `GS-` ground slope · `PL-` property line · `NS-` nearby structure · `U-`
-utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note · `PIN-` drawing pin.
-utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note. In `framing_plan.json` only: `FP-` framing run ·
-`SK-` sketch room.
+utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note · `PIN-` drawing pin. In `framing_plan.json` only:
+`FP-` framing run · `SK-` sketch room.
 
 ## 6. Example (abridged; the full package is in `samples/`)
 

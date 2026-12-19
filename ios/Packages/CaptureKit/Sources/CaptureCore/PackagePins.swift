@@ -12,6 +12,7 @@ extension PackageChecker {
         let pins = state.pins
         let drawings = Dictionary(state.drawings.map { ($0.fileID, $0) }, uniquingKeysWith: { a, _ in a })
         let items = Set(d.checklist.map(\.id))
+        let officeItems = Set(d.checklist.filter { $0.source == .planGen }.map(\.id))
         let photoIDs = Set(d.photos.map(\.id))
         let records = d.recordTrees()
         func ok(_ s: String?) -> Bool { NullReason.isValid(s) }
@@ -56,6 +57,7 @@ extension PackageChecker {
                 continue
             }
             if !items.contains(item) { p.append("\(wh): checklist item '\(item)' is not in this visit") }
+            else if officeItems.contains(item) { p.append("\(wh): checklist item '\(item)' is an office question: those are never pinned") }
             guard let status = pin.status else { p.append("\(wh): needs a status"); continue }
             if status != .cantVerify && pin.reason != nil { p.append("\(wh): only a can't-verify pin has a reason") }
             switch status {
