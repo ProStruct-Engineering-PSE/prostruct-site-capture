@@ -57,8 +57,10 @@ struct BrandPrimaryButtonStyle: ButtonStyle {
         configuration.label
             .font(.headline)
             .frame(maxWidth: .infinity, minHeight: Brand.fieldTapHeight)
-            .foregroundStyle(.white)
-            .background(Brand.accent.opacity(isEnabled ? (configuration.isPressed ? 0.8 : 1) : 0.4),
+            // Disabled: grey with grey text, readable in light and dark mode (a faded green with white text was
+            // hard to read in dark mode, round 3 review).
+            .foregroundStyle(isEnabled ? Color.white : Color(.secondaryLabel))
+            .background(isEnabled ? Brand.accent.opacity(configuration.isPressed ? 0.8 : 1) : Color(.systemGray5),
                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }

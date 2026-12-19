@@ -185,7 +185,7 @@ struct TaskCard: View {
             if let onReopen { Button("Undo skip", systemImage: "arrow.uturn.backward", action: onReopen) }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.secondary)
-                .frame(width: 28, height: 44).contentShape(Rectangle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .tint(Color(.systemGray))
         .accessibilityLabel("More for \(task.title)")

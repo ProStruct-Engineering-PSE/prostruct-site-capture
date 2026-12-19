@@ -110,7 +110,7 @@ struct ValueEntry<Entry: View>: View {
             }
         } label: {
             Image(systemName: "ellipsis").font(.body.weight(.semibold)).foregroundStyle(.secondary)
-                .frame(width: 36, height: 44).contentShape(Rectangle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .tint(Color(.systemGray))
         .buttonStyle(.borderless)
@@ -356,6 +356,9 @@ struct WallPicker: View {
     var field: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
+            // The name above, the choice on its own line: side by side, a small iPhone cut both short
+            // ("No walls y…room first", round 3 review).
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
             Picker(label, selection: $wallID) {
                 Text(vm.draft.floorplan.walls.isEmpty ? "No walls yet: scan a room first" : "Pick a wall").tag(String?.none)
                 ForEach(WallBulk.groups(vm.draft)) { g in
@@ -364,6 +367,7 @@ struct WallPicker: View {
                     }
                 }
             }
+            .labelsHidden()
             .frame(minHeight: 44)
             FieldProblem(field: field)
         }
@@ -417,10 +421,15 @@ struct MethodSection: View {
     @Binding var method: CaptureModels.Method?
     var body: some View {
         Section {
+            // The question is the header, so the answer has the whole row ("Seen, not…easured" was cut on a small
+            // iPhone, round 3 review).
             Picker("How you got these values", selection: $method) {
                 ForEach(CaptureModels.Method.allCases, id: \.self) { m in Text(m.label).tag(Optional(m)) }
             }
+            .labelsHidden()
             .frame(minHeight: 44)
+        } header: {
+            Text("How you got these values")
         } footer: {
             Text("If one value was found another way, change it in that value's ⋯ menu.")
         }
