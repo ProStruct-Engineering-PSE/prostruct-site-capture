@@ -33,7 +33,8 @@ final class PackageAssemblerTests: XCTestCase {
         // Same files as the sample package, same JSON values.
         let sampleFiles = try RealFileSystem().allFiles(under: samplePackage)
         XCTAssertEqual(try RealFileSystem().allFiles(under: pkg.directory), sampleFiles)
-        for name in ["floorplan.json", "structure.json", "site.json", "measurements.json", "checklist.json", "site_answers.json"] {
+        for name in ["floorplan.json", "structure.json", "site.json", "measurements.json", "checklist.json", "site_answers.json",
+                     "framing_plan.json"] {
             let a = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: samplePackage.appendingPathComponent(name)))
             let b = try JSONDecoder().decode(JSONValue.self, from: Data(contentsOf: pkg.fileURL(name)))
             XCTAssertEqual(a, b, name)
@@ -253,5 +254,83 @@ final class PackageAssemblerTests: XCTestCase {
         XCTAssertNil(e.carriedFromVisit)
         XCTAssertEqual(e.answeredBy, "ENG-0008")
         XCTAssertEqual(e.answeredAt, "2026-12-22T16:11:00Z")
+    }
+}
+
+/// Framing on the plan (round 3, Part D1): the optional package file, corrections and the checks before sealing.
+final class FramingPlanPackageTests: XCTestCase {
+    var root: URL!
+    let utc = TimeZone(identifier: "UTC")!
+    override func setUp() { root = tempDir() }
+    override func tearDown() { try? FileManager.default.removeItem(at: root) }
+
+    func session(_ edit: (inout VisitDraft) -> Void = { _ in }) throws -> VisitSession {
+        var d = try sampleDraft()
+        edit(&d)
+        let s = try VisitStore(root: root).create(d)
+        for path in try sampleBinaries() { try s.importFile(from: samplePackage.appendingPathComponent(path), to: path) }
+        return s
+    }
+
+    func testFramingFileIsWrittenListedAndValid() throws {
+        let s = try session()
+        let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: "2026-12-18T18:01:00Z", timeZone: utc)
+        let entry = try XCTUnwrap(pkg.manifest.files.first { $0.path == "framing_plan.json" })
+        XCTAssertEqual(entry.contentType, "application/json")
+        let file = try JSONDecoder().decode(FramingPlanFile.self, from: Data(contentsOf: pkg.fileURL("framing_plan.json")))
+        XCTAssertEqual(file.runs.map(\.id), ["FP-1", "FP-2", "FP-3", "FP-4", "FP-5", "FP-6"])
+        XCTAssertEqual(file.visitID, s.visitID); XCTAssertEqual(file.projectNumber, "0000000001")
+        let (code, out) = try runValidator(pkg.directory)
+        XCTAssertEqual(code, 0, out)
+    }
+
+    func testNothingPlacedWritesNoFile() throws {
+        let s = try session { $0.framingRuns = nil }
+        let pkg = try PackageAssembler.sealAndAssemble(session: s, endedAt: "2026-12-18T18:01:00Z", timeZone: utc)
+        XCTAssertFalse(pkg.manifest.files.contains { $0.path == "framing_plan.json" }, "exactly like a package from before the file existed")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: pkg.fileURL("framing_plan.json").path))
+        let (code, out) = try runValidator(pkg.directory)
+        XCTAssertEqual(code, 0, out)
+    }
+
+    func testRunsSurviveACrashBecauseTheyAreJournaled() throws {
+        let store = VisitStore(root: root)
+        let s = try store.create(try emptySampleDraft())
+        let full = try sampleDraft()
+        for c in sampleChanges(full) { try s.apply(c) }
+        for r in full.runs { try s.apply(.upsertFramingRun(r)) }
+        try s.apply(.removeFramingRun(id: "FP-4"))
+        // A new store reads the journal back, as after a crash.
+        let again = try VisitStore(root: root).open(visitID: s.visitID)
+        XCTAssertEqual(again.draft.runs.map(\.id), ["FP-1", "FP-2", "FP-3", "FP-5", "FP-6"])
+        XCTAssertEqual(again.draft.runs, full.runs.filter { $0.id != "FP-4" })
+    }
+
+    func testBrokenFramingStopsSealingWithTheValidatorsWords() throws {
+        let s = try session { d in d.framingRuns![5].evidence.nullReasons = [:] }
+        XCTAssertThrowsError(try PackageAssembler.sealAndAssemble(session: s, endedAt: "2026-12-18T18:01:00Z", timeZone: utc)) { e in
+            XCTAssertEqual((e as? SealRefused)?.problems, ["framing run FP-6: 'points' is null without a reason"], "\(e)")
+        }
+    }
+
+    func testNoEmailOrPhoneInARunNote() throws {
+        let d = try { () -> VisitDraft in var d = try sampleDraft(); d.framingRuns![0].evidence.note = "call 555-123-4567"; return d }()
+        XCTAssertTrue(PackageChecker.check(draft: d, fileExists: { _ in true }).contains { $0.contains("framing_plan.json") && $0.contains("phone") })
+    }
+
+    func testCorrectionCarriesTheRunsWithTheirOrigin() throws {
+        let store = VisitStore(root: root)
+        let old = try store.create(try sampleDraft())
+        for path in try sampleBinaries() { try old.importFile(from: samplePackage.appendingPathComponent(path), to: path) }
+        _ = try PackageAssembler.sealAndAssemble(session: old, endedAt: "2026-12-18T18:01:00Z", timeZone: utc)
+        let new = try startCorrection(from: old, newVisitID: "V20261222-P3R8T2WC", in: store, startedAt: "2026-12-22T16:02:00Z")
+        XCTAssertEqual(new.draft.runs.map(\.id), old.draft.runs.map(\.id))
+        XCTAssertEqual(Set(new.draft.runs.map(\.evidence.carriedFromVisit)), [old.visitID])
+        XCTAssertEqual(new.draft.runs.map(\.evidence.recordedAt), old.draft.runs.map(\.evidence.recordedAt), "who and when are kept")
+        XCTAssertEqual(new.draft.runs.map(\.values), old.draft.runs.map(\.values))
+        XCTAssertEqual(FramingRules.problems(new.draft), [])
+        // The same content as the hand-made correction sample.
+        let sample = try JSONDecoder().decode(FramingPlanFile.self, from: Data(contentsOf: repoRoot.appendingPathComponent("samples/packages/0000000001/V20261222-P3R8T2WC/framing_plan.json")))
+        XCTAssertEqual(new.draft.framingPlanFile?.runs, sample.runs)
     }
 }

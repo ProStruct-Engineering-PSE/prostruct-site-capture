@@ -143,6 +143,7 @@ struct StepScreen: View {
         case .floor(let f, let b): open(.floor(f, b, d.floorplan.floors.first { $0.id == f.rawValue }))
         case .scan: scan(floors.first ?? .first)
         case .walls, .bearingWalls: vm.sheet = .walls
+        case .framingPlan: vm.framingOpen = true
         case .wallType: open(.wallType(nil))
         case .members(let types): if let m = types.first { open(.member(m, .first, nil)) }
         case .foundation: open(.foundation(nil))

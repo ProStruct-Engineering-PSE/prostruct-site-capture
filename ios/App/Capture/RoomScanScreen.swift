@@ -117,7 +117,8 @@ public struct RoomScanScreen: View {
                 } header: { Text("Not on the plan yet") }
             }
             Section("Plan") {
-                PlanPreview(walls: model.floorWalls, openings: model.floorOpenings, rooms: model.floorRooms)
+                PlanPreview(walls: model.floorWalls, openings: model.floorOpenings, rooms: model.floorRooms,
+                            marks: model.framingMarks)
                     .frame(height: 320)
                 Text(model.foundSummary).font(.callout)
             }
@@ -411,6 +412,8 @@ final class RoomScanModel: ObservableObject {
             + "\(o.filter { $0.values.kind == .opening }.count) openings on this floor"
     }
     var floorRooms: [Record<RoomValues>] { redoChoices }
+    /// Framing already placed on this floor, shown on the plan preview.
+    var framingMarks: [FramingMark] { FramingDrawing.marks(buildingID: buildingID, floor: floor, in: writer.draft) }
 
     // MARK: plain names (UX-C7)
 

@@ -13,6 +13,8 @@
     "capture.element_removed",
     "capture.floorplan_merged",
     "capture.form_saved",
+    "capture.framing_placed",
+    "capture.framing_removed",
     "capture.measurement_saved",
     "capture.media_removed",
     "capture.note_saved",

@@ -16,6 +16,7 @@ Where this differs from `docs/SPEC.md`, the plan gen requirements win (listed in
   structure.json       joists, rafters, beams, posts, foundation, sheathing, hardware, chimneys, roofing
   site.json            ground slope, property lines, nearby structures, utilities (panel, water heater, gas meter), yard
   measurements.json    every typed tape measurement
+  framing_plan.json    OPTIONAL: where framing is on the plan (runs that link to structure.json members), §4b
   checklist.json       every checklist item: status, reason if missed, linked captures
   site_answers.json    answers to plan gen's site questions (Utsav's format "site-answers" 0.2-draft)
   photos/IMG_001.jpg   full-resolution photo   + photos/IMG_001.json (its tags)
@@ -96,6 +97,7 @@ app_build}`), `checklist_summary` (`{required_total, required_done, required_clo
 optional_done}`), `standins_active` (names of stand-ins in use during this visit, e.g. `["question_source"]`),
 `hub_project_link` (Hub project ID), `files` (every file except the manifest: `{path, bytes, sha256, content_type}`).
 Optional: `visit_mode` (`full`, `structure_only`, `verify_drawings`; left out = `full`), see §4a.
+Optional file listed in `files` when framing was placed on the plan: `framing_plan.json`, see §4b.
 
 ### floorplan.json
 - `buildings[]`: `id`, `name`, `origin` (words), `x_axis` (words), `y_axis` (words), `north_angle_deg`,
@@ -247,12 +249,88 @@ scan frame is v2), `width_px`, `height_px`.
 `id`, `audio_file`, `recorded_at`, `recorded_by`, `duration_s`, `room_id`, `photo_id`, `checklist_item_id`,
 `transcript` (on-device, or null + reason), `locale`.
 
+## 4b. Framing on the plan: `framing_plan.json` (optional file, added after the first draft)
+
+The field study found that 30 of 31 past survey sets show framing sizes, spacing and direction **on the plan**. This
+file says WHERE each framing member is. It is optional: a package without it means exactly what it meant before, and
+a member with no run here is simply "not placed". It is listed in the manifest `files` like every other file.
+
+Terms: a **run** is one placement on a floor's plan. **Joists** are the horizontal framing under a floor, **rafters**
+the sloped roof framing, a **beam**, **girder** or **header** is a single larger member (drawn as a line), a **post**
+is a vertical member (drawn as a point), and a **bearing wall** is a wall that carries load from above.
+
+**Nothing is stored twice.** A run links to its member in `structure.members` by `member_id`. Size, spacing and
+**direction stay on the member** (`nominal`, `width_in`, `depth_in`, `spacing_in`, `direction`): a run has none of
+them. To draw a run with its size and arrow, look the member up. A bearing wall links to its wall by `wall_id` and has
+no points of its own: the wall in `floorplan.json` holds the position.
+
+Top level: `format_version`, `project_number`, `visit_id`, `runs[]`, and `sketch_rooms[]` (may be empty or left out).
+
+`runs[]`:
+
+| Field | Meaning |
+|---|---|
+| `id` | `FP-1`, `FP-2`, ... |
+| `kind` | `joists`, `ceiling_joists`, `rafters` (drawn as `area`); `beam`, `girder`, `header`, `bearing_wall` (`line`); `post` (`point`) |
+| `member_id` | The member this run places. Its `type` must match the kind (`joists` = `joist`, `ceiling_joists` = `ceiling_joist`, `rafters` = `rafter`, the rest by the same name). Null only for `bearing_wall`. A member may have several runs (the same joists over two rooms) |
+| `wall_id` | Only for a `bearing_wall` on a scanned floor: the wall, which must have `bearing: true`. Null for every other kind, and for a bearing wall drawn on the sketch (then `null_reasons.wall_id` says why) |
+| `building_id`, `floor_id` | The floor plan the run is drawn on. This can differ from the member's own `floor_id`: second-floor joists are drawn over the first-floor room they span |
+| `room_id` | The scanned room the engineer tapped, or null |
+| `sketch_room_id` | Optional: the sketch room the engineer tapped (sketch frame only) |
+| `shape` | `area`, `line` or `point`; fixed by the kind |
+| `points` | `[{x_ft, y_ft}, ...]`: 3 or more corners of an area, the 2 ends of a line, the 1 point of a post. **Null = position unknown**, with the reason in `null_reasons.points`. Also null (with no reason) for a bearing wall that names its `wall_id` |
+| `frame` | `floorplan`: the points are in the same frame as `floorplan.json` (the building's origin, x and y). `sketch`: see below |
+| evidence fields | As on every record (§3). `method` is `seen` for a position placed on the scanned plan (looked at and tapped, not measured), `estimated` on the sketch, and null when there are no points. `null_reasons` may only name `points` and `wall_id` |
+
+**The sketch.** A floor with no scanned walls has no plan to tap on, so the app offers a blank grid ("Sketch, not to
+scale", 1 square = 1 ft, x to the right as set in Building). Runs placed there have `frame: "sketch"` and `method:
+"estimated"`. **A reader must not treat sketch points as measured positions**: they show the arrangement only (which
+room, which side, which way). `sketch_rooms[]` are the room rectangles the engineer drew for orientation: `id`
+(`SK-1`), `name`, `building_id`, `floor_id`, `points`, evidence fields with `method: "estimated"`. They are not
+measured rooms and never appear in `floorplan.json`. One floor never mixes frames: a floor with scanned walls uses
+`floorplan`, a floor without uses `sketch` (the validator checks both ways).
+
+**When the plan changes after placing.** An area placed by tapping a room stores that room's outline as it was at
+that moment, plus `room_id`. A later rescan never moves stored points. The app shows such a run as "check it" in the
+review when the room's outline is now different, and the engineer chooses (keep, use the new outline, or delete).
+
+One example of each shape, a bearing wall, and an unknown position (evidence fields shortened to `...`):
+
+```json
+{"id": "FP-1", "kind": "joists", "member_id": "J-1", "wall_id": null, "building_id": "B-1", "floor_id": "first",
+ "room_id": "R-1", "shape": "area",
+ "points": [{"x_ft": 0, "y_ft": 0}, {"x_ft": 12.5, "y_ft": 0}, {"x_ft": 12.5, "y_ft": 30}, {"x_ft": 0, "y_ft": 30}],
+ "frame": "floorplan", "method": "seen", "null_reasons": {}, "...": "..."}
+{"id": "FP-3", "kind": "header", "member_id": "H-1", "wall_id": null, "building_id": "B-1", "floor_id": "first",
+ "room_id": null, "shape": "line", "points": [{"x_ft": 25, "y_ft": 0}, {"x_ft": 30, "y_ft": 0}],
+ "frame": "floorplan", "method": "seen", "null_reasons": {}, "...": "..."}
+{"id": "FP-4", "kind": "post", "member_id": "P-1", "wall_id": null, "building_id": "B-1", "floor_id": "first",
+ "room_id": null, "shape": "point", "points": [{"x_ft": 12.5, "y_ft": 15}],
+ "frame": "floorplan", "method": "seen", "null_reasons": {}, "...": "..."}
+{"id": "FP-5", "kind": "bearing_wall", "member_id": null, "wall_id": "W-5", "building_id": "B-1",
+ "floor_id": "first", "room_id": null, "shape": "line", "points": null,
+ "frame": "floorplan", "method": null, "null_reasons": {}, "...": "..."}
+{"id": "FP-6", "kind": "rafters", "member_id": "RF-1", "wall_id": null, "building_id": "B-1",
+ "floor_id": "second", "room_id": null, "shape": "area", "points": null, "frame": "floorplan", "method": null,
+ "null_reasons": {"points": "Rafters seen from the attic hatch only; where they stop over the plan was not followed"},
+ "...": "..."}
+```
+
+On the sketch (sample `V20261229-S5N4H8ZD`) the same runs read `"frame": "sketch", "method": "estimated"`, the joists
+carry `"sketch_room_id": "SK-1"`, and the bearing wall is its own line:
+`{"kind": "bearing_wall", "wall_id": null, "points": [{"x_ft": 12, "y_ft": 0}, {"x_ft": 12, "y_ft": 30}],
+"null_reasons": {"wall_id": "No room scan on this floor"}}`.
+
+The validator also **warns** (never fails) when a point lies more than 5 ft outside the walls of its floor, and when a
+beam's line is drawn more than 10 degrees away from the direction recorded on its member.
+
 ## 5. ID prefixes
 
 `B-` building · `WT-` wall type · `W-` wall · `O-` opening · `R-` room · `J-` joist · `CJ-` ceiling joist · `RF-`
 rafter · `BM-` beam · `H-` header · `G-` girder · `P-` post · `ST-` stud · `F-` foundation · `SH-` sheathing · `HW-`
 hardware · `CH-` chimney · `RC-` roofing · `PS-` what is under a new post location · `GS-` ground slope · `PL-` property line · `NS-` nearby structure · `U-`
-utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note.
+utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note. In `framing_plan.json` only: `FP-` framing run ·
+`SK-` sketch room.
 
 ## 6. Example (abridged; the full package is in `samples/`)
 

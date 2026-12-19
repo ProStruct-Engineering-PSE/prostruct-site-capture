@@ -460,7 +460,7 @@ paths:
   /visits/{visitId}/finalize:
     post:
       summary: Validate the manifest against schema v0.1 and the verified files, then write manifest.json last
-      description: The manifest may carry the optional field visit_mode (full, structure_only, verify_drawings; left out = full). An unknown value is refused with PACKAGE_INVALID.
+      description: The manifest may carry the optional field visit_mode (full, structure_only, verify_drawings; left out = full). An unknown value is refused with PACKAGE_INVALID. Optional package files (framing_plan.json: framing placed on the plan) are listed in files and uploaded like every other file; the server needs no change for them.
       parameters: [{$ref: '#/components/parameters/VisitId'}]
       requestBody:
         required: true

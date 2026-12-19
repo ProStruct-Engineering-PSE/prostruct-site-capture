@@ -58,6 +58,7 @@ public enum Correction {
         count(d.site.groundSlopes)
         count(d.site.propertyLines); count(d.site.nearbyStructures); count(d.site.utilities)
         count(d.measurements.measurements)
+        count(d.runs); count(d.sketches)
         return (carried, fresh)
     }
 }

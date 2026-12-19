@@ -19,6 +19,7 @@ public enum PackageChecker {
         }
         p += evidence(d)
         p += references(d, fileExists: fileExists)
+        p += FramingRules.problems(d)
         p += siteAnswers(d)
         p += checklist(d)
         p += textScan(d)
@@ -214,6 +215,7 @@ public enum PackageChecker {
         site.groundSlopes.forEach { ev($0.id, $0.evidence) }; site.propertyLines.forEach { ev($0.id, $0.evidence) }
         site.nearbyStructures.forEach { ev($0.id, $0.evidence) }; site.utilities.forEach { ev($0.id, $0.evidence) }
         d.measurements.measurements.forEach { ev($0.id, $0.evidence) }
+        d.runs.forEach { ev($0.id, $0.evidence) }; d.sketches.forEach { ev($0.id, $0.evidence) }
         out += site.yard.photos.map { ("yard", $0) }
         for a in d.answers { out += a.photos.map { ("answer \(a.key)", $0) } }
         for (item, prog) in d.progress { out += prog.captures.map { ("checklist \(item)", $0) } }
@@ -327,6 +329,7 @@ public enum PackageChecker {
         tree(d.floorplan, "floorplan.json"); tree(d.structure, "structure.json"); tree(d.site, "site.json")
         tree(d.measurements, "measurements.json"); tree(PackageAssembler.checklistFile(d), "checklist.json")
         tree(PackageAssembler.siteAnswersFile(d), "site_answers.json")
+        if let framing = d.framingPlanFile { tree(framing, "framing_plan.json") }
         for ph in d.photos { tree(ph, "photos/\(ph.id).json") }
         for n in d.notes { tree(n, "notes/\(n.id).json") }
         scan(.string(d.project.address), "manifest.json.address")

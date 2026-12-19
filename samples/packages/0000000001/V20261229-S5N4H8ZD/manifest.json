@@ -52,6 +52,12 @@
       "content_type": "application/json"
     },
     {
+      "path": "framing_plan.json",
+      "bytes": 5264,
+      "sha256": "72475f357a597683c9caa7b8e8f130c446a3000892431bf2f939a0f10149b22f",
+      "content_type": "application/json"
+    },
+    {
       "path": "measurements.json",
       "bytes": 122,
       "sha256": "8724984b71a6f4b3e8cfd4326246c48d9d7c7ce485486234a6cbc03af72de0f0",

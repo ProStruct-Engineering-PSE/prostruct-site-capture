@@ -112,6 +112,14 @@ public struct VisitDraft: Codable, Equatable, Sendable {
     /// What kind of visit this is (see VisitMode.swift). Nil in visits saved before modes existed = a full visit;
     /// read it through `mode`. Changed only by `VisitChange.setVisitMode`, which also re-scopes the checklist.
     public var visitMode: VisitMode?
+    /// Framing placed on the plan (FramingPlan.swift), written to `framing_plan.json`. Nil in visits saved before it
+    /// existed; read through `runs` and `sketches`.
+    public var framingRuns: [Record<FramingRunValues>]?
+    /// Rooms drawn by hand on the not-to-scale sketch grid (floors without a scan).
+    public var sketchRooms: [Record<SketchRoomValues>]?
+    /// Runs whose scanned room was taken off the plan after they were placed: shown in the review as "check it".
+    /// A run leaves the list when the engineer places it again or deletes it. Not written into the package.
+    public var framingToCheck: [String]?
 
     public init(visitID: String, project: ProjectRef, engineer: EngineerRef, replaces: String? = nil,
                 startedAt: String, device: Manifest.Device, standinsActive: [String], checklist: [ChecklistEntry],
@@ -144,10 +152,28 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         clean(&structure.postSupports)
         clean(&site.groundSlopes); clean(&site.propertyLines); clean(&site.nearbyStructures); clean(&site.utilities)
         clean(&measurements.measurements)
+        if var runs = framingRuns { clean(&runs); framingRuns = runs }
         site.yard.photos.removeAll { $0 == id }
         for i in answers.indices { answers[i].photos.removeAll { $0 == id } }
         for k in progress.keys { progress[k]?.captures.removeAll { $0 == id } }
         for i in notes.indices where notes[i].photoID == id { notes[i].photoID = nil }
+    }
+
+    /// An element was removed (by hand, or by a rescan): nothing in the framing plan may still point at it.
+    /// A run of a removed member, and the bearing-wall run of a removed wall, go with it (they have no position of
+    /// their own left to mean anything). A run placed in a removed room stays exactly where the engineer put it,
+    /// loses the room link, and is listed in `framingToCheck`. Points are never moved.
+    mutating func forgetFramingLinks(to id: String) {
+        guard var runs = framingRuns else { return }
+        runs.removeAll { $0.values.memberID == id || $0.values.wallID == id }
+        var check = framingToCheck ?? []
+        for i in runs.indices where runs[i].values.roomID == id {
+            runs[i].values.roomID = nil
+            if !check.contains(runs[i].id) { check.append(runs[i].id) }
+        }
+        check.removeAll { c in !runs.contains { $0.id == c } }
+        framingRuns = runs
+        framingToCheck = check.isEmpty ? nil : check
     }
 
     /// Every element ID in the draft (walls, members, ...), for reference checks and pickers.
@@ -211,6 +237,12 @@ public enum VisitChange: Codable, Equatable, Sendable {
     /// Choose or change the visit mode. Items move between required and optional (`VisitModeRules.apply`); nothing
     /// captured is deleted, and what the engineer recorded against an item stays.
     case setVisitMode(VisitMode)
+    /// Place (or move) a framing run on the plan. The member's sizes are not touched.
+    case upsertFramingRun(Record<FramingRunValues>)
+    case removeFramingRun(id: String)
+    /// A room drawn on the sketch grid. Removing one keeps the runs drawn in it (they lose the link only).
+    case upsertSketchRoom(Record<SketchRoomValues>)
+    case removeSketchRoom(id: String)
 
     /// Apply to a draft. Pure: no I/O. Sealed drafts accept nothing.
     public func apply(to d: inout VisitDraft) throws {
@@ -242,6 +274,8 @@ public enum VisitChange: Codable, Equatable, Sendable {
                 throw VisitChangeError.removalNeedsSource
             }
             up(&d.floorplan.walls, r)
+            // A wall that is not (or no longer) confirmed bearing can't stay on the framing plan as a bearing wall.
+            if r.values.bearing != true { d.framingRuns?.removeAll { $0.values.wallID == r.id } }
         case .upsertOpening(let r): up(&d.floorplan.openings, r)
         case .upsertRoom(let r): up(&d.floorplan.rooms, r)
         case .upsertMember(let r): up(&d.structure.members, r)
@@ -268,6 +302,7 @@ public enum VisitChange: Codable, Equatable, Sendable {
             d.site.groundSlopes.removeAll { $0.id == id }; d.site.propertyLines.removeAll { $0.id == id }
             d.site.nearbyStructures.removeAll { $0.id == id }; d.site.utilities.removeAll { $0.id == id }
             d.measurements.measurements.removeAll { $0.id == id }
+            d.forgetFramingLinks(to: id)
         case .addPhoto(let p):
             if let i = d.photos.firstIndex(where: { $0.id == p.id }) { d.photos[i] = p } else { d.photos.append(p) }
         case .addNote(let n):
@@ -293,6 +328,23 @@ public enum VisitChange: Codable, Equatable, Sendable {
         case .setVisitMode(let mode):
             d.visitMode = mode
             d.checklist = VisitModeRules.apply(mode, to: d.checklist)
+        case .upsertFramingRun(let r):
+            var runs = d.runs
+            up(&runs, r)
+            d.framingRuns = runs
+            d.framingToCheck?.removeAll { $0 == r.id }
+        case .removeFramingRun(let id):
+            d.framingRuns?.removeAll { $0.id == id }
+            d.framingToCheck?.removeAll { $0 == id }
+        case .upsertSketchRoom(let r):
+            var rooms = d.sketches
+            up(&rooms, r)
+            d.sketchRooms = rooms
+        case .removeSketchRoom(let id):
+            d.sketchRooms?.removeAll { $0.id == id }
+            for i in (d.framingRuns ?? []).indices where d.framingRuns?[i].values.sketchRoomID == id {
+                d.framingRuns?[i].values.sketchRoomID = nil
+            }
         }
     }
 }

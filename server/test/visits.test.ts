@@ -86,6 +86,9 @@ test("integration: the sample package goes through the real endpoints into the l
     const v = validate(folder);
     assert.equal(v.status, 0, v.out);
     assert.equal(h.logs.events("upload.finalized").length, 1);
+    // Framing on the plan: the optional file framing_plan.json is uploaded and stored like any other package file.
+    assert.ok(manifest.files.some((f) => f.path === "framing_plan.json"), "the sample lists framing_plan.json");
+    assert.ok(existsSync(join(folder, "framing_plan.json")));
 
     // The correction (replaces the first visit) goes through too and validates.
     const c = await uploadPackage(h, s.access_token, CORRECTION);
@@ -186,6 +189,7 @@ test("upload-urls: path rules, batch limit, size limit, headers and 15-minute ex
     assert.equal(st.json.state, "uploading");
     assert.deepEqual(st.json.files, [{ path: "photos/IMG_001.jpg", state: "url_issued", error_code: null, attempts: 0 }]);
     assert.equal(packagePathProblem("scans/R-1.usdz"), null);
+    assert.equal(packagePathProblem("framing_plan.json"), null);
   } finally {
     await h.close();
   }
