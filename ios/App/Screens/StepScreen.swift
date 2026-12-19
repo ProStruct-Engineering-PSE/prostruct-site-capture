@@ -16,7 +16,7 @@ struct StepScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // Review and Check drawings have no count of their own (a drawing is never "left to do").
-                StepHeader(steps: vm.steps, step: step, open: step == .review || step == .drawings ? nil : open)
+                StepHeader(steps: vm.steps, step: step, badge: VisitSteps.headerBadge(step, in: vm.draft))
                 if step == .review {
                     ReviewContent(vm: vm)
                 } else {
@@ -204,8 +204,8 @@ struct StepScreen: View {
 struct StepHeader: View {
     let steps: [StepProgress]
     let step: VisitStep
-    /// Things left on this step, or nil to leave the count out.
-    let open: Int?
+    /// "Done", "Optional" or "3 left" (VisitSteps.headerBadge), or nil to leave it out.
+    let badge: StepHeaderBadge?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -214,13 +214,15 @@ struct StepHeader: View {
                 Text(step.title).font(.largeTitle.bold()).minimumScaleFactor(0.8).lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if let open {
-                    if open == 0 {
-                        Label("Done", systemImage: "checkmark.circle.fill").foregroundStyle(Brand.success)
-                            .font(.subheadline.weight(.semibold))
-                    } else {
-                        Text("\(open) left").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                    }
+                switch badge {
+                case .done?:
+                    Label(StepHeaderBadge.done.text, systemImage: "checkmark.circle.fill").foregroundStyle(Brand.success)
+                        .font(.subheadline.weight(.semibold))
+                case let b?:
+                    Text(b.text).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier(b == .optional ? "step-badge-optional" : "step-badge-left")
+                case nil:
+                    EmptyView()
                 }
             }
             Text(step.summary).font(.body).foregroundStyle(.secondary)

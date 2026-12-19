@@ -681,4 +681,16 @@ final class VisitModeFlowTests: XCTestCase {
         var later = PropertyLineForm(side: .left).forVisit(w.draft); later.distanceFt.value = 5; later.identifiedBy = .fence
         XCTAssertEqual(problems { try saver.save(later) }, ["Pick the wall you taped from."])
     }
+
+    /// D-R3-4: an optional step with nothing done says "Optional" (grey), never "Done".
+    func testFixR3_EmptyOptionalStepSaysOptionalNotDone() throws {
+        let d = try modeDraft(.structureOnly, jobType: .adu)
+        XCTAssertEqual(VisitSteps.headerBadge(.rooms, in: d), .optional)
+        XCTAssertEqual(StepHeaderBadge.optional.text, "Optional")
+        XCTAssertEqual(VisitSteps.headerBadge(.drawings, in: d), nil)
+        XCTAssertEqual(VisitSteps.headerBadge(.review, in: d), nil)
+        if case .left(let n)? = VisitSteps.headerBadge(.structure, in: d) { XCTAssertGreaterThan(n, 0) } else { XCTFail("Structure has work left") }
+        let full = try modeDraft(.full, jobType: .remodel)
+        if case .left? = VisitSteps.headerBadge(.rooms, in: full) {} else { XCTFail("a required step counts what is left") }
+    }
 }

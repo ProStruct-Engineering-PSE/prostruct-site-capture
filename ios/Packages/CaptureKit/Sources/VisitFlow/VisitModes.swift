@@ -203,3 +203,33 @@ extension ReviewModel {
         return (req.filter { $0.state != .missing }.count, req.count)
     }
 }
+
+/// What the step header shows on the right of the step's title.
+public enum StepHeaderBadge: Equatable, Sendable {
+    /// Every needed card is done (green tick).
+    case done
+    /// D-R3-4: a step the visit type made optional, with nothing (or not everything) done. Grey, never a green "Done".
+    case optional
+    /// Needed cards still open.
+    case left(Int)
+
+    public var text: String {
+        switch self {
+        case .done: return "Done"
+        case .optional: return "Optional"
+        case .left(let n): return "\(n) left"
+        }
+    }
+}
+
+extension VisitSteps {
+    /// The step header's badge, or nil for steps with no count of their own (Review; Check drawings, where a drawing
+    /// is never "left to do").
+    public static func headerBadge(_ step: VisitStep, in d: VisitDraft) -> StepHeaderBadge? {
+        guard step != .review, step != .drawings else { return nil }
+        let open = StepTasks.groups(step, in: d).flatMap(\.tasks).filter { $0.required && $0.status.isOpen }.count
+        if open > 0 { return .left(open) }
+        if plan(d).optional.contains(step), progress(of: step, in: d).state != .done { return .optional }
+        return .done
+    }
+}
