@@ -714,4 +714,16 @@ final class VisitModeFlowTests: XCTestCase {
             }
         }
     }
+
+    /// D-R3-1: changing the visit type asks first, with what it would do. Picking the type it already is asks nothing.
+    func testFixR3_ChangingTheVisitTypeAsksFirst() throws {
+        let d = try modeDraft(.structureOnly, jobType: .adu)
+        let q = try XCTUnwrap(VisitModes.confirmation(d, to: .full))
+        XCTAssertEqual(q.title, "Change to Everything?")
+        XCTAssertEqual(q.message, VisitModes.changeSummary(d, to: .full))
+        XCTAssertTrue(q.message.hasSuffix("Nothing you recorded is deleted."))
+        XCTAssertTrue(q.message.contains("more items needed"), q.message)
+        XCTAssertEqual(VisitModes.confirmButton, "Change")
+        XCTAssertNil(VisitModes.confirmation(d, to: .structureOnly), "same type: nothing to ask")
+    }
 }

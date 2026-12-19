@@ -42,6 +42,8 @@ struct VisitModeSheet: View {
     let vm: VisitViewModel
     @Environment(\.dismiss) private var dismiss
     @State private var problem: String?
+    /// The type tapped, waiting for Change or Cancel (D-R3-1).
+    @State private var pending: VisitMode?
 
     var body: some View {
         NavigationStack {
@@ -63,9 +65,24 @@ struct VisitModeSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        // An alert, not a sheet: it asks one question about this sheet and closes with it.
+        .alert(pending.flatMap { VisitModes.confirmation(vm.draft, to: $0)?.title } ?? "",
+               isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
+               presenting: pending) { m in
+            Button(VisitModes.confirmButton) { change(to: m) }
+            Button("Cancel", role: .cancel) { pending = nil }
+        } message: { m in
+            Text(VisitModes.confirmation(vm.draft, to: m)?.message ?? "")
+        }
     }
 
+    /// A tap on a type asks first; a tap on the type the visit already has just closes the sheet.
     private func pick(_ mode: VisitMode) {
+        if VisitModes.confirmation(vm.draft, to: mode) == nil { dismiss() } else { pending = mode }
+    }
+
+    private func change(to mode: VisitMode) {
+        pending = nil
         let problems = vm.run { try VisitModes.change(vm.writer, to: mode, log: vm.deps.log) }
         if let p = problems.first { problem = p } else { dismiss() }
     }

@@ -124,6 +124,14 @@ public enum VisitModes {
             + ". Nothing you recorded is deleted."
     }
 
+    /// D-R3-1: the question asked before the visit type changes, or nil when `mode` is already the visit's type.
+    /// Buttons: `confirmButton` and Cancel.
+    public static func confirmation(_ d: VisitDraft, to mode: VisitMode) -> (title: String, message: String)? {
+        guard d.mode != mode || d.visitMode == nil else { return nil }
+        return ("Change to \(mode.label)?", changeSummary(d, to: mode))
+    }
+    public static let confirmButton = "Change"
+
     /// Change the mode of an open visit. Items move between required and optional; captured data, and what was
     /// recorded against each item, stay. Refused on a finished visit (the store's rule for every change).
     public static func change(_ writer: VisitWriter, to mode: VisitMode, log: FlowLog = NoFlowLog()) throws {
