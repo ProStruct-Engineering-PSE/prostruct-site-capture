@@ -190,11 +190,33 @@ public enum CapturePlanner {
         let t = try FloorPlanMerger.originTransform(origin, rooms: Array(state.rooms.values),
                                                     referenceFrame: b.referenceFrame,
                                                     frameTransforms: state.frameTransforms)
+        let buildingRooms = state.rooms.values.filter { state.roomBuildings[$0.roomID] == buildingID }
+        let oldChoice = b.origin ?? CaptureState.defaultOrigin(rooms: buildingRooms, referenceFrame: b.referenceFrame)
+        let old = try oldChoice.map {
+            try FloorPlanMerger.originTransform($0, rooms: Array(state.rooms.values), referenceFrame: b.referenceFrame,
+                                                frameTransforms: state.frameTransforms)
+        }
         state.buildings[buildingID]?.origin = .points(origin: t.inverse.apply(.zero), xToward: t.inverse.apply(Vec2(1, 0)))
         // A4: a moved origin is provisional until the engineer says whether it is the corner from building setup.
         state.buildings[buildingID]?.originProvisional = true
-        return try remerge(buildingID: buildingID, floors: nil, state: state, draft: draft, engineerID: engineerID,
-                           recordedAt: recordedAt, sink: sink)
+        var plan = try remerge(buildingID: buildingID, floors: nil, state: state, draft: draft, engineerID: engineerID,
+                               recordedAt: recordedAt, sink: sink)
+        // Round 3 review: the walls were re-numbered in the new frame; framing placed on this building's scanned plan
+        // is re-numbered the same way, so it stays on the building where the engineer put it. Sketch runs are not in
+        // the plan's frame and stay as they are.
+        if let old {
+            let move = old.inverse.then(t)
+            for r in draft.runs where r.values.buildingID == buildingID && r.values.frame == .floorplan {
+                guard let pts = r.values.points, !pts.isEmpty else { continue }
+                var moved = r
+                moved.values.points = pts.map { p in
+                    let m = move.apply(Vec2(p.xFt * WorldTransform.metresPerFoot, p.yFt * WorldTransform.metresPerFoot))
+                    return PlanPoint(xFt: PlanMath.storeFeet(metres: m.x), yFt: PlanMath.storeFeet(metres: m.y))
+                }
+                if moved.values.points != pts { plan.changes.append(.upsertFramingRun(moved)) }
+            }
+        }
+        return plan
     }
 
     /// Save an alignment of `frame` (from FloorAlignment) and put its waiting rooms on the plan.
