@@ -168,7 +168,8 @@ public enum FramingPlacement {
     }
 
     /// Keep the framing plan in step with a wall's `bearing`: true = one run that names the wall (no points: the wall
-    /// holds the position); anything else = no run. Called after every wall form save.
+    /// holds the position); anything else = no run. Called after every wall form save. (Taking the run away is also
+    /// part of the wall change itself, `VisitChange.upsertWall`, so a rescan can't leave one behind either.)
     static func syncBearingRun(_ wall: Record<WallValues>, saver: FormSaver) throws {
         let d = saver.writer.draft
         let existing = d.runs.filter { $0.values.wallID == wall.id }
@@ -309,6 +310,19 @@ public enum FramingPlacement {
         }
         let areas: [FramingKind] = o.roomID != nil || o.sketchRoomID != nil ? [.joists, .ceilingJoists, .rafters] : []
         return areas + [.post] + (o.frame == .floorplan && o.wallID != nil && !o.wallIsBearing ? [.bearingWall] : [])
+    }
+
+    /// Where a gesture puts a member of this kind: a tap in a room is that room's area, a tap is a post's point, a
+    /// drag is a line or the rectangle between its two corners. Nil when the gesture can't place that kind (a tap
+    /// can't be a beam; a tap outside every room can't be joists).
+    public static func place(for kind: FramingKind, start: PlanPoint, end: PlanPoint?, options o: TapOptions) -> Place? {
+        switch (kind.shape, end) {
+        case (.area, nil): return o.roomID.map(Place.room) ?? o.sketchRoomID.map(Place.sketchRoom)
+        case (.area, let b?): return .rectangle(start, b)
+        case (.line, let b?): return kind == .bearingWall ? nil : .line(start, b)
+        case (.point, nil): return .point(start)
+        default: return nil
+        }
     }
 
     /// Recorded members of the kind's type: the ones not placed yet first. (A member can be placed more than once,

@@ -54,6 +54,13 @@
 | Q-EXP-6 | Photos: the answer's `note` names photo IDs (`IMG_019`); the files stay in the package's `photos/` folder. How should photos reach you: the package folder next to the export, copies in the export folder, or links? | Utsav |
 | Q-EXP-7 | North: when the house is not square to true north the export turns the plan by quarter turns only and reports the angle left over (so "x east" is within 45 degrees). When north was not checked, nothing is rotated. Is that acceptable, or do you need the exact angle applied? | Utsav |
 | Q-EXP-8 | What else should the export carry in your frame: openings, rooms, floor levels, framing positions (`framing_plan.json`), drawing pins? Facts that are null are listed in `not_verified.json` with reasons; values without a field path (roof sheathing, Q-CL-4) under `no_field_path`. Do you read that file? | Utsav |
+| Q-FP-1 | New optional package file `framing_plan.json` (`docs/PACKAGE_SCHEMA.md` §4b, samples `V20261218-K7Q2M9XA` scanned and `V20261229-S5N4H8ZD` sketched): framing runs that link to `structure.members` by `member_id` and add where they are (area / line / point, in the same frame as `floorplan.json`). Does the plan generator want it, in this shape? | Utsav |
+| Q-FP-2 | Direction is on the member only, not on the run (D-FP-2). Is one lookup per run acceptable, or do you want the direction repeated on each run? | Utsav |
+| Q-FP-3 | Runs on a floor with no scan are in a not-to-scale sketch (`frame: "sketch"`, `method: "estimated"`). They show the arrangement only. Is that useful to you at all, or should a reader skip them? | Utsav |
+| Q-FP-4 | Positions are where the engineer's finger landed (method `seen`), not snapped to walls: a post "under the wall" can sit a few inches off the wall line. Should taps snap to wall lines and corners (stored with the ID they snapped to), and within what distance? | Utsav / Talha |
+| Q-FP-5 | A run's `floor_id` is the plan it is drawn on (second-floor joists over the first-floor kitchen say `first`); the member's `floor_id` says which level it frames. Is that the convention your framing plans use? | Utsav |
+| Q-FP-6 | Placing framing is optional for now (D-FP-6). After the device test: should floor joists, ceiling joists/rafters and beams/posts (FR-1..FR-3) need a place on the plan, or "position unknown" with a reason, before a visit can be finished? | Talha / US engineer |
+| Q-FP-7 | Sizes on the plan read `2x8 @ 16"`; a member with no recorded size reads `size ?`. Is that the label a drafter expects, and should span or plies show too? | US engineer |
 | Q-12 | The repo was made public to attach it. It holds company code (no secrets). Switch back to private once the Claude app is installed? | Talha |
 
 ## Risks

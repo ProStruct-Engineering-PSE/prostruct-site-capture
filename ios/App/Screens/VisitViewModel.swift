@@ -21,6 +21,8 @@ final class VisitViewModel {
     var sheet: VisitSheet?
     /// The room scan, when it is open.
     var scanning: ScanRequest?
+    /// "Framing on the plan" is open (full screen, so dragging on the plan never drags a sheet away).
+    var framingOpen = false
     /// UX-S4: GPS is being fetched, or the last try found nothing.
     private(set) var locating = false
     private(set) var gpsFailed = false

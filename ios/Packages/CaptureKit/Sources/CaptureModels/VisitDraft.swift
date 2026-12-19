@@ -274,6 +274,8 @@ public enum VisitChange: Codable, Equatable, Sendable {
                 throw VisitChangeError.removalNeedsSource
             }
             up(&d.floorplan.walls, r)
+            // A wall that is not (or no longer) confirmed bearing can't stay on the framing plan as a bearing wall.
+            if r.values.bearing != true { d.framingRuns?.removeAll { $0.values.wallID == r.id } }
         case .upsertOpening(let r): up(&d.floorplan.openings, r)
         case .upsertRoom(let r): up(&d.floorplan.rooms, r)
         case .upsertMember(let r): up(&d.structure.members, r)

@@ -198,6 +198,17 @@ final class FramingPlanModelTests: XCTestCase {
         XCTAssertFalse(d.runs.contains { $0.values.kind == .bearingWall })
     }
 
+    func testWallNoLongerBearingLosesItsRunWhoeverChangedIt() throws {
+        var d = try draft()
+        var w = d.floorplan.walls.first { $0.id == "W-5" }!
+        try VisitChange.upsertWall(w).apply(to: &d)
+        XCTAssertTrue(d.runs.contains { $0.values.wallID == "W-5" }, "still bearing: the run stays")
+        w.values.bearing = nil; w.evidence.nullReasons["bearing"] = "Not confirmed on site"
+        try VisitChange.upsertWall(w).apply(to: &d)      // e.g. a rescan that lost the mark
+        XCTAssertFalse(d.runs.contains { $0.values.wallID == "W-5" })
+        XCTAssertEqual(FramingRules.problems(d), [])
+    }
+
     func testRemovingARoomKeepsThePointsAndAsksForACheck() throws {
         var d = try draft()
         let before = d.runs.first { $0.id == "FP-1" }!

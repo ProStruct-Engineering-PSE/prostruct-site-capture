@@ -323,6 +323,73 @@ Not run on a device yet. The demo project `0000000001` is a remodel, so it sugge
       `python3 tools/validator/validate_package.py <the stored package folder>` prints VALID, and `manifest.json` has
       `"visit_mode": "structure_only"`.
 
+## Framing on the plan (round 3 Part D1, NEEDS DEVICE TEST)
+
+Not run on a device, and the screen (`ios/App/Screens/FramingPlanScreen.swift`) has not been compiled on a Mac yet.
+The arithmetic behind it (where a touch is on the plan, directions, outlines) is tested on Linux; whether a finger
+really lands where it should can only be seen on a phone.
+
+Words: a **joist** is the horizontal framing under a floor; a **beam**, **girder** or **header** is one larger
+member; a **post** is a vertical one; a **bearing wall** carries load from above.
+
+Scanned floor (visit type **Everything**, at least one room scanned, at least one floor joist, one beam or header
+and one post recorded on **Structure**):
+
+- [ ] Open **Structure**. Under **Framing** there is a card **Framing on the plan** with "0 of N placed" and a button
+      **Open**. It is not counted in "N left".
+- [ ] Tap it: a full-screen plan opens, titled **Framing on the plan**, with a floor picker (if the building has two
+      floors), the hint "Tap a room, a wall or a spot. Drag to draw a beam or an area.", zoom buttons, and a list
+      **Not placed yet (N)**.
+- [ ] Tap inside a scanned room: a sheet **What is here?** opens with sections "Joists in <room name>",
+      "Ceiling joists in ...", "Rafters in ...", "Post here" and **Start a line here**. Tap the joist you recorded:
+      the room fills with a dashed outline, a label like `2x8 @ 16"` and a two-headed arrow. A sheet **On the plan**
+      opens next.
+- [ ] In **On the plan** tap **Along y  ↑**: the arrow now points up and down the screen. Tap **Along x  →**: left and
+      right. **Check against the real joists**: stand in the room, hold the phone so the plan matches the room, and
+      confirm the arrow runs the way the joists really run. Do this again in a room where the building's x direction
+      is NOT across the phone (the plan is never rotated on screen).
+- [ ] Tap **Tap two points on the plan**, then tap two points along a joist. A bar shows what it read, for example
+      "Along x (you drew 3° off; within 5° counts as x)" with **Save**, **Keep 3° exactly** and **Cancel**. **Save**.
+      Then open **Structure**, the joist's own form: **Which way it runs** shows the same direction (it is stored
+      there, once).
+- [ ] Drag across a doorway or along a wall: **What did you draw?** offers Beam, Girder, Header along the line and
+      Joists / Ceiling joists / Rafters across the dragged area. Pick your header: a thick line with `4x10 header`.
+- [ ] **Touch accuracy:** tap exactly on a room corner to place a post ("Post here"). The square must sit under
+      where your finger was. Repeat after **Zoom in** (150%, 200%, 300%) and after scrolling the zoomed plan.
+- [ ] Zoomed in, a drag moves the plan instead of drawing. Tap a spot → **Start a line here** → tap the other end:
+      the same **What did you draw?** sheet opens.
+- [ ] Tap close to a wall you saw carrying joists: the sheet shows **Bearing wall** with the button
+      **Confirmed bearing on site: <wall name>**. Tap it: the wall is drawn thick. Open **Structure → Bearing
+      walls → Pick walls**: that wall says "bearing". Change it there to not confirmed: back on the plan it is gone.
+- [ ] In **Not placed yet** tap a member → **Position unknown** → tap "Can't tell where it bears": it moves to
+      **On this floor** with "Position unknown: Can't tell where it bears".
+- [ ] **New joist** in the "What is here?" sheet opens the usual joist form; after **Save** the new joist is placed
+      where you tapped. **Cancel** in the form places nothing.
+- [ ] Tap a placed run on the plan → "Here already" → **Remove from the plan**: it is gone from the plan and back in
+      **Not placed yet**; the member is still on the Structure step.
+- [ ] Scan the room again so a wall moves: the plan still shows the old outline, in the warning colour, and
+      **Review and finish** shows "Framing to check, the plan changed since it was placed: 1". Open the run → **Use
+      the room's outline as it is now**.
+- [ ] **Review and finish** shows one grey line "Framing not placed on the plan: N (...)" while members are left, and
+      **Finish & lock visit** still works with it there.
+- [ ] The room scan screen's **Plan** preview shows the placed framing too.
+
+Sketch (visit type **Structure only**, no room scanned):
+
+- [ ] **Framing on the plan** opens a grid with the line "Sketch, not to scale. 1 square = 1 ft. ...".
+- [ ] Drag a rectangle → **New sketch room** → type "Kitchen" → **Add room**: the rectangle appears with its name.
+- [ ] Tap inside it → pick the joist; drag a line → pick the header; tap → **Post here**; drag a line → **Confirmed
+      bearing on site: draw it along this line**.
+- [ ] Finish the visit, upload to the dev server (section D), then on the Mac:
+      `python3 tools/validator/validate_package.py <the stored package folder>` prints VALID and
+      `framing_plan.json` has `"frame": "sketch"` and `"method": "estimated"` on every placed run.
+- [ ] In a visit where the first floor IS scanned, the first floor shows the scanned plan, never the grid.
+- [ ] Sketch a floor, then scan a room on that floor: **Review and finish** says the floor was scanned after framing
+      was sketched on it; on the plan screen **Remove the sketch** clears it and finishing works again.
+
+Send back: a screenshot of the plan with one of each (area with arrow, line, post, bearing wall), and say for the
+post test how far off the square was at each zoom.
+
 ## Face ID lock
 
 - [ ] Settings → **Lock with Face ID** on: Face ID is asked once to turn it on.

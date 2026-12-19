@@ -227,8 +227,9 @@ final class FramingPlacementTests: XCTestCase {
         form.bearing = .notConfirmed(reason: "Could not see what sits on it")
         try saver.save(form)
         XCTAssertEqual(d.runs, [])
+        // The run goes with the wall change itself (one journaled change), so only the placing is logged.
         XCTAssertEqual(sink.events.map(\.event).filter { $0 == .captureFramingPlaced || $0 == .captureFramingRemoved },
-                       [.captureFramingPlaced, .captureFramingRemoved])
+                       [.captureFramingPlaced])
     }
 
     // MARK: deleting
@@ -355,6 +356,20 @@ final class FramingPlacementTests: XCTestCase {
         // Outside every room: a post only.
         o = FramingPlacement.options(at: pt(60, 60), buildingID: "B-1", floor: .first, in: d)
         XCTAssertEqual(FramingPlacement.kinds(forDrag: false, options: o), [.post])
+    }
+
+    func testGestureToPlace() throws {
+        try start()
+        let inKitchen = FramingPlacement.options(at: pt(5, 10), buildingID: "B-1", floor: .first, in: d)
+        let outside = FramingPlacement.options(at: pt(60, 60), buildingID: "B-1", floor: .first, in: d)
+        XCTAssertEqual(FramingPlacement.place(for: .joists, start: pt(5, 10), end: nil, options: inKitchen), .room("R-1"))
+        XCTAssertNil(FramingPlacement.place(for: .joists, start: pt(60, 60), end: nil, options: outside), "no room there: drag the area")
+        XCTAssertEqual(FramingPlacement.place(for: .rafters, start: pt(5, 10), end: pt(9, 20), options: inKitchen), .rectangle(pt(5, 10), pt(9, 20)))
+        XCTAssertEqual(FramingPlacement.place(for: .post, start: pt(5, 10), end: nil, options: inKitchen), .point(pt(5, 10)))
+        XCTAssertNil(FramingPlacement.place(for: .post, start: pt(5, 10), end: pt(9, 20), options: inKitchen))
+        XCTAssertEqual(FramingPlacement.place(for: .beam, start: pt(5, 10), end: pt(9, 20), options: inKitchen), .line(pt(5, 10), pt(9, 20)))
+        XCTAssertNil(FramingPlacement.place(for: .beam, start: pt(5, 10), end: nil, options: inKitchen), "a tap is not a line")
+        XCTAssertNil(FramingPlacement.place(for: .bearingWall, start: pt(5, 10), end: pt(9, 20), options: inKitchen), "never through a member")
     }
 
     func testSketchTapOptions() throws {
