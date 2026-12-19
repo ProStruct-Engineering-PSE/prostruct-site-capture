@@ -95,7 +95,21 @@ public enum VisitModes {
     /// The three choices, in a fixed order, with the suggestion for the job type marked.
     public static func choices(for jobType: JobType?) -> [Choice] {
         let s = jobType.map(VisitMode.suggested(for:))
-        return VisitMode.allCases.map { Choice(mode: $0, title: $0.label, help: $0.help, suggested: $0 == s) }
+        return VisitMode.allCases.map { Choice(mode: $0, title: $0.label, help: help($0), suggested: $0 == s) }
+    }
+
+    /// The help line under each choice: what the type really makes optional (`VisitModeRules`, `optionalSteps`).
+    /// Kept here, next to the step list it describes; `VisitMode.help` in CaptureModels is no longer shown.
+    public static func help(_ mode: VisitMode) -> String {
+        switch mode {
+        case .full:
+            return "No drawings of this house yet: rooms, structure, site and utilities."
+        case .structureOnly:
+            return "Foundation, framing, roof and damage. Optional: room scans, wall types, floor levels, site plan, "
+                + "utilities and tape checks."
+        case .verifyDrawings:
+            return "Drawings exist: check them on site with pins. Optional: room scans, wall types and tape checks."
+        }
     }
 
     /// What changing to `mode` would do, in one plain sentence (shown before the engineer confirms).

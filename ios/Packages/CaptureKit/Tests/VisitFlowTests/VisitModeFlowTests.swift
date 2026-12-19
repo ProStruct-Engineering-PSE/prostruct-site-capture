@@ -693,4 +693,25 @@ final class VisitModeFlowTests: XCTestCase {
         let full = try modeDraft(.full, jobType: .remodel)
         if case .left? = VisitSteps.headerBadge(.rooms, in: full) {} else { XCTFail("a required step counts what is left") }
     }
+
+    /// The picker's help line says what each type really makes optional (round 3 review: it said "Rooms, site and
+    /// utilities" while the Site step is still needed, and left out wall types and tape checks).
+    func testFixR3_HelpTextMatchesWhatTheModeMakesOptional() throws {
+        let c = Dictionary(uniqueKeysWithValues: VisitModes.choices(for: .adu).map { ($0.mode, $0.help.lowercased()) })
+        let so = try XCTUnwrap(c[.structureOnly]), vd = try XCTUnwrap(c[.verifyDrawings])
+        for words in ["room scans", "wall types", "floor levels", "site plan", "utilities", "tape checks"] {
+            XCTAssertTrue(so.contains(words), "structure only: \(words) missing from \(so)")
+        }
+        XCTAssertFalse(so.contains("rooms, site"), "the Site step is still needed (work-area photos, ADU extras)")
+        for words in ["room scans", "wall types", "tape checks"] { XCTAssertTrue(vd.contains(words), "check drawings: \(words)") }
+        XCTAssertFalse(vd.contains("utilities")); XCTAssertFalse(vd.contains("site plan"))
+        // Each optional step of a mode is named by its help line.
+        let named: [VisitStep: String] = [.rooms: "room scans", .wallTypes: "wall types", .utilities: "utilities",
+                                          .measurements: "tape checks"]
+        for mode in [VisitMode.structureOnly, .verifyDrawings] {
+            for step in VisitSteps.steps(for: mode).optional {
+                XCTAssertTrue(c[mode]!.contains(named[step] ?? "?"), "\(mode): optional step \(step) not in the help")
+            }
+        }
+    }
 }
