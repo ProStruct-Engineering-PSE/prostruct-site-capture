@@ -55,10 +55,32 @@ extension EnvironmentValues {
     }
 }
 
-/// Holds the camera for everything inside it.
+/// A photo to show full size (with Delete), from a strip of thumbnails inside a form row. The sheet opens from the
+/// camera's host (a fixed place: VisitScreen, a form, the pin sheet), never from the row (round 3 review).
+struct PhotoRequest: Identifiable {
+    let id: String
+    var onRemoved: () -> Void = {}
+}
+
+struct OpenPhoto {
+    /// Nil when nothing hosts the viewer (the strip then opens it itself).
+    var open: ((PhotoRequest) -> Void)?
+}
+
+private struct OpenPhotoKey: EnvironmentKey { static let defaultValue = OpenPhoto() }
+
+extension EnvironmentValues {
+    var openPhoto: OpenPhoto {
+        get { self[OpenPhotoKey.self] }
+        set { self[OpenPhotoKey.self] = newValue }
+    }
+}
+
+/// Holds the camera, and the full-size photo viewer, for everything inside it.
 struct CameraHost: ViewModifier {
     let vm: VisitViewModel
     @State private var request: CameraRequest?
+    @State private var photo: PhotoRequest?
     @State private var last: CameraRequest?
     @State private var blocked: String?
 
@@ -71,6 +93,10 @@ struct CameraHost: ViewModifier {
                 last = r
                 request = r
             })
+            .environment(\.openPhoto, OpenPhoto { photo = $0 })
+            .sheet(item: $photo) { p in
+                PhotoDetailSheet(vm: vm, photoID: p.id) { p.onRemoved() }
+            }
             .fullScreenCover(item: $request, onDismiss: {
                 if let l = last { l.onNewPhotos(vm.newPhotoIDs(since: l.before)) }
                 last = nil

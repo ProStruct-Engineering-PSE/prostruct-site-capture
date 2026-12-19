@@ -16,6 +16,8 @@ struct MediaStrip: View {
     var noteIDs: [String] = []
     var onRemoved: (String) -> Void = { _ in }
     @State private var opened: MediaRef?
+    /// The viewer of the nearest camera host (Presenter.swift): the photo opens from there, not from this row.
+    @Environment(\.openPhoto) private var openPhoto
 
     var body: some View {
         let photos = photoIDs.filter { id in vm.draft.photos.contains { $0.id == id } }
@@ -24,13 +26,16 @@ struct MediaStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(photos, id: \.self) { id in
-                        Button { opened = MediaRef(id: id) } label: { PhotoThumb(vm: vm, photoID: id, size: 76) }
+                        Button {
+                            if let open = openPhoto.open { open(PhotoRequest(id: id) { onRemoved(id) }) } else { opened = MediaRef(id: id) }
+                        } label: { PhotoThumb(vm: vm, photoID: id, size: 76) }
                             .buttonStyle(.plain)
                             .accessibilityLabel("\(DisplayNames.photo(id)). Open to view or delete")
                     }
                 }
                 .padding(.vertical, 4)
             }
+            // Only where no camera host is above (none today): every form and the pin sheet have one.
             .sheet(item: $opened) { ref in
                 PhotoDetailSheet(vm: vm, photoID: ref.id) { onRemoved(ref.id) }
             }
@@ -254,6 +259,7 @@ struct MediaLibrarySheet: View {
             .navigationTitle("Photos and voice notes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            // Only where no camera host is above (none today): every form and the pin sheet have one.
             .sheet(item: $opened) { ref in PhotoDetailSheet(vm: vm, photoID: ref.id) }
         }
         .onDisappear { NotePlayer.shared.stop() }
