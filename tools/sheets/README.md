@@ -56,7 +56,10 @@ run and reported by `--check`. Other files in the folder are left alone.
 - **Unknown values:** a null is drawn as `?`. Where there is room it carries a keyed note mark such as `[2]`
   that points to the notes column, which gives the package's reason. Every null and its reason is also on `N-1`.
 - **Several buildings:** each has its own origin and the package does not say how they stand to each other, so
-  they are drawn side by side with their names, and a note says so.
+  they are drawn side by side with their names, and a note says so. Up to eight fit in one row with their
+  dimension lines clear of each other (from five on the gaps shrink); more than eight get crowded.
+- **Long names:** a label on the drawing that would leave the drawing area is moved along its own line; one that
+  is too long even then is cut, ends in `... [n]`, and note `[n]` gives it in full.
 
 ## What each sheet shows
 
@@ -66,7 +69,8 @@ run and reported by `--check`. Other files in the folder are left alone.
 - Doors, windows and openings as gaps with a label: `D 3'-0" x 6'-8"`, `W 5'-0" x 4'-0", sill 3'-0"`,
   `OPG 3'-0" x 6'-8"` (width x height). When labels on one wall would run into each other, the plan shows the
   opening IDs and the sizes move to the notes column. An opening with no recorded place along its wall is listed
-  in the notes, not drawn.
+  in the notes, not drawn. So is an opening whose wall is not drawn (no usable line) or not named: on its wall's
+  floor, or on the first floor sheet when the package does not say which wall it is in.
 - A dimension line with the written length for each exterior wall; an interior wall's length is written along
   the wall. Lengths are worked out from the stored start and end points, in feet and inches to the nearest 1/8".
   They are **not** tape dimensions: the sheet says so, and a note names the open question of whether a stored
