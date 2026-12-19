@@ -26,6 +26,16 @@ never run on a device: everything on the phone is NEEDS DEVICE TEST. Not merged 
 | F Documents | done | `docs/FIELD_STUDY.md`, `docs/PLANGEN_HANDOFF_PROPOSAL.md`, round 3 sections in GO_LIVE, DECISIONS, DEVICE_TEST |
 | Review of each Part | done | One independent reviewer per Part (A, B, C, D, E, F), 2026-12-19. Fixes merged with failing-first tests (`testReview3_*`, `test_review3_*`); what was left open is listed below |
 
+### Round 3 independent review (2026-12-19, branch `claude/site-capture-round3-review`)
+
+Full report: `docs/ROUND3_REVIEW.md`. Verdict: **merge into v1 after these fixes.** Fixed with failing-first tests:
+moving the origin left placed framing behind (`b90f373`); NaN/Infinity framing positions were saved (`279835e`);
+validator and export accepted NaN/Infinity (`4aadff2`); sheets ran out of memory on a far-off position and were slow
+with many labels (`afd0958`). New parity test: the on-device check and the validator agree on 23 framing and pin cases
+(`7acb44b`). Still to fix before the device test (needs Xcode): a confirmation when the visit type changes, and pins
+too small to tap on an iPhone. Decisions for Talha are in the report §5. `make test` green on the review head (Swift
+637, server 227, Python suites).
+
 ### Round 3 review (2026-12-19): fixed
 
 - **A**: office answers now write the new optional values to the record (and refuse a value that does not fit); the
@@ -323,3 +333,4 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   `Screens/DrawingPinViews.swift`, `Screens/RecordForms.swift`.
 - 2026-12-19: Round 3 complete at `ae63c57`: ci and ios-build green. Next: Talha's device test of the round 3
   sections, Utsav's answers, then decide on the open review findings.
+- 2026-12-19: Independent round 3 review on `claude/site-capture-round3-review`: 4 data fixes with failing-first tests, parity test, docs; report in `docs/ROUND3_REVIEW.md` (merge after the visit-type confirmation and pin-size screen fixes).
