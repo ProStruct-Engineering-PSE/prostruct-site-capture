@@ -225,12 +225,15 @@ What else differs in such a package (everything else is as in a full visit):
 - Every floor in a building's `floor_ids` still has a `floors[]` record (members point at it). Where floor levels
   were not needed, `level_ft`, `ceiling_height_ft` and `floor_depth_in` are null and each reason is the mode's ("Not
   needed for a structure-only visit"). `plate_height_ft` and `roof_slope_in_per_ft` are structure facts and are
-  recorded as in a full visit (plate height is item FL-2, which stays required).
+  recorded as in a full visit (plate height is item FL-2, which stays required). If the engineer changes the visit
+  to a mode that needs floor levels, the app takes these reasons off and asks for the values again.
 - Site distances taped with no scanned wall have `from_wall_id` / `near_wall_id` null with a reason (see site.json).
 
 A reader that knows nothing about modes still reads the package correctly: it sees normal items closed with a
 reason. Validator rules: an unknown `visit_mode` fails; `mode_scope` on an item fails when the mode is `full` or left
-out; an item with `mode_scope` fails if it is `required: true`, `not_done`, or closed without a reason.
+out; `mode_scope` fails on an item that mode does not make optional (anything outside the table above, plate height
+`FL-2`, a job-type extra, an office or Fable item); an item with `mode_scope` fails if it is `required: true`,
+`not_done`, or closed without a reason.
 
 ### site_answers.json
 Exactly Utsav's format (`samples/site_answers_SAMPLE_v2.json`, `format_version` "0.2-draft"): top level
