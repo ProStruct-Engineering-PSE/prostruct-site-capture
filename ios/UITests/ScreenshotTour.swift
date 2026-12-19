@@ -98,10 +98,10 @@ final class ScreenshotTour: XCTestCase {
 
         // Out of the visit: the other tabs.
         closeVisit()
-        if tap(app.tabBars.buttons["Visits"], wait: 5) || tap(app.buttons["Visits"], wait: 2) {
+        if tap(app.tabBars.buttons["Visits"].firstMatch, wait: 5) || tap(app.buttons["Visits"].firstMatch, wait: 2) {
             pause(1); shot("visits")
         }
-        if tap(app.tabBars.buttons["Settings"], wait: 3) || tap(app.buttons["Settings"], wait: 2) {
+        if tap(app.tabBars.buttons["Settings"].firstMatch, wait: 3) || tap(app.buttons["Settings"].firstMatch, wait: 2) {
             pause(1); shot("settings")
         }
     }
@@ -414,7 +414,7 @@ final class ScreenshotTour: XCTestCase {
 
     private func closeForm() {
         guard tap(top("Cancel"), wait: 2) else { return }
-        tap(app.buttons["Discard changes"], wait: 1.5)
+        tap(app.buttons["Discard changes"].firstMatch, wait: 1.5)
         pause(1)
     }
 
@@ -450,8 +450,15 @@ final class ScreenshotTour: XCTestCase {
         pause(1)
         let size = app.buttons["2x8"]
         reach(size)
-        if reach(card("Can't check the rest")) {
-            tap(app.buttons["No access"], wait: 2)
+        // "Can't check the rest" is a menu; its "No access" is the last button of that name (a field's own menu
+        // can have one too), so pick the last one instead of failing on several.
+        let rest = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "check the rest")).firstMatch
+        // It is the last part of a long form: further down than `reach` looks before turning back.
+        for _ in 0..<16 where !(rest.exists && rest.isHittable) { drag(up: true); pause(0.4) }
+        if reach(rest) {
+            pause(1)
+            let noAccess = app.buttons.matching(NSPredicate(format: "label == %@", "No access"))
+            if noAccess.count > 0 { tap(noAccess.element(boundBy: noAccess.count - 1), wait: 2) }
             pause(1)
         }
         if let picture { shot(picture) }
@@ -507,7 +514,9 @@ final class ScreenshotTour: XCTestCase {
         pause(2)
         if sheet.exists {
             shot(name + "-not-saved")
+            // Cancel on a pin with something typed asks first (round 3 fixes).
             tap(top("Cancel"), wait: 2); pause(1)
+            tap(app.buttons["Discard changes"].firstMatch, wait: 2); pause(1)
         }
     }
 
