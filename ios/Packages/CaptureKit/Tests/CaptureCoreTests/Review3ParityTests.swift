@@ -63,6 +63,11 @@ final class Review3ParityTests: XCTestCase {
             ("pins_08_different_without_values", { d in self.withPins(&d, [self.pin(1, status: .different)]) }),
             ("pins_09_note_only_pin", { d in self.withPins(&d, [self.pin(1, item: nil, status: nil)]) }),
             ("pins_10_unknown_photo", { d in self.withPins(&d, [self.pin(1, photos: ["IMG_999"])]) }),
+            // D-R3-2: only items a drawing can show.
+            ("pins_11_location_and_time", { d in self.withPins(&d, [self.pin(1, item: "ARR-3")]) }),
+            ("pins_12_photo_item", { d in self.withPins(&d, [self.pin(1, item: "UT-2")]) }),
+            ("pins_13_room_scan", { d in self.withPins(&d, [self.pin(1, item: "RM-1")]) }),
+            ("pins_14_measurement_item", { d in self.withPins(&d, [self.pin(1, item: "ST-2")]) }),
         ]
     }
 

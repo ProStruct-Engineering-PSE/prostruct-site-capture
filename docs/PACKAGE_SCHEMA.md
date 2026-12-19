@@ -358,7 +358,7 @@ Each pin in `pins[]`:
 |---|---|
 | `id`, `number` | `PIN-3` and 3. A deleted pin's number is never used again in the visit, so numbers can have gaps. |
 | `drawing_file_id`, `page`, `x_frac`, `y_frac` | Where the pin is (see above). |
-| `item_id` | The checklist item the pin is about, or null for a **note pin** (something seen that no item asks for). One pin is about at most one item; one item may have several pins. Office (plan gen) questions are never pinned. |
+| `item_id` | The checklist item the pin is about, or null for a **note pin** (something seen that no item asks for). One pin is about at most one item; one item may have several pins. Office (plan gen) questions are never pinned. Only items a drawing can show are pinned: `how` is `form` or `measurement` (D-R3-2). Never `auto` (location and time), `photo`, `scan` or `note` items; the validator refuses a pin, and `closed_by_pins`, on any other item. |
 | `status` | `confirmed` (as drawn), `different`, `cant_verify`. Null only on a note pin. |
 | `values`, `element_ids` | Only for `different`: `element_ids` names the record that holds the corrected values (e.g. `F-2` in `structure.json`), and `values` is a copy of the fields entered in that correction, with the record's field names. **Same value, two places:** each `values` field that exists on the record must be equal to it (the same rule as for site answers); the validator fails the package otherwise. For an item with no typed form, both are empty and `note` says what differs. |
 | `reason` | Only for `cant_verify`: why. |

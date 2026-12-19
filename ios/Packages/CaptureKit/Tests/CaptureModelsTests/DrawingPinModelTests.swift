@@ -23,9 +23,9 @@ final class DrawingPinModelTests: XCTestCase {
         let file = try JSONDecoder().decode(DrawingPinsFile.self,
                                             from: Data(contentsOf: pinnedPackage.appendingPathComponent("drawing_pins.json")))
         XCTAssertEqual(file.pins.map(\.number), [1, 2, 3, 5, 6, 7, 8])
-        XCTAssertEqual(file.pins.map(\.status), [.confirmed, .different, .cantVerify, .confirmed, .confirmed, .confirmed, nil])
+        XCTAssertEqual(file.pins.map(\.status), [.confirmed, .different, .cantVerify, .confirmed, .confirmed, nil, nil])
         XCTAssertEqual(file.pins[1].values, ["anchor_bolt_spacing_in": .number(48)])
-        XCTAssertEqual(file.pins[2].photoNullReason, "Closet locked: nothing to photograph")
+        XCTAssertEqual(file.pins[2].photoNullReason, "Nothing to see in a photo")
         XCTAssertNil(file.pins[6].itemID)
         XCTAssertEqual(file.drawings.map(\.kind), [.pdf, .image])
         XCTAssertEqual(file.drawings[1].nullFields, ["bytes", "updated_at"])

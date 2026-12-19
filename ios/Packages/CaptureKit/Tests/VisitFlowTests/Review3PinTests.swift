@@ -69,6 +69,33 @@ final class Review3PinTests: XCTestCase {
         XCTAssertTrue(PackageChecker.drawingPins(d).contains { $0.contains("office question") }, "\(PackageChecker.drawingPins(d))")
     }
 
+    /// D-R3-2: a pin closes only what a drawing can show (form and measurement items). The picker never offers
+    /// location and time, photo items or room scans; the pin sheet and the package check refuse them.
+    func testFixR3_PinsOnlyCloseItemsADrawingCanShow() throws {
+        let w = try r3Visit()
+        let offered = Set(DrawingPins.itemChoices(w.draft).map(\.id))
+        for id in ["ARR-1", "ARR-3", "RM-1", "RM-3", "UT-2", "WA-1", "DM-1"] {
+            XCTAssertFalse(offered.contains(id), "\(id) must not be offered for a pin")
+        }
+        XCTAssertTrue(offered.contains("FR-1")); XCTAssertTrue(offered.contains("ST-2"))
+        for item in w.draft.checklist where offered.contains(item.id) {
+            XCTAssertTrue([.form, .measurement].contains(item.how), item.id)
+        }
+        XCTAssertTrue(r3Form("ARR-3", .confirmed).problems(in: w.draft).contains { $0.field == "item_id" })
+        XCTAssertThrowsError(try DrawingPins.save(r3Form("UT-2", .confirmed), writer: w, engineerID: "ENG-0007"))
+        XCTAssertNil(w.draft.progress["UT-2"]?.closedByPins)
+
+        // A pin that got in anyway (a draft from before the rule) is refused by the package check.
+        var d = w.draft
+        try DrawingPins.save(r3Form("FR-1", .confirmed), writer: w, engineerID: "ENG-0007", now: TestClock().now)
+        d = w.draft
+        let i = try XCTUnwrap(d.drawingPins?.pins.firstIndex { $0.itemID == "FR-1" })
+        d.drawingPins?.pins[i].itemID = "RM-1"
+        XCTAssertTrue(PackageChecker.drawingPins(d).contains { $0.contains("a drawing can't show") }, "\(PackageChecker.drawingPins(d))")
+        XCTAssertTrue(PinRules.canPin(try XCTUnwrap(d.checklist.first { $0.id == "FN-3" })))
+        XCTAssertFalse(PinRules.canPin(try XCTUnwrap(d.checklist.first { $0.id == "ARR-2" })))
+    }
+
     /// Journal replay: a pin's number is never given again, whatever order the changes come back in, and a place
     /// outside the page is refused by the journal itself (not only by the form).
     func testReview3_JournalKeepsTheCounterAndRefusesPlacesOffThePage() throws {

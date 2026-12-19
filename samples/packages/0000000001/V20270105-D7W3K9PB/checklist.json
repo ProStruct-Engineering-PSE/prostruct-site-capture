@@ -224,9 +224,14 @@
       "title": "Bearing walls confirmed on site",
       "how": "form",
       "required": false,
-      "status": "not_done",
-      "reason": null,
-      "captures": []
+      "status": "closed_with_reason",
+      "reason": "Can't verify against the drawing: pin 3 on drawing FILE-SAMPLE-1, page 1: Ceiling is finished: can't see which walls carry the joists",
+      "captures": [
+        "PIN-3"
+      ],
+      "closed_by_pins": [
+        "PIN-3"
+      ]
     },
     {
       "id": "FN-1",
@@ -417,13 +422,8 @@
       "how": "photo",
       "required": true,
       "status": "closed_with_reason",
-      "reason": "Can't verify against the drawing: pin 3 on drawing FILE-SAMPLE-1, page 1: Water heater closet was locked",
-      "captures": [
-        "PIN-3"
-      ],
-      "closed_by_pins": [
-        "PIN-3"
-      ]
+      "reason": "Water heater closet was locked",
+      "captures": []
     },
     {
       "id": "UT-3",
@@ -433,13 +433,8 @@
       "how": "photo",
       "required": true,
       "status": "closed_with_reason",
-      "reason": "Confirmed as drawn: pin 7 on drawing FILE-SAMPLE-1, page 1",
-      "captures": [
-        "PIN-7"
-      ],
-      "closed_by_pins": [
-        "PIN-7"
-      ]
+      "reason": "Gas meter is behind a locked side gate",
+      "captures": []
     },
     {
       "id": "DM-1",

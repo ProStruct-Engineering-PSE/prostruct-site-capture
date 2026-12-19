@@ -73,12 +73,12 @@
       "page": 1,
       "x_frac": 0.805,
       "y_frac": 0.23,
-      "item_id": "UT-2",
+      "item_id": "FR-4",
       "status": "cant_verify",
       "values": null,
-      "reason": "Water heater closet was locked",
+      "reason": "Ceiling is finished: can't see which walls carry the joists",
       "photos": [],
-      "photo_null_reason": "Closet locked: nothing to photograph",
+      "photo_null_reason": "Nothing to see in a photo",
       "element_ids": [],
       "recorded_by": "ENG-0007",
       "recorded_at": "2027-01-05T17:50:00Z",
@@ -129,8 +129,8 @@
       "page": 1,
       "x_frac": 0.77,
       "y_frac": 0.6,
-      "item_id": "UT-3",
-      "status": "confirmed",
+      "item_id": null,
+      "status": null,
       "values": null,
       "reason": null,
       "photos": [
@@ -139,7 +139,7 @@
       "element_ids": [],
       "recorded_by": "ENG-0007",
       "recorded_at": "2027-01-05T17:55:00Z",
-      "note": null
+      "note": "Gas meter is on this wall, as drawn (made-up sample)"
     },
     {
       "id": "PIN-8",

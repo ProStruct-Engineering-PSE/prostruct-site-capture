@@ -4,6 +4,22 @@ import Foundation
 // Drawing pins in the package (round 3, Part C): the rules for drawing_pins.json, the same ones as in
 // tools/validator/validate_package.py (`check_drawing_pins`), run on the iPad before sealing and before assembly.
 
+/// D-R3-2 (decided by Talha): which checklist items a pin may be about. Only what a drawing can show: items asked for
+/// with a form or a measurement. Never location and time (`auto`), a photo item, a room scan or a note item, and
+/// never an office question. The validator has the same set (`PINNABLE_HOW` in tools/validator/validate_package.py);
+/// `Review3ParityTests` checks the two agree.
+public enum PinRules {
+    public static let pinnableHow: Set<ChecklistFile.How> = [.form, .measurement]
+
+    public static func canPin(_ item: ChecklistEntry) -> Bool {
+        item.source != .planGen && pinnableHow.contains(item.how)
+    }
+
+    /// Said on screen and in the package check when a pin is about any other item.
+    public static let refusal = "A pin can only check what a drawing can show (sizes, types and distances). "
+        + "Take photos and scans on their own step."
+}
+
 extension PackageChecker {
     /// Problems in the visit's pins and in the checklist items they close. Empty = fine (also with no pins at all).
     public static func drawingPins(_ d: VisitDraft) -> [String] {
@@ -58,6 +74,9 @@ extension PackageChecker {
             }
             if !items.contains(item) { p.append("\(wh): checklist item '\(item)' is not in this visit") }
             else if officeItems.contains(item) { p.append("\(wh): checklist item '\(item)' is an office question: those are never pinned") }
+            else if let e = d.checklist.first(where: { $0.id == item }), !PinRules.pinnableHow.contains(e.how) {
+                p.append("\(wh): checklist item '\(item)' is one a drawing can't show (only form and measurement items are pinned)")
+            }
             guard let status = pin.status else { p.append("\(wh): needs a status"); continue }
             if status != .cantVerify && pin.reason != nil { p.append("\(wh): only a can't-verify pin has a reason") }
             switch status {
@@ -99,6 +118,9 @@ extension PackageChecker {
             guard let closing = prog.closedByPins else { continue }
             if prog.status != .closedWithReason { p.append("\(wh): closed_by_pins on an item that is not closed with a reason") }
             if closing.isEmpty { p.append("\(wh): closed_by_pins is empty") }
+            if let e = d.checklist.first(where: { $0.id == itemID }), !PinRules.pinnableHow.contains(e.how) {
+                p.append("\(wh): closed_by_pins on an item a drawing can't show (only form and measurement items)")
+            }
             for c in closing {
                 guard let pin = byID[c] else { p.append("\(wh): closed by pin '\(c)', which is not in this visit"); continue }
                 if pin.itemID != itemID { p.append("\(wh): closed by pin '\(c)', which is about another item") }

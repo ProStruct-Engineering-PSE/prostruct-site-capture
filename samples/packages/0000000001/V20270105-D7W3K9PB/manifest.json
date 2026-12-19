@@ -41,14 +41,14 @@
   "files": [
     {
       "path": "checklist.json",
-      "bytes": 13702,
-      "sha256": "8195538fa047c2ec2f6021feaf9f5b9255944d4c3ada839bdbed02877db4c4e1",
+      "bytes": 13675,
+      "sha256": "4182125a0fd846d11b7b3c7273229f7524923dc79944ee37653d736f11603f24",
       "content_type": "application/json"
     },
     {
       "path": "drawing_pins.json",
-      "bytes": 3797,
-      "sha256": "3dfc31fdad7bde4962f543a14e5179a3ff0b15b864545b6ee3d39c948f2fbc9b",
+      "bytes": 3856,
+      "sha256": "fa45f1e9a8467d534799da371114bcbc2b01e4beed2bd31b104ec87b8bd8e55e",
       "content_type": "application/json"
     },
     {

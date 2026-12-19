@@ -721,11 +721,14 @@ def build_visit_4(v3):
         pin(2, drawing, 2, 0.18, 0.47, "FN-3", "different", "17:33", ["IMG_020"],
             values={"anchor_bolt_spacing_in": 48}, elements=["F-2"],
             note="Drawing S1 shows 72 in on centre at this wall"),
-        pin(3, drawing, 1, 0.805, 0.23, "UT-2", "cant_verify", "17:50", reason="Water heater closet was locked",
-            no_photo="Closet locked: nothing to photograph"),
+        # Pins close only what a drawing can show: forms and measurements (D-R3-2). Never a photo item.
+        pin(3, drawing, 1, 0.805, 0.23, "FR-4", "cant_verify", "17:50",
+            reason="Ceiling is finished: can't see which walls carry the joists",
+            no_photo="Nothing to see in a photo"),
         pin(5, drawing, 1, 0.9, 0.31, "ST-3", "confirmed", "17:53", ["IMG_030"]),
         pin(6, drawing, 1, 0.52, 0.08, "ST-1", "confirmed", "17:54", ["IMG_030"]),
-        pin(7, drawing, 1, 0.77, 0.6, "UT-3", "confirmed", "17:55", ["IMG_001"]),
+        pin(7, drawing, 1, 0.77, 0.6, None, None, "17:55", ["IMG_001"],
+            note="Gas meter is on this wall, as drawn (made-up sample)"),
         pin(8, sketch, 1, 0.25, 0.75, None, None, "17:38", ["IMG_020"],
             note="Hairline crack in the garage slab near this corner (made-up sample)"),
     ]
@@ -754,8 +757,10 @@ def build_visit_4(v3):
     closed = {"FL-1": ("Confirmed as drawn: " + place(1), ["PIN-1"]),
               "ST-1": ("Confirmed as drawn: " + place(6), ["PIN-6"]),
               "ST-3": ("Confirmed as drawn: " + place(5), ["PIN-5"]),
-              "UT-3": ("Confirmed as drawn: " + place(7), ["PIN-7"]),
-              "UT-2": ("Can't verify against the drawing: " + place(3) + ": Water heater closet was locked", ["PIN-3"])}
+              "FR-4": ("Can't verify against the drawing: " + place(3)
+                       + ": Ceiling is finished: can't see which walls carry the joists", ["PIN-3"])}
+    # Photo items are closed by the engineer's own reason, never by a pin.
+    by_hand = {"UT-2": "Water heater closet was locked", "UT-3": "Gas meter is behind a locked side gate"}
     still_scoped = {"BLD-3", "WT-1", "RM-1", "RM-2", "RM-3"}    # what a check-existing-drawings visit makes optional
     for it in data["checklist.json"]["items"]:
         if it.get("mode_scope") and it["id"] not in still_scoped:
@@ -766,6 +771,8 @@ def build_visit_4(v3):
         if it["id"] in closed:
             reason, by = closed[it["id"]]
             it.update({"status": "closed_with_reason", "reason": reason, "captures": by, "closed_by_pins": by})
+        if it["id"] in by_hand:
+            it.update({"status": "closed_with_reason", "reason": by_hand[it["id"]], "captures": []})
         if it["id"] == "FN-3":
             it["captures"] = it["captures"] + ["PIN-2"]
     manifest.update({"visit_id": v, "replaces": None, "date": day, "started_at": t("17:02", day),

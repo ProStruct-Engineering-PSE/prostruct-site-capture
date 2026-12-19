@@ -632,6 +632,11 @@ def _same(a, b):
     return a == b and isinstance(a, bool) == isinstance(b, bool)
 
 
+# D-R3-2: a pin can close only what a drawing can show. Never location and time (auto), a photo, a room scan or a
+# note item. The same set as `PinRules.pinnableHow` in the app (CaptureCore/PackagePins.swift).
+PINNABLE_HOW = {"form", "measurement"}
+
+
 def check_drawing_pins(data, rep: Report):
     """drawing_pins.json (optional, any visit mode) and the checklist items its pins close.
 
@@ -714,6 +719,9 @@ def check_drawing_pins(data, rep: Report):
             rep.err(where, f"checklist item '{p['item_id']}' is not in checklist.json")
         elif items[p["item_id"]].get("source") == "plan_gen":
             rep.err(where, f"checklist item '{p['item_id']}' is an office question: those are never pinned")
+        elif items[p["item_id"]].get("how") not in PINNABLE_HOW:
+            rep.err(where, f"checklist item '{p['item_id']}' is one a drawing can't show "
+                           f"(only form and measurement items are pinned)")
         status = p.get("status")
         if status is None:
             rep.err(where, "needs a status (confirmed, different or cant_verify)")
@@ -753,6 +761,8 @@ def check_drawing_pins(data, rep: Report):
             continue
         if it.get("status") != "closed_with_reason":
             rep.err(where, "closed_by_pins on an item that is not closed_with_reason")
+        if it.get("how") not in PINNABLE_HOW:
+            rep.err(where, "closed_by_pins on an item a drawing can't show (only form and measurement items)")
         for c in it.get("closed_by_pins") if isinstance(it.get("closed_by_pins"), list) else []:
             pin = by_id.get(c) if isinstance(c, str) else None
             if pin is None:

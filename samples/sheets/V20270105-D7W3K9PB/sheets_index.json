@@ -95,14 +95,14 @@
    "frame": null,
    "keyed_notes": 0,
    "counts": {
-    "text_lines": 87
+    "text_lines": 88
    }
   }
  ],
  "unknown_values_drawn": 41,
  "not_verified": {
-  "checklist_closed_with_reason": 8,
-  "checklist_not_done": 2,
+  "checklist_closed_with_reason": 9,
+  "checklist_not_done": 1,
   "checklist_not_needed_for_mode": 5,
   "null_value_lines": 36,
   "pins_cant_verify": 1

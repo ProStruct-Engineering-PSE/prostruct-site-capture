@@ -1,3 +1,4 @@
+import CaptureCore
 import CaptureModels
 import Foundation
 
@@ -149,6 +150,8 @@ public struct PinForm: Equatable, Sendable {
             if let e = d.checklist.first(where: { $0.id == item }) {
                 if e.source == .planGen {
                     p.append(FormProblem(field: "item_id", message: "Office questions are answered on their own step."))
+                } else if !PinRules.canPin(e) {
+                    p.append(FormProblem(field: "item_id", message: PinRules.refusal))
                 }
             } else {
                 p.append(FormProblem(field: "item_id", message: "That checklist item is not in this visit."))
@@ -269,11 +272,11 @@ public enum DrawingPins {
 
     /// The checklist items a pin can be about: every open item, items that already have a pin (one item may have
     /// several), and the item of the pin being edited. Office questions are answered on their own step, never by a
-    /// pin. `search` filters by the plain title, the checklist's own title and the section.
+    /// pin, and so are items a drawing can't show (D-R3-2: location and time, photos, room scans). `search` filters by the plain title, the checklist's own title and the section.
     public static func itemChoices(_ d: VisitDraft, editing: DrawingPin? = nil, search: String = "") -> [PinItemChoice] {
         let q = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return d.checklist.compactMap { item in
-            guard item.source != .planGen else { return nil }
+            guard PinRules.canPin(item) else { return nil }
             let mine = d.pins.filter { $0.itemID == item.id }.map(\.number).sorted()
             guard ItemState.of(item, in: d) == .missing || !mine.isEmpty || editing?.itemID == item.id else { return nil }
             let title = StepTasks.shortTitle(item)
@@ -513,7 +516,7 @@ public enum PinClosing {
             if p.status == .notDone {
                 if let done = byEvidence[item.id] {
                     p = done; p.reason = nil; p.closedByPins = nil
-                } else if mine.contains(where: closes) {
+                } else if PinRules.canPin(item), mine.contains(where: closes) {
                     p.status = .closedWithReason
                     p.reason = mine.map(line).joined(separator: "; ")
                     p.closedByPins = mine.map(\.id)

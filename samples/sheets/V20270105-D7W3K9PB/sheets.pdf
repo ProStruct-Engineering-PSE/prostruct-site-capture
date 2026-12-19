@@ -293,7 +293,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 1224 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 17 0 R >>
 endobj
 17 0 obj
-<< /Length 9758 >>
+<< /Length 9854 >>
 stream
 1.2 w [] 0 d 0 G 24 768 m 1200 768 l 1200 24 l 24 24 l h S
 BT /F1 7 Tf 0 g 1 0 0 1 32 719 Tm (Every value the package holds as not verified, with the reason the package gives.) Tj ET
@@ -356,33 +356,34 @@ BT /F1 7 Tf 0 g 1 0 0 1 40 193.4 Tm (was not followed) Tj ET
 BT /F2 7.5 Tf 0 g 1 0 0 1 32 179 Tm (CHECKLIST ITEMS CLOSED WITH A REASON \(needed, could not be done\)) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 32 170 Tm (FL-1 Floor level and floor depth: Confirmed as drawn: pin 1 on drawing) Tj ET
 BT /F1 7 Tf 0 g 1 0 0 1 40 161 Tm (FILE-SAMPLE-1, page 3) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 152 Tm (ST-1 Ground slope near the building: Confirmed as drawn: pin 6 on drawing) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 40 143 Tm (FILE-SAMPLE-1, page 1) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 134 Tm (ST-3 Structures within about 10 ft: Confirmed as drawn: pin 5 on drawing) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 40 125 Tm (FILE-SAMPLE-1, page 1) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 116 Tm (UT-2 Water heater: Can't verify against the drawing: pin 3 on drawing) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 40 107 Tm (FILE-SAMPLE-1, page 1: Water heater closet was locked) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 98 Tm (UT-3 Gas meter: Confirmed as drawn: pin 7 on drawing FILE-SAMPLE-1, page 1) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 89 Tm (REM-1 Walls to be removed, with source: No room scan in this visit; the wall is named) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 40 80 Tm (on demolition plan A2.1, keynote 3) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 71 Tm (REM-3 Headers over openings to be widened: No openings are widened in the scope) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 32 62 Tm (PG-stage1:Q2 What are the width and depth of the existing footing under the north) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 40 53 Tm (exterior wall?: Footing is below grade and could not be dug out during the visit) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 152 Tm (FR-4 Bearing walls confirmed on site: Can't verify against the drawing: pin 3 on) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 143 Tm (drawing FILE-SAMPLE-1, page 1: Ceiling is finished: can't see which walls carry the) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 134 Tm (joists) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 125 Tm (ST-1 Ground slope near the building: Confirmed as drawn: pin 6 on drawing) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 116 Tm (FILE-SAMPLE-1, page 1) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 107 Tm (ST-3 Structures within about 10 ft: Confirmed as drawn: pin 5 on drawing) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 98 Tm (FILE-SAMPLE-1, page 1) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 89 Tm (UT-2 Water heater: Water heater closet was locked) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 80 Tm (UT-3 Gas meter: Gas meter is behind a locked side gate) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 71 Tm (REM-1 Walls to be removed, with source: No room scan in this visit; the wall is named) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 62 Tm (on demolition plan A2.1, keynote 3) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 53 Tm (REM-3 Headers over openings to be widened: No openings are widened in the scope) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 32 44 Tm (PG-stage1:Q2 What are the width and depth of the existing footing under the north) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 40 35 Tm (exterior wall?: Footing is below grade and could not be dug out during the visit) Tj ET
 BT /F2 7.5 Tf 0 g 1 0 0 1 326 719 Tm (CHECKLIST ITEMS NOT DONE \(no reason in the package\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 710 Tm (FR-4 Bearing walls confirmed on site \(optional\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 701 Tm (DM-1 Cracks, rot, settlement, water damage \(optional\)) Tj ET
-BT /F2 7.5 Tf 0 g 1 0 0 1 326 686.6 Tm (NOT NEEDED FOR THIS VISIT TYPE \(visit mode: verify_drawings\)) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 677.6 Tm (BLD-3 Two or more overall tape dimensions: Not needed for a check-existing-drawings) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 334 668.6 Tm (visit) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 659.6 Tm (WT-1 Each wall type measured at an opening: Not needed for a) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 334 650.6 Tm (check-existing-drawings visit) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 641.6 Tm (RM-1 Scan every room in the work area: Not needed for a check-existing-drawings) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 334 632.6 Tm (visit) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 623.6 Tm (RM-2 Ceiling height per room: Not needed for a check-existing-drawings visit) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 614.6 Tm (RM-3 Doors and windows: Not needed for a check-existing-drawings visit) Tj ET
-BT /F2 7.5 Tf 0 g 1 0 0 1 326 600.2 Tm (DRAWING PINS MARKED CAN'T VERIFY) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 326 591.2 Tm (PIN-3 \(pin number 3\), checklist item UT-2, drawing page 1: Water heater closet was) Tj ET
-BT /F1 7 Tf 0 g 1 0 0 1 334 582.2 Tm (locked) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 710 Tm (DM-1 Cracks, rot, settlement, water damage \(optional\)) Tj ET
+BT /F2 7.5 Tf 0 g 1 0 0 1 326 695.6 Tm (NOT NEEDED FOR THIS VISIT TYPE \(visit mode: verify_drawings\)) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 686.6 Tm (BLD-3 Two or more overall tape dimensions: Not needed for a check-existing-drawings) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 334 677.6 Tm (visit) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 668.6 Tm (WT-1 Each wall type measured at an opening: Not needed for a) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 334 659.6 Tm (check-existing-drawings visit) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 650.6 Tm (RM-1 Scan every room in the work area: Not needed for a check-existing-drawings) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 334 641.6 Tm (visit) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 632.6 Tm (RM-2 Ceiling height per room: Not needed for a check-existing-drawings visit) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 623.6 Tm (RM-3 Doors and windows: Not needed for a check-existing-drawings visit) Tj ET
+BT /F2 7.5 Tf 0 g 1 0 0 1 326 609.2 Tm (DRAWING PINS MARKED CAN'T VERIFY) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 326 600.2 Tm (PIN-3 \(pin number 3\), checklist item FR-4, drawing page 1: Ceiling is finished: can't) Tj ET
+BT /F1 7 Tf 0 g 1 0 0 1 334 591.2 Tm (see which walls carry the joists) Tj ET
 BT /F2 12 Tf 0 g 1 0 0 1 32 748 Tm (N-1  NOT VERIFIED) Tj ET
 1 w [] 0 d 0 G 930 156 m 1200 156 l 1200 24 l 930 24 l h S
 BT /F2 8.5 Tf 0 g 1 0 0 1 938 142 Tm (DRAFT from Site Capture, not for construction) Tj ET
@@ -419,5 +420,5 @@ xref
 trailer
 << /Size 18 /Root 1 0 R /Info 5 0 R >>
 startxref
-29192
+29288
 %%EOF

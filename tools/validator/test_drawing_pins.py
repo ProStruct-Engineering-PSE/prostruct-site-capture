@@ -57,7 +57,11 @@ class PinnedSamplePasses(unittest.TestCase):
         closed = {i["id"]: [pin(dp, int(c.split("-")[1]))["status"] for c in i["closed_by_pins"]]
                   for i in cl["items"] if "closed_by_pins" in i}
         self.assertEqual(closed, {"FL-1": ["confirmed"], "ST-1": ["confirmed"], "ST-3": ["confirmed"],
-                                  "UT-2": ["cant_verify"], "UT-3": ["confirmed"]})
+                                  "FR-4": ["cant_verify"]})
+        # D-R3-2: every pinned item is one a drawing can show (a form or a measurement).
+        for p in pins:
+            if p["item_id"]:
+                self.assertIn(item(cl, p["item_id"])["how"], ("form", "measurement"), p["id"])
 
     def test_packages_without_the_file_still_pass(self):
         for pkg in (PKG, base.CORRECTION, STRUCTURE_ONLY):
@@ -152,6 +156,22 @@ class BrokenPins(unittest.TestCase):
 
     def test_unknown_item(self):
         self.fails("checklist item 'NOPE-1' is not in checklist.json", lambda p: p.update({"item_id": "NOPE-1"}))
+
+    def test_pin_on_an_item_a_drawing_cant_show(self):
+        """D-R3-2: only form and measurement items. Never location and time, a photo item or a room scan."""
+        for item_id in ("ARR-3", "ARR-1", "RM-1", "UT-2"):
+            with self.subTest(item_id):
+                b = Broken(PINNED)
+                self.addCleanup(b.cleanup)
+                b.edit("drawing_pins.json", lambda o: pin(o, 1).update({"item_id": item_id}))
+                errs = b.errors(QUESTIONS)
+                self.assertTrue(any(f"'{item_id}'" in e and "a drawing can't show" in e for e in errs), errs)
+
+    def test_closed_by_pins_on_an_item_a_drawing_cant_show(self):
+        def edit(o):
+            it = item(o, "ARR-1")
+            it.update({"status": "closed_with_reason", "reason": "Confirmed as drawn: pin 1", "closed_by_pins": ["PIN-1"]})
+        self.fails("a drawing can't show", edit, n=None, name="checklist.json")
 
     def test_unknown_status(self):
         self.fails("'maybe' is not one of", lambda p: p.update({"status": "maybe"}))

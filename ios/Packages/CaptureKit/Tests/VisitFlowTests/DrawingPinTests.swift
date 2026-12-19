@@ -372,15 +372,15 @@ final class DrawingPinClosingTests: XCTestCase {
     func testChangingTheVisitTypeKeepsPinsAndWhatTheyClosed() throws {
         let w = try pinVisit()
         try savePin(pinForm("FR-1", .confirmed), w)
-        try savePin(pinForm("RM-2", .confirmed), w)      // an item this visit type made optional
+        try savePin(pinForm("WT-1", .confirmed), w)      // an item this visit type made optional (a form: D-R3-2)
         let before = w.draft
         try VisitModes.change(w, to: .full)
         // The step is gone from the list, the pins and their closures are not.
         XCTAssertFalse(VisitSteps.plan(w.draft).all.contains(.drawings))
         XCTAssertEqual(w.draft.drawingPins, before.drawingPins)
         XCTAssertEqual(w.draft.progress["FR-1"], before.progress["FR-1"])
-        XCTAssertEqual(w.draft.progress["RM-2"]?.closedByPins, ["PIN-2"])
-        XCTAssertEqual(w.draft.checklist.first { $0.id == "RM-2" }?.required, true, "needed again, and still closed by its pin")
+        XCTAssertEqual(w.draft.progress["WT-1"]?.closedByPins, ["PIN-2"])
+        XCTAssertEqual(w.draft.checklist.first { $0.id == "WT-1" }?.required, true, "needed again, and still closed by its pin")
         XCTAssertNotNil(w.draft.drawingPinsFile, "the file is written in any visit type")
         XCTAssertEqual(PackageChecker.drawingPins(w.draft), [])
         XCTAssertEqual(StepTasks.groups(.structure, in: w.draft).flatMap(\.tasks).first { $0.id == "joists" }?.pinLabel, "Closed by pin 1")
@@ -391,7 +391,7 @@ final class DrawingPinClosingTests: XCTestCase {
         try VisitModes.change(w, to: .verifyDrawings)
         XCTAssertTrue(VisitSteps.plan(w.draft).required.contains(.drawings))
         XCTAssertEqual(w.draft.pins.map(\.id), ["PIN-2"])
-        XCTAssertEqual(w.draft.progress["RM-2"]?.closedByPins, ["PIN-2"])
+        XCTAssertEqual(w.draft.progress["WT-1"]?.closedByPins, ["PIN-2"])
     }
 
     func testFinishedVisitAcceptsNoPinChange() throws {
