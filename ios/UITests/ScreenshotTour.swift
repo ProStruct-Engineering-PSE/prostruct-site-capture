@@ -139,10 +139,7 @@ final class ScreenshotTour: XCTestCase {
         guard startVisit() else { shot("visit-did-not-start"); return }
         showStepList()
         stepListPictures("structure-only-steps")
-        if tap(app.buttons["visit-mode-row"], wait: 2) {
-            pause(1.5); shot("visit-type-sheet")
-            tap(top("Cancel"), wait: 2); pause(1)
-        }
+        visitTypeSheet()
         if openStep("Building setup") {
             shot("step-building-setup")
             form("First floor", "form-floor")
@@ -154,7 +151,11 @@ final class ScreenshotTour: XCTestCase {
             pause(1); shot("step-structure-after")
         }
         if openStep("Site") { pages("step-site", max: 3) }
-        if openStep("Rooms") { shot("step-rooms-optional") }
+        if openStep("Rooms") {
+            // D-R3-4: nothing done on an optional step reads "Optional" in grey.
+            _ = app.staticTexts["step-badge-optional"].waitForExistence(timeout: 3)
+            shot("step-rooms-optional")
+        }
         if openStep("Review and finish") { pages("step-review", max: 3) }
         closeVisit()
     }
@@ -185,6 +186,12 @@ final class ScreenshotTour: XCTestCase {
                 pin(x: 0.25, y: 0.30, item: "FN-1", status: "cant_verify", name: "pin-cant-verify")
                 pin(x: 0.75, y: 0.52, item: "RF-1", status: "confirmed", name: "pin-as-drawn")
                 pause(1); shot("check-drawings-pins")
+                // A pin is 34 pt on screen and opens with a tap near it (round 3 review: it was about 10 pt).
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
+                if app.navigationBars["Pin 1"].waitForExistence(timeout: 4) {
+                    pause(1); shot("pin-opened-by-tap")
+                    tap(top("Cancel"), wait: 2); pause(1)
+                }
                 // Every pin by name, and one opened again.
                 if tap(app.buttons["Pins"], wait: 2) {
                     pause(1); shot("pins-menu")
@@ -323,6 +330,23 @@ final class ScreenshotTour: XCTestCase {
             back()
         }
         _ = modeRow.waitForExistence(timeout: 3)
+    }
+
+    /// The visit's "Visit type" sheet and the question asked before the type changes (D-R3-1). Cancelled both times:
+    /// the visit keeps its type. On iPhone the list is scrolled back to the top first, so the row is not under the bar
+    /// (the earlier iPhone picture of this sheet was the step list again).
+    private func visitTypeSheet() {
+        if !isPad { for _ in 0..<3 { drag(up: false) }; pause(1) }
+        guard reach(app.buttons["visit-mode-row"], downFirst: false),
+              app.navigationBars["Visit type"].waitForExistence(timeout: 4) else {
+            shot("visit-type-sheet-did-not-open"); return
+        }
+        pause(1.5); shot("visit-type-sheet")
+        if tap(app.buttons["visit-mode-full"], wait: 2), app.alerts.firstMatch.waitForExistence(timeout: 4) {
+            pause(1); shot("visit-type-confirm")
+            tap(app.alerts.buttons["Cancel"], wait: 2); pause(1)
+        }
+        tap(top("Cancel"), wait: 2); pause(1)
     }
 
     /// Opens a step from the step list.
@@ -531,6 +555,13 @@ final class ScreenshotTour: XCTestCase {
                     }
                 }
             }
+            if place {
+                // A beam (drag a line, "New beam", its form) and a post (a tap, "New post", its form).
+                newMemberOnPlan(drag: (CGVector(dx: 0.15, dy: 0.12), CGVector(dx: 0.8, dy: 0.12)), name: name + "-beam")
+                newMemberOnPlan(drag: nil, at: CGVector(dx: 0.85, dy: 0.5), name: name + "-post")
+                pause(1.5)
+                shot(name + "-post-and-beam")
+            }
             plan.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)).tap()
             if app.navigationBars["What is here?"].waitForExistence(timeout: 4) {
                 pause(1)
@@ -540,6 +571,33 @@ final class ScreenshotTour: XCTestCase {
         }
         tap(done, wait: 2)
         pause(1.5)
+    }
+
+    /// Draws on the plan (a drag, or a tap at `at`), picks "New …" (a beam for a drag, a post for a tap), fills the
+    /// member form and closes the placed member's sheet.
+    private func newMemberOnPlan(drag: (CGVector, CGVector)?, at: CGVector = .zero, name: String) {
+        let plan = self.plan
+        guard plan.exists else { return }
+        if let drag {
+            plan.coordinate(withNormalizedOffset: drag.0).press(forDuration: 0.2, thenDragTo: plan.coordinate(withNormalizedOffset: drag.1))
+        } else {
+            plan.coordinate(withNormalizedOffset: at).tap()
+        }
+        let sheet = app.navigationBars[drag == nil ? "What is here?" : "What did you draw?"]
+        guard sheet.waitForExistence(timeout: 4) else { shot(name + "-no-sheet"); return }
+        pause(1)
+        let word = drag == nil ? "New post" : "New beam"
+        guard reach(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch) else {
+            shot(name + "-no-new"); tap(top("Cancel"), wait: 2); pause(1); return
+        }
+        pause(1.5)
+        guard saveAJoist(picture: name + "-form") else { return }
+        if app.navigationBars["On the plan"].waitForExistence(timeout: 5) {
+            pause(1)
+            shot(name + "-placed-sheet")
+            tap(app.navigationBars["On the plan"].buttons["Done"], wait: 2)
+            pause(1)
+        }
     }
 
     // MARK: the made-up room scan (-fakeScan)
