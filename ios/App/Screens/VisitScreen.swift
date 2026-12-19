@@ -115,6 +115,14 @@ struct VisitHeader: View {
                 }
                 .tint(Brand.success)
             }
+            // C-02b: the drawings changed in Design Hub after this visit started.
+            if !vm.isSealed, let pn = vm.draft.project.projectNumber, let u = vm.app.cache.entry(pn)?.lastUpdate,
+               let changed = Timestamps.date(u.at), let started = Timestamps.date(vm.draft.startedAt), changed > started {
+                Label("Drawings changed in Design Hub after this visit started (\(u.changes.summary)). Check them on "
+                      + "the project before you finish.", systemImage: "arrow.triangle.2.circlepath.icloud")
+                    .font(.callout).foregroundStyle(Brand.warning)
+                    .accessibilityIdentifier("drawings-changed-warning")
+            }
             if !vm.isSealed, let warning = StorageAdvice.banner(vm.storageLevel) {
                 Label(warning, systemImage: "externaldrive.badge.exclamationmark")
                     .font(.callout).foregroundStyle(vm.storageLevel == .critical ? Brand.error : Brand.warning)

@@ -2,22 +2,23 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HubHttpClient } from "../src/hub/http.js";
-import { hubProjectType, jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
+import { hubProjectType, isFinishedMilestone, jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
 import { StandInHub } from "../src/hub/standin.js";
 import type { HubAuth, HubClient, HubFile, HubProject, HubTokens, FileStream } from "../src/hub/types.js";
 import { HubUnauthorizedError, HubUnavailableError } from "../src/hub/types.js";
 import { ENG1, harness } from "./helpers.js";
 
-/** A Hub project as projects_v2 returns it, with the fields we must never pass on. Made up. */
+/** A Hub project as projects_v2 returns it, with the fields we must never pass on. Made up. `projectId` is HubSpot's
+ *  long record ID; the 10-digit project number is in `recordId` (Hub src/services/cp/projectServices.ts:557). */
 const HUB_PROJECT: HubProject = {
-  projectId: "1234567890",
+  projectId: "58734311753",
   projectName: "Doe Residence Remodel (made-up client name)",
   projectAddress: "500 Example Street, Sampletown, CA 90000",
   projectType: "Garage Conversion",
   serviceScope: "Convert garage to a bedroom (made up)",
   projectManagerName: "Made Up PM",
   projectManagerEmail: "pm@example.invalid",
-  recordId: "999",
+  recordId: "1234567890",
   cpfeedback: "client said call 555-123-4567",
 };
 
@@ -31,6 +32,7 @@ test("toSummary strips projectName and every client/PM field; job type from serv
     scope_summary: "Convert garage to a bedroom (made up)",
     hub_project_type: "Garage conversion",
     site_capture_support: "set_up",
+    stage: "active",
   });
   const text = JSON.stringify(s);
   for (const bad of ["Doe", "Made Up PM", "pm@example", "555-123"]) assert.ok(!text.includes(bad), bad);
@@ -43,7 +45,9 @@ test("job type: Hub field wins; ambiguous or missing service type -> null/unknow
   assert.equal(amb.job_type, null);
   assert.equal(amb.job_type_source, "unknown");
   assert.equal(toSummary({ ...HUB_PROJECT, projectType: "N/A" })!.job_type_source, "unknown");
-  assert.equal(toSummary({ ...HUB_PROJECT, projectId: "58734311753" }), null);
+  assert.equal(toSummary({ ...HUB_PROJECT, recordId: "102312313214" }), null);
+  // No project number in Hub yet: never offer HubSpot's own ID as one, even when it happens to have 10 digits.
+  assert.equal(toSummary({ ...HUB_PROJECT, projectId: "5873431175", recordId: null }), null);
   assert.equal(jobTypeFromServiceType("Detached ADU"), "adu");
   assert.equal(jobTypeFromServiceType("Room Addition"), "addition");
   assert.equal(jobTypeFromServiceType("Kitchen Remodel"), "remodel");
@@ -73,6 +77,29 @@ test("toFiles: neutral labels, kinds from classification, never file names, cont
   assert.equal(out[3].bytes, 0);
   const text = JSON.stringify(out);
   for (const bad of ["DOE", "Smith", "Doe", ".pdf", "contract"]) assert.ok(!text.includes(bad), bad);
+});
+
+test("toFiles: Hub's updatedAt goes along as updated_at (so the app can spot a newer drawing); junk is dropped", () => {
+  const out = toFiles([
+    { id: "a", classification: "Floor Plans", updatedAt: "2026-12-18T10:00:00.000Z", size: 1 },
+    { id: "b", classification: "Floor Plans", updatedAt: "not a date", size: 1 },
+    { id: "c", classification: "Floor Plans", size: 1 },
+  ]);
+  assert.equal(out[0].updated_at, "2026-12-18T10:00:00.000Z");
+  assert.equal("updated_at" in out[1], false);
+  assert.equal("updated_at" in out[2], false);
+});
+
+test("isFinishedMilestone: Hub's finished milestones and their variants; everything else is active", () => {
+  for (const m of ["Completed/Done", "completed/done", "Completed-Due Pymnt.", "Completed_issue Payment", "Project Completed",
+    "Project Completed Payment Pending", "Cancelled", "On Hold", "Plan Check Completed/Done", "Construction Support"]) {
+    assert.equal(isFinishedMilestone(m), true, m);
+  }
+  for (const m of ["Design Phase", "EOR Review", "Client Review", "N/A", "", null, undefined, 3, "Not completed_issue_payment"]) {
+    assert.equal(isFinishedMilestone(m), false, String(m));
+  }
+  assert.equal(toSummary({ projectId: "1", recordId: "2026090105", milestone: "Completed/Done" })!.stage, "finished");
+  assert.equal(toSummary({ projectId: "1", recordId: "2026090105", milestone: "Design Phase" })!.stage, "active");
 });
 
 test("cityOf gives the city only", () => {
@@ -214,7 +241,7 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
     if (mode === "500") return new Response("x", { status: 500 });
     if (mode === "401") return Response.json({ error: "Invalid or expired token" }, { status: 401 });
     if (u.endsWith("/v1/cp/projects_v2")) return Response.json({ success: true, data: [HUB_PROJECT] });
-    if (u.endsWith("/v1/cp/all-files/1234567890")) {
+    if (u.endsWith("/v1/cp/all-files/58734311753")) { // Hub looks files up by its own ID, not the project number
       return Response.json({ success: true, data: { files: [{ id: "f1", classification: "As-Builts", downloadUrl: "https://storage.example.invalid/f1?sig=1", mimeType: "application/pdf", size: 3 }] } });
     }
     if (u.startsWith("https://storage.example.invalid/f1")) return new Response("PDF", { headers: { "content-type": "application/pdf", "content-length": "3" } });
@@ -222,7 +249,7 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
   }) as typeof fetch;
   const c: HubClient = new HubHttpClient("https://hub.example.invalid", 1000, fake, ["storage.example.invalid"]);
   const t = { accessToken: "HUBTOKEN", refreshToken: "R", hubUserId: "1" };
-  assert.equal((await c.listProjects(t))[0].projectId, "1234567890");
+  assert.equal((await c.listProjects(t))[0].recordId, "1234567890");
   assert.equal((await c.getProject(t, "1234567890"))!.projectType, "Garage Conversion");
   assert.equal(await c.getProject(t, "0000000009"), null);
   assert.equal((await c.listFiles(t, "1234567890"))[0].id, "f1");

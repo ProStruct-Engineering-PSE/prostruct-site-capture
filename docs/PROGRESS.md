@@ -28,6 +28,13 @@ v2 (2026-12-18): the same screens, and "3D scans and video" is cards too (`StepT
 and placing open from the fixed place like everything else. With the 3D setting off, Next no longer goes to the hidden
 step. The mesh, video and placing screens themselves are unchanged. NEEDS DEVICE TEST.
 
+## Scan camera and result screen (branch `claude/site-capture-scan-screen`, NEEDS DEVICE TEST)
+
+Full-screen scan camera with one tip at a time, a live outline with gaps in red, flashlight and one finish button; then the
+room in 3D with sizes, what is missing, **Scan again** or **Looks good**. Logic in `FloorPlan/RoomShape.swift` (tested);
+Apple's own small model and coaching are switched off. Debug builds started with `-fakeScan` walk through it on a simulator
+(`testScanARoom`). Lengths now read 18' 0 9/16", not 18' 9/16". Not built: colouring scanned surfaces (blue grid).
+
 ## Status by task
 
 | ID | Status | Note |
@@ -298,4 +305,10 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   and iPad, `tools/demo/mux_demo.py` lays the voice over it; videos go to the branch `claude/demo-media`. Commit
   message tag `[demo-video]`. Test builds' screenshot mode now shows a dot where the screen is touched
   (`AppShell/TouchDots.swift`, not in Release). Camera and LiDAR can't run on a simulator: narrated, not shown.
+- 2026-12-19: v2 brought up to date with v1 (20 commits: Google sign-in, projects downloading by themselves, Face ID
+  lock, Download all, iPhone and iPad in every build, the new scan camera screen, Render, Expo, PostHog, Slack
+  alerts, GO_LIVE). Three conflicts, both sides kept: `Info.plist` (Face ID text + v2's camera text),
+  `server/src/config.ts` (resumable upload settings + PostHog and Google settings), `RoomScanScreen.swift` (v2's
+  scan frame for the room scan + v1's keep-awake, live outline updates and test scan). Swift 542, server 231, all
+  pass on Linux. The merged room scan screen is compiled on macOS by CI only: NEEDS DEVICE TEST. Round 3 is not in v2.
 

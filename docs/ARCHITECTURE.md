@@ -53,8 +53,8 @@ doors and windows; **ARKit** tracks the camera's position in 3D; **Keychain** is
 iOS-only code talks to the Linux-tested modules through small protocols (for example `UploadTransport`,
 `ClockSource`, `FileStore`), so the logic is tested with fakes and the device code stays thin.
 
-Platform: iPadOS/iOS 17+ (RoomPlan multi-room merge needs 17). The Release build targets iPad only. The Debug build
-also allows iPhone so Talha can test on an iPhone 14 Pro Max (it has LiDAR). The product stays iPad-only.
+Platform: iPadOS/iOS 17+ (RoomPlan multi-room merge needs 17). Every build runs on iPhone and iPad (decision 19 Dec
+2026, D-DEV-1; the spec said iPad only). Room scans need LiDAR (iPhone Pro, iPad Pro).
 
 ## 3. Server endpoints
 

@@ -1,5 +1,6 @@
 // App factory: every external thing is injected (Hub, storage, store, clock, checklist provider, alert sink, config),
 // so tests run the real HTTP endpoints against fakes and stand-ins.
+import type { GoogleSignIn } from "./auth/google.js";
 import express, { type Express } from "express";
 import type { Clock } from "./clock.js";
 import type { Config } from "./config.js";
@@ -36,6 +37,8 @@ export interface AppDeps {
   storage: StorageBackend;
   checklist: ChecklistProvider;
   alertSink: AlertSink;
+  /** Google sign-in; by default built from config.google (docs/GOOGLE_SIGNIN.md). Tests pass a fake. */
+  google?: GoogleSignIn | null;
 }
 
 export interface CreatedApp {
@@ -129,7 +132,7 @@ export function createApp(deps: AppDeps): CreatedApp {
   app.use(downloadRoute(projectDeps));
 
   // Sign-in routes parse their own small bodies (16 KB).
-  app.use("/v1", authRoutes({ config, clock, hubAuth: deps.hubAuth, sessions, vault, standInsActive }));
+  app.use("/v1", authRoutes({ config, clock, hubAuth: deps.hubAuth, sessions, vault, standInsActive, ...(deps.google !== undefined ? { google: deps.google } : {}) }));
 
   // Everything else: session first, then the per-engineer rate limit, and only then is the body parsed.
   const apiLimit = new RateLimiter(clock, config.apiRateLimitPerMin, MINUTE);

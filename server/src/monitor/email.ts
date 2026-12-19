@@ -53,7 +53,7 @@ export function smtpTransport(c: SmtpConfig): MailTransport {
 }
 
 /** Subject and plain-text body. Ids and codes only. */
-export function formatAlert(a: Alert): { subject: string; text: string } {
+export function formatAlert(a: Alert, medium: "email" | "message" = "email"): { subject: string; text: string } {
   const what = a.kind === "digest" ? "digest" : a.kind === "visit_stuck" ? "visit stuck" : "error";
   const subject = `[Site Capture] ${what}${a.code ? ` ${a.code}` : ""}${a.visit_id ? ` ${a.visit_id}` : ""}`;
   const lines = [
@@ -65,7 +65,7 @@ export function formatAlert(a: Alert): { subject: string; text: string } {
     ...(a.reason ? [`Reason: ${a.reason}`] : []),
     ...(a.items?.length ? ["", "Held alerts:", ...a.items.map((i) => `- ${i.code} ${i.visit_id ?? "-"}`)] : []),
     "",
-    "Find the details in the server logs by visit ID (docs/OBSERVABILITY.md). This email holds ids only.",
+    `Find the details in the server logs by visit ID (docs/OBSERVABILITY.md). This ${medium} holds ids only.`,
   ];
   return { subject: subject.slice(0, 200), text: lines.join("\n") };
 }

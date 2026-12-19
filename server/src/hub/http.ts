@@ -1,4 +1,5 @@
-// Real Hub client. GET endpoints only, plus Hub's sign-in endpoints (CP check, otp send/verify, auth refresh).
+// Real Hub client. GET endpoints only, plus Hub's sign-in endpoints (CP check, otp send/verify, Google token check,
+// email kind, auth refresh).
 // Verified against the Hub backend (read-only clone):
 //   POST /v1/cp/verify {email}         src/routes/cp/index.ts:27, src/controllers/cp/verifyController.ts; no auth,
 //                                      read-only, {success: true|false} (the delivery hub's own "is this a CP?" gate)
@@ -12,11 +13,15 @@
 //   POST /v1/cp/otp/verify {email,otp} src/controllers/cp/otpController.ts:51, response {data: {userId, email, accessToken, refreshToken}}
 //   GET  /v1/cp/auth/me                src/controllers/cp/authController.ts:50, response {userId, email, ...}
 //   POST /v1/cp/auth/refresh {refreshToken} src/controllers/cp/authController.ts:211, response {accessToken, refreshToken}
+//   POST /v1/email/detect {email}      src/controllers/emailProviderController.ts:34, no auth, read-only (an MX lookup):
+//                                      {success, data: {provider: "Google Workspace" | ..., forceOtp}}
+//   POST /v1/cp/auth/verify {idToken}  src/controllers/cp/authController.ts:225 (Firebase ID token, as Delivery Hub's
+//                                      Google button sends it), response {valid, accessToken, refreshToken}; 401/403 refused
 // Hub tokens are Bearer HS256 JWTs (src/utils/jwt.ts). They are never logged.
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import type { FileStream, HubAuth, HubClient, HubFile, HubProject, HubTokens } from "./types.js";
-import { HubUnauthorizedError, HubUnavailableError } from "./types.js";
+import { hubProjectNumber, HubUnauthorizedError, HubUnavailableError } from "./types.js";
 
 export type FetchFn = typeof fetch;
 
@@ -28,6 +33,8 @@ const HUB_ENDPOINTS: readonly [string, RegExp][] = [
   ["POST", /^\/v1\/cp\/otp\/verify$/],
   ["GET", /^\/v1\/cp\/auth\/me$/],
   ["POST", /^\/v1\/cp\/auth\/refresh$/],
+  ["POST", /^\/v1\/email\/detect$/],
+  ["POST", /^\/v1\/cp\/auth\/verify$/],
   ["GET", /^\/v1\/cp\/projects_v2$/],
   ["GET", /^\/v1\/cp\/all-files\/[A-Za-z0-9_%-]+$/],
 ];
@@ -132,6 +139,24 @@ export class HubHttpClient implements HubClient, HubAuth {
     return { accessToken: d.accessToken, refreshToken: d.refreshToken };
   }
 
+  async emailProvider(email: string): Promise<"google" | "code"> {
+    try {
+      const r = await this.call("POST", "/v1/email/detect", { body: { email } });
+      const d = (r.json as { success?: unknown; data?: { provider?: unknown; forceOtp?: unknown } } | null) ?? null;
+      return r.status === 200 && d?.success === true && d.data?.provider === "Google Workspace" && d.data?.forceOtp !== true ? "google" : "code";
+    } catch {
+      return "code";
+    }
+  }
+
+  async verifyFirebase(firebaseIdToken: string): Promise<{ accessToken: string; refreshToken: string } | null> {
+    const r = await this.call("POST", "/v1/cp/auth/verify", { body: { idToken: firebaseIdToken } });
+    if (r.status !== 200) return null;
+    const d = r.json as { valid?: unknown; accessToken?: unknown; refreshToken?: unknown } | null;
+    if (d?.valid !== true || typeof d.accessToken !== "string" || typeof d.refreshToken !== "string") return null;
+    return { accessToken: d.accessToken, refreshToken: d.refreshToken };
+  }
+
   // ---- project reads (GET only)
 
   private async get(path: string, t: HubTokens): Promise<{ status: number; json: unknown }> {
@@ -165,15 +190,17 @@ export class HubHttpClient implements HubClient, HubAuth {
   }
 
   /** Found in projects_v2 (not Hub's project/:id, which reads another source and can disagree with the list). */
-  async getProject(t: HubTokens, projectId: string): Promise<HubProject | null> {
-    const p = (await this.projectsFor(t)).find((x) => String(x.projectId ?? "").trim() === projectId);
+  async getProject(t: HubTokens, projectNumber: string): Promise<HubProject | null> {
+    const p = (await this.projectsFor(t)).find((x) => hubProjectNumber(x) === projectNumber);
     return p ? structuredClone(p) : null;
   }
 
   /** Hub's all-files has no check that the caller is on the project, so ours comes first: not in projects_v2 -> []. */
-  async listFiles(t: HubTokens, projectId: string): Promise<HubFile[]> {
-    if (!(await this.getProject(t, projectId))) return [];
-    const r = await this.get(`/v1/cp/all-files/${encodeURIComponent(projectId)}`, t);
+  async listFiles(t: HubTokens, projectNumber: string): Promise<HubFile[]> {
+    const p = await this.getProject(t, projectNumber);
+    const hubId = String(p?.projectId ?? "").trim(); // all-files takes HubSpot's record ID, not the project number
+    if (!hubId) return [];
+    const r = await this.get(`/v1/cp/all-files/${encodeURIComponent(hubId)}`, t);
     if (r.status === 404) return [];
     if (r.status !== 200) throw new HubUnavailableError(`all-files: HTTP ${r.status}`);
     const files = (r.json as { data?: { files?: unknown } })?.data?.files;
@@ -185,8 +212,8 @@ export class HubHttpClient implements HubClient, HubAuth {
    * (src/services/common/generateSignedUrls.ts:32). We never hand that URL to the app: our server fetches the bytes
    * (a plain GET) and streams them through its own 15-minute signed URL.
    */
-  async openFile(t: HubTokens, projectId: string, fileId: string): Promise<FileStream | null> {
-    const file = (await this.listFiles(t, projectId)).find((f) => f.id === fileId);
+  async openFile(t: HubTokens, projectNumber: string, fileId: string): Promise<FileStream | null> {
+    const file = (await this.listFiles(t, projectNumber)).find((f) => f.id === fileId);
     if (!file) return null;
     if (typeof file.downloadUrl !== "string" || !file.downloadUrl) throw new HubUnavailableError("file has no download URL");
     // Our server fetches this URL, so it must be https on an expected host (never an internal address).

@@ -1,5 +1,5 @@
 // Hub records -> our API shapes. Client names, Hub file names and contact fields are never passed on.
-import type { HubFile, HubProject } from "./types.js";
+import { hubProjectNumber, type HubFile, type HubProject } from "./types.js";
 
 export type JobType = "adu" | "garage_conversion" | "addition" | "remodel";
 export const JOB_TYPES: readonly JobType[] = ["adu", "garage_conversion", "addition", "remodel"];
@@ -17,6 +17,8 @@ export interface ProjectSummary {
   /** Our own name for Hub's project type ("Deck/Patio/Porch"), or "" when not recognised. Never Hub's raw text. */
   hub_project_type: string;
   site_capture_support: CaptureSupport;
+  /** "finished" when Hub's milestone says the project is done, cancelled or on hold (isFinishedMilestone). */
+  stage: "active" | "finished";
 }
 export interface ProjectFile {
   file_id: string;
@@ -24,12 +26,12 @@ export interface ProjectFile {
   bytes: number;
   content_type: string;
   label: string;
+  /** When Hub last changed this file (ISO 8601). With file_id and bytes, the app spots a newer drawing. */
+  updated_at?: string;
 }
 export interface ProjectDetail extends ProjectSummary {
   files: ProjectFile[];
 }
-
-const PROJECT_NUMBER = /^[0-9]{10}$/;
 
 /** Hub's service_type text -> our job type. Ambiguous text (e.g. "Addition/Remodel") -> null; the engineer picks. */
 export function jobTypeFromServiceType(text: string | null | undefined): JobType | null {
@@ -74,10 +76,10 @@ function normalizeJobType(v: unknown): JobType | null {
   return (JOB_TYPES as readonly string[]).includes(k) ? (k as JobType) : null;
 }
 
-/** null when Hub's project id is not a 10-digit project number (the project is then not offered). */
+/** null when the Hub project has no 10-digit project number (the project is then not offered). */
 export function toSummary(p: HubProject): ProjectSummary | null {
-  const projectNumber = String(p.projectId ?? "").trim();
-  if (!PROJECT_NUMBER.test(projectNumber)) return null;
+  const projectNumber = hubProjectNumber(p);
+  if (!projectNumber) return null;
   const hubJob = normalizeJobType(p.jobType);
   const mapped = hubJob ? null : jobTypeFromServiceType(p.projectType);
   const address = typeof p.projectAddress === "string" && p.projectAddress !== "N/A" ? p.projectAddress.trim() : "";
@@ -91,7 +93,30 @@ export function toSummary(p: HubProject): ProjectSummary | null {
     hub_project_type: kind.name,
     // A job type Hub or the mapping settled on is always set up, whatever the type text says.
     site_capture_support: hubJob || mapped ? "set_up" : kind.support,
+    stage: isFinishedMilestone(p.milestone) ? "finished" : "active",
   };
+}
+
+/**
+ * Hub's own list of milestones where a CP's work is over (CP_WORKLOAD_COMPLETED_MILESTONES in Hub's
+ * src/services/admin/cpOverdueRules.ts), plus its casing and spelling variants ("Project Completed", "Completed-Due
+ * Pymnt"). Such projects are not downloaded by themselves (the engineer can still open and download one).
+ */
+export const FINISHED_MILESTONES = [
+  "Plan Check Completed/Done",
+  "Completed/Done",
+  "On Hold",
+  "Cancelled",
+  "Completed-Due Pymnt.",
+  "Completed_issue Payment",
+  "Construction Support",
+] as const;
+export function isFinishedMilestone(m: unknown): boolean {
+  if (typeof m !== "string") return false;
+  const s = m.trim().toLowerCase();
+  if (!s || s === "n/a") return false;
+  if (FINISHED_MILESTONES.some((x) => x.toLowerCase() === s)) return true;
+  return /^(project )?completed\b|^plan check completed|^cancel|^on hold|^construction support/.test(s);
 }
 
 // Hub classifications (getShortCodeForClassification in Hub) -> our kinds.
@@ -143,9 +168,17 @@ export function toFiles(files: HubFile[]): ProjectFile[] {
       bytes: typeof f.size === "number" && f.size >= 0 ? Math.floor(f.size) : 0,
       content_type: typeof f.mimeType === "string" && f.mimeType ? f.mimeType : "application/octet-stream",
       label: `${LABEL[kind]} ${n}`,
+      ...(isoTime(f.updatedAt) ? { updated_at: isoTime(f.updatedAt)! } : {}),
     });
   }
   return out;
+}
+
+/** Hub's updatedAt (ISO text or a date) as ISO 8601 UTC, or null when it isn't a real time. */
+export function isoTime(v: unknown): string | null {
+  if (typeof v !== "string" && !(v instanceof Date)) return null;
+  const t = new Date(v).getTime();
+  return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : null;
 }
 
 /** City only, for the checklist provider (never the street address). Expects "street, city, ST zip" shapes. */

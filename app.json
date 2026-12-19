@@ -1,0 +1,23 @@
+{
+  "expo": {
+    "name": "Site Capture",
+    "slug": "site-capture",
+    "owner": "prostruct-engineering-inc",
+    "version": "0.1.0",
+    "platforms": [
+      "ios"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.prostructengineering.sitecapture",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "cde3895d-88b6-4f2e-915e-5a0c115e4e52"
+      }
+    }
+  }
+}

@@ -100,6 +100,12 @@ public enum SignInText {
     /// problem, so it doesn't say "no connection".
     public static let couldNotSave = "Your code was right, but this iPad couldn't save the sign-in. Try again. If it "
         + "keeps happening, close the app and open it again."
+    public static let couldNotSaveGoogle = "Google signed you in, but this iPad couldn't save the sign-in. Try again. If "
+        + "it keeps happening, close the app and open it again."
+    public static let googleDidNotFinish = "Google sign-in didn't finish. Try again, or get a code by email instead."
+    public static func pickGoogleAccount(_ email: String) -> String {
+        "Choose the Google account for \(email). It must be the same email as in Delivery Hub."
+    }
 }
 
 public extension Notification.Name {
@@ -180,11 +186,13 @@ public final class SessionKeeper {
     }
 }
 
-/// The sign-in screen's state: email, then code, then signed in.
+/// The sign-in screen's state: email, then Google or a code (as Delivery Hub decides for that email), then signed in.
 public final class SignInModel {
     public enum Step: Equatable, Sendable {
         case email
         case code(email: String)
+        /// A Google email: "Sign in with Google", or a code by email instead.
+        case google(email: String, config: GoogleSignInConfig)
         case signedIn(EngineerRef)
     }
 
@@ -234,6 +242,68 @@ public final class SignInModel {
             errorMessage = Self.message(for: error)
             if let e = error as? ServerError, e.code == .authNotAllowed { log.log(.authDenied, ["code": e.code.rawValue]) }
         }
+    }
+
+    /// After the email: Google for a Google email (as in Delivery Hub), else a code by email. If the server can't say,
+    /// the email code (which always works) is used.
+    public func continueWith(email raw: String) async {
+        guard let email = Self.cleanEmail(raw) else {
+            errorMessage = "Enter your work email, like name@company.com."
+            return
+        }
+        isBusy = true; errorMessage = nil
+        let method = (try? await api.signInMethod(email: email)) ?? .code
+        isBusy = false
+        switch method {
+        case .google(let config): step = .google(email: email, config: config)
+        case .code: await sendCode(email: email)
+        }
+    }
+
+    /// "Sign in with Google": Google's page, then our server checks it with the Hub. Closing the page is not an error.
+    public func signInWithGoogle(using authorizer: GoogleAuthorizer) async {
+        guard case .google(let email, let config) = step else { return }
+        isBusy = true; errorMessage = nil
+        defer { isBusy = false }
+        let request = GoogleOAuthRequest(config: config)
+        let callback: URL
+        do {
+            callback = try await authorizer.authorize(url: request.pageURL(loginHint: email), callbackScheme: config.callbackScheme)
+        } catch is GoogleAuthCancelled {
+            return
+        } catch {
+            errorMessage = SignInText.googleDidNotFinish
+            return
+        }
+        guard case .code(let code) = request.read(callback) else {
+            if request.read(callback) == .failed { errorMessage = SignInText.googleDidNotFinish }
+            return
+        }
+        let t: SessionTokens
+        do {
+            t = try await api.signInWithGoogle(email: email, code: code, codeVerifier: request.verifier, deviceID: deviceID)
+        } catch let e as ServerError where e.details.contains("google_email_mismatch") {
+            errorMessage = SignInText.pickGoogleAccount(email)
+            return
+        } catch let e as ServerError where e.code == .authCodeInvalid {
+            errorMessage = SignInText.googleDidNotFinish
+            return
+        } catch {
+            errorMessage = Self.message(for: error)
+            return
+        }
+        do {
+            try keeper.completeSignIn(t, email: email, server: server)
+            step = .signedIn(t.engineer)
+        } catch {
+            errorMessage = SignInText.couldNotSaveGoogle
+        }
+    }
+
+    /// A Google email that would rather get a code by email (Delivery Hub's "Log in with OTP").
+    public func useCodeInstead() async {
+        guard case .google(let email, _) = step else { return }
+        await sendCode(email: email)
     }
 
     public func verify(code raw: String) async {

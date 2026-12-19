@@ -5,6 +5,7 @@ import FloorPlan
 import SwiftUI
 #if canImport(RoomPlan)
 import ARKit
+import AVFoundation
 import RoomPlan
 #endif
 
@@ -28,6 +29,8 @@ public struct RoomScanScreen: View {
     @State private var confirmLeave = false
     /// Cancel during a scan throws away the room being scanned; asked first.
     @State private var confirmCancelScan = false
+    /// Finishing while a part of the outline is still open; asked first.
+    @State private var confirmFinishOpen = false
 
     public init(writer: VisitWriter, buildingID: String, floor: FloorID, engineerID: String,
                 onDone: @escaping () -> Void) {
@@ -39,14 +42,16 @@ public struct RoomScanScreen: View {
     public var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                ScreenCaptureBanner(area: "room_scan").padding(.horizontal)
+                if model.phase == .choosing { ScreenCaptureBanner(area: "room_scan").padding(.horizontal) }
                 content
             }
                 .navigationTitle("Rooms – \(CaptureNames.floor(model.floor))")
                 .navigationBarTitleDisplayMode(.inline)
+                // The camera and the result use the whole screen.
+                .toolbar(model.phase == .choosing ? .visible : .hidden, for: .navigationBar)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        if model.phase != .scanning && model.phase != .processing {
+                        if model.phase == .choosing {
                             Button("Done") {
                                 if model.hasScannedInThisSession { confirmLeave = true } else { leave() }
                             }
@@ -72,7 +77,7 @@ public struct RoomScanScreen: View {
 
     @ViewBuilder private var content: some View {
         #if canImport(RoomPlan)
-        if !RoomCaptureSession.isSupported {
+        if !RoomCaptureSession.isSupported && !FakeScan.isOn {
             ContentUnavailableView("Room scanning needs LiDAR",
                                    systemImage: "camera.metering.unknown",
                                    description: Text("This device can't scan rooms. Use an iPad Pro or iPhone Pro with LiDAR, or enter walls by tape."))
@@ -80,6 +85,8 @@ public struct RoomScanScreen: View {
             switch model.phase {
             case .choosing: chooser
             case .scanning, .processing: scanner
+            case .result:
+                if let r = model.result { ScanResultScreen(model: model, result: r) }
             }
         }
         #else
@@ -159,15 +166,13 @@ public struct RoomScanScreen: View {
                     ForEach(suggestions, id: \.self) { name in
                         let chosen = model.newName == name
                         Button { model.newName = name } label: {
-                            Text(name).frame(maxWidth: .infinity, minHeight: 44)
+                            Text(name).font(.body.weight(chosen ? .semibold : .regular))
+                                .foregroundStyle(chosen ? Color.white : .primary)
+                                .frame(maxWidth: .infinity, minHeight: 46)
+                                .background(chosen ? Brand.accent : Color(.tertiarySystemFill),
+                                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
-                        .buttonStyle(.bordered)
-                        .tint(chosen ? Brand.accent : Color.secondary)
-                        .overlay {
-                            if chosen {
-                                RoundedRectangle(cornerRadius: 8).stroke(Brand.accent, lineWidth: 2)
-                            }
-                        }
+                        .buttonStyle(CardPressStyle())
                         .accessibilityAddTraits(chosen ? .isSelected : [])
                     }
                 }
@@ -275,41 +280,22 @@ public struct RoomScanScreen: View {
 
     #if canImport(RoomPlan)
     private var scanner: some View {
-        ZStack(alignment: .bottom) {
-            RoomCaptureContainer(controller: model.controller).ignoresSafeArea()
-                .accessibilityLabel("Room scan camera view")
-            VStack(spacing: 8) {
-                Text("Scanning \(model.target.name)").font(.headline)
-                    .padding(.horizontal, 12).padding(.vertical, 6).background(.thinMaterial, in: Capsule())
-                if !model.liveSummary.isEmpty {
-                    Text(model.liveSummary).font(.callout).padding(.horizontal, 12).padding(.vertical, 6)
-                        .background(.thinMaterial, in: Capsule())
-                }
-                if model.phase == .processing {
-                    ProgressView("Processing the scan…").padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        ZStack {
+            Group {
+                if FakeScan.isOn {
+                    LinearGradient(colors: [Color(white: 0.32), Color(white: 0.16)], startPoint: .top, endPoint: .bottom)
                 } else {
-                    // B7 (layout only): "Done scanning Living room / Dining room" didn't fit next to Cancel and Photo
-                    // on an iPhone in portrait. Done goes on its own line when needed; large buttons for gloved hands.
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            cancelButton
-                            photoButton
-                            doneButton
-                        }
-                        VStack(spacing: 8) {
-                            doneButton
-                            HStack {
-                                cancelButton
-                                photoButton
-                            }
-                        }
-                    }
-                    .controlSize(.large)
+                    RoomCaptureContainer(controller: model.controller).accessibilityLabel("Room scan camera view")
                 }
             }
-            .padding(.horizontal)
-            .padding(.bottom, 24)
+            .ignoresSafeArea()
+            ScanCameraOverlay(model: model, onCancel: { confirmCancelScan = true },
+                              onFinish: {
+                                  // Better to find out here than back at the office.
+                                  if let l = model.live, !l.walls.isEmpty, l.isClosed { model.finishScan() } else { confirmFinishOpen = true }
+                              })
         }
+        .statusBarHidden()
         .confirmationDialog("Stop scanning \(model.target.name)?", isPresented: $confirmCancelScan,
                             titleVisibility: .visible) {
             Button("Stop, don't save this scan", role: .destructive) { model.cancelScan() }
@@ -317,20 +303,13 @@ public struct RoomScanScreen: View {
         } message: {
             Text("What was scanned of this room so far is thrown away. Photos already taken are kept.")
         }
-    }
-
-    private var cancelButton: some View {
-        Button("Cancel", role: .cancel) { confirmCancelScan = true }.buttonStyle(.bordered)
-    }
-
-    private var photoButton: some View {
-        Button { model.takePhotoDuringScan() } label: { Label("Photo", systemImage: "camera") }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Take a photo")
-    }
-
-    private var doneButton: some View {
-        Button("Done scanning \(model.target.name)") { model.finishScan() }.buttonStyle(.borderedProminent)
+        .alert("The room isn't complete yet", isPresented: $confirmFinishOpen) {
+            Button("Keep scanning", role: .cancel) {}
+            Button("Finish anyway") { model.finishScan() }
+        } message: {
+            Text((model.live?.walls.isEmpty ?? true) ? "No walls were found so far."
+                 : "The red parts weren't scanned. If something is in the way, finish and say why on the next screen.")
+        }
     }
     #else
     private var scanner: some View { EmptyView() }
@@ -348,7 +327,14 @@ enum RoomTarget: Hashable {
 
 @MainActor
 final class RoomScanModel: ObservableObject {
-    enum Phase { case choosing, scanning, processing }
+    enum Phase { case choosing, scanning, processing, result }
+
+    /// A scan that was just saved, for the result screen.
+    struct ScanResult: Equatable {
+        var roomID: String
+        var name: String
+        var shape: RoomShape
+    }
 
     let writer: VisitWriter
     let buildingID: String
@@ -367,7 +353,17 @@ final class RoomScanModel: ObservableObject {
     @Published var message: String?
     @Published var messageIsError = false
     @Published var warnings: [String] = []
-    @Published var liveSummary = ""
+    /// Live, while scanning: the outline so far, the phone on it, the one tip to show, and how long it has been.
+    @Published private(set) var live: RoomShape?
+    @Published private(set) var phone: PhonePose?
+    @Published private(set) var tip = ScanGuide.tip(hint: .none, walls: 0, closed: false, gaps: 0, seconds: 0)
+    @Published private(set) var seconds = 0.0
+    @Published private(set) var torchOn = false
+    /// A short confirmation over the camera ("Photo 3 saved"); goes away by itself.
+    @Published private(set) var toast: String?
+    @Published private(set) var result: ScanResult?
+    private var hint = ScanGuide.Hint.none
+    private var scanTask: Task<Void, Never>?
     @Published var showAlignment = false
     /// A3: the gap the engineer is answering (sheet).
     @Published var gapToAnswer: RoomGap?
@@ -377,7 +373,8 @@ final class RoomScanModel: ObservableObject {
     #if canImport(RoomPlan)
     lazy var controller: RoomCaptureController = {
         let c = RoomCaptureController()
-        c.onLiveUpdate = { [weak self] text in self?.liveSummary = text }
+        c.onLiveUpdate = { [weak self] shape in self?.update(live: shape) }
+        c.onHint = { [weak self] hint in self?.hint = hint }
         c.onFinished = { [weak self] room, error in self?.didFinish(room: room, error: error) }
         return c
     }()
@@ -500,6 +497,8 @@ final class RoomScanModel: ObservableObject {
             scanRoomID = Identifiers.next(prefix: .room, existing: existing)
         }
         #if canImport(RoomPlan)
+        live = nil; phone = nil; toast = nil; hint = .none; seconds = 0
+        tip = ScanGuide.tip(hint: .none, walls: 0, closed: false, gaps: 0, seconds: 0)
         phase = .scanning
         // v2 (V-03): with the setting on, this RoomPlan session is a scan frame, so photos and notes during the scan
         // get their pose in it. Never in a v1 visit (setting off).
@@ -512,14 +511,91 @@ final class RoomScanModel: ObservableObject {
                 CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "scan_frame"])
             }
         }
-        controller.start()
-        ActiveScan.shared.set(controller.arSession, roomID: scanRoomID, sessionFrame: sessionFrame)
+        UIApplication.shared.isIdleTimerDisabled = true  // the screen must not go dark while walking
+        if !FakeScan.isOn {
+            controller.start()
+            ActiveScan.shared.set(controller.arSession, roomID: scanRoomID, sessionFrame: sessionFrame)
+        }
+        let started = Date()
+        scanTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(250))
+                guard let self, self.phase == .scanning, !Task.isCancelled else { return }
+                self.tick(Date().timeIntervalSince(started))
+            }
+        }
         #endif
+    }
+
+    #if canImport(RoomPlan)
+    /// Four times a second: the clock, the phone's place, and the tip.
+    private func tick(_ s: Double) {
+        seconds = s
+        var now = hint
+        if FakeScan.isOn {
+            update(live: RoomShape(FakeScan.room(roomID: scanRoomID, name: target.name, floor: floor, frame: sessionFrame, after: s)))
+            phone = FakeScan.phone(after: s)
+        } else if let (pose, lost) = controller.phone() {
+            phone = pose
+            if lost, s > 3 { now = .lost }
+        }
+        tip = ScanGuide.tip(hint: now, walls: live?.walls.count ?? 0, closed: live?.isClosed ?? false,
+                            gaps: live?.gaps.count ?? 0, seconds: s)
+    }
+
+    private func update(live shape: RoomShape) {
+        guard phase == .scanning else { return }
+        switch ScanGuide.feedback(wallsBefore: live?.walls.count ?? 0, wallsNow: shape.walls.count,
+                                  closedBefore: live?.isClosed ?? false, closedNow: shape.isClosed) {
+        case .found: UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        case .closed: UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .none: break
+        }
+        if shape != live { live = shape }
+    }
+
+    /// Everything that belongs to the live camera stops here.
+    private func stopLive() {
+        scanTask?.cancel(); scanTask = nil
+        setTorch(false)
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+    #endif
+
+    func toggleTorch() { setTorch(!torchOn) }
+
+    private func setTorch(_ on: Bool) {
+        guard let d = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back), d.hasTorch,
+              (try? d.lockForConfiguration()) != nil else { torchOn = false; return }
+        if on { try? d.setTorchModeOn(level: 0.6) } else { d.torchMode = .off }
+        d.unlockForConfiguration()
+        torchOn = on
+    }
+
+    private func show(toast text: String) {
+        toast = text
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            if self?.toast == text { self?.toast = nil }
+        }
+    }
+
+    // MARK: after a scan
+
+    /// "Looks good": on to the next room.
+    func acceptResult() { result = nil; phase = .choosing }
+
+    /// Scan the same room once more; the new scan replaces this one.
+    func scanAgain(_ r: ScanResult) {
+        result = nil
+        target = .redo(roomID: r.roomID, name: r.name)
+        startScan()
     }
 
     /// A photo during the scan: high-resolution AR frame with the camera pose in this scan's frame.
     func takePhotoDuringScan() {
         #if canImport(RoomPlan)
+        guard !FakeScan.isOn else { show(toast: "Photo saved (made up)"); return }
         let session = controller.arSession, roomID = scanRoomID
         Task {
             do {
@@ -538,13 +614,11 @@ final class RoomScanModel: ObservableObject {
                 let dark = PhotoCheck.evaluate(stats, exif: exif) == .dark
                 if dark { CaptureEvents.record(.capturePhotoDarkWarned, ["path": "scan", "kept": "true"]) }
                 let name = CaptureNames.photo(saved.id)
-                liveSummary = (dark ? "\(name) saved, very dark. " : "\(name) saved. ") + liveSummary
+                show(toast: dark ? "\(name) saved, but it's very dark" : "\(name) saved")
             } catch PhotoRejected.blank {
-                // Shown on the scanner itself (the message area is only on the room chooser).
-                liveSummary = "No picture: the camera gave a black frame. Not saved. " + liveSummary
-                show(error: PhotoCheck.blankMessage)
+                show(toast: "No picture: the camera gave a black frame")
             } catch {
-                show(error: "The photo during the scan couldn't be saved.")
+                show(toast: "The photo couldn't be saved")
             }
         }
         #endif
@@ -553,23 +627,26 @@ final class RoomScanModel: ObservableObject {
     func finishScan() {
         #if canImport(RoomPlan)
         phase = .processing
+        stopLive()
         ActiveScan.shared.set(nil, roomID: nil)
-        controller.stop()
+        if FakeScan.isOn { finishFakeScan() } else { controller.stop() }
         #endif
     }
 
     func cancelScan() {
         #if canImport(RoomPlan)
+        stopLive()
         ActiveScan.shared.set(nil, roomID: nil)
-        controller.cancel()
+        if !FakeScan.isOn { controller.cancel() }
         #endif
         phase = .choosing
     }
 
     func end() {
         #if canImport(RoomPlan)
+        stopLive()
         ActiveScan.shared.set(nil, roomID: nil)
-        controller.end()
+        if !FakeScan.isOn { controller.end() }
         #endif
     }
 
@@ -583,11 +660,31 @@ final class RoomScanModel: ObservableObject {
         }
         do {
             try save(room)
+            phase = .result
         } catch {
             CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "room_scan"])
             show(error: ErrorCode.storeWriteFailed.userMessage)
+            phase = .choosing
         }
-        phase = .choosing
+    }
+
+    /// Simulator and UI tests (Debug, `-fakeScan`): a made-up room goes through the same saving, merging and checks.
+    private func finishFakeScan() {
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            do {
+                let roomID = scanRoomID
+                let scanned = FakeScan.room(roomID: roomID, name: target.name, floor: floor, frame: sessionFrame, after: seconds)
+                for path in [PackageFormat.roomScan(roomID), PackageFormat.roomScanData(roomID)] {
+                    try writer.saveFile(Data("{\"made_up\": true}".utf8), at: path)
+                }
+                try writer.apply(.addRoomScan(roomID: roomID))
+                try savePlan(scanned, summary: "\(scanned.walls.count) walls")
+                phase = .result
+            } catch {
+                show(error: ErrorCode.storeWriteFailed.userMessage); phase = .choosing
+            }
+        }
     }
 
     private func save(_ room: CapturedRoom) throws {
@@ -603,27 +700,35 @@ final class RoomScanModel: ObservableObject {
         // 2. Plain values for the merge, in this session's frame; then state + plan changes, state first.
         let scanned = RoomPlanAdapter.scannedRoom(room, roomID: roomID, name: target.name, floor: floor,
                                                   frame: sessionFrame)
-        let (plan, aligned) = try CapturePlanner.roomScanned(scanned, buildingID: buildingID, in: writer.draft,
-                                                             engineerID: engineerID, recordedAt: CaptureClock.now())
         sessionRooms[roomID] = room
-        hasScannedInThisSession = true
-        newName = ""
+        let aligned = try savePlan(scanned, summary: RoomPlanAdapter.summary(room))
         CaptureEvents.record(.captureScanSaved, [
             "room_id": roomID, "floor_id": floor.rawValue, "walls": "\(room.walls.count)",
             "doors": "\(room.doors.count)", "windows": "\(room.windows.count)", "openings": "\(room.openings.count)",
             "aligned": aligned ? "true" : "false",
         ])
+        Task { await exportFloorModel() }
+    }
+
+    /// Put the scanned room on the plan and show it. False: it waits to be lined up (another session).
+    @discardableResult
+    private func savePlan(_ scanned: ScannedRoom, summary: String) throws -> Bool {
+        let (plan, aligned) = try CapturePlanner.roomScanned(scanned, buildingID: buildingID, in: writer.draft,
+                                                             engineerID: engineerID, recordedAt: CaptureClock.now())
+        hasScannedInThisSession = true
+        newName = ""
+        result = ScanResult(roomID: scanned.roomID, name: scanned.name, shape: RoomShape(scanned))
         // 3. Send. Until the new session is aligned, the room's previous scan (if any) stays on the plan.
         try send(plan)
         let name = target.name
-        message = aligned ? "\(name) saved: \(RoomPlanAdapter.summary(room))."
+        message = aligned ? "\(name) saved: \(summary)."
             : "\(name) saved. It was scanned in a new session: line it up with two corners to put it on the plan."
         if let q = plan.overlaps.first {
             message = (message ?? "") + " \(q.roomName) covers the same floor as \(q.otherName): answer below."
         }
         messageIsError = false
         revision += 1
-        Task { await exportFloorModel() }
+        return aligned
     }
 
     /// Evidence only: RoomPlan's merged model of the rooms scanned in this session (iOS 17 StructureBuilder).
@@ -1009,7 +1114,8 @@ struct RoomCaptureContainer: UIViewRepresentable {
 @MainActor
 final class RoomCaptureController: NSObject, RoomCaptureViewDelegate, RoomCaptureSessionDelegate {
     let captureView: RoomCaptureView
-    var onLiveUpdate: ((String) -> Void)?
+    var onLiveUpdate: ((RoomShape) -> Void)?
+    var onHint: ((ScanGuide.Hint) -> Void)?
     var onFinished: ((CapturedRoom?, Error?) -> Void)?
     private var cancelled = false
 
@@ -1018,6 +1124,18 @@ final class RoomCaptureController: NSObject, RoomCaptureViewDelegate, RoomCaptur
         super.init()
         captureView.delegate = self
         captureView.captureSession.delegate = self
+        // Our own outline and tips are over the camera (ScanCameraOverlay).
+        captureView.isModelEnabled = false
+    }
+
+    /// Where the phone is and which way it looks, in plan; and whether ARKit has lost its place.
+    func phone() -> (PhonePose, lost: Bool)? {
+        guard let camera = arSession.currentFrame?.camera else { return nil }
+        let t = camera.transform
+        let at = WorldTransform.planPoint(x: Double(t.columns.3.x), z: Double(t.columns.3.z))
+        let look = WorldTransform.planPoint(x: -Double(t.columns.2.x), z: -Double(t.columns.2.z))
+        if case .normal = camera.trackingState { return (PhonePose(at: at, heading: look.angle), false) }
+        return (PhonePose(at: at, heading: look.angle), true)
     }
 
     // RoomCaptureViewDelegate inherits NSCoding. Not used.
@@ -1029,7 +1147,9 @@ final class RoomCaptureController: NSObject, RoomCaptureViewDelegate, RoomCaptur
 
     func start() {
         cancelled = false
-        captureView.captureSession.run(configuration: RoomCaptureSession.Configuration())
+        var configuration = RoomCaptureSession.Configuration()
+        configuration.isCoachingEnabled = false
+        captureView.captureSession.run(configuration: configuration)
     }
 
     /// Finish this room but keep the AR session running for the next room (iOS 17).
@@ -1062,8 +1182,22 @@ final class RoomCaptureController: NSObject, RoomCaptureViewDelegate, RoomCaptur
     // MARK: RoomCaptureSessionDelegate
 
     nonisolated func captureSession(_ session: RoomCaptureSession, didUpdate room: CapturedRoom) {
-        let text = RoomPlanAdapter.summary(room)
-        Task { @MainActor in self.onLiveUpdate?(text) }
+        let shape = RoomShape(RoomPlanAdapter.scannedRoom(room, roomID: "", name: "", floor: .first, frame: ""))
+        Task { @MainActor in self.onLiveUpdate?(shape) }
+    }
+
+    nonisolated func captureSession(_ session: RoomCaptureSession, didProvide instruction: RoomCaptureSession.Instruction) {
+        let hint: ScanGuide.Hint
+        switch instruction {
+        case .moveCloseToWall: hint = .closer
+        case .moveAwayFromWall: hint = .farther
+        case .slowDown: hint = .slower
+        case .turnOnLight: hint = .moreLight
+        case .lowTexture: hint = .plainWall
+        case .normal: hint = .none
+        @unknown default: hint = .none
+        }
+        Task { @MainActor in self.onHint?(hint) }
     }
 
     nonisolated func captureSession(_ session: RoomCaptureSession, didEndWith data: CapturedRoomData, error: Error?) {

@@ -78,9 +78,22 @@ Older lines in this guide may use the old names. On every step there is now **on
 - **N-3 Camera and scan.** Both open from a card and come back to the same step.
 - **N-4 Review.** One row per step with how much is left. The number is the same as on the step.
 
+## New scan camera and result screen (2026-12-18, NEEDS DEVICE TEST)
+
+Checked on a simulator with a made-up room only. On the phone (LiDAR), in **Rooms**, **Start scan**:
+
+- **P-1 Camera.** Full screen; white outlines appear on walls; no second set of Apple's hints under ours.
+- **P-2 Live outline** (bottom right). Walls appear as you walk, the yellow arrow is you and points the way you look, parts
+  not scanned are red and dashed. The phone taps lightly when a wall is found.
+- **P-3 Tips.** Move fast: "Move slower". Cover the camera for a moment: "Lost its place...". They go away again.
+- **P-4 Flashlight** turns on and off during the scan, and goes off when the scan ends.
+- **P-5 Finish early.** It asks "The room isn't complete yet". **Finish anyway** shows the missing part in red.
+- **P-6 Result.** Turn and zoom the room; **From above**; the sizes are about right against a tape (nearest inch).
+- **P-7 Scan again** replaces the scan: one room on the Rooms step, not two. **Looks good** goes to the next room.
+
 ## C. Walk-through with the demo server (no server needed)
 
-9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Send me a code** → any 6 digits
+9. Sign-in screen → **Server: Demo server (STAND-IN, made up)** → any email → **Continue** → any 6 digits
    except 000000 → **Sign in** (T-02). Expect the home screen with your (made-up) name.
 10. **Projects**: three projects marked "(made up)" (T-03). Open **0000000001** → pick the job type → **Download for
     offline use**. Expect "Ready offline".
@@ -381,4 +394,26 @@ The app now uses the ProStruct green and logo, and many screens changed. Nothing
 - **U-10 Offline and upload:** in airplane mode a line "Offline · you can keep working…" shows at the top. Finish a
   visit: it says "Locked – …" with the reason it is waiting, and **Upload now** works when back online.
 - **U-11 v2 only:** on the 3D scan screen the map says "N gaps to fill" in words (no point or cell counts).
+
+## Automatic project download and newer drawings (C-02b)
+
+- [ ] On Wi-Fi, sign in: projects with a job type show "Getting your projects ready…", then "Ready offline", without a tap.
+- [ ] Turn Wi-Fi off (mobile data on), have the office upload a new drawing to a downloaded project, pull the list down:
+      the project shows "Update available: 1 new drawing" in orange; nothing downloads.
+- [ ] Turn Wi-Fi back on: the project updates by itself; opening it shows "Drawings updated <date>" once.
+- [ ] Settings → turn off "Download my projects on Wi-Fi": nothing downloads by itself any more.
+- [ ] Start a visit, then update the project's drawings in Hub and let the app update them (end the visit first, or
+      on another device): reopening the visit shows "Drawings changed in Design Hub after this visit started".
+- [ ] Project list → **Download all**: every active project downloads (on mobile data it asks first); the message says
+      what happened; finished projects are listed last with "Finished" and are not downloaded.
+
+## Face ID lock
+
+- [ ] Settings → **Lock with Face ID** on: Face ID is asked once to turn it on.
+- [ ] Close the app fully and open it: "Site Capture is locked" and Face ID straight away; cancel Face ID → the
+      passcode works.
+- [ ] Go home for 30 seconds and back: not locked. For over a minute: locked.
+- [ ] App switcher: the Site Capture card shows the lock cover, not a project or photo.
+- [ ] During a visit, take photos and scan a room: never locks.
+- [ ] Start an upload, lock, wait: the upload finishes while locked.
 

@@ -132,6 +132,8 @@ final class UnitsTests: XCTestCase {
         XCTAssertEqual(Units.feetInches(12.1042), "12' 1 1/4\"")
         XCTAssertEqual(Units.feetInches(8), "8' 0\"")
         XCTAssertEqual(Units.feetInches(0.0417), "0' 1/2\"")
+        XCTAssertEqual(Units.feetInches(18.0469), "18' 0 9/16\"")
+        XCTAssertEqual(try XCTUnwrap(Units.parseFeet("18' 0 9/16\"")), 18.0469, accuracy: 0.001)
         XCTAssertEqual(Units.inchesText(7.25), "7 1/4\"")
         XCTAssertEqual(Units.inchesText(1.5), "1 1/2\"")
     }

@@ -1,0 +1,6 @@
+{
+  "name": "prostruct-site-capture",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Only for Expo's build service (EAS). The app is native Swift in ios/; nothing here is installed."
+}

@@ -25,7 +25,8 @@ public enum Units {
         if frac != 0 {
             let g = gcd(frac, displayDenominator)
             let f = "\(frac / g)/\(displayDenominator / g)"
-            inchText = wholeInches == 0 ? f : "\(wholeInches) \(f)"
+            // 18' 0 9/16", never 18' 9/16": that is too easy to read as 18' 9".
+            inchText = wholeInches == 0 && wholeFeet == 0 ? f : "\(wholeInches) \(f)"
         }
         return "\(sign)\(wholeFeet)' \(inchText)\""
     }

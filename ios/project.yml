@@ -12,14 +12,16 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
-    # Debug: iPad + iPhone, so dev builds run on an iPhone 14 Pro Max. Release: iPad only (the product).
+    # Debug builds only: the test server's address, so nobody has to type it on the sign-in screen. Given on the command
+    # line, never committed: xcodebuild ... SC_DEV_SERVER_URL=http://<mac name>.local:8080/v1
+    SC_DEV_SERVER_URL: ""
+    # iPhone and iPad in every build (Talha, 19 Dec 2026: engineers use both; the spec said iPad only). Room scans need
+    # LiDAR (iPhone Pro / iPad Pro); on other devices the app says so and the rest of the visit still works.
   configs:
     Debug:
       TARGETED_DEVICE_FAMILY: "1,2"
     Release:
-      TARGETED_DEVICE_FAMILY: "2"
+      TARGETED_DEVICE_FAMILY: "1,2"
 targets:
   SiteCapture:
     type: application
@@ -48,6 +50,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prostructengineering.sitecapture
         PRODUCT_NAME: Site Capture
+        # Version and build number live on the app target (not the project): Expo's command line reads them only here.
+        # Expo builds take the build number from Expo's own counter (eas.json appVersionSource: remote).
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
         INFOPLIST_FILE: App/Resources/Info.plist
         # ProStruct theme: app icon and the PM Hub's emerald green as the accent (App/Resources/Assets.xcassets).
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

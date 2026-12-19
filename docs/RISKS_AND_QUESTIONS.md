@@ -12,7 +12,7 @@
 | C-06 | Spec: a project can be "started on site from an address and linked later". Plan gen: storage path needs the project number. | An unlinked visit captures normally but can't upload until linked to a project number. | Aakash OK |
 | C-07 | Spec: app pulls "client notes" and "client photos". Plan gen: no client names, phones or emails in the package. | Client notes and photos may be viewed on the iPad but never go into a package or a log. | Aakash OK |
 | C-08 | Spec: "multipart" upload. | One signed PUT per file (simpler, resumable per file); multipart/resumable for big files in v2 (video). | - |
-| C-09 | Spec: product is iPad only, "No iPhone capture". Dev testing on iPhone 14 Pro Max. | Debug builds allow iPhone; Release builds are iPad-only. | - |
+| C-09 | Spec: product is iPad only, "No iPhone capture". Dev testing on iPhone 14 Pro Max. | Decided 19 Dec 2026 (Talha): iPhone and iPad in every build (D-DEV-1). Room scans need LiDAR. | Closed |
 | C-10 | Utsav's sample `visit_id` is `VISIT-001`; ours is `V<yyyymmdd>-<8 chars>`. | Ours; sample is made up. | Utsav OK |
 | C-11 | Utsav's sample project number `0000000001`; Hub projects use ten-digit IDs. Same shape. | - | - |
 | C-12 | Spec photos "12 MP+". ARKit high-resolution frames on some devices may be lower. | Record actual `width_px`/`height_px`. | NEEDS DEVICE TEST |

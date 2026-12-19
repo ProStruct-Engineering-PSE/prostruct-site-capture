@@ -47,7 +47,7 @@ final class DemoTour: XCTestCase {
         endCue()
 
         cue("c02_code")
-        tap(app.buttons["Send me a code"], wait: 2)
+        tap(app.buttons["Continue"], wait: 2)
         let code = app.textFields["Code from the email"]
         if code.waitForExistence(timeout: 10) {
             pause(1.5)

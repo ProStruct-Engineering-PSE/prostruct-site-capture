@@ -48,31 +48,40 @@ public struct ProjectSummary: Codable, Equatable, Sendable, Identifiable {
     public var hubProjectType: String?
     /// "set_up", "not_set_up" (no checklist for this kind of project yet) or "unknown"; nil from older servers.
     public var siteCaptureSupport: String?
+    /// "active" or "finished" (Hub's milestone: done, cancelled or on hold); nil from older servers (= active).
+    public var stage: String?
     public var id: String { projectNumber }
+    /// Finished projects are not downloaded by themselves (the engineer can still open and download one).
+    public var isFinished: Bool { stage == "finished" }
     public init(projectNumber: String, address: String, jobType: JobType?, jobTypeSource: String, scopeSummary: String,
-                hubProjectType: String? = nil, siteCaptureSupport: String? = nil) {
+                hubProjectType: String? = nil, siteCaptureSupport: String? = nil, stage: String? = nil) {
         self.projectNumber = projectNumber; self.address = address; self.jobType = jobType
         self.jobTypeSource = jobTypeSource; self.scopeSummary = scopeSummary
-        self.hubProjectType = hubProjectType; self.siteCaptureSupport = siteCaptureSupport
+        self.hubProjectType = hubProjectType; self.siteCaptureSupport = siteCaptureSupport; self.stage = stage
     }
     enum CodingKeys: String, CodingKey {
         case projectNumber = "project_number", address, jobType = "job_type", jobTypeSource = "job_type_source"
         case scopeSummary = "scope_summary", hubProjectType = "hub_project_type"
-        case siteCaptureSupport = "site_capture_support"
+        case siteCaptureSupport = "site_capture_support", stage
     }
 }
 
 public struct ProjectFile: Codable, Equatable, Sendable, Identifiable {
-    public init(fileID: String, kind: String, bytes: Int64, contentType: String, label: String?) {
+    public init(fileID: String, kind: String, bytes: Int64, contentType: String, label: String?, updatedAt: String? = nil) {
         self.fileID = fileID; self.kind = kind; self.bytes = bytes; self.contentType = contentType; self.label = label
+        self.updatedAt = updatedAt
     }
     public var fileID: String
     public var kind: String
     public var bytes: Int64
     public var contentType: String
     public var label: String?
+    /// When Design Hub last changed the file (nil from older servers). With `fileID` and `bytes`: is it newer?
+    public var updatedAt: String?
     public var id: String { fileID }
-    enum CodingKeys: String, CodingKey { case fileID = "file_id", kind, bytes, contentType = "content_type", label }
+    enum CodingKeys: String, CodingKey {
+        case fileID = "file_id", kind, bytes, contentType = "content_type", label, updatedAt = "updated_at"
+    }
 }
 
 public struct ProjectDetail: Codable, Equatable, Sendable {

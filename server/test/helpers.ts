@@ -1,4 +1,5 @@
 // Test harness: the real app on a random local port, with stand-ins, a FakeClock and a temp folder bucket.
+import type { GoogleSignIn } from "../src/auth/google.js";
 import { createServer, type Server } from "node:http";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -77,6 +78,8 @@ export async function harness(over: {
   storage?: (base: string, h: { clock: FakeClock; bucketDir: string; config: Config }) => StorageBackend;
   /** A real checklist provider instead of FakeChecklist (it gets the harness store and clock). */
   checklistProvider?: (h: { store: Store; clock: FakeClock }) => ChecklistProvider;
+  /** Google sign-in with a fake Google (test/google.test.ts). */
+  google?: GoogleSignIn | null;
 } = {}): Promise<Harness> {
   const logs = captureLogs();
   const server: Server = createServer();
@@ -94,7 +97,7 @@ export async function harness(over: {
   const hubAuth = over.hubAuth ?? new StandInHubAuth(config.devSigninCode, config.engineers);
   const alerts = new MemoryAlertSink();
   const checklist = new FakeChecklist();
-  const created = createApp({ config, clock, store, hubAuth, hub, storage, checklist: over.checklistProvider?.({ store, clock }) ?? checklist, alertSink: alerts });
+  const created = createApp({ config, clock, store, hubAuth, hub, storage, checklist: over.checklistProvider?.({ store, clock }) ?? checklist, alertSink: alerts, ...(over.google !== undefined ? { google: over.google } : {}) });
   server.on("request", created.app);
 
   const req: Harness["req"] = async (method, path, opts = {}) => {

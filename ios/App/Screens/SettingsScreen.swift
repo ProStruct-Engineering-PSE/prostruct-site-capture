@@ -36,6 +36,22 @@ struct SettingsScreen: View {
                     Text("A stand-in is a placeholder for something we don't have yet. Release builds are blocked while any is active.")
                 }
                 }
+                Section {
+                    Toggle("Lock with \(app.lock.methodName)", isOn: Binding(
+                        get: { app.lock.enabled }, set: { on in Task { await app.lock.setEnabled(on) } }))
+                        .disabled(!app.lock.available)
+                } header: { Text("Privacy") } footer: {
+                    Text(app.lock.available
+                         ? "Asks for \(app.lock.methodName) when the app opens, and after a minute away. Keeps drawings and "
+                           + "visit photos private if this phone is lost. Uploads carry on while it's locked."
+                         : "Set up Face ID or a passcode in this phone's Settings first.")
+                }
+                Section {
+                    Toggle("Download my projects on Wi-Fi", isOn: $app.autoDownloadProjects)
+                } header: { Text("Projects") } footer: {
+                    Text("On Wi-Fi, your projects and any new or changed drawings download by themselves, so they're ready "
+                         + "on site. On mobile data the app only tells you when drawings changed.")
+                }
                 // UX-S17: the low-storage limits, explained once.
                 Section("Space on this iPad") {
                     Text(StorageAdvice.explanation).font(.callout)

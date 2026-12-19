@@ -40,11 +40,28 @@ struct ProjectDetailScreen: View {
                 Text(summary?.jobType == nil ? "Design Hub doesn't say. Pick what the job is."
                      : "From Design Hub. Change it if the job on site is different.")
             }
+            // C-02b: newer drawings in Design Hub, not on this device yet (mobile data, or auto-download off).
+            if case .updateAvailable(let what) = shown {
+                Section {
+                    Label("Newer drawings in Design Hub: \(what).", systemImage: "arrow.triangle.2.circlepath.icloud")
+                        .font(.callout.weight(.semibold)).foregroundStyle(Brand.warning)
+                    Button(downloading ? "Updating…" : "Update drawings now") { Task { await download() } }
+                        .buttonStyle(.brandPrimary).disabled(downloading || busy || jobType == nil)
+                } footer: { Text("Only the new and changed drawings are downloaded.") }
+            }
+            // The last update that brought new or changed drawings, shown until the engineer has seen it once.
+            if let u = entry?.lastUpdate, !u.seen {
+                Section {
+                    Label("Drawings updated \(Self.when(u.at)): \(u.changes.summary).", systemImage: "sparkles")
+                        .font(.callout.weight(.semibold)).foregroundStyle(Brand.success)
+                    ForEach(u.changes.added + u.changes.changed, id: \.self) { Text($0).font(.callout) }
+                }
+            }
             Section("On this device") {
-                Label(status.label, systemImage: status.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
-                if case .downloading(let p) = status { ProgressView(value: Double(p), total: 100) }
-                if status.isReady {
-                    Button("Download again") { Task { await download() } }.disabled(downloading).frame(minHeight: 44)
+                Label(shown.label, systemImage: OfflineLook.icon(shown))
+                if case .downloading(let p) = shown { ProgressView(value: Double(p), total: 100) }
+                if shown.isReady {
+                    Button("Download again") { Task { await download() } }.disabled(downloading || busy).frame(minHeight: 44)
                 }
                 if let e = entry {
                     switch e.questions {
@@ -81,8 +98,8 @@ struct ProjectDetailScreen: View {
                 if status.isReady {
                     Button("Start visit") { start() }.buttonStyle(.brandPrimary).disabled(jobType == nil)
                 } else {
-                    Button(downloading ? "Downloading…" : "Download for offline use") { Task { await download() } }
-                        .buttonStyle(.brandPrimary).disabled(downloading || jobType == nil)
+                    Button(downloading || busy ? "Downloading…" : "Download for offline use") { Task { await download() } }
+                        .buttonStyle(.brandPrimary).disabled(downloading || busy || jobType == nil)
                     Button("Start without downloading") { start() }
                         .font(.subheadline.weight(.medium)).frame(minHeight: 40).disabled(jobType == nil)
                 }
@@ -101,6 +118,17 @@ struct ProjectDetailScreen: View {
             Text(storageWarning ?? "")
         }
         .onAppear(perform: load)
+        .onChange(of: app.syncRevision) { load() }
+        .onDisappear { app.cache.markUpdateSeen(projectNumber) }
+    }
+
+    /// The background download's status while it runs, else this screen's own.
+    private var shown: OfflineStatus { app.syncStatus[projectNumber] ?? status }
+    private var busy: Bool { app.isSyncing(projectNumber) }
+
+    static func when(_ iso: String) -> String {
+        guard let d = Timestamps.date(iso) else { return "" }
+        return d.formatted(.dateTime.day().month(.abbreviated))
     }
 
     private func load() {

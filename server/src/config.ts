@@ -1,3 +1,5 @@
+import { SLACK_BOT_TOKEN, SLACK_CHANNEL_ID, SLACK_WEBHOOK, type SlackTarget } from "./monitor/slack.js";
+import { GOOGLE_CLIENT_ID, type GoogleConfig } from "./auth/google.js";
 import { isProduction } from "./standins.js";
 // Server configuration. Everything comes from environment variables (see server/README.md and server/.env.example).
 // No secrets in the repo: dev defaults are random per start or obviously fake.
@@ -20,7 +22,7 @@ export type HubMode = "standin" | "http";
  */
 export type EngineerAccess = "hub_cp" | "allow_list";
 export type StorageMode = "local" | "gcs";
-export type AlertMode = "log" | "smtp";
+export type AlertMode = "log" | "smtp" | "slack";
 export type FableMode = "standin" | "bedrock";
 export type QuestionsMode = "sample" | "http";
 
@@ -34,6 +36,11 @@ export interface SmtpConfig {
   password: string;
   from: string;
   to: string[];
+}
+
+export interface PostHogConfig {
+  apiKey: string;
+  host: string;
 }
 
 export interface Config {
@@ -78,7 +85,13 @@ export interface Config {
   apiRateLimitPerMin: number;
   /** STAND-IN alert_email when "log". */
   alertMode: AlertMode;
+  /** Product analytics (docs/ANALYTICS.md). null = off. */
+  posthog: PostHogConfig | null;
+  /** "Sign in with Google" (docs/GOOGLE_SIGNIN.md). null = email code only. Needs the real Hub sign-in. */
+  google: GoogleConfig | null;
   smtp: SmtpConfig | null;
+  /** Where Slack alerts go (ALERT_MODE=slack): the Hub's kind of bot + channel, or a webhook. Secrets: never logged. */
+  slack: SlackTarget | null;
   /** STAND-IN fable_checklist when "standin". The provider reads the FABLE_* details itself (checklist/fable.ts). */
   fableMode: FableMode;
   /** STAND-IN question_source when "sample". */
@@ -269,9 +282,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const devSigninCode = env.DEV_SIGNIN_CODE || String(randomInt(100000, 1000000));
   if (!/^[0-9]{6}$/.test(devSigninCode)) problems.push("DEV_SIGNIN_CODE must be 6 digits");
 
-  const publicBaseUrl = (text("PUBLIC_BASE_URL") || `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`).replace(/\/+$/, "");
+  // On Render, RENDER_EXTERNAL_URL is the service's own https address (docs/RENDER.md): no need to type it.
+  const publicBaseUrl = (text("PUBLIC_BASE_URL") || text("RENDER_EXTERNAL_URL") || `http://${host === "0.0.0.0" ? "127.0.0.1" : host}:${port}`).replace(/\/+$/, "");
   if (!isUrl(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be an http(s) URL");
-  else if (production && !text("PUBLIC_BASE_URL")) problems.push("PUBLIC_BASE_URL is required in production (the https address the app uses)");
+  else if (production && !text("PUBLIC_BASE_URL") && !text("RENDER_EXTERNAL_URL")) problems.push("PUBLIC_BASE_URL is required in production (the https address the app uses)");
   else if (production && !isHttps(publicBaseUrl)) problems.push("PUBLIC_BASE_URL must be https in production");
 
   let trustProxy: false | number = false;
@@ -281,7 +295,25 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     else problems.push("TRUST_PROXY must be false or the number of proxy hops in front of the server (1-9)");
   }
 
-  const alertMode = mode("ALERT_MODE", ["log", "smtp"] as const, "log");
+  // Slack is the default as soon as a bot token or a webhook is set (Talha, 19 Dec 2026: alerts on Slack only, the same
+  // way as the Hub: its bot token + a channel ID).
+  const slackSet = !!(text("SLACK_BOT_TOKEN") || text("SLACK_CHANNEL_ID") || text("SLACK_WEBHOOK_URL"));
+  const alertMode = mode("ALERT_MODE", ["log", "smtp", "slack"] as const, slackSet ? "slack" : "log");
+  let slack: SlackTarget | null = null;
+  if (alertMode === "slack") {
+    const token = text("SLACK_BOT_TOKEN"), channel = text("SLACK_CHANNEL_ID"), hook = text("SLACK_WEBHOOK_URL");
+    if (token || channel) {
+      if (!token || !channel) problems.push("SLACK_BOT_TOKEN and SLACK_CHANNEL_ID must be set together");
+      else if (!SLACK_BOT_TOKEN.test(token)) problems.push("SLACK_BOT_TOKEN must be a bot token (xoxb-...)");
+      else if (!SLACK_CHANNEL_ID.test(channel)) problems.push("SLACK_CHANNEL_ID must be a channel ID like C0123ABCD (Slack: channel name > About), not #name");
+      else slack = { kind: "bot", token, channel };
+    } else if (hook) {
+      if (!SLACK_WEBHOOK.test(hook)) problems.push("SLACK_WEBHOOK_URL must be a Slack incoming webhook (https://hooks.slack.com/services/...)");
+      else slack = { kind: "webhook", url: hook };
+    } else {
+      problems.push("ALERT_MODE=slack needs SLACK_BOT_TOKEN + SLACK_CHANNEL_ID (or SLACK_WEBHOOK_URL)");
+    }
+  }
   let smtp: SmtpConfig | null = null;
   if (alertMode === "smtp") {
     const missing = ["SMTP_HOST", "ALERT_EMAIL_FROM", "ALERT_EMAIL_TO"].filter((k) => !text(k));
@@ -325,12 +357,31 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     if (storageMode !== "gcs") problems.push("STORAGE_MODE is local (STAND-IN storage_bucket): set STORAGE_MODE=gcs and CAPTURE_BUCKET");
     if (questionsMode !== "http") problems.push("QUESTIONS_SOURCE is sample (STAND-IN question_source): set QUESTIONS_SOURCE=http and QUESTIONS_URL_TEMPLATE");
     if (fableMode !== "bedrock") problems.push("FABLE_MODE is standin (STAND-IN fable_checklist): set FABLE_MODE=bedrock, FABLE_MODEL_ID, FABLE_AWS_REGION and AWS credentials");
-    if (alertMode !== "smtp") problems.push("ALERT_MODE is log (STAND-IN alert_email): set ALERT_MODE=smtp and the SMTP_* / ALERT_EMAIL_* settings");
+    if (alertMode === "log") problems.push("ALERT_MODE is log (STAND-IN alert_email): set SLACK_BOT_TOKEN + SLACK_CHANNEL_ID (Slack alerts), or ALERT_MODE=smtp and the SMTP_* / ALERT_EMAIL_* settings");
     if (env.DEV_SIGNIN_CODE) problems.push("DEV_SIGNIN_CODE must not be set in production");
   }
 
   const resumableChunkBytes = int("RESUMABLE_CHUNK_BYTES", 16 * 1024 * 1024, 262_144, 1024 * 1024 * 1024);
   if (resumableChunkBytes % 262_144 !== 0) problems.push("RESUMABLE_CHUNK_BYTES must be a multiple of 262144 (256 KiB)");
+  // PostHog (docs/ANALYTICS.md): off unless a project key is set. The key is PostHog's public project key ("phc_..."),
+  // still kept out of the repository and set on the host.
+  let posthog: PostHogConfig | null = null;
+  if (text("POSTHOG_API_KEY")) {
+    const phHost = (text("POSTHOG_HOST") || "https://us.i.posthog.com").replace(/\/+$/, "");
+    if (!isHttps(phHost)) problems.push("POSTHOG_HOST must be an https address (e.g. https://us.i.posthog.com)");
+    posthog = { apiKey: text("POSTHOG_API_KEY"), host: phHost };
+  } else if (text("POSTHOG_HOST")) problems.push("POSTHOG_HOST is set but POSTHOG_API_KEY is not");
+
+  // Google sign-in (docs/GOOGLE_SIGNIN.md): both settings, or neither (email code only). Only with the real Hub sign-in.
+  let google: GoogleConfig | null = null;
+  const gClient = text("GOOGLE_IOS_CLIENT_ID");
+  const fbKey = text("FIREBASE_WEB_API_KEY");
+  if (gClient || fbKey) {
+    if (!gClient || !fbKey) problems.push("GOOGLE_IOS_CLIENT_ID and FIREBASE_WEB_API_KEY must be set together");
+    else if (!GOOGLE_CLIENT_ID.test(gClient)) problems.push("GOOGLE_IOS_CLIENT_ID must look like 1234-abc.apps.googleusercontent.com");
+    else if (hubAuthMode !== "http") problems.push("Google sign-in needs HUB_AUTH_MODE=http");
+    else google = { iosClientId: gClient, firebaseApiKey: fbKey };
+  }
 
   const dataDir = resolve(text("DATA_DIR") || resolve(serverDir, ".data"));
   const config: Config = {
@@ -365,7 +416,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     trustProxy,
     apiRateLimitPerMin: int("API_RATE_LIMIT_PER_MIN", 600, 1, 100_000),
     alertMode,
+    posthog,
+    google,
     smtp,
+    slack,
     fableMode,
     questionsMode,
   };
@@ -417,7 +471,10 @@ export function testConfig(over: Partial<Config> = {}): Config {
     trustProxy: false,
     apiRateLimitPerMin: 10_000,
     alertMode: "log",
+    posthog: null,
+    google: null,
     smtp: null,
+    slack: null,
     fableMode: "standin",
     questionsMode: "sample",
     ...over,

@@ -54,6 +54,12 @@ struct AppDependencies {
         #endif
     }
 
+    /// The test server built into this Debug build (project.yml, SC_DEV_SERVER_URL), or nil.
+    static var builtInDevServerURL: String? {
+        guard isDebugBuild, let s = Bundle.main.object(forInfoDictionaryKey: "SCDevServerURL") as? String, !s.isEmpty else { return nil }
+        return s
+    }
+
     /// Test builds only: `-screenshotMode` hides the test-build bar and the server picker, so screenshots show what
     /// an engineer sees in the real app (still with the made-up demo projects). Always false in Release builds.
     static var screenshotMode: Bool {

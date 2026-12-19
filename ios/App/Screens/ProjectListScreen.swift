@@ -12,11 +12,30 @@ struct ProjectListScreen: View {
     @State private var loading = false
     @State private var showAddressStart = false
     @State private var search = ""
+    @State private var askMobileData = false
 
     var body: some View {
         NavigationStack {
             List {
                 if let message { Section { Text(message).font(.callout).foregroundStyle(.secondary) } }
+                if let done = app.lastSyncMessage {
+                    Section {
+                        HStack(alignment: .top) {
+                            Label(done, systemImage: "checkmark.icloud").font(.callout)
+                            Spacer()
+                            Button { app.lastSyncMessage = nil } label: { Image(systemName: "xmark") }
+                                .buttonStyle(.borderless).accessibilityLabel("Close")
+                        }
+                    }
+                }
+                // C-02b: background downloads on Wi-Fi.
+                let busy = app.syncStatus.values.filter { if case .downloading = $0 { return true }; return false }.count
+                if busy > 0 {
+                    Section {
+                        Label("Getting your projects ready for offline use…", systemImage: "arrow.down.circle")
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
                 let shown = rows.filter { $0.matches(search) }
                 Section {
                     if !loading && rows.isEmpty {
@@ -30,7 +49,14 @@ struct ProjectListScreen: View {
                         NavigationLink(value: row.projectNumber) {
                             VStack(alignment: .leading, spacing: 4) {
                                 // UX-S18: the street address leads; the project number is a detail.
-                                Text(row.headline).font(.headline)
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(row.headline).font(.headline)
+                                    if row.isFinished {
+                                        Text("Finished").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                            .padding(.horizontal, 6).padding(.vertical, 2)
+                                            .background(Color(.systemGray5), in: Capsule())
+                                    }
+                                }
                                 Text(row.scopeSummary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
                                 // The offline status ("Download failed: ...") can be long: under the job type when
                                 // the two don't fit on one line.
@@ -57,6 +83,19 @@ struct ProjectListScreen: View {
                 }
             }
             .navigationTitle("Projects")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { downloadAll() } label: { Label("Download all", systemImage: "arrow.down.circle") }
+                        .labelStyle(.titleAndIcon)
+                        .disabled(!app.syncStatus.isEmpty)
+                }
+            }
+            .confirmationDialog("You're on mobile data", isPresented: $askMobileData, titleVisibility: .visible) {
+                Button("Download all anyway") { app.syncProjects(all: true) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Drawings can be large. On Wi-Fi they download by themselves.")
+            }
             .searchable(text: $search, prompt: "Street, number or project")
             .navigationDestination(for: String.self) { pn in
                 ProjectDetailScreen(app: app, projectNumber: pn,
@@ -65,8 +104,17 @@ struct ProjectListScreen: View {
             .refreshable { await reload() }
             .overlay { if loading && rows.isEmpty { ProgressView("Loading your projects…") } }
             .task { await reload() }
+            .onChange(of: app.syncRevision) {
+                rows = rows.map { r in var r = r; r.offline = app.cache.status(r.projectNumber); return r }
+            }
             .sheet(isPresented: $showAddressStart) { StartFromAddressSheet(app: app) }
         }
+    }
+
+    /// Every active project: new ones, missing drawings and updates. Finished projects are skipped.
+    private func downloadAll() {
+        app.lastSyncMessage = nil
+        if app.network.isOnline && !app.network.isUnmetered { askMobileData = true } else { app.syncProjects(all: true) }
     }
 
     private func detail(_ row: ProjectRow) -> String {
@@ -74,9 +122,10 @@ struct ProjectListScreen: View {
     }
 
     private func offlineLabel(_ row: ProjectRow) -> some View {
-        Label(row.offline.label, systemImage: row.offline.isReady ? "checkmark.icloud" : "icloud.and.arrow.down")
+        let s = app.syncStatus[row.projectNumber] ?? row.offline
+        return Label(s.label, systemImage: OfflineLook.icon(s))
             .font(.callout.weight(.semibold))
-            .foregroundStyle(row.offline.isReady ? Brand.success : Color.secondary)
+            .foregroundStyle(OfflineLook.color(s))
     }
 
     private func reload() async {
@@ -87,6 +136,7 @@ struct ProjectListScreen: View {
         rows = model.rows
         message = model.message
         loading = false
+        app.syncProjects()
     }
 }
 
@@ -152,6 +202,24 @@ struct StartFromAddressSheet: View {
                     Button("Start") { tryStart() }
                 }
             }
+        }
+    }
+}
+
+/// How a project's offline status looks (list and project screen).
+enum OfflineLook {
+    static func icon(_ s: OfflineStatus) -> String {
+        switch s {
+        case .updateAvailable: return "arrow.triangle.2.circlepath.icloud"
+        case .downloading: return "arrow.down.circle"
+        default: return s.isReady ? "checkmark.icloud" : "icloud.and.arrow.down"
+        }
+    }
+    static func color(_ s: OfflineStatus) -> Color {
+        switch s {
+        case .updateAvailable: return Brand.warning
+        case .downloading: return .secondary
+        default: return s.isReady ? Brand.success : .secondary
         }
     }
 }
