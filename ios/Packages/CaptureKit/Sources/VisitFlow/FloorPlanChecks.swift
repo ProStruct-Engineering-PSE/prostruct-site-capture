@@ -46,10 +46,11 @@ extension ReviewOutcome {
         // Drawing pins that can't be packaged as they are (Part C) block the same way, and point at their step.
         let pins = DrawingPins.sealBlockers(d)
         let extra = (FloorPlanChecks.sealBlockers(d) + pins).filter { !blocking.contains($0) }
-        guard !extra.isEmpty else { return self }
+        guard !extra.isEmpty else { return addingFramingChecks(d) }
         var t = targets
         let originWords = Set(BuildingSetup.missingOrigin(d))
         for m in extra { t[m] = ReviewTarget(step: pins.contains(m) ? .drawings : originWords.contains(m) ? .building : .rooms) }
         return ReviewOutcome(canSeal: false, blocking: blocking + extra, warnings: warnings, targets: t)
+            .addingFramingChecks(d)
     }
 }

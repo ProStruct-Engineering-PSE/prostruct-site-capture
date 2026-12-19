@@ -51,6 +51,9 @@ public func startCorrection(from old: VisitSession, newVisitID: String, in store
     d.measurements = o.measurements
     d.measurements.visitID = newVisitID
     d.measurements.measurements = carry(o.measurements.measurements)
+    // Framing placed on the plan is carried like every other record (nil stays nil: nothing was placed).
+    d.framingRuns = o.framingRuns.map(carry); d.sketchRooms = o.sketchRooms.map(carry)
+    d.framingToCheck = o.framingToCheck
     d.photos = o.photos.map { var p = $0; p.carriedFromVisit = p.carriedFromVisit ?? from; return p }
     d.notes = o.notes.map { var n = $0; n.carriedFromVisit = n.carriedFromVisit ?? from; return n }
     d.answers = o.answers.map { var a = $0; a.carriedFromVisit = a.carriedFromVisit ?? from; return a }

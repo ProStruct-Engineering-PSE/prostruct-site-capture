@@ -37,6 +37,12 @@ func flowSampleDraft() throws -> VisitDraft {
     d.site = try load(SiteFile.self, "site.json")
     d.measurements = try load(MeasurementsFile.self, "measurements.json")
     d.answers = answers.answers
+    // The optional framing file (round 3): the runs placed on the plan.
+    if FileManager.default.fileExists(atPath: coordSamplePackage.appendingPathComponent(PackageFormat.framingPlan).path) {
+        let framing = try load(FramingPlanFile.self, PackageFormat.framingPlan)
+        d.framingRuns = framing.runs
+        d.sketchRooms = framing.sketchRooms.isEmpty ? nil : framing.sketchRooms
+    }
     for item in cl.items { d.progress[item.id] = ItemProgress(status: item.status, reason: item.reason, captures: item.captures) }
     let fm = FileManager.default
     for name in try fm.contentsOfDirectory(atPath: coordSamplePackage.appendingPathComponent("photos").path).sorted()

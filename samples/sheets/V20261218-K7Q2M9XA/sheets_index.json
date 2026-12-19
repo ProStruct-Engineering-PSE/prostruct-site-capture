@@ -1,0 +1,116 @@
+{
+ "tool": "site-capture-sheets",
+ "draft": "DRAFT from Site Capture, not for construction",
+ "sheet_size_in": [
+  17,
+  11
+ ],
+ "project_number": "0000000001",
+ "visit_id": "V20261218-K7Q2M9XA",
+ "visit_date": "2026-12-18",
+ "visit_mode": "full",
+ "package_files_read": [
+  "floorplan.json",
+  "structure.json",
+  "site.json",
+  "measurements.json",
+  "checklist.json"
+ ],
+ "sheets": [
+  {
+   "page": 1,
+   "sheet": "E-1",
+   "title": "EXISTING FLOOR PLAN: first",
+   "file": "E-1_first.svg",
+   "scale": "3/16\" = 1'-0\"",
+   "frame": "floorplan",
+   "keyed_notes": 1,
+   "counts": {
+    "dimensions": 5,
+    "north_arrows": 1,
+    "openings": 3,
+    "rooms": 2,
+    "walls": 5
+   }
+  },
+  {
+   "page": 2,
+   "sheet": "E-1",
+   "title": "EXISTING FLOOR PLAN: second",
+   "file": "E-1_second.svg",
+   "scale": "3/16\" = 1'-0\"",
+   "frame": "floorplan",
+   "keyed_notes": 3,
+   "counts": {
+    "dimensions": 4,
+    "north_arrows": 1,
+    "openings": 1,
+    "rooms": 1,
+    "unknown_values": 2,
+    "walls": 4
+   }
+  },
+  {
+   "page": 3,
+   "sheet": "E-2",
+   "title": "FOUNDATION PLAN",
+   "file": "E-2_foundation.svg",
+   "scale": "3/16\" = 1'-0\"",
+   "frame": "floorplan",
+   "keyed_notes": 0,
+   "counts": {
+    "foundations": 3,
+    "north_arrows": 1,
+    "not_placed": 1,
+    "unknown_values": 36
+   }
+  },
+  {
+   "page": 4,
+   "sheet": "E-3",
+   "title": "FRAMING PLAN: first",
+   "file": "E-3_first.svg",
+   "scale": "3/16\" = 1'-0\"",
+   "frame": "floorplan",
+   "keyed_notes": 0,
+   "counts": {
+    "bearing_walls": 1,
+    "north_arrows": 1,
+    "not_placed": 2
+   }
+  },
+  {
+   "page": 5,
+   "sheet": "E-3",
+   "title": "FRAMING PLAN: second",
+   "file": "E-3_second.svg",
+   "scale": "3/16\" = 1'-0\"",
+   "frame": "floorplan",
+   "keyed_notes": 0,
+   "counts": {
+    "north_arrows": 1,
+    "not_placed": 3
+   }
+  },
+  {
+   "page": 6,
+   "sheet": "N-1",
+   "title": "NOT VERIFIED",
+   "file": "N-1_not-verified.svg",
+   "scale": null,
+   "frame": null,
+   "keyed_notes": 0,
+   "counts": {
+    "text_lines": 71
+   }
+  }
+ ],
+ "unknown_values_drawn": 38,
+ "not_verified": {
+  "checklist_closed_with_reason": 3,
+  "checklist_not_done": 1,
+  "checklist_not_needed_for_mode": 0,
+  "null_value_lines": 44,
+  "pins_cant_verify": 0
+ }
+}

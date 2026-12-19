@@ -261,7 +261,10 @@ What each answer does to the checklist item (one rule in the code: `PinClosing` 
 - The other steps list nothing twice: an item closed by a pin only shows "Closed by pin 3" on its usual card. "Undo
   skip" is not offered for it; the pin is changed on the drawing instead.
 - Review shows the count apart: "12 done · 3 skipped · 4 closed by a pin".
-- In the package: `drawing_pins.json` and the item field `closed_by_pins` (`docs/PACKAGE_SCHEMA.md` §4b).
+- Changing the visit type away from "Check existing drawings" keeps every pin and what it closed: only the step
+  **Check drawings** leaves the step list (change the type back to reach the pins again). The pins are still written
+  to the package.
+- In the package: `drawing_pins.json` and the item field `closed_by_pins` (`docs/PACKAGE_SCHEMA.md` §4c).
 
 **There is no "legalization" job type yet** (Hub has none that maps to it, see RISKS Q-18), so nothing suggests
 "Structure only" for it; the engineer picks it by hand.

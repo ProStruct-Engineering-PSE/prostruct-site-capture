@@ -16,7 +16,7 @@ Status: see the first line of [docs/PROGRESS.md](docs/PROGRESS.md).
 | `contracts/` | Package JSON schema, API contract, error codes, log events, stand-in list. Lead-owned | - |
 | `shared/checklists/` | Standard checklists per job type (DRAFT) | app + server |
 | `tools/validator/` | `validate_package.py`, which Utsav runs on any package | Python 3.10+, no extra packages |
-| `samples/packages/` | Made-up sample packages. **Fictional. Not a real project, house or person.** | - |
+| `samples/packages/` | Made-up sample packages: a full visit, its correction, a structure-only visit, and a check-existing-drawings visit with drawing pins. **Fictional. Not a real project, house or person.** | - |
 | `docs/` | Spec, architecture, phases, schema, hand-off, test plan, risks, decisions, progress | - |
 
 ## Quick start (Linux or Mac)

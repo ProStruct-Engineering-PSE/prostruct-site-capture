@@ -1,5 +1,6 @@
 #if os(iOS)
 import CaptureModels
+import FloorPlan
 import SwiftUI
 
 /// Draws a floor's walls, doors (brand green) and windows/openings (teal) in plan, scaled to fit, with room names and
@@ -9,6 +10,8 @@ struct PlanPreview: View {
     var openings: [Record<OpeningValues>]
     /// Rooms on this floor, for their names in the middle of each room.
     var rooms: [Record<RoomValues>] = []
+    /// Framing placed on this floor (`FramingDrawing.marks`): areas with a direction arrow, beams, posts, labels.
+    var marks: [FramingMark] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -61,6 +64,8 @@ struct PlanPreview: View {
                 let c = PlanPoint(xFt: xs.reduce(0, +) / Double(xs.count), yFt: ys.reduce(0, +) / Double(ys.count))
                 ctx.draw(Text(r.values.name).font(.footnote.weight(.semibold)).foregroundColor(.primary), at: screen(c))
             }
+            // Framing placed on the plan, over the walls (FramingPlanScreen.swift draws the same marks).
+            FramingMarksLayer.draw(ctx, marks: marks, screen: screen)
             let o = screen(PlanPoint(xFt: 0, yFt: 0))
             ctx.fill(Path(ellipseIn: CGRect(x: o.x - 6, y: o.y - 6, width: 12, height: 12)), with: .color(Brand.error))
             var arrow = Path()
@@ -98,6 +103,7 @@ struct PlanPreview: View {
         let others = openings.count - doors
         var text = "Floor plan: \(walls.count) walls, \(doors) doors, \(others) windows and openings"
         if !rooms.isEmpty { text += ". Rooms: " + rooms.map(\.values.name).joined(separator: ", ") }
+        if !marks.isEmpty { text += ". Framing: " + marks.map(\.label).joined(separator: ", ") }
         return text
     }
 }

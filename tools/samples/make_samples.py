@@ -21,6 +21,11 @@ from package 3's data (nothing scanned). It has the optional file drawing_pins.j
 (as drawn, different, can't verify, and a free note), three items closed by pins, and one "different" pin tied to a
 real record. Pin number 4 is missing on purpose: a deleted pin's number is never used again.
 
+Framing on the plan (framing_plan.json, optional file): package 1 places its members on the scanned plan (joists and
+ceiling joists as areas tied to rooms, the header as a line, the post as a point, the bearing wall by its wall ID, and
+the rafters as "position unknown" with a reason); package 2 carries that over; package 3 has the same members on the
+not-to-scale sketch grid (frame "sketch", method "estimated"), with two sketched rooms.
+
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.
 """
 import copy
@@ -80,6 +85,56 @@ def wall(i, floor, a, b, wt, thick, side, status="existing", bearing=None, beari
             "wall_type_id": wt, "thickness_in": thick, "height_ft": 8.0 if floor == "first" else 8.08,
             "side": side, "status": status, "removal_source": removal, "bearing": bearing,
             **ev(method, photos, at="17:12", null_reasons=nr, mbf={"thickness_in": "measured"} if thick else {})}
+
+
+def run(i, kind, member, floor, points, frame="floorplan", at="17:50", room=None, wall=None, sketch_room=None,
+        reasons=None):
+    """One framing run. Sizes, spacing and direction are NOT here: they stay on the member in structure.json."""
+    shape = {"joists": "area", "ceiling_joists": "area", "rafters": "area", "post": "point"}.get(kind, "line")
+    rec = {"id": f"FP-{i}", "kind": kind, "member_id": member, "wall_id": wall, "building_id": "B-1",
+           "floor_id": floor, "room_id": room, "shape": shape,
+           "points": None if points is None else [pt(*p) for p in points], "frame": frame}
+    if sketch_room:
+        rec["sketch_room_id"] = sketch_room
+    method = None if points is None else ("estimated" if frame == "sketch" else "seen")
+    return {**rec, **ev(method, at=at, null_reasons=reasons)}
+
+
+RAFTERS_UNKNOWN = {"points": "Rafters seen from the attic hatch only; where they stop over the plan was not followed"}
+
+
+def framing_plan_v1(v):
+    """Framing placed on the scanned plan (same frame as floorplan.json)."""
+    return {**header(v), "sketch_rooms": [], "runs": [
+        # Tapped the kitchen: the room's outline as it was on the plan at that moment, plus the room ID.
+        run(1, "joists", "J-1", "first", [(0, 0), (12.5, 0), (12.5, 30), (0, 30)], room="R-1"),
+        run(2, "ceiling_joists", "CJ-1", "second", [(0, 0), (40, 0), (40, 30), (0, 30)], room="R-3"),
+        run(3, "header", "H-1", "first", [(25, 0), (30, 0)]),
+        run(4, "post", "P-1", "first", [(12.5, 15)]),
+        # A bearing wall is the scanned wall itself: no points of its own, so no reason either.
+        run(5, "bearing_wall", None, "first", None, wall="W-5"),
+        run(6, "rafters", "RF-1", "second", None, reasons=RAFTERS_UNKNOWN),
+    ]}
+
+
+def framing_plan_v3(v, day):
+    """The same members on the sketch grid: no scan, so nothing here is a measured position."""
+    def sketch(i, name, points):
+        return {"id": f"SK-{i}", "name": name, "building_id": "B-1", "floor_id": "first",
+                "points": [pt(*p) for p in points], **ev("estimated", at="17:49")}
+
+    plan = {**header(v), "sketch_rooms": [
+        sketch(1, "Kitchen", [(0, 0), (12, 0), (12, 30), (0, 30)]),
+        sketch(2, "Living room", [(12, 0), (40, 0), (40, 30), (12, 30)])], "runs": [
+        run(1, "joists", "J-1", "first", [(0, 0), (12, 0), (12, 30), (0, 30)], "sketch", sketch_room="SK-1"),
+        run(2, "ceiling_joists", "CJ-1", "second", [(0, 0), (40, 0), (40, 30), (0, 30)], "sketch"),
+        run(3, "header", "H-1", "first", [(25, 0), (30, 0)], "sketch"),
+        run(4, "post", "P-1", "first", [(12, 15)], "sketch"),
+        run(5, "bearing_wall", None, "first", [(12, 0), (12, 30)], "sketch",
+            reasons={"wall_id": "No room scan on this floor"}),
+        run(6, "rafters", "RF-1", "second", None, "sketch", reasons=RAFTERS_UNKNOWN),
+    ]}
+    return json.loads(json.dumps(plan).replace("2026-12-18T", day + "T"))
 
 
 def build_visit_1():
@@ -436,7 +491,8 @@ def build_visit_1():
     structure["members"][0]["notes"] = ["NOTE_001"]
     structure["hardware"][0]["notes"] = ["NOTE_002"]
     data = {"floorplan.json": floorplan, "structure.json": structure, "site.json": site,
-            "measurements.json": measurements, "checklist.json": checklist, "site_answers.json": sa}
+            "measurements.json": measurements, "checklist.json": checklist, "site_answers.json": sa,
+            "framing_plan.json": framing_plan_v1(v)}
     manifest_base = {"format": "site-capture-package", "format_version": FV, "project_number": PROJECT,
                      "visit_id": v, "replaces": None, "date": "2026-12-18", "started_at": t("17:02"),
                      "ended_at": t("18:01"),
@@ -597,6 +653,7 @@ def build_visit_3(v1):
     panel.update({"wall_id": None, "null_reasons": {"wall_id": NO_SCAN}})
     site["utilities"] = [panel]
     data["measurements.json"]["measurements"] = []
+    data["framing_plan.json"] = framing_plan_v3(v, day)
 
     gone = {"IMG_010", "IMG_028", "IMG_029", "IMG_031", "IMG_032"}   # wall type, water heater, gas, shed, slope
     photos = {k: p for k, p in photos.items() if k not in gone}

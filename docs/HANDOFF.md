@@ -7,7 +7,7 @@
 | Complete packages in our bucket at `<project number>/<visit id>/`, `manifest.json` last | GCS bucket (see §4) |
 | Schema doc v0.1 (DRAFT) + JSON schemas | `docs/PACKAGE_SCHEMA.md`, `contracts/package-schema/v0.1/` |
 | Validator, Python 3.10+, standard library only | `tools/validator/validate_package.py <folder>` (exit 0 = valid) |
-| Made-up sample packages: a remodel, and a correction that replaces it | `samples/packages/` |
+| Made-up sample packages: a remodel (`V20261218-K7Q2M9XA`, a full visit), a correction that replaces it (`V20261222-P3R8T2WC`), a structure-only visit with no room scan (`V20261229-S5N4H8ZD`), and a check-existing-drawings visit with drawing pins (`V20270105-D7W3K9PB`) | `samples/packages/` |
 | `site_answers.json` in Utsav's 0.2-draft format in every package | each package |
 | Read-only service account for the bucket | from Talha after §4 |
 

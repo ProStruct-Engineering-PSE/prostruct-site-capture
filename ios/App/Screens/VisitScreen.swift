@@ -88,6 +88,7 @@ struct VisitScreen: View {
         .fullScreenCover(item: $vm.drawing, onDismiss: { vm.refresh() }) { r in
             PinDrawingScreen(vm: vm, request: r)
         }
+        .fullScreenCover(isPresented: $vm.framingOpen, onDismiss: { vm.refresh() }) { FramingPlanScreen(vm: vm) }
         .alert(vm.errorTitle, isPresented: Binding(get: { vm.errorMessage != nil }, set: { if !$0 { vm.errorMessage = nil } })) {
             Button("OK") { vm.errorMessage = nil }
         } message: { Text(vm.errorMessage ?? "") }

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="17in" height="11in" viewBox="0 0 1224 792" font-family="Helvetica, Arial, sans-serif">
+<title>E-3 FRAMING PLAN: first</title>
+<rect x="0" y="0" width="1224" height="792" fill="#ffffff"/>
+<g id="layer-frame">
+<polygon points="217,352 737,352 737,440 217,440" fill="none" stroke="#000000" stroke-width="0.8" stroke-dasharray="6 4"/>
+<polygon points="24,24 1200,24 1200,768 24,768" fill="none" stroke="#000000" stroke-width="1.2"/>
+<line x1="930" y1="24" x2="930" y2="768" stroke="#000000" stroke-width="0.8"/>
+</g>
+<g id="layer-text">
+<text x="477" y="392" font-size="10" text-anchor="middle" font-weight="bold">No framing is placed on a plan for this floor</text>
+<text x="477" y="406" font-size="8" text-anchor="middle">Sizes are listed at the right under 'Not placed on the plan'.</text>
+</g>
+<g id="layer-panel">
+<text x="938" y="39" font-size="7.5" font-weight="bold">NOT PLACED ON THE PLAN</text>
+<text x="938" y="48" font-size="7">H-1, span 5'-6&quot;: 4x10 HDR, runs x. Where: Over window O-2. Not placed: this</text>
+<text x="946" y="57" font-size="7">package has no framing_plan.json (framing positions were not recorded)</text>
+<text x="938" y="66" font-size="7">P-1, span 1'-8&quot;: 4x4 POST. Where: Crawl space under the kitchen/living room</text>
+<text x="946" y="75" font-size="7">wall, mid-length. Not placed: this package has no framing_plan.json (framing</text>
+<text x="946" y="84" font-size="7">positions were not recorded)</text>
+</g>
+<g id="layer-title">
+<text x="32" y="44" font-size="12" font-weight="bold">E-3  FRAMING PLAN: first</text>
+<text x="84" y="760" font-size="6.5">Arrows show the way the members run. Sizes and spacing come from structure.json; each member is on the floor the package files it under.</text>
+<polygon points="930,636 1200,636 1200,768 930,768" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="938" y="650" font-size="8.5" font-weight="bold">DRAFT from Site Capture, not for construction</text>
+<text x="938" y="672" font-size="9.5" font-weight="bold">E-3 FRAMING PLAN: first</text>
+<text x="938" y="685.7" font-size="7.5">Project number: 0000000001</text>
+<text x="938" y="697.4" font-size="7.5">Visit: V20261229-S5N4H8ZD</text>
+<text x="938" y="709.1" font-size="7.5">Visit date: 2026-12-29</text>
+<text x="938" y="720.8" font-size="7.5">Visit mode: structure_only</text>
+<text x="938" y="732.5" font-size="7.5">Engineer ID: ENG-0007</text>
+<text x="938" y="744.2" font-size="6.5">Sheet 4 of 6 Sheet size 17 x 11 in Package format 0.1</text>
+<line x1="930" y1="657" x2="1200" y2="657" stroke="#000000" stroke-width="0.6"/>
+</g>
+</svg>

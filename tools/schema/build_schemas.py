@@ -305,6 +305,28 @@ checklist = top("checklist.json", HEADER_REQ + ["job_type", "standard_list_versi
                                  "closed_by_pins": {"type": "array", "items": s(PIN_ID), "minItems": 1}}}),
 }, "Every checklist item with its status, reason if missed, and linked captures.")
 
+# Round 3, Part D1 (D-FP-1): framing placed on the plan. A whole new OPTIONAL file; a package without it is as before.
+# A run links to its member (sizes, spacing and direction stay in structure.json) and adds where it is. The rules the
+# schema can't say (which kind is which shape, when points may be null, which frame a floor uses) are in the validator.
+FRAMING_KINDS = ["joists", "ceiling_joists", "rafters", "beam", "girder", "header", "post", "bearing_wall"]
+framing_plan = top("framing_plan.json", HEADER_REQ + ["runs"], {
+    **HEADER,
+    # Rooms drawn by hand on the not-to-scale sketch grid (floors without a scan). Never measured rooms.
+    "sketch_rooms": arr(record("SK", {
+        "name": {"type": "string", "minLength": 2}, "building_id": idref("B"), "floor_id": {"enum": FLOOR_IDS},
+        "points": {"type": "array", "items": POINT, "minItems": 3},
+    })),
+    "runs": arr(record("FP", {
+        "kind": {"enum": FRAMING_KINDS},
+        "member_id": idref("(J|CJ|RF|BM|H|G|P)", nullable=True), "wall_id": idref("W", nullable=True),
+        "building_id": idref("B"), "floor_id": {"enum": FLOOR_IDS}, "room_id": idref("R", nullable=True),
+        "shape": {"enum": ["area", "line", "point"]},
+        # Same frame as floorplan.json when frame is "floorplan"; sketch-grid squares when it is "sketch".
+        "points": {"type": ["array", "null"], "items": POINT},
+        "frame": {"enum": ["floorplan", "sketch"]},
+    }, optional={"sketch_room_id": idref("SK")})),
+}, "Where framing is on the plan: runs that link to structure.members (or to a bearing wall). Optional file.")
+
 VISIT_MODES = ["full", "structure_only", "verify_drawings"]
 FILE_ENTRY = {"type": "object", "additionalProperties": False, "required": ["path", "bytes", "sha256", "content_type"],
               "properties": {"path": {"type": "string",
@@ -438,7 +460,7 @@ drawing_pins = top("drawing_pins.json", HEADER_REQ + ["drawings", "pins"], {
 
 SCHEMAS = {"manifest": manifest, "floorplan": floorplan, "structure": structure, "site": site,
            "measurements": measurements, "checklist": checklist, "photo": photo, "note": note,
-           "site_answers": site_answers, "drawing_pins": drawing_pins}
+           "site_answers": site_answers, "drawing_pins": drawing_pins, "framing_plan": framing_plan}
 
 
 def render(obj):

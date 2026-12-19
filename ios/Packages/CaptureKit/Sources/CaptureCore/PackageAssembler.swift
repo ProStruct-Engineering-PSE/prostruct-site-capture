@@ -104,6 +104,8 @@ public enum PackageAssembler {
             try put(PackageJSON.encode(d.structure), PackageFormat.structure)
             try put(PackageJSON.encode(d.site), PackageFormat.site)
             try put(PackageJSON.encode(d.measurements), PackageFormat.measurements)
+            // Optional file: only when framing was placed on the plan.
+            if let framing = d.framingPlanFile { try put(PackageJSON.encode(framing), PackageFormat.framingPlan) }
             let checklist = checklistFile(d)
             try put(PackageJSON.encode(checklist), PackageFormat.checklist)
             try put(SiteQuestionsFormat.writeAnswers(siteAnswersFile(d)), PackageFormat.siteAnswers)

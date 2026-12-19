@@ -18,6 +18,7 @@ iOS 17, iPad first, also runs on an iPhone in Debug builds.
 | `QuestionFormView.swift` | C-06 office (plan gen) question form |
 | `VisitListScreen.swift` | C-08 upload status, free up space; C-09 start a correction; link to a project |
 | `SettingsScreen.swift` | Version, engineer, stand-ins, server (Debug only), log and crash info |
+| `FramingPlanScreen.swift` | Round 3 D1: framing on the plan (full screen from the Structure card): tap a room, drag a line, direction by arrows or two taps, sketch grid when the floor has no scan. Logic in `VisitFlow/FramingPlacement.swift` and `FloorPlan/FramingPlan.swift` |
 | `VisitViewModel.swift` | The open visit for SwiftUI (wraps the visit writer) |
 | `CaptureBridge.swift` | The only file naming Agent B's capture views |
 | `DeviceServices.swift` | HTTPS file download, CoreLocation fix, device model |

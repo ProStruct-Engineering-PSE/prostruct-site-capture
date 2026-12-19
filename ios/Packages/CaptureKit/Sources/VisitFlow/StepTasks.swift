@@ -43,6 +43,8 @@ public struct StepTask: Equatable, Sendable, Identifiable {
         case walls
         case members([MemberType])
         case bearingWalls
+        /// Place framing on the floor plan (FramingPlacement.swift).
+        case framingPlan
         case foundation, sheathing, hardware, roofing, chimney
         /// What is under a new post location today (remodel, REM-4).
         case postSupport
@@ -394,6 +396,7 @@ public enum StepTasks {
             task("beams", "Beams and posts", "Headers and girders too", icon: "square.split.bottomrightquarter",
                  items: ["FR-3"], action: .members(beams), button: beamRecords.isEmpty ? "Add" : "Add another",
                  records: beamRecords, in: d),
+            FramingPlacement.card(d),
         ]
         var foundation = [
             task("foundation", "Foundation", "Type, footing, crawl space and anchor bolts", icon: "square.3.layers.3d.bottom.filled",

@@ -3,7 +3,7 @@ import Foundation
 // Drawing pins (round 3, Part C): "check existing drawings" visits. The engineer opens a drawing that was downloaded
 // with the project and drops a numbered pin where they checked something. Each pin says: as drawn, different (with the
 // corrected values), or can't verify (with a reason), plus a photo. Pins are written to the optional package file
-// `drawing_pins.json` (docs/PACKAGE_SCHEMA.md §4b).
+// `drawing_pins.json` (docs/PACKAGE_SCHEMA.md §4c).
 //
 // A pin's place is only ever where the engineer tapped: `x_frac` / `y_frac` are fractions of the page as it is shown
 // (0,0 = top-left corner, 1,1 = bottom-right). Nothing here computes or guesses a place.

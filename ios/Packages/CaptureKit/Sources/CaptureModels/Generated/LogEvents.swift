@@ -16,6 +16,8 @@ public enum LogEvent: String, CaseIterable, Codable, Sendable {
     case captureElementRemoved = "capture.element_removed"
     case captureFloorplanMerged = "capture.floorplan_merged"
     case captureFormSaved = "capture.form_saved"
+    case captureFramingPlaced = "capture.framing_placed"
+    case captureFramingRemoved = "capture.framing_removed"
     case captureMeasurementSaved = "capture.measurement_saved"
     case captureMediaRemoved = "capture.media_removed"
     case captureNoteSaved = "capture.note_saved"

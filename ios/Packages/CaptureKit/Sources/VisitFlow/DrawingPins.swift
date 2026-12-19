@@ -290,7 +290,7 @@ public enum DrawingPins {
               let task = StepTasks.groups(step, in: d).flatMap(\.tasks).first(where: { $0.itemIDs.contains(itemID) }),
               task.blocked == nil else { return nil }
         switch task.action {
-        case .gps, .photo, .scan, .walls, .bearingWalls, .question, .markDone, .yard: return nil
+        case .gps, .photo, .scan, .walls, .bearingWalls, .question, .markDone, .yard, .framingPlan: return nil
         default: return task.action
         }
     }

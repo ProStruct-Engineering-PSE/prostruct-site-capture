@@ -23,6 +23,8 @@ final class VisitViewModel {
     var scanning: ScanRequest?
     /// The drawing open for pins, when one is.
     var drawing: DrawingRequest?
+    /// "Framing on the plan" is open (full screen, so dragging on the plan never drags a sheet away).
+    var framingOpen = false
     /// UX-S4: GPS is being fetched, or the last try found nothing.
     private(set) var locating = false
     private(set) var gpsFailed = false

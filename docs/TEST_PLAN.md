@@ -107,7 +107,33 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Server accepts the optional field and refuses an unknown mode | `server/test/visits.test.ts` (integration uploads the structure-only sample; finalize rejects `visit_mode: "quick_look"`) | I |
 | Picker, "Optional for this visit" header, review line on a phone | DEVICE_TEST "Visit type" | D |
 
-## 3b. Drawing pins (round 3, Part C)
+## 3b. Framing on the plan (round 3, Part D1)
+
+| Requirement | Test | Kind |
+|---|---|---|
+| The file's shape; a run holds where, not what (no size, spacing or direction) | `FramingPlanModelTests.testRunHoldsWhereNotWhat`, `PackageRoundTripTests` (all three samples round-trip), `test_framing_plan.py::SamplesPass` | U |
+| Rules: IDs, member exists and matches the kind, shape and point counts, null position needs a reason, method, bearing wall rules, floor/building/room exist | `FramingPlanModelTests.testEveryBrokenRunIsCaught` (25 broken copies), `test_framing_plan.py::BrokenFramingFails` (23 tests) | U |
+| Sketch frame: required where a floor has no walls, forbidden where it has; always `estimated`; never mixed | `FramingPlanModelTests.testEveryBrokenSketchIsCaught`, `testFrameFollowsTheFloorsWalls`, `test_framing_plan.py::BrokenSketchFails` | U |
+| Old packages (no file) still pass; nothing placed writes no file | `test_old_package_without_the_file_still_passes`, `FramingPlanPackageTests.testNothingPlacedWritesNoFile`, `FramingPlanModelTests.testDraftSavedBeforeFramingExistedStillOpens` | U / I |
+| Warnings only: point far outside the walls; line across its member's direction | `test_framing_plan.py::Warnings` | U |
+| A touch lands on the same plan point at every zoom; plan y up, screen y down | `FramingPlanTests.testPlanYRunsUpAndScreenYRunsDown`, `testTapLandsWhereTouchedAtEveryZoom` | U (and D) |
+| Direction from two taps: degrees counter-clockwise from x, order of taps does not matter, 5 degree snap said on screen, never otherwise | `FramingPlanTests.testDirectionFromTwoTaps`, `testAxisSnapIsFiveDegreesAndIsSaidOutLoud` | U |
+| Room outline from walls longer than the room; no outline when walls don't close; tap finds the room and the wall | `FramingPlanTests.testRoomOutlineCutsLongSharedWalls`, `testRoomWithAGapHasNoOutline`, `testCornersThatAlmostMeetStillClose`, `testTapFindsTheRoomAndTheWall` | U |
+| What is drawn: arrow along the member's direction, labels like `2x8 @ 16"`, unknown size `size ?` | `FramingPlanTests.testMarksForTheFirstFloor`, `testArrowFollowsTheMembersDirection`, `testLabelsNeverGuessASize` | U |
+| Placing: tap a room, drag a line / area, tap a post; stored where drawn; nothing entered twice | `FramingPlacementTests.testTapARoomCopiesItsOutlineAndLinksTheMember`, `testDragLinePointAndRectangleAreStoredWhereDrawn`, `testGestureToPlace`, `testWrongShapeAndBadInputAreRefusedInPlainWords` | U |
+| Direction set on the plan is written to the member only | `FramingPlacementTests.testDirectionSetOnThePlanIsWrittenToTheMemberOnly`, `testSameDirectionWritesNothingSoACarriedValueKeepsItsOrigin` | U |
+| Bearing wall: "Confirmed bearing on site" marks the wall and adds a run with no geometry; the wall form keeps both in step | `FramingPlacementTests.testConfirmedBearingGoesThroughTheWallAndAddsARunWithNoGeometry`, `testWallFormKeepsThePlanInStep` | U |
+| Position unknown with a reason; "mark the rest" only when asked | `FramingPlacementTests.testPositionUnknownIsARunWithAReasonAndIsReplacedByARealPlacement`, `testMarkTheRestNotPlacedOnlyWhenAsked` | U |
+| Rescan: points never move; the run is flagged; the engineer chooses the new outline | `FramingPlanTests.testRescanThatMovesAWallFlagsTheRunAndMovesNothing`, `FramingPlacementTests.testUseTheRoomsOutlineNowIsTheEngineersChoice`, `FramingPlanModelTests.testRemovingARoomKeepsThePointsAndAsksForACheck` | U |
+| Deleting a member removes its runs; a removed wall takes its bearing run | `FramingPlacementTests.testDeletingAMemberRemovesItsRuns`, `FramingPlanModelTests.testRemovingAMemberRemovesItsRuns`, `testRemovingABearingWallRemovesItsRun` | U |
+| Sketch: no scan gives the sketch frame; not offered on a scanned floor; a floor scanned later blocks finishing until the sketch is removed | `FramingPlacementTests.testNoScanMeansSketchFrameAndEstimated`, `testSketchIsNotOfferedOnAScannedFloor`, `testFloorScannedAfterASketchBlocksFinishingUntilTheSketchIsRemoved` | U |
+| Card on Structure is optional and never counted; review line "Framing not placed on the plan: N" never blocks | `FramingPlacementTests.testCardOnTheStructureStepIsOptionalAndCountsPlacedMembers`, `testReviewSaysWhatIsNotPlacedAndNeverBlocksOnIt` | U |
+| Journaled (survives a crash), carried into a correction, written to the package, passes the Python validator | `FramingPlanPackageTests` (6 tests), `FramingPlanModelTests.testChangesAreJournaledAndApplied` | I |
+| Server stores the optional file like any other | `server/test/visits.test.ts` (integration upload of the three samples) | I |
+| Log events carry IDs and words only, never positions | `FramingPlacementTests.testDragLinePointAndRectangleAreStoredWhereDrawn`, `testDeletingARunLeavesTheMember` | U |
+| Touch accuracy, arrows against the real house, the sketch grid, sheets one at a time | DEVICE_TEST "Framing on the plan" | D |
+
+## 3c. Drawing pins (round 3, Part C)
 
 | Requirement | Test | Kind |
 |---|---|---|
@@ -133,7 +159,6 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Server stores the optional file | `server/test/visits.test.ts` (integration uploads the pinned sample and validates what was stored) | I |
 | Plan generator export does not trip over the new file | `tools/plangen_export/test_export.py` (`test_sample_packages_export` runs on every sample) | U |
 | A pin lands where tapped: zoomed in and out, page 2 and later, a rotated PDF page, an image; survives an app kill | DEVICE_TEST "Check drawings" | D |
-
 ## 4. Device checks for Talha (iPhone 14 Pro Max first, then the iPad)
 
 T-01 app installs and opens · T-02 sign in (stand-in account) · T-03 project list · T-04 download, then airplane mode,
