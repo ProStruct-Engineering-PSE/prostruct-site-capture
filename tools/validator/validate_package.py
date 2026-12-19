@@ -690,6 +690,8 @@ def check_drawing_pins(data, rep: Report):
             continue
         if not isinstance(p["item_id"], str) or p["item_id"] not in items:
             rep.err(where, f"checklist item '{p['item_id']}' is not in checklist.json")
+        elif items[p["item_id"]].get("source") == "plan_gen":
+            rep.err(where, f"checklist item '{p['item_id']}' is an office question: those are never pinned")
         status = p.get("status")
         if status is None:
             rep.err(where, "needs a status (confirmed, different or cant_verify)")
