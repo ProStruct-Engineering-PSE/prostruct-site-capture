@@ -54,6 +54,12 @@
 | Q-EXP-6 | Photos: the answer's `note` names photo IDs (`IMG_019`); the files stay in the package's `photos/` folder. How should photos reach you: the package folder next to the export, copies in the export folder, or links? | Utsav |
 | Q-EXP-7 | North: when the house is not square to true north the export turns the plan by quarter turns only and reports the angle left over (so "x east" is within 45 degrees). When north was not checked, nothing is rotated. Is that acceptable, or do you need the exact angle applied? | Utsav |
 | Q-EXP-8 | What else should the export carry in your frame: openings, rooms, floor levels, framing positions (`framing_plan.json`), drawing pins? Facts that are null are listed in `not_verified.json` with reasons; values without a field path (roof sheathing, Q-CL-4) under `no_field_path`. Do you read that file? | Utsav |
+| Q-SH-1 | Draft sheets (`tools/sheets/`, samples in `samples/sheets/`): who draws the existing-conditions sheets in future? Do the drafters start from these drafts, or does the plan generator draw them from the package and these are only a check? | Product owner, Utsav, drafters |
+| Q-SH-2 | Do the drafters want DXF (the CAD exchange file format) instead of, or as well as, PDF and SVG? The tool keeps a small scene model with layers, so a DXF writer could be added. Which layer names? | Drafters |
+| Q-SH-3 | Sheet size and scale: the tool uses 17 x 11 in and picks 1/4", 3/16", 1/8" or 1/16" = 1'-0". What are the office standards (sheet size, title block, text height, sheet numbering: we used E-1, E-2, E-3, N-1)? | Drafters |
+| Q-SH-4 | Dimensions on the floor plan are between stored wall line ends (centreline or face is open, Q-EXP-2). Should they be face-to-face outside dimensions instead, once the package says where a wall's line is? Are interior room dimensions wanted too? | Drafters, Utsav |
+| Q-SH-5 | Framing members are filed under a floor ID in the package ("second" for the joists over the first-floor rooms). The framing sheet follows the package. Is that the floor a drafter expects the member on, or should the sheets be "floor framing above first floor" style? | Drafters |
+| Q-SH-6 | The foundation plan puts girders and posts of the lowest floor on it and lists post support points in words. Is that enough, or should the app let the engineer place support points and chimneys on the plan? | Product owner, drafters |
 | Q-12 | The repo was made public to attach it. It holds company code (no secrets). Switch back to private once the Claude app is installed? | Talha |
 
 ## Risks
