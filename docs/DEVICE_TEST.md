@@ -303,6 +303,9 @@ Not run on a device yet. The demo project `0000000001` is a remodel, so it sugge
 
 - [ ] Open a project. Under **Job type** there is a section **Visit type** with three rows, each with one help line:
       **Everything**, **Structure only**, **Check existing drawings**. One row is marked "(suggested)" and is selected.
+      The help lines read: "Foundation, framing, roof and damage. Optional: room scans, wall types, floor levels, site
+      plan, utilities and tape checks." and "Drawings exist: check them on site with pins. Optional: room scans, wall
+      types and tape checks."
 - [ ] Change **Job type** to ADU: "(suggested)" moves to **Structure only**. To Remodel: back to **Everything**.
 - [ ] Tap **Structure only**, then **Start visit**. The step list shows 6 steps (Arrive, Building setup, Structure,
       Site, Office questions, Review and finish), then a header **Optional for this visit** with Rooms, Wall types,
@@ -316,13 +319,18 @@ Not run on a device yet. The demo project `0000000001` is a remodel, so it sugge
 - [ ] With no room scanned, open **Property lines** on Site: under **Taped from wall** a line says there is no wall
       to pick and it is saved without one. Type a distance, pick how you know the line, save: it saves. (On an ADU
       job this is how the two ADU distance cards get done without a scan.)
-- [ ] Open **Rooms** (under the optional header): the title says "Optional step"; scanning still works.
+- [ ] Open **Rooms** (under the optional header): the title says "Optional step", and on the right of **Rooms** it
+      says **Optional** in grey (never a green "Done" while nothing is scanned). Scanning still works.
 - [ ] Do the needed cards without scanning any room (skip what you can't do with ⋯ → **Can't do this**). Open
       **Review and finish**: nothing asks for a room scan, wall types, utilities or tape checks. One line reads
       "Not needed for this visit: N items". **Finish & lock visit** works.
 - [ ] Take one yard photo before finishing: the "Not needed" count goes down by one.
-- [ ] Tap the **Visit type** row → sheet **Visit type** → tap **Everything**: the sheet closes, the step list shows all
-      10 steps again, nothing you recorded is gone. Change back to **Structure only** the same way.
+- [ ] Tap the **Visit type** row → sheet **Visit type** → tap **Everything**. A question asks first: "Change to
+      Everything?" with a line like "12 more items needed. Nothing you recorded is deleted." and the buttons
+      **Change** and **Cancel**. Tap **Cancel**: nothing changes. Tap **Everything** again → **Change**: the sheet
+      closes, the step list shows all 10 steps again, nothing you recorded is gone. Change back to **Structure only**
+      the same way (the line then says how many items become optional).
+- [ ] In the sheet tap the type the visit already has: the sheet just closes, no question.
 - [ ] After **Finish & lock visit** the **Visit type** row is greyed out.
 - [ ] Visits → **+** (start from an address): the same **Visit type** section is there.
 - [ ] Upload the visit to the dev server (section D), then on the Mac:
@@ -343,10 +351,12 @@ or PNG) and a PDF whose page is rotated (a landscape sheet stored sideways).
       viewer on the project screen.
 - [ ] Tap **Add pin**. A bar at the top reads "Tap the place on the drawing." Tap a clear spot, for example the corner
       of a room. A sheet **New pin** opens.
+- [ ] In the sheet the item list offers only things a drawing can show (sizes, types, distances). **Location and
+      time**, photo items (house front, utilities, work area photos) and room scans are not in the list.
 - [ ] In the sheet: type in **Search** (for example "joist"), tap **Floor joists**. Three big rows appear: **As
       drawn**, **Different**, **Can't verify**. Tap **As drawn**. Tap **Take photo**, take one, come back. Tap **Save**.
-- [ ] A small numbered square "1" sits **exactly where you tapped**. Zoom in and out and scroll: it stays on that
-      spot of the drawing.
+- [ ] A round green marker "1" (about a fingertip wide, the number in the phone's plain font) sits **exactly where you
+      tapped**. Zoom in and out and scroll: it stays on that spot of the drawing and keeps the same size on screen.
 - [ ] Scroll to page 2 (or later), **Add pin**, tap there, pick another item, **Can't verify**, pick a reason, do not
       take a photo: pick one of the "no photo" reasons. **Save**. Marker "2" is on page 2 where you tapped.
 - [ ] Zoom far in, **Add pin**, tap: the marker is under your finger (not shifted).
@@ -359,6 +369,12 @@ or PNG) and a PDF whose page is rotated (a landscape sheet stored sideways).
       usual Foundation form opens on top. Fill it in and **Save**: you are back in the pin sheet and it reads
       "Saved: ...". Take a photo, **Save**.
 - [ ] Tap **Add pin**, tap, pick **Note only (no checklist item)**, type a note, photo, **Save**.
+- [ ] Tap just beside marker "1" (a finger's width away, not on it): the sheet **Pin 1** opens with what you entered.
+      Do this zoomed out and zoomed in. Tap **Cancel** without changing anything: it closes at once.
+- [ ] Open **Pin 1** again, type a reason or a note, tap **Cancel**: a question "Discard this pin?" offers **Discard
+      changes** and **Keep editing**. **Keep editing** keeps what you typed.
+- [ ] In **Pin 1** tap a photo thumbnail: the photo opens full size; close it: the pin sheet is still open with
+      everything you typed.
 - [ ] Tap marker "1": the sheet **Pin 1** opens with what you entered. Change **As drawn** to **Can't verify**, give a
       reason, **Save**. The **Pins** button (top right) lists every pin by name; tapping one opens it too.
 - [ ] Tap **Done**. The drawing's card now reads "4 pins" (or however many). Open **Structure**: the Floor joists card
@@ -379,7 +395,8 @@ or PNG) and a PDF whose page is rotated (a landscape sheet stored sideways).
 
 ## Framing on the plan (round 3 Part D1, NEEDS DEVICE TEST)
 
-Not run on a device, and the screen (`ios/App/Screens/FramingPlanScreen.swift`) has not been compiled on a Mac yet.
+Not run on a device. The screen (`ios/App/Screens/FramingPlanScreen.swift`) is compiled by the `ios-build` workflow on
+the macOS runners and photographed by the screenshot tour in the simulator; that is all.
 The arithmetic behind it (where a touch is on the plan, directions, outlines) is tested on Linux; whether a finger
 really lands where it should can only be seen on a phone.
 
@@ -398,12 +415,13 @@ and one post recorded on **Structure**):
       "Ceiling joists in ...", "Rafters in ...", "Post here" and **Start a line here**. Tap the joist you recorded:
       the room fills with a dashed outline, a label like `2x8 @ 16"` and a two-headed arrow. A sheet **On the plan**
       opens next.
-- [ ] In **On the plan** tap **Along y  ↑**: the arrow now points up and down the screen. Tap **Along x  →**: left and
-      right. **Check against the real joists**: stand in the room, hold the phone so the plan matches the room, and
+- [ ] In **On the plan** tap **Up and down on the plan  ↕**: the arrow now points up and down the screen. Tap
+      **Left to right on the plan  ↔**: left and right. **Check against the real joists**: stand in the room, hold the phone so the plan matches the room, and
       confirm the arrow runs the way the joists really run. Do this again in a room where the building's x direction
       is NOT across the phone (the plan is never rotated on screen).
 - [ ] Tap **Tap two points on the plan**, then tap two points along a joist. A bar shows what it read, for example
-      "Along x (you drew 3° off; within 5° counts as x)" with **Save**, **Keep 3° exactly** and **Cancel**. **Save**.
+      "Left to right on the plan (you drew 3° off; within 5° counts as left to right)" with **Save**, **Keep 3°
+      exactly** and **Cancel**. A diagonal reads like "At an angle: 30° up from left to right". **Save**.
       Then open **Structure**, the joist's own form: **Which way it runs** shows the same direction (it is stored
       there, once).
 - [ ] Drag across a doorway or along a wall: **What did you draw?** offers Beam, Girder, Header along the line and
@@ -422,8 +440,13 @@ and one post recorded on **Structure**):
 - [ ] Tap a placed run on the plan → "Here already" → **Remove from the plan**: it is gone from the plan and back in
       **Not placed yet**; the member is still on the Structure step.
 - [ ] Scan the room again so a wall moves: the plan still shows the old outline, in the warning colour, and
-      **Review and finish** shows "Framing to check, the plan changed since it was placed: 1". Open the run → **Use
-      the room's outline as it is now**.
+      **Review and finish** shows "Framing to check, the plan changed since it was placed: N". Open the area placed in
+      the room → **Use the room's outline as it is now**.
+- [ ] After that rescan, every post, beam and dragged area on that floor is listed too, with "This floor was scanned
+      again or re-aligned after this was placed. Check it." Nothing has moved. Open each → **Keep it where it is**
+      (or move it, or **Remove from the plan**). The Structure card reads "N to check: the plan changed" until done.
+- [ ] Tap **Mark all N "Not placed on the plan"**: the card on Structure reads "1 of 5 placed, 4 marked not placed"
+      (not "5 of 5 placed").
 - [ ] **Review and finish** shows one grey line "Framing not placed on the plan: N (...)" while members are left, and
       **Finish & lock visit** still works with it there.
 - [ ] The room scan screen's **Plan** preview shows the placed framing too.

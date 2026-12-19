@@ -1,5 +1,46 @@
 # Round 3 review
 
+## Fixes after Talha's decisions (20 Dec)
+
+Talha accepted all six recommendations of §5 (recorded as D-R3-1 to D-R3-6 in `docs/DECISIONS.md`). One fix per
+commit on `claude/site-capture-round3-review`; where the logic is in CaptureKit, the server or the Python tools, a
+test that failed first comes with it. Nothing here has been run on a device: everything on the phone is still
+**NEEDS DEVICE TEST**.
+
+| Commit | Fix |
+|---|---|
+| `f899f6b` | DECISIONS: D-R3-1..6. GO_LIVE §8: the round 3 server goes live **before** the round 3 app (the v1 server refuses every package with `visit_mode`) |
+| `af7906d` | D-R3-1: changing the visit type asks first: "Change to Everything?", "N more items needed. Nothing you recorded is deleted.", **Change** / **Cancel** |
+| `1bddf41` | D-R3-2: a pin can only be about a form or measurement item. The item picker, the pin sheet, the on-device check and the validator all refuse location and time, photo items, room scans and note items; parity test +4 cases (27 in all). Sample `V20270105-D7W3K9PB` changed to match (its two utility pins now a can't-verify pin on FR-4 and a note pin; the utility items closed by the engineer's reason); its sheets refreshed |
+| `0365575` | D-R3-3: a rescan of a room, or a re-alignment, flags every post, beam and dragged area placed on that floor "check it". Points never move; **Keep it where it is** clears one. An origin move keeps the flags |
+| `1e2c522` | D-R3-4: an optional step with nothing done says **Optional** in grey, never a green "Done" |
+| — | D-R3-5: no locating dimensions added to the sheets; still a question for Utsav and the drafters (Q-SH list) |
+| `5e0854d` | Visit type help text matches what each type makes optional |
+| `db2a4c6` | Pins: 34 pt on screen at every zoom, number in the system font, a tap within 22 pt opens the nearest pin |
+| `c4ad53f` | Photo strips (the pin sheet's and every form's) open the photo from Presenter.swift's host, not from the row |
+| `66449ad` | Pin sheet: **Cancel** with anything typed asks "Discard this pin?" (**Discard changes** / **Keep editing**) |
+| `abbefff` | Framing screen: "Left to right on the plan ↔", "Up and down on the plan ↕", "At an angle: 30° up from left to right". Stored data unchanged |
+| `0c16cca` | Framing card: members marked "Not placed on the plan" are not counted as placed ("1 of 5 placed, 4 marked not placed") |
+| `e4ea226` | REM-4: card and form both say "Under a new post" |
+| `d2902dc` | Small iPhone: wall picker and "How you got these values" put the answer on its own line (no more "No walls y…room first", "Seen, not…easured"); a disabled main button is grey with readable grey text in dark mode; "···" buttons 44 x 44 pt |
+| `240d841` | Demo server only: ADU-1 and ADU-2 filed under "ADU" with the real list's titles |
+| `4516498` | Screenshot tour: the visit-type sheet on iPhone (it scrolled under the bar before), the confirmation, the Optional badge, a pin opened by a tap, a beam and a post placed on the plan |
+
+**Still open** (need a package format change or a lead decision; not touched):
+
+| What | Severity |
+|---|---|
+| Two buildings: floor IDs are shared, so a pin can't say which building | later (contract change, lead) |
+| The server does not run the full validator at finalize | later (lead) |
+| Validator: `serves: ""`, a strength of 0 and duplicate IDs not reported; a `null` list crashes it (older than round 3) | later |
+| Sheets: no locating dimensions (D-R3-5) | waits for Utsav and the drafters |
+| Utsav's questions: Q-EXP-1..8, Q-SH-1..5, Q-PIN-2, RF-1's plan generator field | waits for Utsav |
+| A rescan can remove a record a pin points at; finishing is then refused with the checker's own words | later (known from round 3) |
+| `VisitMode.help` in CaptureModels (lead-owned) still holds the old words; it is no longer shown (the screen reads `VisitModes.help`) | lead may delete it |
+
+**Verdict:** VERDICT_LINE
+
+
 Independent review of round 3 (`claude/site-capture-round3`, head `9a36c27`). Everything below is on branch
 `claude/site-capture-round3-review`. Written 2026-12-19 by a reviewer who did not write round 3.
 
@@ -167,22 +208,34 @@ From Utsav: Q-EXP-1 to 8 (export conventions, especially whether thickness inclu
 
 ## 6. Phone test for Talha (in this order)
 
-Use the round 3 dev server (the v1 server refuses round 3 visits). Write down what you see at each step.
+Deploy order first: the round 3 dev server must be running (the v1 server refuses round 3 visits; GO_LIVE §8). Write
+down what you see at each step. The full lists are in `docs/DEVICE_TEST.md` ("Visit type", "Check drawings",
+"Framing on the plan").
 
 1. Sign in and open a project. Under **Visit type** pick **Everything**, then tap **Start visit**. Check the 10 steps
    are there as before.
-2. On the visit screen tap the **Visit type** row, then **Structure only**. Note: it changes at once, with no question (a
-   known problem). Check that Rooms now reads "Optional step". Change back to **Everything** and check nothing you
-   entered is gone.
+2. On the visit screen tap the **Visit type** row, then **Structure only**. A question appears: "Change to Structure
+   only?" with a line like "N items become optional. Nothing you recorded is deleted." Tap **Cancel**: nothing
+   changes. Do it again and tap **Change**. Open **Rooms**: the title says "Optional step" and the right side says
+   **Optional** in grey (not "Done"). Change back to **Everything** (the question says how many more items are
+   needed) and check nothing you entered is gone.
 3. **Rooms**: **Start scan**, scan two rooms. On the plan, set the origin corner.
-4. **Structure**: open **Framing on the plan**. Tap a room to place joists. Place a post (tap) and a beam (drag).
+4. **Structure**: open **Framing on the plan**. Tap a room to place joists. Drag to place a beam; tap to place a post.
+   In the sheet **On the plan** the direction buttons read **Left to right on the plan ↔** and **Up and down on the
+   plan ↕**.
 5. Go back to **Rooms** and set a *different* origin corner. Open **Framing on the plan** again: the post and the beam
-   must still sit at the same place on the building (this is the fix in `b90f373`).
-6. Start a new visit with **Check existing drawings** picked under **Visit type**. Open a downloaded PDF. Tap **Add pin**, tap the page, choose an
-   item, pick **Different**, type a value, take a photo, **Save**. Try to tap the pin again to edit it (expect it to be
-   hard: the pin is small). Use the **Pins** list if you can't.
-7. Add a pin with **Can't verify** and a reason. Finish the visit. Check the review lists the items closed by pins.
-8. Finish and upload one visit of each type. Tell the reviewer the visit IDs.
+   must still sit at the same place on the building.
+6. Scan one of the two rooms again. Open **Framing on the plan**: the post and the beam on that floor say "This floor
+   was scanned again or re-aligned after this was placed. Check it." Open each and tap **Keep it where it is**.
+7. Start a new visit with **Check existing drawings** picked under **Visit type**. Open a downloaded PDF. Tap **Add
+   pin**, tap the page. The item list does not offer **Location and time**, photo items or room scans. Choose an
+   item, pick **Different**, type a value, take a photo, **Save**. The pin is a round marker about a fingertip wide
+   with a plain number. Zoom in and out: it keeps its size. Tap just beside it: **Pin 1** opens.
+8. In **Pin 1** type a note and tap **Cancel**: "Discard this pin?" asks first (**Discard changes** / **Keep
+   editing**). Tap a photo thumbnail in the pin: the photo opens; close it: the pin sheet is still open.
+9. Add a pin with **Can't verify** and a reason. Finish the visit. Check the review lists the items closed by pins.
+10. On a remodel, Structure shows a card **Under a new post**; its form has the same title.
+11. Finish and upload one visit of each type. Tell the reviewer the visit IDs.
 
 ## 7. Where things are
 

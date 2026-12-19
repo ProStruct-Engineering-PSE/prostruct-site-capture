@@ -36,6 +36,19 @@ with many labels (`afd0958`). New parity test: the on-device check and the valid
 too small to tap on an iPhone. Decisions for Talha are in the report §5. `make test` green on the review head (Swift
 637, server 227, Python suites).
 
+### Round 3 fixes after Talha's decisions (2026-12-20, branch `claude/site-capture-round3-review`)
+
+Talha accepted all six recommendations (D-R3-1..6 in DECISIONS). Done, one commit each (list in
+`docs/ROUND3_REVIEW.md`, top section): visit-type change asks first (Change / Cancel); pins only on form and
+measurement items (picker, pin sheet, on-device check, validator; parity test 27 cases); a rescan or re-alignment flags
+every post, beam and dragged area on that floor ("Keep it where it is"); an empty optional step says "Optional" in
+grey; help text per visit type; pins 34 pt at every zoom, system font, tap within 22 pt; photo strips open through
+Presenter.swift; Cancel on a typed pin asks; plain framing direction words; "not placed" not counted as placed; "Under
+a new post" everywhere; small-iPhone truncation, dark-mode disabled button, 44 pt "···"; demo ADU items under "ADU";
+GO_LIVE: round 3 server before the round 3 app. All of it **NEEDS DEVICE TEST**. Still open: two-building floor IDs,
+the server running the full validator at finalize, old validator gaps, sheet locating dimensions (Utsav), Utsav's
+questions. Not merged into v1: Talha decides.
+
 ### Round 3 review (2026-12-19): fixed
 
 - **A**: office answers now write the new optional values to the record (and refuse a value that does not fit); the
@@ -334,3 +347,6 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-19: Round 3 complete at `ae63c57`: ci and ios-build green. Next: Talha's device test of the round 3
   sections, Utsav's answers, then decide on the open review findings.
 - 2026-12-19: Independent round 3 review on `claude/site-capture-round3-review`: 4 data fixes with failing-first tests, parity test, docs; report in `docs/ROUND3_REVIEW.md` (merge after the visit-type confirmation and pin-size screen fixes).
+- 2026-12-20: Round 3 fixes after Talha's decisions on `claude/site-capture-round3-review` (15 commits, failing-first
+  tests where the logic is in CaptureKit or the validator); ROUND3_REVIEW top section, §6 phone test, DEVICE_TEST
+  and GO_LIVE updated. `make test` green locally (Swift 650, server 227, Python suites). Next: Talha's device test.
