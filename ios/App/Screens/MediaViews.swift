@@ -95,6 +95,12 @@ struct PhotoDetailSheet: View {
     @State private var confirmDelete = false
     @State private var problem: String?
 
+    /// Written out: the private state above would make the built-in initializer private to this file, and the sheet
+    /// also opens from Presenter.swift's host.
+    init(vm: VisitViewModel, photoID: String, onRemoved: @escaping () -> Void = {}) {
+        self.vm = vm; self.photoID = photoID; self.onRemoved = onRemoved
+    }
+
     var body: some View {
         NavigationStack {
             List {
