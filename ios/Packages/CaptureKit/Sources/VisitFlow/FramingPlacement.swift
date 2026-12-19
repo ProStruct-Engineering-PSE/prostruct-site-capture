@@ -83,6 +83,10 @@ public enum FramingPlacement {
         default:
             throw fail("\(member.values.type.label): place it as \(shapeWords(kind.shape)).")
         }
+        // Round 3 review: a position that is not a number (or is infinite) is never saved.
+        if let pts = points, pts.contains(where: { !$0.xFt.isFinite || !$0.yFt.isFinite }) {
+            throw fail("That spot is not on the plan. Tap the plan again.")
+        }
         let mine = d.runs.filter { $0.values.memberID == memberID }
         if reason != nil, mine.contains(where: { $0.values.points != nil && $0.id != replacing }) {
             throw fail("This is already placed on the plan. Delete that placement first.")
@@ -197,6 +201,9 @@ public enum FramingPlacement {
         guard FramingRules.frame(buildingID: buildingID, floor: floor, in: d) == .sketch else {
             throw fail("This floor is scanned: tap the wall itself.")
         }
+        guard [a, b].allSatisfy({ $0.xFt.isFinite && $0.yFt.isFinite }) else {
+            throw fail("That spot is not on the plan. Tap the plan again.")
+        }
         let pts = [FramingGeometry.stored(a), FramingGeometry.stored(b)]
         guard hypot(b.xFt - a.xFt, b.yFt - a.yFt) >= FramingGeometry.minTapDistanceFt, pts[0] != pts[1] else {
             throw fail("The two ends are in the same place. Drag a longer line.")
@@ -224,6 +231,9 @@ public enum FramingPlacement {
             throw fail("This floor is scanned: its rooms come from the scan.")
         }
         guard let clean = name.nonEmpty, clean.count >= 2 else { throw fail("Give the room a name.") }
+        guard [a, b].allSatisfy({ $0.xFt.isFinite && $0.yFt.isFinite }) else {
+            throw fail("That spot is not on the plan. Tap the plan again.")
+        }
         guard let pts = FramingGeometry.rectangle(a, b) else { throw fail("Drag a bigger room.") }
         let stamp = saver.stamp
         let id = FramingRules.nextSketchRoomID(d)
