@@ -107,11 +107,18 @@ with an approve column). Also to decide there: which items a "Check existing dra
 ## 8. Round 3 on the phone (Talha)
 
 Round 3 is on the branch `claude/site-capture-round3`, not on `claude/site-capture-v1`, and Render deploys the v1
-branch. Nothing in round 3 changes the server's API: the server already accepts the new optional package files. Order:
+branch. Round 3 adds no endpoint to the server's API, and the server stores the new optional package files
+(`framing_plan.json`, `drawing_pins.json`) like any other file. But the server checks every manifest against the
+manifest schema of the branch it runs, and only the round 3 branch knows the new optional field `visit_mode`, which
+the round 3 app writes in every visit. So **a server running the v1 branch (Render today) refuses every round 3
+visit when it is finalized** (error `PACKAGE_INVALID`), and it serves the checklist without the round 3 items. Test
+round 3 against the dev server on the Mac, started from the round 3 checkout (`docs/DEVICE_TEST.md` section D). Order:
 
-1. Build the app from `claude/site-capture-round3` and run the round 3 sections of `docs/DEVICE_TEST.md`.
+1. Build the app from `claude/site-capture-round3` and run the round 3 sections of `docs/DEVICE_TEST.md`, with the
+   dev server from the same checkout.
 2. Report what fails; Claude fixes it on the same branch.
-3. When it passes, the branch is merged into the v1 work (one pull request, opened only when Talha asks).
+3. When it passes, the branch is merged into the v1 work (one pull request, opened only when Talha asks). Render then
+   deploys the server with the round 3 schema; until that deploy is live, do not use a round 3 app against Render.
 
 ## 9. Plan generator hand-off (Utsav)
 

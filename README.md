@@ -16,6 +16,9 @@ Status: see the first line of [docs/PROGRESS.md](docs/PROGRESS.md).
 | `contracts/` | Package JSON schema, API contract, error codes, log events, stand-in list. Lead-owned | - |
 | `shared/checklists/` | Standard checklists per job type (DRAFT) | app + server |
 | `tools/validator/` | `validate_package.py`, which Utsav runs on any package | Python 3.10+, no extra packages |
+| `tools/plangen_export/` | `export.py`: writes a package's walls and facts in the plan generator's conventions. Draft, not agreed yet ([docs/PLANGEN_HANDOFF_PROPOSAL.md](docs/PLANGEN_HANDOFF_PROPOSAL.md)) | Python 3.10+, no extra packages |
+| `tools/sheets/` | `make_sheets.py`: draws draft existing-conditions sheets (SVG and PDF) from a package. Draft, not for construction | Python 3.10+, no extra packages |
+| `samples/plangen_export/`, `samples/sheets/` | Output of those two tools for the sample packages, checked by `make test-tools` | - |
 | `samples/packages/` | Made-up sample packages: a full visit, its correction, a structure-only visit, and a check-existing-drawings visit with drawing pins. **Fictional. Not a real project, house or person.** | - |
 | `docs/` | Spec, architecture, phases, schema, hand-off, test plan, risks, decisions, progress | - |
 
