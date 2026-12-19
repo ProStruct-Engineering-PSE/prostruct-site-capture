@@ -96,6 +96,14 @@ struct ScanRequest: Identifiable {
     var id: String { floor.rawValue }
 }
 
+/// A downloaded drawing open for pins, as a full-screen cover (check-existing-drawings visits). The pin sheet opens
+/// from that screen (DrawingPinViews.swift), never from a row.
+struct DrawingRequest: Identifiable {
+    let file: CachedFile
+    let url: URL
+    var id: String { file.fileID }
+}
+
 extension EditTarget {
     /// The form that edits a saved record.
     @MainActor static func record(_ id: String, in d: VisitDraft) -> EditTarget? {

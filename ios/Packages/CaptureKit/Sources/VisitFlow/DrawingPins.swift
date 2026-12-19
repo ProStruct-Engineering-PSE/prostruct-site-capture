@@ -381,6 +381,16 @@ public enum DrawingPins {
         return "Checked on the drawings: \(n) pin\(n == 1 ? "" : "s"), \(closed) item\(closed == 1 ? "" : "s") closed by a pin"
     }
 
+    /// The line under the review's ring: "12 done · 3 skipped · 4 closed by a pin". `closed` = every item closed
+    /// with a reason; the ones pins closed are named apart, because nobody skipped them.
+    public static func countsLine(done: Int, closed: Int, in d: VisitDraft) -> String {
+        let byPin = min(pinClosedCount(d), closed), skipped = closed - byPin
+        var parts = ["\(done) done"]
+        if skipped > 0 { parts.append("\(skipped) skipped") }
+        if byPin > 0 { parts.append("\(byPin) closed by a pin") }
+        return parts.joined(separator: " · ")
+    }
+
     /// Items closed by pins (they count as closed, but are not "skipped").
     public static func pinClosedCount(_ d: VisitDraft) -> Int {
         d.checklist.filter { PinClosing.isPinClosed($0.id, in: d) }.count
@@ -437,7 +447,10 @@ public enum PinClosing {
         let numbers = pins.map { String($0.number) }
         let list = numbers.count == 1 ? numbers[0]
             : numbers.dropLast().joined(separator: ", ") + " and " + (numbers.last ?? "")
-        return ("Closed by pin\(numbers.count == 1 ? "" : "s") \(list)", pins.allSatisfy { $0.status == .confirmed })
+        // An item of the same card that the engineer skipped by hand keeps the card on the "skipped" dash.
+        let skippedByHand = itemIDs.contains { d.progress[$0]?.status == .closedWithReason && !isPinClosed($0, in: d) }
+        return ("Closed by pin\(numbers.count == 1 ? "" : "s") \(list)",
+                !skippedByHand && pins.allSatisfy { $0.status == .confirmed })
     }
 
     /// The changes that bring the checklist (and each "different" pin's copy of its values) in step with the pins.

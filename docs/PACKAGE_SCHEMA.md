@@ -3,7 +3,8 @@
 **Status: DRAFT until Utsav has loaded a sample package in psdraft and confirmed it.** Any change after that bumps
 `format_version`. Machine-readable schemas: `contracts/package-schema/v0.1/*.schema.json`. Validator:
 `tools/validator/validate_package.py`. Full made-up example: `samples/packages/0000000001/V20261218-K7Q2M9XA/`
-(a full visit), its correction `V20261222-P3R8T2WC/`, and a structure-only visit `V20261229-S5N4H8ZD/` (§4a).
+(a full visit), its correction `V20261222-P3R8T2WC/`, a structure-only visit `V20261229-S5N4H8ZD/` (§4a), and a
+check-existing-drawings visit with drawing pins `V20270105-D7W3K9PB/` (§4b).
 
 Where this differs from `docs/SPEC.md`, the plan gen requirements win (listed in `docs/DECISIONS.md` D-02..D-09).
 
@@ -18,6 +19,7 @@ Where this differs from `docs/SPEC.md`, the plan gen requirements win (listed in
   measurements.json    every typed tape measurement
   checklist.json       every checklist item: status, reason if missed, linked captures
   site_answers.json    answers to plan gen's site questions (Utsav's format "site-answers" 0.2-draft)
+  drawing_pins.json    OPTIONAL: numbered pins on downloaded drawings (only when the visit has pins, §4b)
   photos/IMG_001.jpg   full-resolution photo   + photos/IMG_001.json (its tags)
   scans/R-1.usdz       one RoomPlan room scan  + scans/R-1.json (Apple's raw room data, evidence only)
   floorplan_first.usdz merged 3D plan per floor (evidence only)
@@ -182,7 +184,8 @@ merged plan) and `difference_in`.
 schema_version}`), `items[]`: `id`, `source` (`standard`, `plan_gen`, `fable`), `section`, `title`, `how`
 (`scan`, `photo`, `measurement`, `note`, `form`), `required`, `status` (`done`, `closed_with_reason`, `not_done`),
 `reason`, `captures` (IDs of photos, notes, scans, elements). Optional per item: `mode_scope`
-(`"optional_for_mode"`), only on an item the visit mode made optional, see §4a.
+(`"optional_for_mode"`), only on an item the visit mode made optional, see §4a; `closed_by_pins` (pin IDs), only on an
+item that drawing pins closed, see §4b (then `captures` holds those pin IDs too).
 
 ## 4a. Visit modes (optional fields, added after the first draft)
 
@@ -247,12 +250,76 @@ scan frame is v2), `width_px`, `height_px`.
 `id`, `audio_file`, `recorded_at`, `recorded_by`, `duration_s`, `room_id`, `photo_id`, `checklist_item_id`,
 `transcript` (on-device, or null + reason), `locale`.
 
+## 4b. Drawing pins: `drawing_pins.json` (optional file, added after the first draft)
+
+For jobs where drawings of the house already exist. The engineer opens a drawing that was downloaded with the project
+and drops a numbered **pin** (a marker) on the place they checked. Each pin says one of three things: the house is
+**as drawn**, it is **different** (with the corrected values), or it **can't be verified** (with a reason), plus a
+photo. The app makes pins in a "Check existing drawings" visit (`visit_mode: "verify_drawings"`), but the file is
+valid in any visit mode.
+
+- The file is **optional**. It is written only when the visit has at least one pin, and is then listed in
+  `manifest.json` `files` like every other file. A package without it is a package without pins.
+- **The drawing itself is not in the package.** `drawings[]` says which Design Hub file was pinned and which version
+  of it: `file_id` (Hub's file ID, never the file's name: names can contain client names), `kind` (`pdf` or
+  `image`), `pages`, and `bytes` + `updated_at` (the size and Hub's "last changed" time when the drawing was
+  downloaded). A value that is not known is null with a reason in the drawing's `null_reasons`.
+- **A pin is only ever where the engineer tapped.** `x_frac` and `y_frac` are fractions of the page **as shown**:
+  0,0 is the top-left corner, 1,1 the bottom-right corner (so 0.5, 0.5 is the middle). For a PDF this is the page's
+  visible box (the "crop box") after the page's own rotation is applied, which is what any PDF viewer shows. `page`
+  starts at 1. Nothing computes, snaps or guesses a place.
+
+Each pin in `pins[]`:
+
+| Field | Meaning |
+|---|---|
+| `id`, `number` | `PIN-3` and 3. A deleted pin's number is never used again in the visit, so numbers can have gaps. |
+| `drawing_file_id`, `page`, `x_frac`, `y_frac` | Where the pin is (see above). |
+| `item_id` | The checklist item the pin is about, or null for a **note pin** (something seen that no item asks for). One pin is about at most one item; one item may have several pins. Office (plan gen) questions are never pinned. |
+| `status` | `confirmed` (as drawn), `different`, `cant_verify`. Null only on a note pin. |
+| `values`, `element_ids` | Only for `different`: `element_ids` names the record that holds the corrected values (e.g. `F-2` in `structure.json`), and `values` is a copy of the fields entered in that correction, with the record's field names. **Same value, two places:** each `values` field that exists on the record must be equal to it (the same rule as for site answers); the validator fails the package otherwise. For an item with no typed form, both are empty and `note` says what differs. |
+| `reason` | Only for `cant_verify`: why. |
+| `photos`, `photo_null_reason` | Photo IDs. Every pin asks for a photo; with none, `photo_null_reason` says why (the field is left out when there is a photo). |
+| `note` | Free words, or null. Required on a note pin. |
+| `recorded_by`, `recorded_at`, `carried_from_visit` | Who and when; `carried_from_visit` only in a correction, as on records. |
+
+**How a pin closes a checklist item** (`checklist.json`), so an old reader still reads the item correctly and a new
+reader can tell "confirmed against the drawing" from "could not check":
+
+- `confirmed`: the drawing's value is **not** typed into the package (nobody entered it, and we never copy values
+  from a drawing). The item is therefore not `done`: it is `closed_with_reason`, the reason names the pin
+  ("Confirmed as drawn: pin 3 on drawing FILE-1, page 2"), and the item carries the optional field
+  **`closed_by_pins`** with the pin IDs. Look the pins up here to see their `status`.
+- `cant_verify`: the same, with the engineer's reason in the text ("Can't verify against the drawing: pin 4 on
+  drawing FILE-1, page 1: Closet was locked").
+- `different`: the corrected values are saved as a normal record, so the item is `done` the normal way. It has no
+  `closed_by_pins`; the pin's ID is in the item's `captures` next to the record's ID.
+- An item that has a pin but is `done` by its own evidence, or that the engineer closed with a reason of their own,
+  has no `closed_by_pins`. Evidence always wins over a pin.
+- Floor levels confirmed as drawn (item FL-1): the floors are still listed in `floorplan.json` (members point at
+  them), with the level values null and the pin's reason, never a value from the drawing.
+
+```json
+{"id": "PIN-2", "number": 2, "drawing_file_id": "FILE-SAMPLE-1", "page": 2, "x_frac": 0.18, "y_frac": 0.47,
+ "item_id": "FN-3", "status": "different", "values": {"anchor_bolt_spacing_in": 48}, "reason": null,
+ "photos": ["IMG_020"], "element_ids": ["F-2"], "recorded_by": "ENG-0007",
+ "recorded_at": "2027-01-05T17:33:00Z", "note": "Drawing S1 shows 72 in on centre at this wall"}
+```
+
+Validator rules: the schema; `x_frac` and `y_frac` within 0..1; `page` at least 1 and not past `pages` when that is
+known; pin IDs and numbers unique, `id` = `PIN-<number>`; the drawing is in `drawings[]`; `item_id` is in
+`checklist.json`; photos exist; `confirmed` has no values, `cant_verify` has a reason, `different` has values with
+their record (or a note); a note pin has a note and nothing else; an item's `closed_by_pins` names pins of this file
+that are about that item, and only on a `closed_with_reason` item; a `PIN-` ID in `captures` exists; a manifest that
+lists the file must have it, and a file on disk must be listed (the rule for every file); no phone numbers or
+emails in any text. Sample: `samples/packages/0000000001/V20270105-D7W3K9PB/`.
+
 ## 5. ID prefixes
 
 `B-` building · `WT-` wall type · `W-` wall · `O-` opening · `R-` room · `J-` joist · `CJ-` ceiling joist · `RF-`
 rafter · `BM-` beam · `H-` header · `G-` girder · `P-` post · `ST-` stud · `F-` foundation · `SH-` sheathing · `HW-`
 hardware · `CH-` chimney · `RC-` roofing · `PS-` what is under a new post location · `GS-` ground slope · `PL-` property line · `NS-` nearby structure · `U-`
-utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note.
+utility · `M-` measurement · `IMG_` photo · `NOTE_` voice note · `PIN-` drawing pin.
 
 ## 6. Example (abridged; the full package is in `samples/`)
 

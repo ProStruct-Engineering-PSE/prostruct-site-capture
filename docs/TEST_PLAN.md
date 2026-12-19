@@ -107,6 +107,33 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Server accepts the optional field and refuses an unknown mode | `server/test/visits.test.ts` (integration uploads the structure-only sample; finalize rejects `visit_mode: "quick_look"`) | I |
 | Picker, "Optional for this visit" header, review line on a phone | DEVICE_TEST "Visit type" | D |
 
+## 3b. Drawing pins (round 3, Part C)
+
+| Requirement | Test | Kind |
+|---|---|---|
+| A tap becomes fractions of the page; a tap outside is refused, never moved onto the page; the same place at any zoom | `PinGeometryTests.testTapBecomesFractionsOfThePageFromItsTopLeft`, `testTapOutsideThePageIsRefusedNeverMovedOntoIt`, `testFractionsGoBackToTheSamePointAtAnyZoom` | U |
+| PDF page space (origin bottom-left), a box not at 0,0, rotated pages (90, 180, 270), and back | `PinGeometryTests.testPDFPageSpaceStartsAtTheBottomLeft`, `testRotatedPDFPageGivesFractionsOfThePageAsShown`, `testPDFPointRoundTripsForEveryRotation` | U |
+| A place outside the page can't be journaled or saved | `DrawingPinClosingTests.testAPinIsOnlyEverOnThePage` | U |
+| Pin numbers are stable and never reused | `DrawingPinClosingTests.testNumbersAreStableAndNeverUsedAgain`, `DrawingPinPackageTests.testPinsSurviveAnAppKill` | U, I |
+| As drawn: closed with a reason that names the pin, `closed_by_pins`, no value typed; card says "Closed by pin 3" | `DrawingPinClosingTests.testConfirmedPinClosesTheItemWithAReasonThatNamesThePin` | U |
+| Can't verify needs a reason | `testCantVerifyNeedsAReasonAndClosesWithIt` | U |
+| Different: the item's own form, a normal record, item done by it, the pin's values follow the record | `testDifferentPinSavesANormalRecordAndTheItemIsDoneByIt`, `testWhichTypedFormADifferentPinUses` | U |
+| Different with no typed form: a note | `testDifferentWithoutATypedFormIsSaidInWords` | U |
+| Evidence beats a pin, both ways | `testEvidenceBeatsAPinAndComesBackWhenTheEvidenceGoes` | U |
+| Removing a pin reopens the item unless another pin closes it; editing a pin moves the closure | `testRemovingAPinReopensItsItemUnlessAnotherPinStillClosesIt`, `testEditingAPinMovesItsClosureToTheNewItemOrStatus` | U |
+| A hand-written reason is never replaced; "Undo skip" refused on a pin-closed item | `testAReasonTheEngineerGaveIsNeverReplacedByAPin` | U |
+| Note pin; photo or a reason on every pin; a deleted photo blocks finishing with the pin named | `testFreeNotePinNeedsANoteAndTouchesNoItem`, `testEveryPinAsksForAPhotoOrWhyThereIsNone` | U |
+| Item picker: open items, items with a pin, search; no office questions | `testItemPickerListsOpenItemsAndOnesThatAlreadyHaveAPin` | U |
+| The step: third in the mode, never blocks, cards per downloaded drawing, version without the file name | `testDrawingCardsAndTheStep`, `VisitModeStepTests.testStepsForEachMode` | U |
+| Logs: IDs and counts only | `testLogsCarryIDsAndCountsOnly` | U |
+| Pins survive an app kill (journal replay) | `DrawingPinPackageTests.testPinsSurviveAnAppKill` | I |
+| A visit with pins seals, assembles and passes the Python validator; a correction carries the pins | `DrawingPinPackageTests.testVisitWithPinsSealsAssemblesAndPassesTheValidator` | I |
+| No pins: no file; old drafts and old packages unchanged | `testVisitWithoutPinsWritesNoPinFile`, `testModelsReadAndWriteTheFileShape`, `test_drawing_pins.py` (`test_packages_without_the_file_still_pass`) | U |
+| Package rules, in the validator and mirrored on the device | `tools/validator/test_drawing_pins.py` (sample passes, 48 broken copies fail, wrong shapes never crash it), `DrawingPinPackageTests.testPackageCheckerMirrorsTheValidatorsPinRules` | U |
+| Server stores the optional file | `server/test/visits.test.ts` (integration uploads the pinned sample and validates what was stored) | I |
+| Plan generator export does not trip over the new file | `tools/plangen_export/test_export.py` (`test_sample_packages_export` runs on every sample) | U |
+| A pin lands where tapped: zoomed in and out, page 2 and later, a rotated PDF page, an image; survives an app kill | DEVICE_TEST "Check drawings" | D |
+
 ## 4. Device checks for Talha (iPhone 14 Pro Max first, then the iPad)
 
 T-01 app installs and opens · T-02 sign in (stand-in account) · T-03 project list · T-04 download, then airplane mode,

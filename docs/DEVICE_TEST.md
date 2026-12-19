@@ -323,6 +323,53 @@ Not run on a device yet. The demo project `0000000001` is a remodel, so it sugge
       `python3 tools/validator/validate_package.py <the stored package folder>` prints VALID, and `manifest.json` has
       `"visit_mode": "structure_only"`.
 
+## Check drawings: pins on a downloaded drawing (round 3, NEEDS DEVICE TEST)
+
+Not run on a device yet, and not compiled on this machine: the screens are in `ios/App/Screens/DrawingPinViews.swift`.
+You need a project with at least one downloaded drawing: a PDF with two or more pages, and if you can an image (JPEG
+or PNG) and a PDF whose page is rotated (a landscape sheet stored sideways).
+
+- [ ] Open the project, pick **Check existing drawings** under **Visit type**, tap **Start visit**. The step list
+      shows 8 steps; the third is **Check drawings**. Its title says "Step 3 of 8".
+- [ ] **Check drawings** shows one card per downloaded drawing, each with **Open drawing** and "No pins yet".
+- [ ] Tap **Open drawing**. The drawing fills the screen. Pinch to zoom and scroll: it behaves like the drawing
+      viewer on the project screen.
+- [ ] Tap **Add pin**. A bar at the top reads "Tap the place on the drawing." Tap a clear spot, for example the corner
+      of a room. A sheet **New pin** opens.
+- [ ] In the sheet: type in **Search** (for example "joist"), tap **Floor joists**. Three big rows appear: **As
+      drawn**, **Different**, **Can't verify**. Tap **As drawn**. Tap **Take photo**, take one, come back. Tap **Save**.
+- [ ] A small numbered square "1" sits **exactly where you tapped**. Zoom in and out and scroll: it stays on that
+      spot of the drawing.
+- [ ] Scroll to page 2 (or later), **Add pin**, tap there, pick another item, **Can't verify**, pick a reason, do not
+      take a photo: pick one of the "no photo" reasons. **Save**. Marker "2" is on page 2 where you tapped.
+- [ ] Zoom far in, **Add pin**, tap: the marker is under your finger (not shifted).
+- [ ] **Add pin**, then tap the grey area beside the page: no sheet opens; the bar reads "That tap was outside the
+      page. Tap on the drawing." Tap **Cancel** in the bar.
+- [ ] Rotated PDF page (if you have one): **Add pin**, tap near the top-left corner of the page as you see it. The
+      marker is where you tapped. (This is the case most likely to be wrong: say exactly where it landed.)
+- [ ] An image drawing (if you have one): the same test. The marker is where you tapped.
+- [ ] **Different**: **Add pin**, tap, pick **Anchor bolts**, tap **Different**, tap **Enter what you found**. The
+      usual Foundation form opens on top. Fill it in and **Save**: you are back in the pin sheet and it reads
+      "Saved: ...". Take a photo, **Save**.
+- [ ] Tap **Add pin**, tap, pick **Note only (no checklist item)**, type a note, photo, **Save**.
+- [ ] Tap marker "1": the sheet **Pin 1** opens with what you entered. Change **As drawn** to **Can't verify**, give a
+      reason, **Save**. The **Pins** button (top right) lists every pin by name; tapping one opens it too.
+- [ ] Tap **Done**. The drawing's card now reads "4 pins" (or however many). Open **Structure**: the Floor joists card
+      reads "Closed by pin 1"; the Foundation card shows the record you saved. Nothing is listed twice.
+- [ ] On the Floor joists card, the ⋯ menu does not offer **Undo skip**.
+- [ ] **Open drawing** again, tap marker "1", **Delete pin**, **Delete**. Back on **Structure** the Floor joists card
+      is open again ("Add").
+- [ ] Add a new pin: its number is one higher than the highest so far (a deleted number is not used again).
+- [ ] Kill the app (swipe it away) with the drawing open and pins saved. Open the app and the visit again: every pin
+      is still there, on its place, and the cards still read "Closed by pin n".
+- [ ] **Review and finish**: the line under the ring reads like "5 done · 2 skipped · 1 closed by a pin".
+- [ ] A project with no downloaded drawing (start without downloading): **Check drawings** shows one line, "No
+      downloaded drawings for this project. Record everything with the other steps.", and the visit can still be
+      finished.
+- [ ] Finish and upload to the dev server (section D), then on the Mac:
+      `python3 tools/validator/validate_package.py <the stored package folder>` prints VALID, and the folder has
+      `drawing_pins.json`. Open it: `x_frac` and `y_frac` of pin 1 match where it sits on the page (0.5, 0.5 = middle).
+
 ## Face ID lock
 
 - [ ] Settings → **Lock with Face ID** on: Face ID is asked once to turn it on.

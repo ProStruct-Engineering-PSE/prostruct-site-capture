@@ -116,7 +116,9 @@ struct TaskCard: View {
 
     private var face: some View {
         HStack(spacing: 12) {
-            TaskIcon(name: task.icon, status: task.status, dimmed: task.blocked != nil)
+            // Closed by drawing pins that all say "as drawn": a tick, not the "skipped" dash.
+            TaskIcon(name: task.icon, status: task.pinConfirmed && !task.status.isOpen ? .done : task.status,
+                     dimmed: task.blocked != nil)
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title).font(isLong ? .body : .headline).foregroundStyle(.primary)
                 if let line {
@@ -158,6 +160,8 @@ struct TaskCard: View {
     /// The line under the title: what is wrong or missing first.
     private var line: (String, Color)? {
         if let b = task.blocked { return (b, .secondary) }
+        // "Closed by pin 3": said once, here, instead of "Skipped: ...".
+        if let pin = task.pinLabel, !task.status.isOpen { return (pin, .secondary) }
         switch task.status {
         case .partly(let m): return (m, Brand.warning)
         case .skipped(let r): return ("Skipped: \(r)", .secondary)

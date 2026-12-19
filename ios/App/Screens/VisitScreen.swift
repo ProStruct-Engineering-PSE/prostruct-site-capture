@@ -85,6 +85,9 @@ struct VisitScreen: View {
             RoomScanScreen(writer: vm.writer, buildingID: vm.buildingID, floor: r.floor, engineerID: vm.engineerID,
                            onDone: { vm.scanning = nil })
         }
+        .fullScreenCover(item: $vm.drawing, onDismiss: { vm.refresh() }) { r in
+            PinDrawingScreen(vm: vm, request: r)
+        }
         .alert(vm.errorTitle, isPresented: Binding(get: { vm.errorMessage != nil }, set: { if !$0 { vm.errorMessage = nil } })) {
             Button("OK") { vm.errorMessage = nil }
         } message: { Text(vm.errorMessage ?? "") }

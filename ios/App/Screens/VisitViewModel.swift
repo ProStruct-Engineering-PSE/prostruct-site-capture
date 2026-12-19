@@ -21,6 +21,8 @@ final class VisitViewModel {
     var sheet: VisitSheet?
     /// The room scan, when it is open.
     var scanning: ScanRequest?
+    /// The drawing open for pins, when one is.
+    var drawing: DrawingRequest?
     /// UX-S4: GPS is being fetched, or the last try found nothing.
     private(set) var locating = false
     private(set) var gpsFailed = false
@@ -168,6 +170,7 @@ final class VisitViewModel {
             case .badProjectNumber: return "Project numbers have 10 digits."
             case .removalNeedsSource: return "A wall to be removed needs the scope text or plan sheet that says so."
             case .endBeforeStart: return "The end time is before the start time. Check the iPad's date and time."
+            case .pinOutsidePage: return "The pin is not on the page. Tap the drawing again."
             }
         }
         if let e = error as? VisitStartError { return e.message }

@@ -157,7 +157,18 @@ final class DrawingPinClosingTests: XCTestCase {
         XCTAssertEqual(card.pinLabel, "Closed by pin 1"); XCTAssertTrue(card.pinConfirmed); XCTAssertFalse(card.status.isOpen)
         XCTAssertEqual(DrawingPins.pinClosedCount(w.draft), 1)
         XCTAssertEqual(DrawingPins.reviewLine(w.draft), "Checked on the drawings: 1 pin, 1 item closed by a pin")
-        XCTAssertFalse(ReviewModel(draft: w.draft, gate: BasicReviewGate()).missingRequired.contains { $0.id == "FR-1" })
+        let review = ReviewModel(draft: w.draft, gate: BasicReviewGate())
+        XCTAssertFalse(review.missingRequired.contains { $0.id == "FR-1" })
+        XCTAssertEqual(review.counts.closed, 1)
+        XCTAssertEqual(DrawingPins.countsLine(done: 2, closed: 1, in: w.draft), "2 done · 1 closed by a pin")
+        try ReviewModel.close("RF-3", reason: "No chimney", writer: w)
+        XCTAssertEqual(DrawingPins.countsLine(done: 2, closed: 2, in: w.draft), "2 done · 1 skipped · 1 closed by a pin")
+        XCTAssertEqual(DrawingPins.countsLine(done: 2, closed: 0, in: try modeDraft(.full)), "2 done")
+        // A card with one item pin-confirmed and another skipped by hand keeps the dash.
+        try ReviewModel.close("FN-1", reason: "No access", writer: w); try ReviewModel.close("FN-2", reason: "No access", writer: w)
+        try savePin(pinForm("FN-3", .confirmed), w)
+        let mixed = try XCTUnwrap(StepTasks.groups(.structure, in: w.draft).flatMap(\.tasks).first { $0.id == "foundation" })
+        XCTAssertEqual(mixed.pinLabel, "Closed by pin 2"); XCTAssertFalse(mixed.pinConfirmed)
         XCTAssertEqual(PackageChecker.drawingPins(w.draft), [])
     }
 

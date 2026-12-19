@@ -15,7 +15,8 @@ struct StepScreen: View {
         let open = groups.flatMap(\.tasks).filter { $0.required && $0.status.isOpen }.count
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                StepHeader(steps: vm.steps, step: step, open: step == .review ? nil : open)
+                // Review and Check drawings have no count of their own (a drawing is never "left to do").
+                StepHeader(steps: vm.steps, step: step, open: step == .review || step == .drawings ? nil : open)
                 if step == .review {
                     ReviewContent(vm: vm)
                 } else {
@@ -25,6 +26,7 @@ struct StepScreen: View {
                         }
                         ForEach(g.tasks) { t in card(t) }
                     }
+                    if step == .drawings { DrawingsStepContent(vm: vm) }
                     if step == .questions, groups.isEmpty {
                         Text(QuestionText.noQuestions).foregroundStyle(.secondary).padding(16)
                             .frame(maxWidth: .infinity, alignment: .leading).card()
@@ -77,7 +79,11 @@ struct StepScreen: View {
         }
         let items = t.itemIDs.compactMap { id in vm.draft.checklist.first { $0.id == id } }
         let missing = items.filter { ItemState.of($0, in: vm.draft) == .missing }
-        let closed = items.filter { if case .closedWithReason = ItemState.of($0, in: vm.draft) { return true } else { return false } }
+        // "Undo skip" is for items skipped by hand. One closed by a drawing pin reopens when its pin is changed.
+        let closed = items.filter {
+            if PinClosing.isPinClosed($0.id, in: vm.draft) { return false }
+            if case .closedWithReason = ItemState.of($0, in: vm.draft) { return true } else { return false }
+        }
         // An optional item next to a required one ("North angle") doesn't count as something to skip.
         let skippable = missing.contains(where: \.required) ? missing.filter(\.required) : missing
         if case .question(let key) = t.action {
@@ -328,7 +334,8 @@ struct ReviewContent: View {
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(left == 0 ? "Ready to finish" : "\(left) thing\(left == 1 ? "" : "s") left").font(.title3.bold())
-                Text(c.closed == 0 ? "\(c.done) done" : "\(c.done) done · \(c.closed) skipped")
+                // Items closed by a drawing pin are named apart: nobody skipped them.
+                Text(DrawingPins.countsLine(done: c.done, closed: c.closed, in: vm.draft))
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

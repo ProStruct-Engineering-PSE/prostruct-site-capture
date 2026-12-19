@@ -223,8 +223,45 @@ Rules (one place in the code: `VisitModeRules` in `CaptureModels/VisitMode.swift
 - Changing the visit type never deletes anything: items only move between needed and optional.
 - In the package, each such item says so (`mode_scope`) with a reason that names the mode
   (`docs/PACKAGE_SCHEMA.md` §4a), so the office can tell "not needed" from "missed".
-- "Check existing drawings" today only makes the room scans optional. Pinning findings onto the drawings, and closing
-  an item by a pin, is a separate piece of work (round 3, Part C).
+- "Check existing drawings" also has its own step, **Check drawings**, where findings are pinned onto the
+  downloaded drawings (next section).
+
+### Check drawings: pins on the downloaded drawings (round 3, Part C)
+
+A **pin** is a numbered marker the engineer drops on a drawing, at the place they checked. The step **Check
+drawings** exists only in a "Check existing drawings" visit and comes third (Arrive, Building setup, Check drawings,
+Structure, ...), so its pins can close items of the later steps.
+
+1. The step shows one card per downloaded drawing (PDFs and images), button **Open drawing**. With no downloaded
+   drawing the step says so in one line and the visit is finished with the other steps, as before.
+2. In the drawing: **Add pin**, then tap the place. A tap outside the page makes no pin.
+3. A sheet asks: which checklist item (a search list of the items still open, by their plain titles, or "Note only"),
+   then **As drawn** / **Different** / **Can't verify**, then a photo (or why there is none).
+4. The numbered marker stays on the drawing. Tapping it opens the pin to change or delete it.
+
+What each answer does to the checklist item (one rule in the code: `PinClosing` in `VisitFlow/DrawingPins.swift`):
+
+| Answer | The item | Why |
+|---|---|---|
+| As drawn | Closed, with the reason "Confirmed as drawn: pin 3 on drawing ..., page 2". Its card reads "Closed by pin 3" with a tick. | The package holds no value for it: the drawing does, and nobody typed it in. So the item is not "done", it is closed, and says by which pin. |
+| Different | The engineer taps **Enter what you found**: the item's usual form opens (the same fields as on its own step). What they save is a normal record, and the item is done by it. The pin points at that record. | The corrected values live in one place, the record. |
+| Different, for an item with no form (a photo item, a hand-ticked extra) | Closed, with "Different from the drawing: pin 5 ..., see the pin's note and photo". A note is required. | There are no typed fields to fill. |
+| Can't verify | Closed, with the engineer's reason. | Same as "can't do this", but tied to a place on the drawing. |
+
+- **Evidence wins.** If the item's values are recorded the normal way (before or after the pin), the item is done and
+  the pin is only linked to it. If that record is deleted again, the pin closes the item again.
+- A reason the engineer gave by hand ("No chimney") is never replaced by a pin.
+- Deleting a pin reopens its item unless another pin, or a record, still closes it. Changing a pin's item or answer
+  moves the closure with it. A record saved through "Different" stays when the pin is deleted (it is a real
+  measurement); it can't be deleted while a pin points at it.
+- One item may have several pins (joists checked in two rooms). One pin is about one item, or about none ("Note
+  only", for something no item asks for, such as damage seen; a note is required).
+- Office questions are answered on their own step and are not in the pin list.
+- Every pin asks for a photo. With none, a reason is required (three ready-made ones, or the engineer's own).
+- The other steps list nothing twice: an item closed by a pin only shows "Closed by pin 3" on its usual card. "Undo
+  skip" is not offered for it; the pin is changed on the drawing instead.
+- Review shows the count apart: "12 done · 3 skipped · 4 closed by a pin".
+- In the package: `drawing_pins.json` and the item field `closed_by_pins` (`docs/PACKAGE_SCHEMA.md` §4b).
 
 **There is no "legalization" job type yet** (Hub has none that maps to it, see RISKS Q-18), so nothing suggests
 "Structure only" for it; the engineer picks it by hand.
