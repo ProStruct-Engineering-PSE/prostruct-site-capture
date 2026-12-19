@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="17in" height="11in" viewBox="0 0 1224 792" font-family="Helvetica, Arial, sans-serif">
+<title>N-1 NOT VERIFIED</title>
+<rect x="0" y="0" width="1224" height="792" fill="#ffffff"/>
+<g id="layer-frame">
+<polygon points="24,24 1200,24 1200,768 24,768" fill="none" stroke="#000000" stroke-width="1.2"/>
+</g>
+<g id="layer-panel">
+<text x="32" y="73" font-size="7">Every value the package holds as not verified, with the reason the package gives.</text>
+<text x="40" y="82" font-size="7">Nothing here was checked again by this tool.</text>
+<text x="32" y="96.4" font-size="7.5" font-weight="bold">NULL VALUES IN floorplan.json (record: fields: the package's reason)</text>
+<text x="32" y="105.4" font-size="7">floors first: roof_slope_in_per_ft, attic_clear_height_ft: Not applicable: second floor</text>
+<text x="40" y="114.4" font-size="7">above</text>
+<text x="32" y="123.4" font-size="7">floors first: level_ft, ceiling_height_ft, floor_depth_in: Confirmed as drawn: pin 1 on</text>
+<text x="40" y="132.4" font-size="7">drawing FILE-SAMPLE-1, page 3</text>
+<text x="32" y="141.4" font-size="7">floors second: plate_height_ft: Insulation covers the top plate in the attic; not reached</text>
+<text x="32" y="150.4" font-size="7">floors second: level_ft, ceiling_height_ft, floor_depth_in: Confirmed as drawn: pin 1 on</text>
+<text x="40" y="159.4" font-size="7">drawing FILE-SAMPLE-1, page 3</text>
+<text x="32" y="173.8" font-size="7.5" font-weight="bold">NULL VALUES IN structure.json (record: fields: the package's reason)</text>
+<text x="32" y="182.8" font-size="7">members J-1: species_grade: No grade stamp visible</text>
+<text x="32" y="191.8" font-size="7">members CJ-1: species_grade: No grade stamp visible</text>
+<text x="32" y="200.8" font-size="7">members H-1: species_grade: Covered by drywall</text>
+<text x="32" y="209.8" font-size="7">members H-1: spacing_in: Not applicable: single member</text>
+<text x="32" y="218.8" font-size="7">members P-1: direction: Not applicable: vertical post</text>
+<text x="32" y="227.8" font-size="7">members P-1: species_grade: No grade stamp visible</text>
+<text x="32" y="236.8" font-size="7">members P-1: spacing_in: Not applicable: single member</text>
+<text x="32" y="245.8" font-size="7">foundations F-1: footing_width_in, footing_depth_in, footing_bars: Not visible: below</text>
+<text x="40" y="254.8" font-size="7">grade</text>
+<text x="32" y="263.8" font-size="7">foundations F-1: slab_thickness_in: Not applicable: crawl space</text>
+<text x="32" y="272.8" font-size="7">foundations F-1: concrete_strength_psi: No record of the concrete strength on site</text>
+<text x="32" y="281.8" font-size="7">foundations F-1: slab_moisture_barrier_visible: Not applicable: crawl space, no slab</text>
+<text x="32" y="290.8" font-size="7">foundations F-2: footing_width_in, footing_depth_in: Not visible: below grade</text>
+<text x="32" y="299.8" font-size="7">foundations F-2: stem_wall_height_in, stem_wall_thickness_in,</text>
+<text x="40" y="308.8" font-size="7">crawl_space_height_in, sill_plate_width_in, sill_plate_depth_in,</text>
+<text x="40" y="317.8" font-size="7">anchor_bolt_edge_distance_in, cripple_wall_height_in,</text>
+<text x="40" y="326.8" font-size="7">exterior_grade_above_crawl_in: Not measured: stored items in the way</text>
+<text x="32" y="335.8" font-size="7">foundations F-2: slab_thickness_in: Not applicable: crawl space</text>
+<text x="32" y="344.8" font-size="7">foundations F-2: sill_species: No grade stamp visible</text>
+<text x="32" y="353.8" font-size="7">foundations F-3: stem_wall_height_in, stem_wall_thickness_in,</text>
+<text x="40" y="362.8" font-size="7">crawl_space_height_in: Not applicable: slab on grade</text>
+<text x="32" y="371.8" font-size="7">foundations F-3: sill_plate_width_in, sill_plate_depth_in, anchor_bolt_diameter_in,</text>
+<text x="40" y="380.8" font-size="7">anchor_bolt_spacing_in, anchor_bolt_edge_distance_in: Not visible: garage wall is</text>
+<text x="40" y="389.8" font-size="7">finished</text>
+<text x="32" y="398.8" font-size="7">hardware HW-1: label: Stamp not readable</text>
+<text x="32" y="407.8" font-size="7">chimneys CH-1: reinforced: Not visible without opening the masonry</text>
+<text x="32" y="416.8" font-size="7">chimneys CH-1: footing_width_in, footing_length_in, footing_depth_in: Not visible:</text>
+<text x="40" y="425.8" font-size="7">below grade</text>
+<text x="32" y="434.8" font-size="7">chimneys CH-2: height_above_roof_ft: Top not visible from the ground</text>
+<text x="32" y="443.8" font-size="7">chimneys CH-2: anchored: No access to the attic over the garage</text>
+<text x="32" y="452.8" font-size="7">chimneys CH-2: position: Boxed in between the garage and the house; not clear which</text>
+<text x="40" y="461.8" font-size="7">wall it stands on</text>
+<text x="32" y="470.8" font-size="7">chimneys CH-2: stories: Top hidden by the roof framing; not counted</text>
+<text x="32" y="479.8" font-size="7">chimneys CH-2: serves: Nothing visible is connected to it; owner does not know</text>
+<text x="32" y="488.8" font-size="7">chimneys CH-2: affected_by_work: Scope does not say if the garage is touched</text>
+<text x="32" y="497.8" font-size="7">post_supports PS-1: footing_width_in, footing_length_in, footing_depth_in: Not a</text>
+<text x="40" y="506.8" font-size="7">footing: this spot is over the existing girder</text>
+<text x="32" y="515.8" font-size="7">post_supports PS-3: support_kind, footing_width_in, footing_length_in,</text>
+<text x="40" y="524.8" font-size="7">footing_depth_in: Crawl space too low to reach this spot</text>
+<text x="32" y="539.2" font-size="7.5" font-weight="bold">NULL VALUES IN site.json (record: fields: the package's reason)</text>
+<text x="32" y="548.2" font-size="7">property_lines PL-1: from_wall_id: No room scan in this visit</text>
+<text x="32" y="557.2" font-size="7">utilities U-1: wall_id: No room scan in this visit</text>
+<text x="32" y="571.6" font-size="7.5" font-weight="bold">NULL VALUES IN framing_plan.json (record: fields: the package's reason)</text>
+<text x="32" y="580.6" font-size="7">runs FP-5: wall_id: No room scan on this floor</text>
+<text x="32" y="589.6" font-size="7">runs FP-6: points: Rafters seen from the attic hatch only; where they stop over the plan</text>
+<text x="40" y="598.6" font-size="7">was not followed</text>
+<text x="32" y="613" font-size="7.5" font-weight="bold">CHECKLIST ITEMS CLOSED WITH A REASON (needed, could not be done)</text>
+<text x="32" y="622" font-size="7">FL-1 Floor level and floor depth: Confirmed as drawn: pin 1 on drawing</text>
+<text x="40" y="631" font-size="7">FILE-SAMPLE-1, page 3</text>
+<text x="32" y="640" font-size="7">ST-1 Ground slope near the building: Confirmed as drawn: pin 6 on drawing</text>
+<text x="40" y="649" font-size="7">FILE-SAMPLE-1, page 1</text>
+<text x="32" y="658" font-size="7">ST-3 Structures within about 10 ft: Confirmed as drawn: pin 5 on drawing</text>
+<text x="40" y="667" font-size="7">FILE-SAMPLE-1, page 1</text>
+<text x="32" y="676" font-size="7">UT-2 Water heater: Can't verify against the drawing: pin 3 on drawing</text>
+<text x="40" y="685" font-size="7">FILE-SAMPLE-1, page 1: Water heater closet was locked</text>
+<text x="32" y="694" font-size="7">UT-3 Gas meter: Confirmed as drawn: pin 7 on drawing FILE-SAMPLE-1, page 1</text>
+<text x="32" y="703" font-size="7">REM-1 Walls to be removed, with source: No room scan in this visit; the wall is named</text>
+<text x="40" y="712" font-size="7">on demolition plan A2.1, keynote 3</text>
+<text x="32" y="721" font-size="7">REM-3 Headers over openings to be widened: No openings are widened in the scope</text>
+<text x="32" y="730" font-size="7">PG-stage1:Q2 What are the width and depth of the existing footing under the north</text>
+<text x="40" y="739" font-size="7">exterior wall?: Footing is below grade and could not be dug out during the visit</text>
+<text x="326" y="73" font-size="7.5" font-weight="bold">CHECKLIST ITEMS NOT DONE (no reason in the package)</text>
+<text x="326" y="82" font-size="7">FR-4 Bearing walls confirmed on site (optional)</text>
+<text x="326" y="91" font-size="7">DM-1 Cracks, rot, settlement, water damage (optional)</text>
+<text x="326" y="105.4" font-size="7.5" font-weight="bold">NOT NEEDED FOR THIS VISIT TYPE (visit mode: verify_drawings)</text>
+<text x="326" y="114.4" font-size="7">BLD-3 Two or more overall tape dimensions: Not needed for a check-existing-drawings</text>
+<text x="334" y="123.4" font-size="7">visit</text>
+<text x="326" y="132.4" font-size="7">WT-1 Each wall type measured at an opening: Not needed for a</text>
+<text x="334" y="141.4" font-size="7">check-existing-drawings visit</text>
+<text x="326" y="150.4" font-size="7">RM-1 Scan every room in the work area: Not needed for a check-existing-drawings</text>
+<text x="334" y="159.4" font-size="7">visit</text>
+<text x="326" y="168.4" font-size="7">RM-2 Ceiling height per room: Not needed for a check-existing-drawings visit</text>
+<text x="326" y="177.4" font-size="7">RM-3 Doors and windows: Not needed for a check-existing-drawings visit</text>
+<text x="326" y="191.8" font-size="7.5" font-weight="bold">DRAWING PINS MARKED CAN'T VERIFY</text>
+<text x="326" y="200.8" font-size="7">PIN-3 (pin number 3), checklist item UT-2, drawing page 1: Water heater closet was</text>
+<text x="334" y="209.8" font-size="7">locked</text>
+</g>
+<g id="layer-title">
+<text x="32" y="44" font-size="12" font-weight="bold">N-1  NOT VERIFIED</text>
+<polygon points="930,636 1200,636 1200,768 930,768" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="938" y="650" font-size="8.5" font-weight="bold">DRAFT from Site Capture, not for construction</text>
+<text x="938" y="672" font-size="9.5" font-weight="bold">N-1 NOT VERIFIED</text>
+<text x="938" y="685.7" font-size="7.5">Project number: 0000000001</text>
+<text x="938" y="697.4" font-size="7.5">Visit: V20270105-D7W3K9PB</text>
+<text x="938" y="709.1" font-size="7.5">Visit date: 2027-01-05</text>
+<text x="938" y="720.8" font-size="7.5">Visit mode: verify_drawings</text>
+<text x="938" y="732.5" font-size="7.5">Engineer ID: ENG-0007</text>
+<text x="938" y="744.2" font-size="6.5">Sheet 6 of 6 Sheet size 17 x 11 in Package format 0.1</text>
+<line x1="930" y1="657" x2="1200" y2="657" stroke="#000000" stroke-width="0.6"/>
+</g>
+</svg>

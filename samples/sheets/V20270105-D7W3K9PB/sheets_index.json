@@ -1,0 +1,110 @@
+{
+ "tool": "site-capture-sheets",
+ "draft": "DRAFT from Site Capture, not for construction",
+ "sheet_size_in": [
+  17,
+  11
+ ],
+ "project_number": "0000000001",
+ "visit_id": "V20270105-D7W3K9PB",
+ "visit_date": "2027-01-05",
+ "visit_mode": "verify_drawings",
+ "package_files_read": [
+  "floorplan.json",
+  "structure.json",
+  "site.json",
+  "measurements.json",
+  "checklist.json",
+  "framing_plan.json",
+  "drawing_pins.json"
+ ],
+ "sheets": [
+  {
+   "page": 1,
+   "sheet": "E-1",
+   "title": "EXISTING FLOOR PLAN: first",
+   "file": "E-1_first.svg",
+   "scale": "no drawing",
+   "frame": "floorplan",
+   "keyed_notes": 2,
+   "counts": {
+    "empty_frames": 1,
+    "unknown_values": 2
+   }
+  },
+  {
+   "page": 2,
+   "sheet": "E-1",
+   "title": "EXISTING FLOOR PLAN: second",
+   "file": "E-1_second.svg",
+   "scale": "no drawing",
+   "frame": "floorplan",
+   "keyed_notes": 3,
+   "counts": {
+    "empty_frames": 1,
+    "unknown_values": 3
+   }
+  },
+  {
+   "page": 3,
+   "sheet": "E-2",
+   "title": "FOUNDATION PLAN",
+   "file": "E-2_foundation.svg",
+   "scale": "NOT TO SCALE (sketch)",
+   "frame": "sketch",
+   "keyed_notes": 1,
+   "counts": {
+    "foundations": 3,
+    "runs_placed": 1,
+    "sketch_rooms": 2,
+    "unknown_values": 36
+   }
+  },
+  {
+   "page": 4,
+   "sheet": "E-3",
+   "title": "FRAMING PLAN: first (sketch)",
+   "file": "E-3_first.svg",
+   "scale": "NOT TO SCALE (sketch)",
+   "frame": "sketch",
+   "keyed_notes": 1,
+   "counts": {
+    "runs_placed": 4,
+    "sketch_rooms": 2
+   }
+  },
+  {
+   "page": 5,
+   "sheet": "E-3",
+   "title": "FRAMING PLAN: second (sketch)",
+   "file": "E-3_second.svg",
+   "scale": "NOT TO SCALE (sketch)",
+   "frame": "sketch",
+   "keyed_notes": 1,
+   "counts": {
+    "not_placed": 1,
+    "runs_placed": 1
+   }
+  },
+  {
+   "page": 6,
+   "sheet": "N-1",
+   "title": "NOT VERIFIED",
+   "file": "N-1_not-verified.svg",
+   "scale": null,
+   "frame": null,
+   "keyed_notes": 0,
+   "counts": {
+    "text_lines": 87
+   }
+  }
+ ],
+ "unknown_values_drawn": 41,
+ "not_verified": {
+  "checklist_closed_with_reason": 8,
+  "checklist_not_done": 2,
+  "checklist_not_needed_for_mode": 5,
+  "null_value_lines": 36,
+  "pins_cant_verify": 1
+ }
+}

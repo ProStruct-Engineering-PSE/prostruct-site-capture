@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="17in" height="11in" viewBox="0 0 1224 792" font-family="Helvetica, Arial, sans-serif">
+<title>E-2 FOUNDATION PLAN</title>
+<rect x="0" y="0" width="1224" height="792" fill="#ffffff"/>
+<g id="layer-frame">
+<polygon points="24,24 1200,24 1200,768 24,768" fill="none" stroke="#000000" stroke-width="1.2"/>
+<line x1="930" y1="24" x2="930" y2="768" stroke="#000000" stroke-width="0.8"/>
+</g>
+<g id="layer-outline">
+<polygon points="214.6,602.8 372.04,602.8 372.04,209.2 214.6,209.2" fill="none" stroke="#737373" stroke-width="0.6" stroke-dasharray="2 3"/>
+<text x="220.6" y="221.2" font-size="7">Kitchen (sketch room SK-1)</text>
+<polygon points="372.04,602.8 739.4,602.8 739.4,209.2 372.04,209.2" fill="none" stroke="#737373" stroke-width="0.6" stroke-dasharray="2 3"/>
+<text x="378.04" y="221.2" font-size="7">Living room (sketch room SK-2)</text>
+</g>
+<g id="layer-framing">
+<polygon points="368.54,402.5 375.54,402.5 375.54,409.5 368.54,409.5" fill="#000000" stroke="#000000" stroke-width="0.7"/>
+<text x="429.38" y="397.45" font-size="7" text-anchor="middle" font-weight="bold">4x4 POST (P-1, span 1'-8&quot;)</text>
+</g>
+<g id="layer-dims">
+<line x1="40" y1="722" x2="66" y2="722" stroke="#000000" stroke-width="0.6"/>
+<polygon points="66,722 60,724.1 60,719.9" fill="#000000"/>
+<line x1="40" y1="722" x2="40" y2="696" stroke="#000000" stroke-width="0.6"/>
+<polygon points="40,696 42.1,702 37.9,702" fill="#000000"/>
+<text x="69" y="724.5" font-size="7">x</text>
+<text x="38" y="693" font-size="7">y</text>
+</g>
+<g id="layer-text">
+<text x="477" y="82" font-size="11" text-anchor="middle" font-weight="bold">SKETCH, NOT TO SCALE: positions are the engineer's sketch, not measured</text>
+</g>
+<g id="layer-panel">
+<text x="938" y="39" font-size="7.5" font-weight="bold">F-1 CRAWLSPACE not located on the plan (the package names no</text>
+<text x="938" y="48" font-size="7.5" font-weight="bold">wall for it)</text>
+<text x="938" y="57" font-size="7">Where: North exterior wall</text>
+<text x="938" y="66" font-size="7">Footing: ? (Not visible: below grade)</text>
+<text x="938" y="75" font-size="7">Stem wall: 18&quot; high x 6&quot; thick</text>
+<text x="938" y="84" font-size="7">Slab: ? (Not applicable: crawl space)</text>
+<text x="938" y="93" font-size="7">Slab moisture barrier seen: ? (Not applicable: crawl space, no slab)</text>
+<text x="938" y="102" font-size="7">Sill plate: 3 1/2&quot; x 1 1/2&quot;, species df_l</text>
+<text x="938" y="111" font-size="7">Anchor bolts: 1/2&quot; dia. @ 72&quot; o.c., edge distance 1 3/4&quot;</text>
+<text x="938" y="120" font-size="7">Cripple wall height: 0&quot;</text>
+<text x="938" y="129" font-size="7">Crawl space height: 20&quot;</text>
+<text x="938" y="138" font-size="7">Outside grade above crawl floor: 6&quot;</text>
+<text x="938" y="147" font-size="7">Concrete strength: ? (No record of the concrete strength on site)</text>
+<text x="938" y="161.4" font-size="7.5" font-weight="bold">F-2 CRAWLSPACE not located on the plan (the package names no</text>
+<text x="938" y="170.4" font-size="7.5" font-weight="bold">wall for it)</text>
+<text x="938" y="179.4" font-size="7">Where: Garage side wall (west)</text>
+<text x="938" y="188.4" font-size="7">Footing: ? (Not visible: below grade)</text>
+<text x="938" y="197.4" font-size="7">Stem wall: ? (Not measured: stored items in the way)</text>
+<text x="938" y="206.4" font-size="7">Slab: ? (Not applicable: crawl space)</text>
+<text x="938" y="215.4" font-size="7">Sill plate: ? x ?, species ?</text>
+<text x="938" y="224.4" font-size="7">Anchor bolts: 1/2&quot; dia. @ 48&quot; o.c., edge distance ?</text>
+<text x="938" y="233.4" font-size="7">Cripple wall height: ? (Not measured: stored items in the way)</text>
+<text x="938" y="242.4" font-size="7">Crawl space height: ? (Not measured: stored items in the way)</text>
+<text x="938" y="251.4" font-size="7">Outside grade above crawl floor: ? (Not measured: stored items in the way)</text>
+<text x="938" y="265.8" font-size="7.5" font-weight="bold">F-3 SLAB ON GRADE not located on the plan (the package names no</text>
+<text x="938" y="274.8" font-size="7.5" font-weight="bold">wall for it)</text>
+<text x="938" y="283.8" font-size="7">Where: Attached garage, slab edge at the garage door</text>
+<text x="938" y="292.8" font-size="7">Footing: 12&quot; wide x 12&quot; deep, bars one_no4_top_and_bottom</text>
+<text x="938" y="301.8" font-size="7">Stem wall: ? (Not applicable: slab on grade)</text>
+<text x="938" y="310.8" font-size="7">Slab: 4&quot; thick</text>
+<text x="938" y="319.8" font-size="7">Slab moisture barrier seen: no</text>
+<text x="938" y="328.8" font-size="7">Sill plate: ? (Not visible: garage wall is finished)</text>
+<text x="938" y="337.8" font-size="7">Anchor bolts: ? (Not visible: garage wall is finished)</text>
+<text x="938" y="346.8" font-size="7">Crawl space height: ? (Not applicable: slab on grade)</text>
+<text x="938" y="355.8" font-size="7">Concrete strength: 2500 psi</text>
+<text x="938" y="364.8" font-size="7">Concrete strength source: Owner's copy of the 1988 permit drawings, sheet S1</text>
+<text x="946" y="373.8" font-size="7">(fictional)</text>
+<text x="938" y="388.2" font-size="7.5" font-weight="bold">NEW POST SUPPORT POINTS (located in words only; not placed on</text>
+<text x="938" y="397.2" font-size="7.5" font-weight="bold">the plan)</text>
+<text x="938" y="406.2" font-size="7">PS-1: North end of the kitchen/living room wall, at the north exterior wall. Sits</text>
+<text x="946" y="415.2" font-size="7">on: girder; footing ? x ? x ? deep</text>
+<text x="938" y="424.2" font-size="7">PS-2: Mid-length of the kitchen/living room wall, at existing post P-1. Sits on:</text>
+<text x="946" y="433.2" font-size="7">footing; footing 16&quot; x 16&quot; x 8&quot; deep</text>
+<text x="938" y="442.2" font-size="7">PS-3: South end of the kitchen/living room wall, at the south exterior wall. Sits</text>
+<text x="946" y="451.2" font-size="7">on: ?; footing ? x ? x ? deep</text>
+<text x="938" y="465.6" font-size="7.5" font-weight="bold">CHIMNEY FOOTINGS (no position in the package; not placed)</text>
+<text x="938" y="474.6" font-size="7">CH-1 brick chimney: footing ? x ? x ? deep</text>
+<text x="938" y="483.6" font-size="7">CH-2 concrete chimney: footing 24&quot; x 24&quot; x 12&quot; deep</text>
+<text x="938" y="498" font-size="7.5" font-weight="bold">NOTES ([n] on the drawing)</text>
+<text x="938" y="507" font-size="7">[1] North not shown: a sketch has no recorded direction</text>
+</g>
+<g id="layer-title">
+<text x="32" y="44" font-size="12" font-weight="bold">E-2  FOUNDATION PLAN</text>
+<text x="32" y="56" font-size="8">Scale: NOT TO SCALE (sketch)</text>
+<text x="84" y="751.5" font-size="6.5">Sketch grid: x to the right, y up the page. Positions and lengths on this sheet show the arrangement only. Light dotted outlines: rooms the engineer sketched for orientation.</text>
+<text x="84" y="760" font-size="6.5">Every ? is a value the package holds as null; reasons are on sheet N-1.</text>
+<polygon points="930,636 1200,636 1200,768 930,768" fill="none" stroke="#000000" stroke-width="1"/>
+<text x="938" y="650" font-size="8.5" font-weight="bold">DRAFT from Site Capture, not for construction</text>
+<text x="938" y="672" font-size="9.5" font-weight="bold">E-2 FOUNDATION PLAN</text>
+<text x="938" y="685.7" font-size="7.5">Project number: 0000000001</text>
+<text x="938" y="697.4" font-size="7.5">Visit: V20270105-D7W3K9PB</text>
+<text x="938" y="709.1" font-size="7.5">Visit date: 2027-01-05</text>
+<text x="938" y="720.8" font-size="7.5">Visit mode: verify_drawings</text>
+<text x="938" y="732.5" font-size="7.5">Engineer ID: ENG-0007</text>
+<text x="938" y="744.2" font-size="6.5">Sheet 3 of 6 Sheet size 17 x 11 in Package format 0.1</text>
+<line x1="930" y1="657" x2="1200" y2="657" stroke="#000000" stroke-width="0.6"/>
+</g>
+</svg>
