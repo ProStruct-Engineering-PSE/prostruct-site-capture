@@ -9,6 +9,9 @@
 | Validator, Python 3.10+, standard library only | `tools/validator/validate_package.py <folder>` (exit 0 = valid) |
 | Made-up sample packages: a remodel (`V20261218-K7Q2M9XA`, a full visit), a correction that replaces it (`V20261222-P3R8T2WC`), a structure-only visit with no room scan (`V20261229-S5N4H8ZD`), and a check-existing-drawings visit with drawing pins (`V20270105-D7W3K9PB`) | `samples/packages/` |
 | `site_answers.json` in Utsav's 0.2-draft format in every package | each package |
+| Draft, not agreed (round 3): an export of a package in the plan generator's conventions (`walls.json`, `answers.jsonl`, `not_verified.json`) | `tools/plangen_export/`, sample output in `samples/plangen_export/` |
+| Draft, not agreed (round 3): draft existing-conditions sheets drawn from a package, marked "DRAFT from Site Capture, not for construction" | `tools/sheets/`, sample output in `samples/sheets/` |
+| The round 3 proposal and its questions for Utsav (visit types, drawing pins, framing positions, the export) | `docs/PLANGEN_HANDOFF_PROPOSAL.md` |
 | Read-only service account for the bucket | from Talha after §4 |
 
 ## 2. What Utsav needs to build (psdraft side)

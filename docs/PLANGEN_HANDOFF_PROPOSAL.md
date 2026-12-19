@@ -8,7 +8,7 @@ Status: **proposal, nothing here is agreed.** Written 19 Dec 2026 after a study 
 | What | Where to look |
 |---|---|
 | **Visit types**: Everything / Structure only / Check existing drawings. The package says which type it was (`visit_mode`) and marks every item that the type did not need, so "not needed" is never mistaken for "missed" | `docs/PACKAGE_SCHEMA.md` §4a, sample `V20261229-S5N4H8ZD` |
-| **Pins on existing drawings**: numbered pins on a project drawing, each "as drawn", "different" (with the corrected value) or "can't verify" (with the reason), each with a photo | `drawing_pins.json`, §4c, sample `V20270105-D7W3K9PB` |
+| **Pins on existing drawings**: numbered pins on a project drawing, each "as drawn", "different" (with the corrected value) or "can't verify" (with the reason), each with a photo or the reason there is none | `drawing_pins.json`, §4c, sample `V20270105-D7W3K9PB` |
 | **Framing positions**: where each joist run, beam, post and bearing wall sits on the floor plan, linked to the member record that holds its size, spacing and direction | `framing_plan.json`, §4b, sample `V20261218-K7Q2M9XA` |
 | **Nine more facts** your open questions ask for: exterior wall finish, roof sheathing panel, sill plate species, stud spacing, cripple wall and crawl-space heights, chimney details, what is under each new post, garage slab moisture barrier and attic height, plate height; plus footing bars and concrete strength | `docs/CHECKLIST.md` §7 |
 | **Export in your conventions** (a small script, no AI): `walls.json` (decimal feet, x east, y south, origin at the outside face of the west and north walls, centreline start/end + thickness, with the exact transform written out), `answers.jsonl` (one line per captured fact that has one of your field paths), `not_verified.json` (every fact that is empty, with the engineer's reason) | `tools/plangen_export/`, sample output in `samples/plangen_export/` |
@@ -20,7 +20,10 @@ An answer line looks like this (your shape, with a field path as the key; we nev
 {"step": 1, "key": "materials.sill_species", "status": "change", "value": "df_l", "note": "F-1; photos IMG_019, IMG_021; visit V20261218-K7Q2M9XA", "who": "site-capture"}
 ```
 
-All package changes are optional additions: a reader written for package format 0.1 still works.
+All package changes are additions, and every one is optional; `format_version` is still `0.1`. The full-visit sample
+keeps the meaning it had. Two things a reader written for the first 0.1 draft should know: it must ignore keys and
+files it does not know (Q-CL-1), and a structure-only package has no rooms or walls, may have fewer than two tape
+checks, and may have a site distance with no wall named (Q-MODE-1 to Q-MODE-3).
 
 ## 2. Questions only you can answer
 
@@ -60,4 +63,5 @@ Nothing on our side needs psdraft to change before the pilot: the export is a sc
 
 ## 4. Suggested next step
 
-Load the three sample exports and tell us what breaks. A 30-minute call on questions 1 to 3 would settle most of it.
+Load the sample export (`samples/plangen_export/V20261218-K7Q2M9XA/`) and look at the three sample sheet sets
+(`samples/sheets/`), and tell us what breaks. A 30-minute call on questions 1 to 3 would settle most of it.

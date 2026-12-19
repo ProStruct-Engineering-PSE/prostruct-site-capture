@@ -171,7 +171,13 @@ Do these in a new visit, with nothing mirroring the screen, in about 20 minutes.
 
 New values in the forms. None of this has been run on a device yet. In every form, a value you can't check is closed
 with the **...** next to it and a reason, or with **Can't check the rest** at the bottom. Use a **Remodel** project
-for N3-1 to N3-7 and a **Garage conversion** project for N3-8.
+for N3-1 to N3-8 and a **Garage conversion** project for N3-9.
+
+**Which build:** every round 3 section of this guide (this one, "Visit type", "Check drawings", "Framing on the
+plan") needs the app built from the branch `claude/site-capture-round3`, not `claude/site-capture-v1`: in step A use
+`git checkout claude/site-capture-round3`. For the upload steps use the dev server on the Mac (section D) started
+from that same checkout. A server running the v1 branch does not know `visit_mode` and refuses a round 3 visit when
+it is finalized.
 
 - **N3-1 Outside wall finish.** Building setup, tap **Main house**. Under North angle there is **Outside wall
   finish**: pick **Stucco**, **Other brittle (brick veneer, stone)** or **Flexible (siding, panel)**, tap **Save**.
@@ -369,6 +375,7 @@ or PNG) and a PDF whose page is rotated (a landscape sheet stored sideways).
 - [ ] Finish and upload to the dev server (section D), then on the Mac:
       `python3 tools/validator/validate_package.py <the stored package folder>` prints VALID, and the folder has
       `drawing_pins.json`. Open it: `x_frac` and `y_frac` of pin 1 match where it sits on the page (0.5, 0.5 = middle).
+
 ## Framing on the plan (round 3 Part D1, NEEDS DEVICE TEST)
 
 Not run on a device, and the screen (`ios/App/Screens/FramingPlanScreen.swift`) has not been compiled on a Mac yet.
@@ -409,7 +416,7 @@ and one post recorded on **Structure**):
       walls → Pick walls**: that wall says "bearing". Change it there to not confirmed: back on the plan it is gone.
 - [ ] In **Not placed yet** tap a member → **Position unknown** → tap "Can't tell where it bears": it moves to
       **On this floor** with "Position unknown: Can't tell where it bears".
-- [ ] **New joist** in the "What is here?" sheet opens the usual joist form; after **Save** the new joist is placed
+- [ ] **New floor joist** in the "What is here?" sheet opens the usual joist form; after **Save** the new joist is placed
       where you tapped. **Cancel** in the form places nothing.
 - [ ] Tap a placed run on the plan → "Here already" → **Remove from the plan**: it is gone from the plan and back in
       **Not placed yet**; the member is still on the Structure step.

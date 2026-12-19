@@ -111,7 +111,7 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 
 | Requirement | Test | Kind |
 |---|---|---|
-| The file's shape; a run holds where, not what (no size, spacing or direction) | `FramingPlanModelTests.testRunHoldsWhereNotWhat`, `PackageRoundTripTests` (all three samples round-trip), `test_framing_plan.py::SamplesPass` | U |
+| The file's shape; a run holds where, not what (no size, spacing or direction) | `FramingPlanModelTests.testRunHoldsWhereNotWhat`, `PackageRoundTripTests` and `FramingPlanModelTests.testSketchSampleRoundTripsToo` (the samples round-trip), `test_framing_plan.py::SamplesPass` | U |
 | Rules: IDs, member exists and matches the kind, shape and point counts, null position needs a reason, method, bearing wall rules, floor/building/room exist | `FramingPlanModelTests.testEveryBrokenRunIsCaught` (25 broken copies), `test_framing_plan.py::BrokenFramingFails` (23 tests) | U |
 | Sketch frame: required where a floor has no walls, forbidden where it has; always `estimated`; never mixed | `FramingPlanModelTests.testEveryBrokenSketchIsCaught`, `testFrameFollowsTheFloorsWalls`, `test_framing_plan.py::BrokenSketchFails` | U |
 | Old packages (no file) still pass; nothing placed writes no file | `test_old_package_without_the_file_still_passes`, `FramingPlanPackageTests.testNothingPlacedWritesNoFile`, `FramingPlanModelTests.testDraftSavedBeforeFramingExistedStillOpens` | U / I |
@@ -129,7 +129,7 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Sketch: no scan gives the sketch frame; not offered on a scanned floor; a floor scanned later blocks finishing until the sketch is removed | `FramingPlacementTests.testNoScanMeansSketchFrameAndEstimated`, `testSketchIsNotOfferedOnAScannedFloor`, `testFloorScannedAfterASketchBlocksFinishingUntilTheSketchIsRemoved` | U |
 | Card on Structure is optional and never counted; review line "Framing not placed on the plan: N" never blocks | `FramingPlacementTests.testCardOnTheStructureStepIsOptionalAndCountsPlacedMembers`, `testReviewSaysWhatIsNotPlacedAndNeverBlocksOnIt` | U |
 | Journaled (survives a crash), carried into a correction, written to the package, passes the Python validator | `FramingPlanPackageTests` (6 tests), `FramingPlanModelTests.testChangesAreJournaledAndApplied` | I |
-| Server stores the optional file like any other | `server/test/visits.test.ts` (integration upload of the three samples) | I |
+| Server stores the optional file like any other | `server/test/visits.test.ts` (integration upload of the sample packages) | I |
 | Log events carry IDs and words only, never positions | `FramingPlacementTests.testDragLinePointAndRectangleAreStoredWhereDrawn`, `testDeletingARunLeavesTheMember` | U |
 | Touch accuracy, arrows against the real house, the sketch grid, sheets one at a time | DEVICE_TEST "Framing on the plan" | D |
 
@@ -159,6 +159,17 @@ review. Test names are file paths or test IDs; "planned" until the task lands.
 | Server stores the optional file | `server/test/visits.test.ts` (integration uploads the pinned sample and validates what was stored) | I |
 | Plan generator export does not trip over the new file | `tools/plangen_export/test_export.py` (`test_sample_packages_export` runs on every sample) | U |
 | A pin lands where tapped: zoomed in and out, page 2 and later, a rotated PDF page, an image; survives an app kill | DEVICE_TEST "Check drawings" | D |
+## 3d. Plan generator export and draft sheets (round 3, Parts D2 and E)
+
+Both are Python tools that read a finished package. Nothing of them runs on the phone, so there is no device test.
+
+| Requirement | Test | Kind |
+|---|---|---|
+| Export: wall transform and its inverse, north unknown, unknown thickness, no walls; answer lines only from `plangen_map`, nulls and conflicts to `not_verified.json`; no private data | `tools/plangen_export/test_export.py` (`WallTests`, `NoWallTests`, `AnswerTests`, `SampleAndCliTests`) | U |
+| Export: the stored sample output is what the tool writes today | `make test-tools` (`export.py ... --check`) | U |
+| Sheets: floor plan, foundation, framing and not-verified sheets; nulls drawn as `?` with the reason; nothing drawn at a guessed place; sketch runs on their own stamped sheet | `tools/sheets/test_make_sheets.py` (`FloorPlanSheet`, `FoundationSheet`, `FramingSheet`, `StructureOnly`, `NotVerified`, `Robustness`, `Outputs`) | U |
+| Sheets: the stored sample output is what the tool writes today | `make test-tools` (`make_sheets.py ... --check` for each folder in `samples/sheets/`) | U |
+
 ## 4. Device checks for Talha (iPhone 14 Pro Max first, then the iPad)
 
 T-01 app installs and opens · T-02 sign in (stand-in account) · T-03 project list · T-04 download, then airplane mode,

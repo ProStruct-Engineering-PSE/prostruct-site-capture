@@ -156,8 +156,8 @@ that package list:
 
 `python3 -m unittest discover -s tools/plangen_export -p 'test_*.py'` (part of `make test-tools`): the transform
 (known rectangle, all four quarter turns, lengths kept, back through the stated inverse), north unknown, unknown
-thickness, angled walls, several floors and buildings, every answers rule above, no private data in the output, both
-sample packages, and the stored sample output.
+thickness, angled walls, several floors and buildings, every answers rule above, no private data in the output, every
+sample package, and the stored sample output.
 
 After a change to the samples or the checklist map, refresh the stored output:
 
