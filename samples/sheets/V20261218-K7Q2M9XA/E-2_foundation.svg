@@ -15,6 +15,8 @@
 <g id="layer-framing">
 <line x1="747" y1="195.5" x2="207" y2="195.5" stroke="#000000" stroke-width="2" stroke-dasharray="8 3"/>
 <line x1="207" y1="195.5" x2="207" y2="600.5" stroke="#000000" stroke-width="2" stroke-dasharray="8 3"/>
+<polygon points="372.25,394.5 379.25,394.5 379.25,401.5 372.25,401.5" fill="#000000" stroke="#000000" stroke-width="0.7"/>
+<text x="433.09" y="389.45" font-size="7" text-anchor="middle" font-weight="bold">4x4 POST (P-1, span 1'-8&quot;)</text>
 </g>
 <g id="layer-dims">
 <line x1="202" y1="600.5" x2="212" y2="600.5" stroke="#000000" stroke-width="0.5"/>
@@ -81,10 +83,6 @@
 <text x="938" y="447.6" font-size="7.5" font-weight="bold">CHIMNEY FOOTINGS (no position in the package; not placed)</text>
 <text x="938" y="456.6" font-size="7">CH-1 brick chimney at W-4: footing ? x ? x ? deep</text>
 <text x="938" y="465.6" font-size="7">CH-2 concrete chimney: footing 24&quot; x 24&quot; x 12&quot; deep</text>
-<text x="938" y="480" font-size="7.5" font-weight="bold">GIRDERS AND POSTS NOT PLACED ON THE PLAN</text>
-<text x="938" y="489" font-size="7">P-1, span 1'-8&quot;: 4x4 POST. Where: Crawl space under W-5, mid-length. Not</text>
-<text x="946" y="498" font-size="7">placed: this package has no framing_plan.json (framing positions were not</text>
-<text x="946" y="507" font-size="7">recorded)</text>
 </g>
 <g id="layer-title">
 <text x="32" y="44" font-size="12" font-weight="bold">E-2  FOUNDATION PLAN</text>

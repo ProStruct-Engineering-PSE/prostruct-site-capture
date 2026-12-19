@@ -12,6 +12,14 @@
 <line x1="747" y1="195.5" x2="207" y2="195.5" stroke="#8c8c8c" stroke-width="0.6"/>
 <line x1="207" y1="195.5" x2="207" y2="600.5" stroke="#8c8c8c" stroke-width="0.6"/>
 </g>
+<g id="layer-framing">
+<polygon points="207,600.5 747,600.5 747,195.5 207,195.5" fill="none" stroke="#000000" stroke-width="0.5" stroke-dasharray="4 3"/>
+<line x1="477" y1="570.12" x2="477" y2="225.88" stroke="#000000" stroke-width="0.9"/>
+<polygon points="477,225.88 479.1,231.88 474.9,231.88" fill="#000000"/>
+<polygon points="477,570.12 474.9,564.12 479.1,564.12" fill="#000000"/>
+<text x="471.62" y="398" font-size="7.5" text-anchor="middle" font-weight="bold" transform="rotate(-90 471.62 398)">2x6 @ 16&quot; o.c.</text>
+<text x="487.27" y="398" font-size="6.5" text-anchor="middle" transform="rotate(-90 487.27 398)">CJ-1 CLG JOISTS, span 14'-7 1/4&quot;</text>
+</g>
 <g id="layer-dims">
 <line x1="202" y1="600.5" x2="212" y2="600.5" stroke="#000000" stroke-width="0.5"/>
 <line x1="207" y1="595.5" x2="207" y2="605.5" stroke="#000000" stroke-width="0.5"/>
@@ -28,21 +36,15 @@
 </g>
 <g id="layer-panel">
 <text x="938" y="39" font-size="7.5" font-weight="bold">NOT PLACED ON THE PLAN</text>
-<text x="938" y="48" font-size="7">J-1 JOISTS, span 12'-1 1/4&quot;: 2x8 @ 16&quot; o.c., runs x. Where: Over the kitchen.</text>
-<text x="946" y="57" font-size="7">Not placed: this package has no framing_plan.json (framing positions were not</text>
-<text x="946" y="66" font-size="7">recorded)</text>
-<text x="938" y="75" font-size="7">CJ-1 CLG JOISTS, span 14'-7 1/4&quot;: 2x6 @ 16&quot; o.c., runs y. Where: Attic over</text>
-<text x="946" y="84" font-size="7">the bedroom. Not placed: this package has no framing_plan.json (framing</text>
-<text x="946" y="93" font-size="7">positions were not recorded)</text>
-<text x="938" y="102" font-size="7">RF-1 RAFTERS, span 16'-2 3/8&quot;: 2x6 @ 24&quot; o.c., runs y. Where: Whole roof.</text>
-<text x="946" y="111" font-size="7">Not placed: this package has no framing_plan.json (framing positions were not</text>
-<text x="946" y="120" font-size="7">recorded)</text>
+<text x="938" y="48" font-size="7">RF-1 RAFTERS, span 16'-2 3/8&quot;: 2x6 @ 24&quot; o.c., runs y. Where: Whole roof.</text>
+<text x="946" y="57" font-size="7">Not placed: Rafters seen from the attic hatch only; where they stop over the</text>
+<text x="946" y="66" font-size="7">plan was not followed</text>
 </g>
 <g id="layer-title">
 <text x="32" y="44" font-size="12" font-weight="bold">E-3  FRAMING PLAN: second</text>
 <text x="32" y="56" font-size="8">Scale: 3/16&quot; = 1'-0&quot; when printed at 17 x 11 in (100%)</text>
 <text x="84" y="751.5" font-size="6.5">Plan x runs to the right, plan y runs up the page (as in the app's plan preview). Light lines: walls as scanned (see E-1).</text>
-<text x="84" y="760" font-size="6.5">Arrows show the way the members run. Sizes and spacing come from structure.json; each member is on the floor the package files it under.</text>
+<text x="84" y="760" font-size="6.5">Arrows show the way the members run. Sizes, spacing and direction come from the member in structure.json. A run is drawn on the plan the engineer placed it on; when its member belongs to another floor, the label names that floor.</text>
 <polygon points="930,636 1200,636 1200,768 930,768" fill="none" stroke="#000000" stroke-width="1"/>
 <text x="938" y="650" font-size="8.5" font-weight="bold">DRAFT from Site Capture, not for construction</text>
 <text x="938" y="672" font-size="9.5" font-weight="bold">E-3 FRAMING PLAN: second</text>

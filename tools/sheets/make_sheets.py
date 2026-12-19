@@ -40,6 +40,8 @@ TITLE_H = 132.0
 PAD = 70.0  # room around the plan for dimension lines and labels
 BUILDING_GAP = 90.0
 DRAFT_TEXT = "DRAFT from Site Capture, not for construction"
+SKETCH_LEGEND = ("Sketch grid: x to the right, y up the page. Positions and lengths on this sheet show the "
+                 "arrangement only. Light dotted outlines: rooms the engineer sketched for orientation.")
 SKETCH_STAMP = "SKETCH, NOT TO SCALE: positions are the engineer's sketch, not measured"
 # Standard architectural scales, largest first: (text, sheet points per foot).
 SCALES = (('1/4" = 1\'-0"', 18.0), ('3/16" = 1\'-0"', 13.5), ('1/8" = 1\'-0"', 9.0), ('1/16" = 1\'-0"', 4.5))
@@ -582,6 +584,7 @@ class Package:
         self.rooms = records(fp, "rooms")
         self.members = records(self.structure, "members")
         self.runs = records(self.framing_plan, "runs")
+        self.sketch_rooms = records(self.framing_plan, "sketch_rooms")
         self.wall_by_id = {w.get("id"): w for w in self.walls}
         self.member_by_id = {m.get("id"): m for m in self.members}
         self.wall_line = {}
@@ -1042,14 +1045,17 @@ def member_unknowns(member, kind):
     return [f for f in fields if member.get(f) is None or member.get(f) == ""]
 
 
-def member_detail(member, kind, with_id=True):
-    """Second label line: id, kind word for area runs, span when recorded."""
+def member_detail(member, kind, drawn_on=ANY):
+    """Second label line: id, kind word for area runs, span when recorded. When the run is drawn on another
+    floor's plan than the member belongs to (second-floor joists drawn over a first-floor room), it says so."""
     if member is None:
         return ""
-    parts = [str(member.get("id"))] if with_id else []
+    parts = [str(member.get("id"))]
     if kind in AREA_KINDS:
         parts.append(KIND_WORD[kind])
     text = " ".join(parts)
+    if drawn_on is not ANY and member.get("floor_id") is not None and member.get("floor_id") != drawn_on:
+        text += f", {member['floor_id']}-floor framing"
     if is_number(member.get("span_ft")):
         text += f", span {feet_inches(member['span_ft'])}"
     return text
@@ -1130,7 +1136,7 @@ def run_member(scene, pkg, run):
                                              if run.get("member_id") is not None else
                                              "the run names no member") + "; its size is unknown.")
     size += note_member_unknowns(scene, member, kind)
-    return member, size, member_detail(member, kind)
+    return member, size, member_detail(member, kind, run.get("floor_id"))
 
 
 def draw_fixed_run(scene, pkg, view, run):
@@ -1139,7 +1145,7 @@ def draw_fixed_run(scene, pkg, view, run):
     pts = run_sheet_points(pkg, view, run)
     scene.count("runs_placed")
     if kind == "bearing_wall":
-        draw_bearing(scene, pts, run.get("wall_id") or rid, key=f"run:{rid}")
+        draw_bearing(scene, pts, run.get("wall_id"), key=f"run:{rid}")
         return
     _, size, detail = run_member(scene, pkg, run)
     text = size + (f" ({detail})" if detail else "")
@@ -1170,51 +1176,64 @@ def draw_area_run(scene, pkg, view, run):
     scene.count("runs_placed")
     member, size, detail = run_member(scene, pkg, run)
     scene.poly(pts, width=0.5, dash=(4, 3), layer="framing", key=f"run:{rid}")
-    direction = run.get("direction")
-    if direction is None and member is not None and member.get("direction") is not None:
-        direction = member.get("direction")
-    elif (member is not None and member.get("direction") is not None
-          and direction_vector(direction) != direction_vector(member.get("direction"))):
-        scene.note(f"{rid}: the run's direction ({direction}) differs from member {member.get('id')}'s "
-                   f"({member.get('direction')}); the run's is drawn.")
-    vec = direction_vector(direction)
+    # The way the members run is stored once, on the member (a run has no direction of its own).
+    vec = direction_vector(member.get("direction")) if member is not None else None
     if vec is None:
         scene.unknown()
-        mark = scene.note(f"{rid} direction not verified: {reason_or_none_given(run, 'direction')}. "
-                          "No arrow is drawn.")
+        why = reason_or_none_given(member, "direction") if member is not None else "the member is not known"
+        mark = scene.note(f"{rid} direction not verified: {why}. No arrow is drawn.")
         d, size = (1.0, 0.0), f"{size}, direction ? {mark}"
     else:
         d = view.vec(vec)
     n = (-d[1], d[0])
     ang = math.radians(text_angle(d[0], d[1]))
     up = (-math.sin(ang), -math.cos(ang))
-    length = max(text_width(clean_text(size), 7.5, True), text_width(clean_text(detail), 6.5))
-
-    def footprint(c):
-        return [p for k in (-8.0, 0.0, 8.0) for p in along_points(offset(c, up, k), d, length)]
-
     centre = label_point(pts) or (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
-    spot = centre
-    found = False
-    for along in (0, 1, -1, 2, -2):
-        for across in (0, 1, -1, 2, -2, 3, -3, 4, -4):
-            cand = offset(offset(centre, n, 26.0 * across), d, 60.0 * along)
-            ends = (offset(cand, d, -length / 2.0), offset(cand, d, length / 2.0))
-            if (all(point_in_polygon(p, pts) for p in (cand,) + ends)
-                    and scene.is_free(footprint(cand), 9.0)):
-                spot, found = cand, True
-                break
-        if found:
-            break
+    # The second line is broken into as many lines as it needs to stay inside a narrow area.
+    across_area = chord_through(centre, d, pts) or (-60.0, 60.0)
+    room = max((across_area[1] - across_area[0]) * 0.8, 60.0)
+    details = []
+    for phrase in (detail.split(", ") if detail else []):  # break between phrases, not inside a dimension
+        if details and text_width(clean_text(details[-1] + ", " + phrase), 6.5) <= room:
+            details[-1] += ", " + phrase
+        else:
+            if details:
+                details[-1] += ","
+            details.append(clean_text(phrase))
+    length = max([text_width(clean_text(size), 7.5, True)] + [text_width(t, 6.5) for t in details])
+
+    def arrow_reach(c):
+        chord = chord_through(c, d, pts) or (-30.0, 30.0)
+        return min(-chord[0], chord[1]) * 0.85
+
+    def footprint(c, with_arrow=True):
+        rows = [8.0, 0.0] + [-8.0 - 8.0 * i for i in range(len(details))]
+        text = [p for k in rows for p in along_points(offset(c, up, k), d, length)]
+        if with_arrow and vec is not None:
+            text += along_points(c, d, 2 * arrow_reach(c))
+        return text
+
+    # First look for a spot where the text and the whole arrow are clear of what is already drawn; an arrow
+    # across a busy plan cannot be, so then only the text has to be clear.
+    spot = None
+    for with_arrow in (True, False):
+        for along in (0, 1, -1, 2, -2):
+            for across in (0, 1, -1, 2, -2, 3, -3, 4, -4):
+                cand = offset(offset(centre, n, 26.0 * across), d, 60.0 * along)
+                ends = (offset(cand, d, -length / 2.0), offset(cand, d, length / 2.0))
+                if (spot is None and all(point_in_polygon(p, pts) for p in (cand,) + ends)
+                        and scene.is_free(footprint(cand, with_arrow), 8.0)):
+                    spot = cand
+    spot = spot or centre
     scene.claim(footprint(spot))
     if vec is not None:
-        chord = chord_through(spot, d, pts) or (-30.0, 30.0)
-        reach = min(-chord[0], chord[1]) * 0.85
+        reach = arrow_reach(spot)
         scene.arrow(offset(spot, d, -reach), offset(spot, d, reach), double=True, key=f"arrow:{rid}")
     scene.centred_label(offset(spot, up, 8.0), size, d, size=7.5, bold=True, layer="framing",
                         key=f"run-label:{rid}")
-    if detail:
-        scene.centred_label(offset(spot, up, -8.0), detail, d, size=6.5, layer="framing", key=f"run-detail:{rid}")
+    for i, line in enumerate(details):
+        scene.centred_label(offset(spot, up, -8.0 - 8.0 * i), line, d, size=6.5, layer="framing",
+                            key=f"run-detail:{rid}" if i == 0 else None)
 
 
 def draw_bearing(scene, pts, name, key):
@@ -1234,7 +1253,8 @@ def draw_bearing(scene, pts, name, key):
                        layer="framing")
         if i == best:
             spots = [offset(lerp(a, b, t), n, side * 11.0) for t in (0.5, 0.25, 0.75) for side in (1, -1)]
-            scene.place_label(spots, f"{name} BRG (confirmed on site)", u, key=f"brg:{name}")
+            text = f"{name} BRG (confirmed on site)" if name else "BRG WALL (confirmed on site)"
+            scene.place_label(spots, text, u, key=f"brg:{name}" if name else key + ":label")
 
 
 def run_placeable(pkg, run, frame):
@@ -1242,10 +1262,10 @@ def run_placeable(pkg, run, frame):
     if run_frame(run) not in ("floorplan", "sketch"):
         return f"its frame '{run.get('frame')}' is not one this tool knows"
     if run.get("kind") == "bearing_wall" and run_points(run) is None:
-        if run.get("wall_id") in pkg.wall_line and run_frame(run) == "floorplan":
-            return None
-        return null_reason(run, "points") or "no points, and its wall has no stored line in this package"
-    if run_points(run) is None:
+        # A bearing wall on a scanned floor has no points of its own: its wall holds the position.
+        if not (run.get("wall_id") in pkg.wall_line and run_frame(run) == "floorplan"):
+            return null_reason(run, "points") or "no points, and its wall has no stored line in this package"
+    elif run_points(run) is None:
         return null_reason(run, "points") or ("no points recorded" if run.get("points") is None else
                                                "its points are not usable for its shape")
     if run_frame(run) != frame:
@@ -1268,19 +1288,58 @@ def no_plan_reason(pkg):
     return "no position recorded for it in framing_plan.json"
 
 
+def members_with_run(pkg):
+    return {r.get("member_id") for r in pkg.runs if r.get("member_id") is not None}
+
+
+def members_placed(pkg):
+    """Members that have at least one run that can be drawn (on the scanned plan or on the sketch)."""
+    return {r.get("member_id") for r in pkg.runs if r.get("member_id") is not None
+            and (run_placeable(pkg, r, "floorplan") is None or run_placeable(pkg, r, "sketch") is None)}
+
+
 def framing_floor_ids(pkg):
-    ids = [f for f in pkg.floor_ids()]
+    """Floors that get a framing sheet: a run is on the plan it was drawn on (which can be another floor than
+    its member's); a member with no run is listed on its own floor."""
+    with_run = members_with_run(pkg)
     used = []
-    for src in (pkg.runs, pkg.members):
-        for r in src:
-            fid = r.get("floor_id")
-            if fid not in used:
-                used.append(fid)
-    for w in pkg.walls:
-        if w.get("bearing") is True and w.get("floor_id") not in used:
-            used.append(w.get("floor_id"))
-    ordered = [f for f in ids if f in used]
+    for fid in ([r.get("floor_id") for r in pkg.runs] + [s.get("floor_id") for s in pkg.sketch_rooms]
+                + [m.get("floor_id") for m in pkg.members if m.get("id") not in with_run]
+                + [w.get("floor_id") for w in pkg.walls if w.get("bearing") is True]):
+        if fid not in used:
+            used.append(fid)
+    ordered = [f for f in pkg.floor_ids() if f in used]
     return ordered + [f for f in used if f not in ordered]
+
+
+def sketch_rooms_on(pkg, floor_id, building_id=ANY):
+    """[(room, plan points)] for the sketch rooms of a floor that have a usable outline."""
+    out = []
+    for room in pkg.sketch_rooms:
+        raw = room.get("points")
+        pts = [point_of(p) for p in raw] if isinstance(raw, list) else []
+        if (room.get("floor_id") == floor_id and len(pts) >= 3 and None not in pts
+                and (building_id is ANY or room.get("building_id") == building_id)):
+            out.append((room, pts))
+    return out
+
+
+def draw_sketch_rooms(scene, pkg, views, floor_of):
+    """The room rectangles the engineer drew on the sketch for orientation: light dashed outlines with their
+    names. They are not measured rooms."""
+    for bid, view in views.items():
+        for room, plan_pts in sketch_rooms_on(pkg, floor_of(bid), bid):
+            pts = [view.pt(p) for p in plan_pts]
+            scene.poly(pts, width=0.6, dash=(2, 3), layer="outline", grey=0.45, key=f"sketch-room:{room.get('id')}")
+            name = room.get("name") if isinstance(room.get("name"), str) and room.get("name") else "?"
+            top = min(pts, key=lambda p: (p[1], p[0]))
+            left = min(p[0] for p in pts if abs(p[1] - top[1]) < 1.0)
+            at = (left + 6, top[1] + 12)
+            text = f"{name} (sketch room {room.get('id')})"
+            scene.text(at, text, size=7, layer="outline", key=f"sketch-room-name:{room.get('id')}")
+            scene.claim(along_points((at[0] + text_width(clean_text(text), 7) / 2.0, at[1] - 3), (1.0, 0.0),
+                                     text_width(clean_text(text), 7)))
+            scene.count("sketch_rooms")
 
 
 def sheet_framing(pkg, floor_id, frame, stem, list_unplaced):
@@ -1300,6 +1359,9 @@ def sheet_framing(pkg, floor_id, frame, stem, list_unplaced):
     for r in placed:
         got = run_points(r) or list(pkg.wall_line[r.get("wall_id")])
         pts.setdefault(r.get("building_id"), []).extend(got)
+    if frame == "sketch":
+        for room, room_pts in sketch_rooms_on(pkg, floor_id):
+            pts.setdefault(room.get("building_id"), []).extend(room_pts)
     if frame == "floorplan":
         for p in pts.values():
             p.append((0.0, 0.0))
@@ -1315,6 +1377,8 @@ def sheet_framing(pkg, floor_id, frame, stem, list_unplaced):
             thin_outline(scene, pkg, views, lambda b: floor_id)
             for view in views.values():
                 draw_origin(scene, view)
+        if frame == "sketch":
+            draw_sketch_rooms(scene, pkg, views, lambda b: floor_id)
         draw_runs(scene, pkg, views, placed, brg_walls)
         label_buildings(scene, pkg, views)
         draw_north(scene, pkg, list(views), sketch=(frame == "sketch"))
@@ -1323,25 +1387,27 @@ def sheet_framing(pkg, floor_id, frame, stem, list_unplaced):
             x0, y0, x1, _ = scene.area
             scene.text(((x0 + x1) / 2.0, y0 + 58), SKETCH_STAMP, size=11, anchor="middle", bold=True,
                        key="sketch-stamp")
-            scene.legend.append("Sketch grid: x to the right, y up the page. Lengths on this sheet mean nothing.")
+            scene.legend.append(SKETCH_LEGEND)
         else:
             scene.legend.append(AXES_LEGEND + " Light lines: walls as scanned (see E-1).")
-    scene.legend.append("Arrows show the way the members run. Sizes and spacing come from structure.json; "
-                        "each member is on the floor the package files it under.")
+    scene.legend.append("Arrows show the way the members run. Sizes, spacing and direction come from the member in "
+                        "structure.json. A run is drawn on the plan the engineer placed it on; when its member "
+                        "belongs to another floor, the label names that floor.")
     if list_unplaced:
         lines = []
+        placed_members = members_placed(pkg)
         for r in runs:
             why = run_placeable(pkg, r, frame)
             other = "sketch" if frame == "floorplan" else "floorplan"
-            if why is None or run_placeable(pkg, r, other) is None:
-                continue
+            if why is None or run_placeable(pkg, r, other) is None or r.get("member_id") in placed_members:
+                continue  # drawn here, drawn on the other sheet, or its member is drawn by another run
             kind = run_kind_of(pkg, r)
             if kind == "bearing_wall":
                 lines.append(f"{r.get('id')}: bearing wall {r.get('wall_id')}. Not placed: {why}")
             else:
                 lines.append(not_placed_line(pkg, pkg.member_by_id.get(r.get("member_id")), kind, why, r))
             scene.count("not_placed")
-        with_run = {r.get("member_id") for r in pkg.runs}
+        with_run = members_with_run(pkg)
         for m in pkg.members:
             if m.get("floor_id") == floor_id and m.get("id") not in with_run:
                 lines.append(not_placed_line(pkg, m, TYPE_KIND.get(m.get("type"), m.get("type")),
@@ -1356,7 +1422,7 @@ def framing_sheets(pkg):
     scenes = []
     for fid in framing_floor_ids(pkg):
         runs = [r for r in pkg.runs if r.get("floor_id") == fid]
-        sketch = any(run_placeable(pkg, r, "sketch") is None for r in runs)
+        sketch = any(run_placeable(pkg, r, "sketch") is None for r in runs) or bool(sketch_rooms_on(pkg, fid))
         plan = (any(run_placeable(pkg, r, "floorplan") is None for r in runs) or bool(pkg.walls_on(fid))
                 or not sketch)
         stem = f"E-3_{slug(fid) if fid is not None else 'no-floor'}"
@@ -1446,6 +1512,10 @@ def sheet_foundation(pkg, columns=1):
                 pts.setdefault(b, []).extend(pkg.wall_line[w["id"]])
     for r in placed:
         pts.setdefault(r.get("building_id"), []).extend(run_points(r))
+    if frame == "sketch":
+        for b in bids:
+            for room, room_pts in sketch_rooms_on(pkg, lowest[b], b):
+                pts.setdefault(b, []).extend(room_pts)
     if frame == "floorplan":
         for p in pts.values():
             p.append((0.0, 0.0))
@@ -1484,6 +1554,8 @@ def sheet_foundation(pkg, columns=1):
                         scene.centred_label(offset(lerp(a, b, 0.5), out, 12.0), f"{f.get('id')} {kind} ({wid})",
                                             u, size=8, bold=True, key=f"foundation-label:{f.get('id')}:{wid}")
                         located.setdefault(f.get("id"), []).append(wid)
+        if frame == "sketch":
+            draw_sketch_rooms(scene, pkg, views, lambda b: lowest[b])
         draw_runs(scene, pkg, views, placed)
         label_buildings(scene, pkg, views)
         draw_north(scene, pkg, list(views), sketch=(frame == "sketch"))
@@ -1492,7 +1564,7 @@ def sheet_foundation(pkg, columns=1):
             x0, y0, x1, _ = scene.area
             scene.text(((x0 + x1) / 2.0, y0 + 58), SKETCH_STAMP, size=11, anchor="middle", bold=True,
                        key="sketch-stamp")
-            scene.legend.append("Sketch grid: x to the right, y up the page. Lengths on this sheet mean nothing.")
+            scene.legend.append(SKETCH_LEGEND)
         else:
             scene.legend.append(AXES_LEGEND + " Light lines: lowest-floor exterior walls as scanned. Heavy "
                                 "dashed lines: walls a foundation record names.")
@@ -1540,15 +1612,16 @@ def sheet_foundation(pkg, columns=1):
 
     lines = []
     other = "sketch" if frame == "floorplan" else "floorplan"
+    placed_members = {r.get("member_id") for r in placed}
     for r in runs:
         why = run_placeable(pkg, r, frame)
-        if why is not None:
+        if why is not None and r.get("member_id") not in placed_members:
             if run_placeable(pkg, r, other) is None:
                 why += "; see the framing sheets"
             lines.append(not_placed_line(pkg, pkg.member_by_id.get(r.get("member_id")), run_kind_of(pkg, r),
                                          why, r))
             scene.count("not_placed")
-    with_run = {r.get("member_id") for r in pkg.runs}
+    with_run = members_with_run(pkg)
     lowest_ids = set(lowest.values())
     for m in pkg.members:
         if (TYPE_KIND.get(m.get("type")) in FOUNDATION_KINDS and m.get("id") not in with_run
