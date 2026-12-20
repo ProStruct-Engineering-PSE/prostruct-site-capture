@@ -26,7 +26,7 @@ test that failed first comes with it. Nothing here has been run on a device: eve
 | `240d841` | Demo server only: ADU-1 and ADU-2 filed under "ADU" with the real list's titles |
 | `4aceaa8`, `756aa35` | iOS build fixes for the two commits above that did not compile on the Mac (`db2a4c6`, `c4ad53f`): a name clash in the pin viewer, and the photo sheet's initializer. `ios-build` now also prints every error line |
 | `c450d12`, `30708b1` | Screenshot tour: member forms now get "Can't check the rest" filled in, so the tour places a beam and a post; the pin Discard question is answered |
-| (this commit) | Framing screen: the arrows show as plain text, not an emoji; the sketch's top line says "Left to right is the building's first direction" instead of "x runs to the right" |
+| `e7bbcac` | Framing screen: the arrows show as plain text, not an emoji; the sketch's top line says "Left to right is the building's first direction" instead of "x runs to the right" |
 | `4516498` | Screenshot tour: the visit-type sheet on iPhone (it scrolled under the bar before), the confirmation, the Optional badge, a pin opened by a tap, a beam and a post placed on the plan |
 
 **Still open** (need a package format change or a lead decision; not touched):
@@ -40,6 +40,9 @@ test that failed first comes with it. Nothing here has been run on a device: eve
 | Utsav's questions: Q-EXP-1..8, Q-SH-1..5, Q-PIN-2, RF-1's plan generator field | waits for Utsav |
 | A rescan can remove a record a pin points at; finishing is then refused with the checker's own words | later (known from round 3) |
 | `VisitMode.help` in CaptureModels (lead-owned) still holds the old words; it is no longer shown (the screen reads `VisitModes.help`) | lead may delete it |
+
+CI on the last code commit `e7bbcac`: `ci` green, `ios-build` green on both Macs, screenshot tour green on iPhone,
+iPhone dark and iPad (all 15 tour parts passed; pictures committed as `1df33d7`, `df8bd51`, `9bef5e5`).
 
 **Verdict:** **ready to merge into v1** as far as code review can tell: both "blocks merge" items and every "fix soon"
 item are fixed, `make test` passes, and `ci`, `ios-build` (both Macs) and the screenshot tour (iPhone, iPhone dark,

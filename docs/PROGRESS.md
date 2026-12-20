@@ -47,7 +47,8 @@ Presenter.swift; Cancel on a typed pin asks; plain framing direction words; "not
 a new post" everywhere; small-iPhone truncation, dark-mode disabled button, 44 pt "···"; demo ADU items under "ADU";
 GO_LIVE: round 3 server before the round 3 app. All of it **NEEDS DEVICE TEST**. Still open: two-building floor IDs,
 the server running the full validator at finalize, old validator gaps, sheet locating dimensions (Utsav), Utsav's
-questions. Not merged into v1: Talha decides.
+questions. CI on `e7bbcac`: ci, ios-build (both Macs) and the screenshot tour (iPhone, iPhone dark, iPad, 15 of 15
+parts) green. Not merged into v1: Talha decides after the phone test (ROUND3_REVIEW §6).
 
 ### Round 3 review (2026-12-19): fixed
 
@@ -349,4 +350,6 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-19: Independent round 3 review on `claude/site-capture-round3-review`: 4 data fixes with failing-first tests, parity test, docs; report in `docs/ROUND3_REVIEW.md` (merge after the visit-type confirmation and pin-size screen fixes).
 - 2026-12-20: Round 3 fixes after Talha's decisions on `claude/site-capture-round3-review` (15 commits, failing-first
   tests where the logic is in CaptureKit or the validator); ROUND3_REVIEW top section, §6 phone test, DEVICE_TEST
-  and GO_LIVE updated. `make test` green locally (Swift 650, server 227, Python suites). Next: Talha's device test.
+  and GO_LIVE updated. `make test` green locally (Swift 650, server 227, Python suites). Two app commits did not
+  compile on the Mac at first (fixed in `4aceaa8`, `756aa35`). ci, ios-build and screenshots green on `e7bbcac`.
+  Next: Talha's phone test (ROUND3_REVIEW §6), then Talha decides on the merge into v1.
