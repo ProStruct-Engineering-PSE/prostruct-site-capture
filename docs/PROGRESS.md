@@ -353,3 +353,9 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   and GO_LIVE updated. `make test` green locally (Swift 650, server 227, Python suites). Two app commits did not
   compile on the Mac at first (fixed in `4aceaa8`, `756aa35`). ci, ios-build and screenshots green on `e7bbcac`.
   Next: Talha's phone test (ROUND3_REVIEW §6), then Talha decides on the merge into v1.
+
+## 20 Dec 2026: going live on Render
+
+- Server live on Render at `https://site-capture-test.onrender.com` (Blueprint from `main`), `/ready` ok, storage `gcs` (bucket `prostruct-site-capture-prod`).
+- Stand-ins off: `hub_auth`, `hub_projects`, `storage_bucket`, `apple_team`, `server_address` (D-DEPLOY-2). Release builds now use the Render address.
+- Still active: `question_source` (Utsav), `fable_checklist` (AWS key), `standard_checklist_approval` (US engineer), `alert_email` (Slack on Render to confirm).

@@ -52,6 +52,10 @@ struct AppDependencies {
         #endif
     }
 
+    /// The server every Release build (TestFlight, App Store) talks to: our server on Render (render.yaml, which
+    /// deploys `main`). https only; the engineer can't change it in Release.
+    static let releaseServerURL = "https://site-capture-test.onrender.com/v1"
+
     /// The test server built into this Debug build (project.yml, SC_DEV_SERVER_URL), or nil.
     static var builtInDevServerURL: String? {
         guard isDebugBuild, let s = Bundle.main.object(forInfoDictionaryKey: "SCDevServerURL") as? String, !s.isEmpty else { return nil }

@@ -33,8 +33,16 @@ services:
         value: "30000"
       - key: ENGINEER_ACCESS
         value: hub_cp
+      # Photos and packages go to the Google Cloud bucket (docs/GO_LIVE.md section 2). The key file is a Render Secret
+      # File (gcs-key.json), never in this repository.
       - key: STORAGE_MODE
-        value: local
+        value: gcs
+      - key: CAPTURE_BUCKET
+        value: prostruct-site-capture-prod
+      - key: GCP_PROJECT_ID
+        value: pse-affiliate-dashboard
+      - key: GOOGLE_APPLICATION_CREDENTIALS
+        value: /etc/secrets/gcs-key.json
       - key: QUESTIONS_SOURCE
         value: sample
       - key: FABLE_MODE

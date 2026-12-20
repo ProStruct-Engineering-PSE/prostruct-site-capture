@@ -25,7 +25,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .standardChecklistApproval: return "Approved standard checklists (Q-07)"
         case .appleTeam: return "Company Apple Developer team (signing, TestFlight)"
         case .alertEmail: return "Alert emails to Talha (alerts are log lines for now)"
-        case .serverAddress: return "The production server address built into Release (placeholder https://invalid.invalid/v1 until hosting is decided, Q-08)"
+        case .serverAddress: return "The production server address built into Release (https://site-capture-test.onrender.com/v1 on Render since 20 Dec 2026, Q-08)"
         }
     }
 
@@ -45,15 +45,15 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
 
     public var activeInContract: Bool {
         switch self {
-        case .hubAuth: return true
-        case .hubProjects: return true
+        case .hubAuth: return false
+        case .hubProjects: return false
         case .questionSource: return true
         case .fableChecklist: return true
-        case .storageBucket: return true
+        case .storageBucket: return false
         case .standardChecklistApproval: return true
-        case .appleTeam: return true
+        case .appleTeam: return false
         case .alertEmail: return true
-        case .serverAddress: return true
+        case .serverAddress: return false
         }
     }
 

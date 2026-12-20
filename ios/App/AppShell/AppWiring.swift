@@ -117,9 +117,8 @@ extension AppDependencies {
                               appVersion: appVersion, policy: policy, accessToken: { await tokens.accessToken() })
             },
             // Debug: Talha's Mac on the same Wi-Fi during the device test (server/README.md), editable on the sign-in
-            // screen. Release: our server has no public https address yet (docs/DEPLOY.md), so Release has none that
-            // answers; Release builds are blocked while stand-ins are active anyway.
-            defaultServerURL: isDebugBuild ? (AppDependencies.builtInDevServerURL ?? "http://192.168.1.10:8080/v1") : "https://invalid.invalid/v1",
+            // screen. Release: our server on Render (docs/RENDER.md, live since 20 Dec 2026).
+            defaultServerURL: isDebugBuild ? (AppDependencies.builtInDevServerURL ?? "http://192.168.1.10:8080/v1") : AppDependencies.releaseServerURL,
             // Project files only from https (http too in Debug), never a file on the device (security review AS-9).
             fetcher: PolicyCheckedFetcher(policy: policy, inner: URLSessionFileFetcher()),
             repository: repo, listing: repo,

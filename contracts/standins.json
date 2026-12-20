@@ -5,13 +5,13 @@
       "name": "hub_auth",
       "replaces": "Hub email-code sign-in relay (H-1)",
       "provider": "Aakash / Hub owner",
-      "active": true
+      "active": false
     },
     {
       "name": "hub_projects",
       "replaces": "Hub project list for site engineers (H-2)",
       "provider": "Aakash",
-      "active": true
+      "active": false
     },
     {
       "name": "question_source",
@@ -29,7 +29,7 @@
       "name": "storage_bucket",
       "replaces": "GCS bucket (HANDOFF 4)",
       "provider": "Talha",
-      "active": true
+      "active": false
     },
     {
       "name": "standard_checklist_approval",
@@ -41,7 +41,7 @@
       "name": "apple_team",
       "replaces": "Company Apple Developer team (signing, TestFlight)",
       "provider": "Aakash",
-      "active": true
+      "active": false
     },
     {
       "name": "alert_email",
@@ -51,9 +51,9 @@
     },
     {
       "name": "server_address",
-      "replaces": "The production server address built into Release (placeholder https://invalid.invalid/v1 until hosting is decided, Q-08)",
+      "replaces": "The production server address built into Release (https://site-capture-test.onrender.com/v1 on Render since 20 Dec 2026, Q-08)",
       "provider": "Aakash (hosting)",
-      "active": true
+      "active": false
     }
   ]
 }
