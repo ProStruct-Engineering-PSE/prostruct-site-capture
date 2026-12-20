@@ -68,7 +68,28 @@ final class Review3ParityTests: XCTestCase {
             ("pins_12_photo_item", { d in self.withPins(&d, [self.pin(1, item: "UT-2")]) }),
             ("pins_13_room_scan", { d in self.withPins(&d, [self.pin(1, item: "RM-1")]) }),
             ("pins_14_measurement_item", { d in self.withPins(&d, [self.pin(1, item: "ST-2")]) }),
+            // v2 merged onto main: scan frames (scan_frames.json + capture_v2.json) in a package that also has framing
+            // on the plan and drawing pins. Both checks must agree here too (docs/V2_MERGE.md).
+            ("v2_00_frames_with_framing_and_pins", { d in self.withPins(&d, [self.pin(1)]); self.withFrames(&d) }),
+            ("v2_01_frame_unknown_building", { d in self.withFrames(&d) { $0.toBuilding?.buildingID = "B-9" } }),
+            ("v2_02_frame_unknown_room", { d in self.withFrames(&d) { $0.roomIDs = ["R-99"] } }),
+            ("v2_03_two_point_without_residual", { d in self.withFrames(&d) { $0.toBuilding?.method = .twoPoint } }),
+            ("v2_04_untied_without_reason", { d in self.withFrames(&d) { $0.toBuilding = nil } }),
+            ("v2_05_tilted_tie", { d in self.withFrames(&d) {
+                $0.toBuilding?.transformM = [1, 0, 0, 0, 0, 0.8, 0.6, 0, 0, -0.6, 0.8, 0, 0, 0, 0, 1] } }),
+            ("v2_06_frames_with_a_bad_framing_run", { d in self.withFrames(&d); self.editRun("FP-1") { $0.values.memberID = "J-99" }(&d) }),
         ]
+    }
+
+    /// One AR session frame, tied to the building as its reference frame (made up). `edit` breaks it for a case.
+    func withFrames(_ d: inout VisitDraft, _ edit: (inout ScanFrameRecord) -> Void = { _ in }) {
+        let tie = FrameTie(buildingID: "B-1", method: .referenceFrame,
+                           transformM: [1, 0, 0, 0, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1], verticalTied: true,
+                           residualIn: nil, referencePointCount: nil, viaFrameID: nil)
+        var fr = ScanFrameRecord(id: "SF-1", label: "Exterior walk", kind: .arSession,
+                                 startedAt: "2026-12-18T17:50:00Z", toBuilding: tie)
+        edit(&fr)
+        d.scanFrames = ScanFramesFile(projectNumber: d.project.projectNumber ?? "", visitID: d.visitID, frames: [fr])
     }
 
     func testCheckerAndValidatorAgreeOnFramingAndPins() throws {
@@ -93,6 +114,9 @@ final class Review3ParityTests: XCTestCase {
             if let p = d.drawingPinsFile {
                 try PackageJSON.encode(p).write(to: dir.appendingPathComponent(PackageFormat.drawingPins))
             }
+            let v2 = V2Package(d, projectNumber: d.project.projectNumber ?? "")
+            if let f = v2.scanFrames { try PackageJSON.encode(f).write(to: dir.appendingPathComponent(PackageFormat.scanFrames)) }
+            if let f = v2.captureV2 { try PackageJSON.encode(f).write(to: dir.appendingPathComponent(PackageFormat.captureV2)) }
         }
         let proc = Process()
         proc.executableURL = URL(fileURLWithPath: python)
@@ -113,6 +137,11 @@ final class Review3ParityTests: XCTestCase {
         XCTAssertEqual(python_["framing_00_sample"], true, "the unchanged sample must pass the validator")
         XCTAssertEqual(swift["pins_00_one_good_pin"], true)
         XCTAssertEqual(python_["pins_00_one_good_pin"], true)
+        XCTAssertEqual(swift["v2_00_frames_with_framing_and_pins"], true, "round 3 and v2 files together are accepted")
+        XCTAssertEqual(python_["v2_00_frames_with_framing_and_pins"], true)
+        for name in swift.keys where name.hasPrefix("v2_") && name != "v2_00_frames_with_framing_and_pins" {
+            XCTAssertEqual(python_[name], false, "\(name) is a broken package: the validator must refuse it")
+        }
         for name in swift.keys.sorted() {
             XCTAssertEqual(swift[name], python_[name], "\(name): app says \(swift[name]! ? "ok" : "refused"), "
                            + "validator says \(python_[name].map { $0 ? "ok" : "refused" } ?? "nothing")")

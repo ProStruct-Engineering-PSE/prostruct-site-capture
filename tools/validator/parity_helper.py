@@ -2,7 +2,8 @@
 
     python3 tools/validator/parity_helper.py <cases folder>
 
-Each subfolder of <cases folder> holds floorplan.json and, when there is one, framing_plan.json and/or drawing_pins.json written by the Swift test. For
+Each subfolder of <cases folder> holds floorplan.json and, when there is one, framing_plan.json, drawing_pins.json,
+scan_frames.json and/or capture_v2.json (v2) written by the Swift test. For
 each one, the sample package V20261218-K7Q2M9XA is copied, those files replace (or are added to) it, the manifest's
 sizes and checksums are refreshed, and the package is validated. Prints one line per case: "<name> ok" or
 "<name> refused". Made-up sample data only.
