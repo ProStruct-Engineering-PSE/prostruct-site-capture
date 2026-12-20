@@ -218,7 +218,10 @@ final class V2AssemblyTests: XCTestCase {
             let ours = try Data(contentsOf: pkg.fileURL(path))
             if path.hasSuffix(".json") && !path.hasPrefix("scans/") {
                 let text = String(decoding: ours, as: UTF8.self)
-                for key in ["scan_pose", "\"position\"", "capture_features", "scan_frames"] { XCTAssertFalse(text.contains(key), "\(path) \(key)") }
+                for key in ["scan_pose", "capture_features", "scan_frames"] { XCTAssertFalse(text.contains(key), "\(path) \(key)") }
+                // v2's photo/note "position" lives in capture_v2.json only. (structure.json has a round 3 field of the
+                // same name, a member's place in words, so only photos and notes are checked for it.)
+                if path.hasPrefix("photos/") || path.hasPrefix("notes/") { XCTAssertFalse(text.contains("\"position\""), path) }
                 // (manifest.json lists checksums of Swift-formatted JSON; the sample's JSON is Python-formatted.)
                 if path == "manifest.json" { continue }
                 XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: ours),

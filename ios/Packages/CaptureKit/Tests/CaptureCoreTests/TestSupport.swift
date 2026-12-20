@@ -206,11 +206,12 @@ func emptySampleDraft() throws -> VisitDraft {
 }
 
 /// Run the real Python validator on a package folder. Returns (exit code, output).
-/// `v01Reader`: run the v0.1-era validator (tools/validator/compat/v0.1, as given to psdraft) instead of the current one.
+/// `v01Reader`: run the pre-v2 validator (tools/validator/compat/pre-v2: main before v2, v1 + round 3) instead of the
+/// current one.
 func runValidator(_ dir: URL, questions: URL? = sampleQuestions, v01Reader: Bool = false) throws -> (Int32, String) {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-    let script = v01Reader ? "tools/validator/compat/v0.1/validate_package.py" : "tools/validator/validate_package.py"
+    let script = v01Reader ? "tools/validator/compat/pre-v2/validate_package.py" : "tools/validator/validate_package.py"
     var args = ["python3", repoRoot.appendingPathComponent(script).path, dir.path]
     if let q = questions { args += ["--questions", q.path] }
     p.arguments = args

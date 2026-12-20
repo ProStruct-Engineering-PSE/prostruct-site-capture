@@ -7,13 +7,27 @@ final class Scans3DStepTests: XCTestCase {
     let v1Steps: [VisitStep] = [.arrive, .building, .rooms, .wallTypes, .structure, .site, .utilities, .measurements,
                                 .questions, .review]
 
-    func testStepHiddenWithTheSettingOffAndV1ListUnchanged() {
-        XCTAssertEqual(VisitSteps.visible(v2Enabled: false), v1Steps)
-        XCTAssertEqual(VisitSteps.progress(emptyDraft()).map(\.step), v1Steps, "default is v1")
-        let on = VisitSteps.visible(v2Enabled: true)
-        XCTAssertEqual(on.firstIndex(of: .scans3D), on.firstIndex(of: .utilities)! + 1)
-        XCTAssertEqual(on.firstIndex(of: .measurements), on.firstIndex(of: .scans3D)! + 1)
-        XCTAssertEqual(VisitSteps.progress(emptyDraft(), v2Enabled: true).map(\.step), on)
+    /// D-V2M-1: with the setting off, every mode's step plan is exactly the one before v2. With it on, "3D scans and
+    /// video" is one more optional step in every mode: never numbered, never counted, never blocking.
+    func testStepHiddenWithTheSettingOffAndOptionalInEveryModeWithItOn() {
+        for mode in VisitMode.allCases {
+            let off = VisitSteps.steps(for: mode), on = VisitSteps.steps(for: mode, v2Enabled: true)
+            XCTAssertFalse(off.all.contains(.scans3D), mode.rawValue)
+            XCTAssertEqual(on.required, off.required, "the numbered steps do not change (\(mode.rawValue))")
+            XCTAssertEqual(on.optional.filter { $0 != .scans3D }, off.optional, mode.rawValue)
+            XCTAssertTrue(on.optional.contains(.scans3D), mode.rawValue)
+            XCTAssertNil(VisitSteps.position(of: .scans3D, in: mode))
+            XCTAssertEqual(VisitSteps.positionTitle(of: .scans3D, in: mode), "Optional step")
+        }
+        XCTAssertEqual(VisitSteps.steps(for: .full).required, v1Steps)
+        XCTAssertEqual(VisitSteps.progress(emptyDraft()).map(\.step), v1Steps, "default is without v2")
+        let p = VisitSteps.progress(emptyDraft(), v2Enabled: true)
+        XCTAssertEqual(p.map(\.step), v1Steps + [.scans3D])
+        XCTAssertEqual(p.last?.optionalForMode, true)
+        XCTAssertEqual(p.last?.state, .notStarted)
+        XCTAssertEqual(VisitSteps.headline(p), VisitSteps.headline(VisitSteps.progress(emptyDraft())),
+                       "the optional step is not counted in 'n of N steps done'")
+        XCTAssertEqual(VisitSteps.headerBadge(.scans3D, in: emptyDraft()), .optional)
         XCTAssertEqual(VisitStep.scans3D.title, "3D scans and video")
         XCTAssertTrue(VisitStep.scans3D.sections.isEmpty)
         // No checklist item is moved into the v2 step.
@@ -146,10 +160,17 @@ final class Scans3DStepTests: XCTestCase {
         }
     }
 
-    /// With the 3D setting off, Next goes from Utilities to Tape checks, not to the hidden step.
+    /// With the 3D setting off, Next never leads to the hidden step. With it on, Next on a numbered step still goes to
+    /// the next numbered step (optional steps are never in the way); in a full visit the step is reached from the step
+    /// list, and from Next only among the optional steps.
     func testNextSkipsTheHiddenStep() {
-        XCTAssertEqual(VisitStep.utilities.next(in: VisitSteps.visible(v2Enabled: false)), .measurements)
-        XCTAssertEqual(VisitStep.utilities.next(in: VisitSteps.visible(v2Enabled: true)), .scans3D)
-        XCTAssertNil(VisitStep.review.next(in: VisitSteps.visible(v2Enabled: false)))
+        XCTAssertEqual(VisitStep.utilities.next(in: .full), .measurements)
+        XCTAssertEqual(VisitStep.utilities.next(in: .full, v2Enabled: true), .measurements)
+        XCTAssertEqual(VisitStep.scans3D.next(in: .full, v2Enabled: true), .review)
+        XCTAssertNil(VisitStep.review.next(in: .full, v2Enabled: true))
+        // Structure-only: optional steps rooms, wall types, utilities, 3D, tape checks, in the order of the visit.
+        XCTAssertEqual(VisitStep.utilities.next(in: .structureOnly, v2Enabled: true), .scans3D)
+        XCTAssertEqual(VisitStep.scans3D.next(in: .structureOnly, v2Enabled: true), .measurements)
+        XCTAssertEqual(VisitStep.utilities.next(in: .structureOnly), .measurements)
     }
 }
