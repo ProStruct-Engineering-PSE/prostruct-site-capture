@@ -21,7 +21,7 @@
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
 	<key>NSFaceIDUsageDescription</key><string>Site Capture can ask for Face ID when it opens, to keep project drawings and visit photos private.</string>
-	<key>NSCameraUsageDescription</key><string>Site Capture uses the camera and LiDAR to scan rooms and take photos of the house you are visiting.</string>
+	<key>NSCameraUsageDescription</key><string>Site Capture uses the camera and LiDAR to scan rooms, make 3D scans and videos, and take photos of the house you are visiting.</string>
 	<key>NSMicrophoneUsageDescription</key><string>Site Capture records voice notes you make during a site visit.</string>
 	<key>NSSpeechRecognitionUsageDescription</key><string>Site Capture turns your voice notes into text on this device.</string>
 	<key>NSLocationWhenInUseUsageDescription</key><string>Site Capture records where the visit and each photo were taken.</string>

@@ -76,7 +76,10 @@ struct TaskCard: View {
             }
             ForEach(task.records) { r in
                 Divider().padding(.leading, 70)
-                Button { if let t = EditTarget.record(r.id, in: vm.draft) { vm.sheet = .form(t) } } label: {
+                Button {
+                    if let f = r.placeFrameID { vm.scanning = .place(frameID: f) }
+                    else if let t = EditTarget.record(r.id, in: vm.draft) { vm.sheet = .form(t) }
+                } label: {
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(r.title).foregroundStyle(.primary)
@@ -86,13 +89,16 @@ struct TaskCard: View {
                         }
                         .multilineTextAlignment(.leading)
                         Spacer(minLength: 8)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        if r.opens {
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
                     }
                     .padding(.leading, 70).padding(.trailing, 16).padding(.vertical, 10)
                     .frame(minHeight: 48)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(!r.opens || (r.placeFrameID != nil && vm.isSealed))
             }
         }
         .card()

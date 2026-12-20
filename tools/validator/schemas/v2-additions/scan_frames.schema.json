@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v2-additions/scan_frames.json",
+  "title": "scan_frames.json",
+  "description": "Every AR session frame of the visit and how it is tied to a building's frame. transform_m turns a point in the session frame (metres, ARKit: y up) into the building frame (metres: x and y = the plan's axes, z up, 0 at the first floor's level). It is a turn about the vertical plus a shift (ARKit frames are level). to_building null = not tied, with a reason. Optional v2 addition. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "project_number",
+    "visit_id",
+    "frames"
+  ],
+  "properties": {
+    "_note": {
+      "type": "string"
+    },
+    "format_version": {
+      "const": "0.1"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "visit_id": {
+      "type": "string",
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "kind",
+          "started_at",
+          "room_ids",
+          "to_building",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SF-[0-9]+$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 3
+          },
+          "kind": {
+            "enum": [
+              "roomplan_session",
+              "ar_session"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "room_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^R-[0-9A-Za-z]+$"
+            }
+          },
+          "to_building": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "building_id",
+              "method",
+              "transform_m",
+              "vertical_tied",
+              "residual_in",
+              "reference_point_count",
+              "via_frame_id"
+            ],
+            "properties": {
+              "building_id": {
+                "type": "string",
+                "pattern": "^B-[0-9A-Za-z]+$"
+              },
+              "method": {
+                "enum": [
+                  "reference_frame",
+                  "world_map",
+                  "two_point"
+                ]
+              },
+              "transform_m": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 16,
+                "maxItems": 16
+              },
+              "vertical_tied": {
+                "type": "boolean"
+              },
+              "residual_in": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "reference_point_count": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 2
+              },
+              "via_frame_id": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^SF-[0-9]+$"
+              }
+            },
+            "x-needs-reason": true
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

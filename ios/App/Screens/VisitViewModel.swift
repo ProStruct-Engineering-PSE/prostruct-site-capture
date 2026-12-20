@@ -143,7 +143,10 @@ final class VisitViewModel {
     }
 
     var reviewOutcome: ReviewOutcome { deps.reviewGate.evaluate(draft).addingFloorPlanChecks(draft) }
-    var steps: [StepProgress] { VisitSteps.progress(draft, review: reviewOutcome) }
+    /// v2: the "3D scans and video" step only with the setting on; with it off, the v1 list.
+    var steps: [StepProgress] {
+        VisitSteps.progress(draft, review: reviewOutcome, v2Enabled: V2CaptureSetting.isEnabled)
+    }
     var lastUsed: LastUsed { deps.lastUsed.load() }
 
     /// Photo / note IDs added since `before` (Agent B's capture views save straight to the writer).

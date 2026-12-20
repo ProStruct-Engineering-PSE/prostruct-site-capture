@@ -1,6 +1,7 @@
 #if os(iOS)
 import ARKit
 import AVFoundation
+import Capture3D
 import CaptureModels
 import CoreImage
 import CoreLocation
@@ -11,6 +12,11 @@ import UIKit
 
 // B-06: full-resolution photos with tags. NEEDS DEVICE TEST: camera, resolution (12 MP+ is not promised: we record
 // the real width_px/height_px, C-12), pose during a scan, GPS, orientation of saved images.
+//
+// v2 (Agent B, V-B1): while a mesh scan or video session runs (ARSessionHub), the photo comes from that session with
+// `scan_pose` in its frame and `position` in the building (V2Records.position); while a video records, Take photo is
+// disabled ("Stop recording to take a photo"). In a visit with scan frames, every other photo gets both fields null
+// with the reason (PACKAGE_SCHEMA §7.6). NEEDS DEVICE TEST.
 //
 // Two paths:
 // - During a room scan (an AR session is registered in ActiveScan): ARSession.captureHighResolutionFrame (iOS 16+),
@@ -36,7 +42,21 @@ final class ActiveScan {
     static let shared = ActiveScan()
     weak var arSession: ARSession?
     var roomID: String?
-    func set(_ session: ARSession?, roomID: String?) { arSession = session; self.roomID = roomID }
+    /// v2 (V-03): the RoomPlan session's frame name ("session:<uuid>"), so a voice note during the scan gets its pose
+    /// in that session's scan frame (`RoomPlanFrames.pose`).
+    var sessionFrame: String?
+    /// v2: a thin wrapper around ARSessionHub until RoomScanScreen moves over; the hub is told about RoomPlan's session.
+    func set(_ session: ARSession?, roomID: String?, sessionFrame: String? = nil) {
+        arSession = session; self.roomID = roomID; self.sessionFrame = session == nil ? nil : sessionFrame
+        ARSessionHub.shared.registerRoomPlan(session)
+    }
+
+    /// The RoomPlan camera's pose in its session's scan frame right now, or nil (no scan, or the setting off).
+    func currentScanPose(draft: VisitDraft) -> ScanPose? {
+        guard let session = arSession, let frame = sessionFrame,
+              let transform = session.currentFrame?.camera.transform.columnMajor else { return nil }
+        return RoomPlanFrames.pose(session: frame, transformM: transform, in: draft)
+    }
 }
 
 enum PhotoJPEG {
@@ -104,8 +124,11 @@ enum PhotoRejected: Error { case blank, dark }
 @MainActor
 enum PhotoSaver {
     /// Checks the picture first (`PhotoCheck`): a blank one is never saved; a very dark one only with `allowDark`.
-    static func save(jpeg: Data, pose: CameraPose?, gps: GPSFix?, gpsNullReason: String?, writer: VisitWriter,
-                     engineerID: String, context: PhotoContext, allowDark: Bool = false) throws -> PhotoMeta {
+    /// v2: `v2` = `scan_pose` + `position` and their null reasons (`ScanFrames.v2Position`), journaled right after the
+    /// photo and written into capture_v2.json (D-30: never into the photo's JSON); nil = no v2 entry.
+    static func save(jpeg: Data, pose: CameraPose?, poseNullReason: String? = nil, gps: GPSFix?, gpsNullReason: String?,
+                     writer: VisitWriter, engineerID: String, context: PhotoContext, allowDark: Bool = false,
+                     v2: V2Position? = nil) throws -> PhotoMeta {
         guard let (w, h) = PhotoJPEG.pixelSize(jpeg) else { throw CaptureMeta.Problem.badImageSize }
         let (stats, exif) = PhotoJPEG.stats(jpeg)
         let path = pose == nil ? "camera" : "scan"
@@ -122,11 +145,13 @@ enum PhotoSaver {
         let meta = try CaptureMeta.photo(id: id, takenAt: CaptureClock.now(), takenBy: engineerID, roomID: context.roomID,
                                          checklistItemIDs: context.checklistItemIDs, elementIDs: context.elementIDs,
                                          wallID: context.wallID, gps: gps, gpsNullReason: gpsNullReason, pose: pose,
-                                         poseNullReason: nil, widthPx: w, heightPx: h)
+                                         poseNullReason: poseNullReason, widthPx: w, heightPx: h)
         try writer.saveFile(jpeg, at: PackageFormat.photoImage(id))  // file first (atomic) ...
         try writer.apply(.addPhoto(meta))                           // ... then the change that names it
+        if let v2 { try writer.apply(.setV2Position(recordID: id, v2)) }  // ... then its v2 entry
         CaptureEvents.record(.capturePhotoSaved, ["photo_id": id, "width_px": "\(w)", "height_px": "\(h)",
-                                                  "in_scan": pose == nil ? "false" : "true"])
+                                                  "in_scan": pose == nil ? "false" : "true",
+                                                  "scan_pose": v2?.scanPose == nil ? "false" : "true"])
         return meta
     }
 
@@ -295,6 +320,7 @@ public struct PhotoCaptureView: View {
     @State private var savedBanner: String?
     /// A1: a very dark photo waiting for "Keep" or "Retake".
     @State private var pendingDark: (jpeg: Data, pose: CameraPose?)?
+    @ObservedObject private var hub = ARSessionHub.shared
 
     enum CameraState: Equatable { case starting, ready, notAllowed, unavailable }
 
@@ -304,8 +330,10 @@ public struct PhotoCaptureView: View {
         self.onDone = onDone
     }
 
-    private var inScan: Bool { ActiveScan.shared.arSession != nil }
-    private var canShoot: Bool { !busy && pendingDark == nil && (inScan || cameraState == .ready) }
+    private var inScan: Bool { ActiveScan.shared.arSession != nil || hub.isRunning }
+    private var canShoot: Bool {
+        !busy && pendingDark == nil && !hub.isRecordingVideo && (inScan || cameraState == .ready)
+    }
 
     /// What the photos are of, in words ("Kitchen"), when the screen that opened the camera named a room.
     private var subject: String? {
@@ -339,6 +367,9 @@ public struct PhotoCaptureView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .clipShape(RoundedRectangle(cornerRadius: Brand.cornerRadius))
             ScreenCaptureBanner(area: "photo")
+            if hub.isRecordingVideo {
+                Text(CaptureText.photoBlockedByVideo).font(.callout).foregroundStyle(.secondary)
+            }
             if let message {
                 Label(message, systemImage: "exclamationmark.triangle.fill")
                     .font(.callout).foregroundStyle(Brand.error)
@@ -397,7 +428,10 @@ public struct PhotoCaptureView: View {
     }
 
     @ViewBuilder private var preview: some View {
-        if inScan {
+        if hub.isRunning {
+            Text("3D scan or video running: the photo is taken from its camera, with its position.")
+                .font(.body).foregroundStyle(.white).multilineTextAlignment(.center).padding()
+        } else if inScan {
             Text("Room scan running: the photo is taken from the scan camera, with its position.")
                 .font(.body).foregroundStyle(.white).multilineTextAlignment(.center).padding()
         } else {
@@ -495,9 +529,19 @@ public struct PhotoCaptureView: View {
     }
 
     @MainActor private func shoot() async {
+        guard !hub.isRecordingVideo else { message = CaptureText.photoBlockedByVideo; return }
         busy = true
         defer { busy = false }
         do {
+            if hub.isRunning {
+                // v2: from the mesh/video session, with scan_pose and position.
+                let meta = try await HubPhoto.take(hub: hub, writer: writer, engineerID: engineerID, context: context)
+                message = nil
+                taken.append(TakenPhoto(id: meta.id, thumbnail: nil))
+                showSaved(CaptureNames.photo(meta.id))
+                onSaved(meta)
+                return
+            }
             let (jpeg, pose): (Data, CameraPose?)
             if let ar = ActiveScan.shared.arSession, let room = ActiveScan.shared.roomID {
                 (jpeg, pose) = try await PhotoSaver.captureFromAR(ar, roomID: room)
@@ -523,8 +567,11 @@ public struct PhotoCaptureView: View {
     @MainActor private func saveShot(jpeg: Data, pose: CameraPose?, allowDark: Bool) throws {
         let (gps, why) = location.fix()
         do {
+            // v2: in a visit with scan frames, a photo outside an AR session gets both fields null with the reason.
+            let v2 = ScanFrames.v2Position(pose: nil, draft: writer.draft,
+                                           reason: pose == nil ? V2Records.noARSessionReason : ScanFrames.roomScanReason)
             let meta = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: gps, gpsNullReason: why, writer: writer,
-                                           engineerID: engineerID, context: context, allowDark: allowDark)
+                                           engineerID: engineerID, context: context, allowDark: allowDark, v2: v2)
             pendingDark = nil
             message = nil
             taken.append(TakenPhoto(id: meta.id, thumbnail: TakenPhoto.thumbnail(jpeg)))

@@ -207,3 +207,9 @@ it is a **STAND-IN** that returns no extra items and says so.
 - The checklist response has the same shape as before. Logs: `checklist.built` says where the Fable items came from
   (`fable_from`: `cache`, `call`, or `joined` for a shared call); `checklist.fable_failed` has `reason: "backoff"`
   when no call was made because of the 5-minute wait, and `warmup: true` when the warm-up failed.
+
+## 9. v2
+
+Mesh scans, video with pose, the shared scan frame and resumable uploads are designed in `docs/V2_ARCHITECTURE.md`
+(new target `Capture3D`, new app folder `ios/App/Capture3D`, new endpoints under `/visits/{visitId}/resumable-uploads`).
+Everything in this file stays as it is.

@@ -35,9 +35,15 @@ extension VisitSteps {
         }
     }
 
-    /// The step list for a mode. Pure: depends on the mode only.
-    public static func steps(for mode: VisitMode) -> StepPlan {
-        plan(mode, onlyInModes: onlyInModes, optional: optionalSteps(mode))
+    /// The step list for a mode. Pure: depends on the mode and the v2 setting only.
+    ///
+    /// D-V2M-1: "3D scans and video" is there only with the setting "3D scans and video (v2 test)" on, and then it is
+    /// an optional step in every mode (listed with the mode's other optional steps, never counted in "Step n of N",
+    /// never in the way of Next, never blocking Finish). With the setting off the plan is exactly the one before v2.
+    public static func steps(for mode: VisitMode, v2Enabled: Bool = false) -> StepPlan {
+        let p = plan(mode, onlyInModes: onlyInModes, optional: optionalSteps(mode).union([.scans3D]))
+        guard !v2Enabled else { return p }
+        return StepPlan(required: p.required.filter { $0 != .scans3D }, optional: p.optional.filter { $0 != .scans3D })
     }
 
     /// `steps(for:)` with its two tables passed in, so the rule itself can be tested with a step that exists in one
@@ -48,7 +54,7 @@ extension VisitSteps {
     }
 
     /// The step list of a visit.
-    public static func plan(_ d: VisitDraft) -> StepPlan { steps(for: d.mode) }
+    public static func plan(_ d: VisitDraft, v2Enabled: Bool = false) -> StepPlan { steps(for: d.mode, v2Enabled: v2Enabled) }
 
     /// "Step 3 of 7": where a required step is among the required steps. Nil for an optional step.
     public static func position(of step: VisitStep, in mode: VisitMode) -> (number: Int, of: Int)? {
@@ -65,15 +71,17 @@ extension VisitSteps {
 extension VisitStep {
     /// The step after this one in a mode. A required step leads to the next required step (optional steps are never
     /// in the way); an optional step leads to the next optional one, and the last of them back to Review.
-    public func next(in mode: VisitMode) -> VisitStep? {
-        let plan = VisitSteps.steps(for: mode)
+    public func next(in mode: VisitMode, v2Enabled: Bool = false) -> VisitStep? {
+        let plan = VisitSteps.steps(for: mode, v2Enabled: v2Enabled)
         if let i = plan.required.firstIndex(of: self) { return i + 1 < plan.required.count ? plan.required[i + 1] : nil }
         if let i = plan.optional.firstIndex(of: self) { return i + 1 < plan.optional.count ? plan.optional[i + 1] : .review }
         return nil
     }
 
     /// "Next: Structure →" in a mode.
-    public func nextButtonTitle(in mode: VisitMode) -> String? { next(in: mode).map { "Next: \($0.title) →" } }
+    public func nextButtonTitle(in mode: VisitMode, v2Enabled: Bool = false) -> String? {
+        next(in: mode, v2Enabled: v2Enabled).map { "Next: \($0.title) →" }
+    }
 }
 
 /// The mode picker (visit-start screen and the visit's own "Visit type" sheet) and changing the mode.
@@ -251,7 +259,10 @@ extension VisitSteps {
         guard step != .review, step != .drawings else { return nil }
         let open = StepTasks.groups(step, in: d).flatMap(\.tasks).filter { $0.required && $0.status.isOpen }.count
         if open > 0 { return .left(open) }
-        if plan(d).optional.contains(step), progress(of: step, in: d).state != .done { return .optional }
+        // "3D scans and video" is optional in every mode (D-V2M-1), whether or not the plan was asked with v2 on.
+        if plan(d).optional.contains(step) || step == .scans3D, progress(of: step, in: d).state != .done {
+            return .optional
+        }
         return .done
     }
 }

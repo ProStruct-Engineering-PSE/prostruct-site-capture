@@ -38,6 +38,8 @@ struct AppDependencies {
     let diagnostics: DiagnosticsSource?
     let lastUsed: LastUsedStore
     let device: Manifest.Device
+    /// v2: "Upload video on cellular" for one visit (UploadQueue.allowCellularVideo). Nil in previews.
+    var allowCellularVideo: ((String) async throws -> Void)? = nil
     /// Low-storage warnings (CaptureCore StorageGuard on the device's free space). Nil in previews: never warns.
     var storage: StorageChecking? = nil
 

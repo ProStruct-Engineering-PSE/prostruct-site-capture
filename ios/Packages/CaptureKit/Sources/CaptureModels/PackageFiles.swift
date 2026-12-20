@@ -19,6 +19,15 @@ public enum PackageFormat {
     public static func roomScan(_ roomID: String) -> String { "scans/\(roomID).usdz" }
     public static func roomScanData(_ roomID: String) -> String { "scans/\(roomID).json" }
     public static func floorPlanModel(_ floor: FloorID) -> String { "floorplan_\(floor.rawValue).usdz" }
+    // v2 (docs/PACKAGE_SCHEMA.md §7, D-30): only new files; every v0.1 file above stays exactly v0.1.
+    public static let captureV2 = "capture_v2.json"
+    public static let scanFrames = "scan_frames.json"
+    public static func meshMeta(_ id: String) -> String { "meshes/\(id).json" }
+    public static func meshUSDZ(_ id: String) -> String { "meshes/\(id).usdz" }
+    public static func meshPLY(_ id: String) -> String { "meshes/\(id).ply" }
+    public static func videoMeta(_ id: String) -> String { "video/\(id).json" }
+    public static func videoFile(_ id: String) -> String { "video/\(id).mov" }
+    public static func videoPoseLog(_ id: String) -> String { "video/\(id).poses.jsonl" }
     /// Storage path of a package: `<project number>/<visit id>/`.
     public static func storagePrefix(projectNumber: String, visitID: String) -> String { "\(projectNumber)/\(visitID)/" }
 
@@ -29,6 +38,8 @@ public enum PackageFormat {
         case "m4a": return "audio/mp4"
         case "usdz": return "model/vnd.usdz+zip"
         case "mov": return "video/quicktime"
+        case "ply": return "application/x-ply"
+        case "jsonl": return "application/x-ndjson"
         default: return "application/octet-stream"
         }
     }

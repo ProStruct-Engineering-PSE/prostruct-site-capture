@@ -11,6 +11,13 @@ elements, tape checks, wall types, removal sources, site answers (every site-vis
 equal to the elements they name), checklist review gate, visit mode (manifest visit_mode + checklist mode_scope),
 drawing pins (the optional drawing_pins.json + checklist closed_by_pins), framing on the plan (the optional
 framing_plan.json), and no email addresses or phone numbers in any text.
+
+Optional v2 additions (docs/PACKAGE_SCHEMA.md §7, D-30), only in NEW files, so every v0.1 file stays exactly v0.1
+(schemas in schemas/v2-additions): capture_v2.json's capture_features matches the files in the package; mesh scans
+come as .json + .usdz + .ply whose header matches the counts, says metres and whose body matches the header; video
+pose logs have one well-formed row per frame, in order, with rising times; scan frames are tied to a building by a
+level, rigid transform; photo and note positions (in capture_v2.json) agree with their pose and frame; every null has
+a reason. A package with none of them is checked exactly as before.
 """
 from __future__ import annotations
 
@@ -23,7 +30,8 @@ import re
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
-SCHEMA_DIRS = [HERE / "schemas" / "v0.1", HERE.parents[1] / "contracts" / "package-schema" / "v0.1"]
+SCHEMA_DIRS = [HERE / "schemas", HERE.parents[1] / "contracts" / "package-schema"]
+V01_DIR, V2_DIR = "v0.1", "v2-additions"
 DATA_FILES = {"floorplan.json": "floorplan", "structure.json": "structure", "site.json": "site",
               "measurements.json": "measurements", "checklist.json": "checklist", "site_answers.json": "site_answers"}
 # Files a package may have (added after format 0.1 first shipped). Missing = fine. Checked like the data files
@@ -113,16 +121,19 @@ def check_schema(value, schema, where, rep: Report):
 
 
 def load_schemas():
+    """v0.1 schemas (exactly what a v0.1 reader has) plus the schemas of the v2-only files."""
     for d in SCHEMA_DIRS:
-        if (d / "manifest.schema.json").exists():
-            return {p.name.removesuffix(".schema.json"): json.loads(p.read_text()) for p in d.glob("*.schema.json")}
-    sys.exit("schemas not found next to the validator or in contracts/package-schema/v0.1")
+        if (d / V01_DIR / "manifest.schema.json").exists() and (d / V2_DIR / "capture_v2.schema.json").exists():
+            return {p.name.removesuffix(".schema.json"): json.loads(p.read_text())
+                    for sub in (V01_DIR, V2_DIR) for p in (d / sub).glob("*.schema.json")}
+    sys.exit("schemas not found next to the validator or in contracts/package-schema (v0.1 and v2-additions)")
 
 
 # ---------------------------------------------------------------- helpers
 
 def value_fields(schema_for_record) -> list[str]:
-    return [k for k, v in schema_for_record.get("properties", {}).items() if v.get("x-value")]
+    return [k for k, v in schema_for_record.get("properties", {}).items()
+            if v.get("x-value") or v.get("x-needs-reason")]
 
 
 def record_schemas(schema):
@@ -329,6 +340,13 @@ def validate(folder: pathlib.Path, questions_path: pathlib.Path | None = None,
     check_checklist(data, manifest, rep)
     check_drawing_pins(data, rep)
     check_framing_plan(data, rep)
+    v2 = check_v2(folder, manifest, data, photos, notes, schemas, rep)
+    for name, obj in v2.items():
+        if isinstance(obj, dict) and "project_number" in obj and project and obj["project_number"] != project:
+            rep.err(name, f"project_number {obj['project_number']} differs from {project} (never mix projects)")
+        if isinstance(obj, dict) and "visit_id" in obj and visit and obj["visit_id"] != visit:
+            rep.err(name, f"visit_id {obj['visit_id']} differs from {visit}")
+        scan_text(obj, name, rep)
 
     for name, obj in data.items():
         scan_text(obj, name + ".json", rep)
@@ -994,6 +1012,550 @@ def check_framing_plan(data, rep: Report):
             if min(off, 180 - off) > FRAMING_DIRECTION_DEG:
                 rep.warn(where, f"the line is drawn {min(off, 180 - off):.0f} degrees away from the direction "
                                 f"recorded on member '{r.get('member_id')}'")
+
+
+# ---------------------------------------------------------------- v2 additions (optional)
+
+V2_FEATURES = ("mesh", "video", "scan_frame")
+METRES_PER_FOOT = 0.3048
+POSITION_TOL_FT = 0.1
+HEADING_TOL_DEG = 1.0
+MAX_ROW_ERRORS = 10
+
+
+def _col(m, j):
+    return m[4 * j], m[4 * j + 1], m[4 * j + 2]
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def rigid_problem(m, level=False):
+    """Why a 4x4 column-major matrix is not a rigid transform (rotation + shift, no scale), or None.
+    level=True also requires the vertical (y in an ARKit frame) to map onto the building's z, so only a turn about the
+    vertical is allowed: ARKit frames are level (gravity aligned)."""
+    if not isinstance(m, list) or len(m) != 16 or not all(isinstance(x, (int, float)) for x in m):
+        return "needs 16 numbers"
+    if any(abs(m[i] - v) > 1e-6 for i, v in ((3, 0), (7, 0), (11, 0), (15, 1))):
+        return "bottom row must be 0, 0, 0, 1"
+    c = [_col(m, j) for j in range(3)]
+    for i in range(3):
+        for j in range(3):
+            if abs(_dot(c[i], c[j]) - (1 if i == j else 0)) > 1e-3:
+                return "rotation part is not orthonormal (scaled or skewed)"
+    a, b, d = c
+    det = (a[0] * (b[1] * d[2] - b[2] * d[1]) - b[0] * (a[1] * d[2] - a[2] * d[1])
+           + d[0] * (a[1] * b[2] - a[2] * b[1]))
+    if abs(det - 1) > 1e-3:
+        return "rotation part is a mirror (determinant is not +1)"
+    if level and (abs(b[0]) > 1e-4 or abs(b[1]) > 1e-4 or abs(b[2] - 1) > 1e-4 or abs(a[2]) > 1e-4):
+        return "must only turn about the vertical (frame y maps to building z)"
+    return None
+
+
+def _apply(m, p):
+    return tuple(m[r] * p[0] + m[4 + r] * p[1] + m[8 + r] * p[2] + m[12 + r] for r in range(3))
+
+
+def _rotate(m, v):
+    return tuple(m[r] * v[0] + m[4 + r] * v[1] + m[8 + r] * v[2] for r in range(3))
+
+
+def expected_position(tie, pose):
+    """Camera position (x_ft, y_ft, z_ft) and heading (degrees, or None when looking nearly straight up or down) in the
+    building frame, from a frame-to-building tie and a camera-to-frame pose (both metres, column-major)."""
+    x, y, z = _apply(tie, (pose[12], pose[13], pose[14]))
+    fwd = _rotate(tie, (-pose[8], -pose[9], -pose[10]))  # the camera looks along its -z axis
+    heading = None
+    if math.hypot(fwd[0], fwd[1]) >= 0.2:
+        heading = math.degrees(math.atan2(fwd[1], fwd[0])) % 360
+    return x / METRES_PER_FOOT, y / METRES_PER_FOOT, z / METRES_PER_FOOT, heading
+
+
+PLY_TYPES = {"char": ("b", 1), "int8": ("b", 1), "uchar": ("B", 1), "uint8": ("B", 1), "short": ("h", 2),
+             "int16": ("h", 2), "ushort": ("H", 2), "uint16": ("H", 2), "int": ("i", 4), "int32": ("i", 4),
+             "uint": ("I", 4), "uint32": ("I", 4), "float": ("f", 4), "float32": ("f", 4), "double": ("d", 8),
+             "float64": ("d", 8)}
+
+
+def ply_header(path: pathlib.Path):
+    """(format, {element: count}, [comments]) from a PLY file's header, or a problem string."""
+    head = ply_structure(path)
+    if isinstance(head, str):
+        return head
+    fmt, elements, comments, _ = head
+    return fmt, {name: count for name, count, _ in elements}, comments
+
+
+def ply_structure(path: pathlib.Path):
+    """(format, [(element, count, [(property, type, list count type or None)])], [comments], body offset), or a
+    problem string."""
+    with path.open("rb") as f:
+        head = f.read(4096)
+    end = head.find(b"end_header\n")
+    if not head.startswith(b"ply\n") or end < 0:
+        return "not a PLY file (needs 'ply' first and 'end_header' within 4 KB)"
+    fmt, elements, comments = None, [], []
+    for line in head[:end].decode("ascii", "replace").splitlines()[1:]:
+        parts = line.split()
+        if not parts:
+            continue
+        if parts[0] == "format":
+            fmt = " ".join(parts[1:])
+        elif parts[0] == "element" and len(parts) == 3 and parts[2].isdigit():
+            elements.append((parts[1], int(parts[2]), []))
+        elif parts[0] == "property" and elements:
+            if len(parts) == 5 and parts[1] == "list" and parts[2] in PLY_TYPES and parts[3] in PLY_TYPES:
+                elements[-1][2].append((parts[4], parts[3], parts[2]))
+            elif len(parts) == 3 and parts[1] in PLY_TYPES:
+                elements[-1][2].append((parts[2], parts[1], None))
+            else:
+                return f"PLY property line not understood: '{line.strip()}'"
+        elif parts[0] == "comment":
+            comments.append(" ".join(parts[1:]))
+    if fmt not in ("ascii 1.0", "binary_little_endian 1.0"):
+        return f"PLY format '{fmt}' (use binary_little_endian 1.0 or ascii 1.0)"
+    return fmt, elements, comments, end + len(b"end_header\n")
+
+
+def ply_body_problem(path: pathlib.Path, structure):
+    """Why the PLY body does not hold exactly what the header says (a torn or truncated write), or None. ascii: one
+    line per element with the right number of values; binary_little_endian: the bytes add up to the end of the file.
+    Face indices must name existing vertices."""
+    import struct
+    fmt, elements, _, offset = structure
+    body = path.read_bytes()[offset:]
+    vertices = next((count for name, count, _ in elements if name == "vertex"), 0)
+    if fmt == "ascii 1.0":
+        lines = [ln for ln in body.decode("ascii", "replace").split("\n") if ln.strip()]
+        want = sum(count for _, count, _ in elements)
+        if len(lines) != want:
+            return f"body has {len(lines)} data lines, the header says {want} (vertices + faces)"
+        n = 0
+        for name, count, props in elements:
+            for _ in range(count):
+                vals = lines[n].split()
+                n += 1
+                k = 0
+                for prop, _, list_type in props:
+                    if k >= len(vals):
+                        return f"{name} line {n}: fewer values than the header's properties"
+                    if list_type is None:
+                        k += 1
+                        continue
+                    try:
+                        items = int(vals[k])
+                    except ValueError:
+                        return f"{name} line {n}: list length '{vals[k]}' is not a number"
+                    idx = vals[k + 1:k + 1 + items]
+                    if len(idx) != items:
+                        return f"{name} line {n}: {prop} says {items} values but has {len(idx)}"
+                    if prop == "vertex_indices" and any(not v.isdigit() or int(v) >= vertices for v in idx):
+                        return f"{name} line {n}: vertex index out of range (0..{vertices - 1})"
+                    k += 1 + items
+                if k != len(vals):
+                    return f"{name} line {n}: {len(vals)} values, the header's properties need {k}"
+        return None
+    pos = 0
+    for name, count, props in elements:
+        if all(list_type is None for _, _, list_type in props):
+            size = sum(PLY_TYPES[ty][1] for _, ty, _ in props) * count
+            if pos + size > len(body):
+                return f"body ends inside the {name} data ({len(body)} bytes, needs at least {pos + size})"
+            pos += size
+            continue
+        for i in range(count):
+            for prop, ty, list_type in props:
+                if list_type is None:
+                    pos += PLY_TYPES[ty][1]
+                    continue
+                code, size = PLY_TYPES[list_type]
+                if pos + size > len(body):
+                    return f"body ends inside {name} {i} ({len(body)} bytes)"
+                items = struct.unpack_from("<" + code, body, pos)[0]
+                pos += size
+                icode, isize = PLY_TYPES[ty]
+                if pos + items * isize > len(body):
+                    return f"body ends inside {name} {i} ({len(body)} bytes)"
+                if prop == "vertex_indices" and items:
+                    idx = struct.unpack_from(f"<{items}{icode}", body, pos)
+                    if any(v < 0 or v >= vertices for v in idx):
+                        return f"{name} {i}: vertex index out of range (0..{vertices - 1})"
+                pos += items * isize
+            if pos > len(body):
+                return f"body ends inside {name} {i} ({len(body)} bytes)"
+    if pos != len(body):
+        return f"body is {len(body)} bytes, the header's counts need {pos}"
+    return None
+
+
+def _load_records(folder, pattern, schema, rep, kind):
+    out = {}
+    for p in sorted(folder.glob(pattern)):
+        if p.name.endswith(".poses.jsonl"):
+            continue
+        where = p.relative_to(folder).as_posix()
+        obj = load_json(p, rep)
+        if obj is None:
+            continue
+        check_schema(obj, schema, where, rep)
+        check_evidence(obj, schema, where, rep)
+        rid = obj.get("id")
+        if rid != p.stem:
+            rep.err(where, f"id '{rid}' differs from the file name")
+        if rid in out:
+            rep.err(where, f"{kind} '{rid}' twice")
+        out[rid] = obj
+    return out
+
+
+def check_v2(folder, manifest, data, photos, notes, schemas, rep: Report):
+    """Checks for the optional v2 additions. Returns the loaded v2 JSON objects (for the text scan)."""
+    loaded = {}
+    # ---- capture_v2.json: the feature list and the photo/note v2 fields (D-30: never inside v0.1 files)
+    v2file = None
+    v2_path = folder / "capture_v2.json"
+    if v2_path.exists():
+        v2file = load_json(v2_path, rep)
+        if v2file is not None:
+            loaded["capture_v2.json"] = v2file
+            check_schema(v2file, schemas["capture_v2"], "capture_v2.json", rep)
+    features = v2file.get("capture_features") if isinstance(v2file, dict) else None
+    listed = set(features) if isinstance(features, list) else set()
+    if isinstance(features, list) and len(listed) != len(features):
+        rep.err("capture_v2.json capture_features", "lists a feature twice")
+    rooms = {r.get("id") for r in (data.get("floorplan") or {}).get("rooms", []) if isinstance(r, dict)}
+    buildings = {b.get("id") for b in (data.get("floorplan") or {}).get("buildings", []) if isinstance(b, dict)}
+
+    # ---- scan frames
+    frames = {}
+    frames_path = folder / "scan_frames.json"
+    if frames_path.exists():
+        obj = load_json(frames_path, rep)
+        if obj is not None:
+            loaded["scan_frames.json"] = obj
+            check_schema(obj, schemas["scan_frames"], "scan_frames.json", rep)
+            item_schema = schemas["scan_frames"]["properties"]["frames"]["items"]
+            room_frame = {}
+            reference = {}
+            for i, fr in enumerate(obj.get("frames", []) or []):
+                if not isinstance(fr, dict):
+                    continue
+                where = f"scan_frames.json frames[{i}] {fr.get('id', '')}".strip()
+                check_evidence(fr, item_schema, where, rep)
+                if fr.get("id") in frames:
+                    rep.err(where, "frame id used twice")
+                frames[fr.get("id")] = fr
+                for rid in fr.get("room_ids", []) or []:
+                    if rid not in rooms:
+                        rep.err(where, f"room '{rid}' does not exist in this package")
+                    if rid in room_frame:
+                        rep.err(where, f"room '{rid}' is also in frame {room_frame[rid]} (a room scan has one frame)")
+                    room_frame[rid] = fr.get("id")
+            for fid, fr in frames.items():
+                tie = fr.get("to_building")
+                if not isinstance(tie, dict):
+                    continue
+                where = f"scan_frames.json {fid} to_building"
+                if tie.get("building_id") not in buildings:
+                    rep.err(where, f"building '{tie.get('building_id')}' does not exist in this package")
+                problem = rigid_problem(tie.get("transform_m"), level=True)
+                if problem:
+                    rep.err(where, f"transform_m {problem}")
+                method = tie.get("method")
+                if method == "two_point":
+                    if tie.get("residual_in") is None or tie.get("reference_point_count") is None:
+                        rep.err(where, "two_point needs residual_in and reference_point_count")
+                    if tie.get("via_frame_id") is not None:
+                        rep.err(where, "two_point has no via_frame_id")
+                elif method == "world_map":
+                    via = frames.get(tie.get("via_frame_id"))
+                    vtie = via.get("to_building") if isinstance(via, dict) else None
+                    if tie.get("via_frame_id") == fid or not isinstance(vtie, dict):
+                        rep.err(where, "world_map needs via_frame_id: another frame that is tied to the building")
+                    elif not problem and isinstance(vtie.get("transform_m"), list) and len(vtie["transform_m"]) == 16:
+                        # Relocalising with a saved world map puts the new session in the saved session's frame.
+                        if vtie.get("building_id") != tie.get("building_id") \
+                                or any(abs(a - b) > 1e-4 for a, b in zip(vtie["transform_m"], tie["transform_m"])) \
+                                or vtie.get("vertical_tied") != tie.get("vertical_tied"):
+                            rep.err(where, f"world_map: must equal the tie of {tie.get('via_frame_id')} (same frame)")
+                elif method == "reference_frame":
+                    if tie.get("via_frame_id") is not None or tie.get("reference_point_count") is not None:
+                        rep.err(where, "reference_frame has no via_frame_id or reference_point_count")
+                    b = tie.get("building_id")
+                    if b in reference:
+                        rep.err(where, f"building {b} already has reference frame {reference[b]}")
+                    reference[b] = fid
+
+    # ---- meshes
+    meshes = _load_records(folder, "meshes/*.json", schemas["mesh"], rep, "mesh")
+    mesh_files = set()
+    for mid, m in meshes.items():
+        where = f"meshes/{mid}.json"
+        loaded[where] = m
+        mesh_files |= {f"meshes/{mid}.json", f"meshes/{mid}.usdz", f"meshes/{mid}.ply"}
+        for key, ext in (("usdz_file", "usdz"), ("ply_file", "ply")):
+            want = f"meshes/{mid}.{ext}"
+            if m.get(key) != want:
+                rep.err(where, f"{key} must be '{want}'")
+            elif not (folder / want).is_file():
+                rep.err(where, f"{want} missing: a mesh scan needs both its USDZ and its PLY")
+        ply = folder / f"meshes/{mid}.ply"
+        if ply.is_file():
+            structure = ply_structure(ply)
+            if isinstance(structure, str):
+                rep.err(f"meshes/{mid}.ply", structure)
+            else:
+                _, element_list, comments, _ = structure
+                elements = {name: count for name, count, _ in element_list}
+                face_props = next((props for name, _, props in element_list if name == "face"), [])
+                body = ply_body_problem(ply, structure)
+                if body:
+                    rep.err(f"meshes/{mid}.ply", body)
+                has_class = any(prop == "classification" for prop, _, _ in face_props)
+                if m.get("has_classification") is True and not has_class:
+                    rep.err(where, "has_classification is true but the PLY faces have no 'classification' property")
+                elif m.get("has_classification") is False and has_class:
+                    rep.err(where, "the PLY faces carry 'classification' but has_classification is false")
+                if elements.get("vertex") != m.get("vertex_count"):
+                    rep.err(where, f"vertex_count {m.get('vertex_count')} but the PLY has {elements.get('vertex')}")
+                if elements.get("face", 0) != m.get("face_count"):
+                    rep.err(where, f"face_count {m.get('face_count')} but the PLY has {elements.get('face', 0)}")
+                if "units m" not in comments:
+                    rep.err(f"meshes/{mid}.ply", "header must say 'comment units m' (real-world scale, metres)")
+                frame_comments = [c.split(" ", 1)[1] for c in comments if c.startswith("frame ")]
+                if frame_comments and m.get("scan_frame_id") and frame_comments[0] != m["scan_frame_id"]:
+                    rep.err(f"meshes/{mid}.ply", f"says frame {frame_comments[0]}, the mesh record says "
+                                                 f"{m['scan_frame_id']}")
+        b = m.get("bounds_m") or {}
+        if isinstance(b.get("min"), list) and isinstance(b.get("max"), list) \
+                and any(lo > hi for lo, hi in zip(b["min"], b["max"])):
+            rep.err(where, "bounds_m min is above max")
+        _check_v2_common(m, where, frames, rooms, rep)
+    for p in sorted(folder.glob("meshes/*")):
+        rel = p.relative_to(folder).as_posix()
+        if p.is_file() and rel not in mesh_files:
+            rep.err(rel, "not part of a mesh record (each mesh is meshes/MESH-n.json + .usdz + .ply)")
+
+    # ---- videos
+    videos = _load_records(folder, "video/*.json", schemas["video"], rep, "video")
+    video_files = set()
+    for vid, v in videos.items():
+        where = f"video/{vid}.json"
+        loaded[where] = v
+        video_files |= {f"video/{vid}.json", f"video/{vid}.mov", f"video/{vid}.poses.jsonl"}
+        if v.get("file") != f"video/{vid}.mov":
+            rep.err(where, f"file must be 'video/{vid}.mov'")
+        elif not (folder / v["file"]).is_file():
+            rep.err(where, f"video '{v['file']}' missing")
+        if v.get("pose_log") != f"video/{vid}.poses.jsonl":
+            rep.err(where, f"pose_log must be 'video/{vid}.poses.jsonl'")
+        elif not (folder / v["pose_log"]).is_file():
+            rep.err(where, f"pose log '{v['pose_log']}' missing")
+        else:
+            check_pose_log(folder / v["pose_log"], v, schemas["video_pose_row"], rep)
+        fc, dur, fps = v.get("frame_count"), v.get("duration_s"), v.get("fps_nominal")
+        if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (fc, dur, fps)) and dur > 0 \
+                and fc > fps * dur * 1.1 + 1:
+            rep.err(where, f"{fc} frames in {dur} s is more than {fps} fps allows")
+        cont = v.get("continues_video_id")
+        if cont is not None:
+            prev = videos.get(cont)
+            if cont == vid or prev is None:
+                rep.err(where, f"continues_video_id '{cont}' is not another video in this package")
+            elif isinstance(prev.get("ended_at"), str) and isinstance(v.get("started_at"), str) \
+                    and v["started_at"] < prev["ended_at"]:
+                rep.err(where, f"starts before {cont} ended")
+            elif prev.get("ended_because") == "stopped":
+                rep.warn(where, f"continues {cont}, which the engineer stopped (not interrupted)")
+        _check_v2_common(v, where, frames, rooms, rep)
+    for p in sorted(folder.glob("video/*")):
+        rel = p.relative_to(folder).as_posix()
+        if p.is_file() and rel not in video_files:
+            rep.err(rel, "not part of a video record (each video is video/VID-n.json + .mov + .poses.jsonl)")
+
+    # ---- photo and note positions (capture_v2.json "photos" / "notes", keyed by ID)
+    any_position_fields = False
+    for kind, coll in (("photos", photos), ("notes", notes)):
+        entries = v2file.get(kind) if isinstance(v2file, dict) else None
+        entries = entries if isinstance(entries, dict) else {}
+        any_position_fields |= bool(entries)
+        for rid, entry in entries.items():
+            where = f"capture_v2.json {kind}.{rid}"
+            if rid not in coll:
+                rep.err(where, f"no {kind[:-1]} '{rid}' in this package")
+            if isinstance(entry, dict):
+                _check_placement_reasons(entry, where, rep)
+                _check_position(entry, where, frames, rep)
+        if "scan_frame" in listed:
+            for rid in sorted(set(coll) - set(entries)):
+                rep.err(f"capture_v2.json {kind}", f"capture_features lists scan_frame: {rid} needs an entry "
+                                                   f"(scan_pose and position, or null + reason)")
+
+    # ---- capture_features must match what is in the package
+    present = {"mesh": bool(meshes) or any(folder.glob("meshes/*")),
+               "video": bool(videos) or any(folder.glob("video/*")),
+               "scan_frame": frames_path.exists() or any_position_fields}
+    what = {"mesh": "mesh scans (meshes/)", "video": "videos (video/)",
+            "scan_frame": "scan frames (scan_frames.json, photo/note positions)"}
+    for f in V2_FEATURES:
+        if f in listed and not present[f]:
+            rep.err("capture_v2.json capture_features", f"lists '{f}' but the package has no {what[f]}")
+        if present[f] and f not in listed:
+            if v2file is None:
+                rep.err("capture_v2.json", f"missing: the package has {what[f]} (v2 additions need capture_v2.json "
+                                           f"with capture_features)")
+            else:
+                rep.err("capture_v2.json capture_features", f"the package has {what[f]} but capture_features "
+                                                            f"does not list '{f}'")
+
+    # ---- checklist captures that name v2 items
+    items = (data.get("checklist") or {}).get("items", [])
+    for it in items if isinstance(items, list) else []:
+        caps = it.get("captures") if isinstance(it, dict) else None
+        for cap in caps if isinstance(caps, list) else []:
+            if isinstance(cap, str) and ((cap.startswith("MESH-") and cap not in meshes)
+                                         or (cap.startswith("VID-") and cap not in videos)):
+                rep.err(f"checklist.json {it.get('id')}", f"capture '{cap}' does not exist in this package")
+    return loaded
+
+
+def _check_v2_common(rec, where, frames, rooms, rep):
+    fid = rec.get("scan_frame_id")
+    if fid is not None and fid not in frames:
+        rep.err(where, f"scan frame '{fid}' is not in scan_frames.json")
+    if rec.get("room_id") is not None and rec["room_id"] not in rooms:
+        rep.err(where, f"room '{rec['room_id']}' does not exist in this package")
+    if isinstance(rec.get("started_at"), str) and isinstance(rec.get("ended_at"), str) \
+            and rec["ended_at"] < rec["started_at"]:
+        rep.err(where, "ended_at is before started_at")
+
+
+PLACEMENT_REASON_KEYS = ("scan_pose", "position", "position.z_ft", "position.heading_deg")
+
+
+def _check_placement_reasons(entry, where, rep):
+    """Null-reason rules of one capture_v2.json photo/note entry: every null (scan_pose, position, position.z_ft,
+    position.heading_deg) has a reason of at least 3 characters (not blank); no reason for a value or an unknown key."""
+    reasons = entry.get("null_reasons") if isinstance(entry.get("null_reasons"), dict) else {}
+    pos = entry.get("position")
+    value = {"scan_pose": entry.get("scan_pose"), "position": pos,
+             "position.z_ft": pos.get("z_ft") if isinstance(pos, dict) else 0,
+             "position.heading_deg": pos.get("heading_deg") if isinstance(pos, dict) else 0}
+    for key in PLACEMENT_REASON_KEYS:
+        if value[key] is None and key not in reasons:
+            rep.err(where, f"'{key}' is null without a reason in null_reasons (never a guess)")
+    for key, why in reasons.items():
+        if key not in PLACEMENT_REASON_KEYS:
+            rep.err(where, f"null_reasons names unknown field '{key}'")
+        elif value[key] is not None:
+            rep.err(where, f"null_reasons gives a reason for '{key}' but it has a value")
+        elif len(str(why).strip()) < 3:
+            rep.err(where, f"the reason for '{key}' is blank or too short (at least 3 characters)")
+
+
+def _check_position(obj, where, frames, rep):
+    pose, pos = obj.get("scan_pose"), obj.get("position")
+    if isinstance(pose, dict):
+        if pose.get("frame_id") not in frames:
+            rep.err(where, f"scan_pose frame '{pose.get('frame_id')}' is not in scan_frames.json")
+        problem = rigid_problem(pose.get("transform_m"))
+        if problem:
+            rep.err(where, f"scan_pose.transform_m {problem}")
+            pose = None
+    if not isinstance(pos, dict):
+        if isinstance(pose, dict) and isinstance((frames.get(pose.get("frame_id")) or {}).get("to_building"), dict):
+            rep.warn(where, "position is null although its frame is tied to a building")
+        return
+    if not isinstance(obj.get("scan_pose"), dict):
+        rep.err(where, "position needs a scan_pose (a position comes from a pose in a tied frame)")
+        return
+    if pose is None:
+        return
+    tie = (frames.get(pose.get("frame_id")) or {}).get("to_building")
+    if not isinstance(tie, dict):
+        rep.err(where, f"position given, but frame {pose.get('frame_id')} is not tied to a building")
+        return
+    if rigid_problem(tie.get("transform_m"), level=True):
+        return
+    if tie.get("building_id") != pos.get("building_id"):
+        rep.err(where, f"position is in {pos.get('building_id')}, its frame is tied to {tie.get('building_id')}")
+        return
+    x, y, z, heading = expected_position(tie["transform_m"], pose["transform_m"])
+    if not all(isinstance(pos.get(k), (int, float)) for k in ("x_ft", "y_ft")):
+        return
+    if abs(pos["x_ft"] - x) > POSITION_TOL_FT or abs(pos["y_ft"] - y) > POSITION_TOL_FT:
+        rep.err(where, f"position ({pos['x_ft']}, {pos['y_ft']}) differs from pose and frame "
+                       f"({x:.2f}, {y:.2f})")
+    if tie.get("vertical_tied"):
+        if isinstance(pos.get("z_ft"), (int, float)) and abs(pos["z_ft"] - z) > POSITION_TOL_FT:
+            rep.err(where, f"position.z_ft {pos['z_ft']} differs from pose and frame ({z:.2f})")
+    elif pos.get("z_ft") is not None:
+        rep.err(where, f"position.z_ft given, but frame {pose.get('frame_id')} has no height tie (vertical_tied false)")
+    if isinstance(pos.get("heading_deg"), (int, float)):
+        if heading is None:
+            rep.err(where, "heading_deg given, but the camera looks nearly straight up or down")
+        elif abs((pos["heading_deg"] - heading + 180) % 360 - 180) > HEADING_TOL_DEG:
+            rep.err(where, f"heading_deg {pos['heading_deg']} differs from pose and frame ({heading:.1f})")
+
+
+def check_pose_log(path, video, row_schema, rep: Report):
+    where = path.name
+    text = path.read_text(encoding="utf-8", errors="replace")
+    lines = text.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    problems = 0
+
+    def bad(msg):
+        nonlocal problems
+        problems += 1
+        if problems <= MAX_ROW_ERRORS:
+            rep.err(f"video/{where}", msg)
+
+    last_t = None
+    for n, line in enumerate(lines):
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            bad(f"line {n + 1} is not valid JSON (a torn last line must be dropped before sealing)")
+            continue
+        probe = Report()
+        check_schema(row, row_schema, f"line {n + 1}", probe)
+        for e in probe.errors:
+            bad(e)
+        if not isinstance(row, dict) or probe.errors:
+            continue
+        if row["i"] != n:
+            bad(f"line {n + 1}: frame index {row['i']}, expected {n} (one row per frame, in order)")
+        if last_t is not None and row["t_s"] <= last_t:
+            bad(f"line {n + 1}: t_s {row['t_s']} does not rise (previous {last_t})")
+        last_t = row["t_s"]
+        if row["transform_m"] is None:
+            if not row.get("null_reason"):
+                bad(f"line {n + 1}: transform_m is null without a null_reason")
+        else:
+            if "null_reason" in row:
+                bad(f"line {n + 1}: null_reason given but transform_m has a value")
+            if row["tracking"] == "not_available":
+                bad(f"line {n + 1}: tracking not_available but a transform is given")
+            problem = rigid_problem(row["transform_m"])
+            if problem:
+                bad(f"line {n + 1}: transform_m {problem}")
+    if problems > MAX_ROW_ERRORS:
+        rep.err(f"video/{where}", f"... and {problems - MAX_ROW_ERRORS} more problems")
+    fc = video.get("frame_count")
+    if isinstance(fc, int) and not isinstance(fc, bool):
+        tolerance = max(2, -(-fc // 100))
+        if abs(len(lines) - fc) > tolerance:
+            rep.err(f"video/{where}", f"{len(lines)} pose rows but the video has {fc} frames "
+                                      f"(allowed difference {tolerance})")
+        elif len(lines) != fc:
+            rep.warn(f"video/{where}", f"{len(lines)} pose rows for {fc} frames (within tolerance)")
+    dur = video.get("duration_s")
+    if last_t is not None and isinstance(dur, (int, float)) and last_t > dur + 0.5:
+        rep.err(f"video/{where}", f"last row at {last_t} s is after the video's end ({dur} s)")
 
 
 def main(argv=None):

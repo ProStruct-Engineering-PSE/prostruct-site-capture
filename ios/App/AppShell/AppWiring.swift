@@ -1,6 +1,7 @@
 import CaptureCore
 import CaptureModels
 import Checklist
+import FloorPlan
 import Foundation
 import os
 import VisitFlow
@@ -23,6 +24,8 @@ final class LiveSystem {
     let records: FileEngineerRecordStore
     let tokens: TokenProvider
     let transport: ResolvingUploadTransport
+    /// v2: Wi-Fi vs cellular for the video Wi-Fi rule (NWPathMonitor). NEEDS DEVICE TEST.
+    let network = NetworkMonitor()
     let queue: UploadQueue
     let coordinator: UploadCoordinator
     let flowLog: AppFlowLog
@@ -56,6 +59,8 @@ final class LiveSystem {
                 .refresh(refreshToken: refreshToken)
         }
         let tokens = self.tokens
+        let network = self.network
+        let chunkFallback = root.appendingPathComponent("UploadChunks", isDirectory: true)
         transport = ResolvingUploadTransport(serverURL: serverURL) { url in
             let t = BackgroundUploadTransport(baseURL: url, appVersion: appVersion, policy: policy,
                                               accessToken: { await tokens.accessToken() })
@@ -63,11 +68,20 @@ final class LiveSystem {
             t.onRelaunchCompletion = { visitID, path, outcome in
                 Task { try? await LiveSystem.shared.queue.reconcile(visitID: visitID, path: path, outcome: outcome) }
             }
-            return t
+            // v2: large files go in resumable chunks through their own background session.
+            let chunks = BackgroundChunkTransport(baseURL: url, appVersion: appVersion, policy: policy, network: network,
+                                                  fallbackChunks: chunkFallback,
+                                                  accessToken: { await tokens.accessToken() })
+            return (t, chunks)
         }
-        queue = UploadQueue(store: store, transport: transport)
+        // With "3D scans and video" off, uploads behave exactly like v1: single signed PUTs, no Wi-Fi rule.
+        let v2On: @Sendable () -> Bool = { V2CaptureSetting.isEnabled }
+        queue = UploadQueue(store: store, transport: transport, resumable: transport,
+                            network: V2GatedNetwork(network, v2Enabled: v2On), v2Enabled: v2On)
         flowLog = AppFlowLog(log: appLog)
         coordinator = UploadCoordinator(store: store, queue: queue, transport: transport, log: flowLog)
+        // v2: "video waits for Wi-Fi" in the visit list is read with the same network the queue uses.
+        coordinator.network = V2GatedNetwork(network, v2Enabled: v2On)
         // Only the signed-in engineer's visits are uploaded under their session (security review AS-7).
         coordinator.signedInEngineerID = { (try? records.loadRecord())?.engineer.engineerID }
     }
@@ -92,6 +106,17 @@ final class LiveSystem {
         coordinator.onQueued = { [weak s] in Task { @MainActor in s?.kick(ignoringBackoff: true) } }
         s.start()
         scheduler = s
+        // v2: capture events (FloorPlan/Capture3D code) go to the app log; videos waiting for Wi-Fi start when it comes
+        // back; videos cut off by a crash are recovered (NEEDS DEVICE TEST).
+        CaptureEvents.sink = CaptureLogSink(flow: flowLog)
+        network.onChanged = { [weak s] in Task { @MainActor in s?.kick(ignoringBackoff: true) } }
+        network.start()
+        let store = self.store
+        Task.detached(priority: .utility) {
+            for v in (try? store.listVisits()) ?? [] where v.state != .sealed {
+                await VideoRecovery.recover(visitFolder: store.visitFolder(v.visitID), store: store)
+            }
+        }
     }
 }
 
@@ -131,6 +156,11 @@ extension AppDependencies {
             diagnostics: LiveDiagnostics(log: sys.appLog, stamp: CrashReportStamp(url: sys.paths.lastCrashReport)),
             lastUsed: FileLastUsedStore(url: sys.paths.lastUsed),
             device: DeviceInfo.current(),
+            // v2: the engineer tapped "Upload video on cellular" and confirmed (logs upload.cellular_allowed).
+            allowCellularVideo: { visitID in
+                // Saves the choice (logs upload.cellular_allowed) and runs that visit's upload at once.
+                try await sys.coordinator.allowCellularVideo(visitID: visitID)
+            },
             storage: sys.storageGuard)
     }
 }
@@ -169,28 +199,51 @@ final class LiveVisitStore: VisitRepository, VisitListing, CorrectionStarting {
     }
 }
 
-/// Builds the background transport for the server the engineer signed in to (made again if that server changes).
-final class ResolvingUploadTransport: UploadTransport, @unchecked Sendable {
+/// Builds the background transports for the server the engineer signed in to (made again if that server changes):
+/// whole-file PUTs (v1) and, v2, resumable chunks for large files.
+final class ResolvingUploadTransport: UploadTransport, ResumableTransport, @unchecked Sendable {
+    typealias Pair = (files: UploadTransport, chunks: ResumableTransport)
     private let serverURL: @Sendable () -> URL?
-    private let make: (URL) -> UploadTransport
+    private let make: (URL) -> Pair
     private let lock = NSLock()
-    private var current: (url: URL, transport: UploadTransport)?
+    private var current: (url: URL, pair: Pair)?
 
-    init(serverURL: @escaping @Sendable () -> URL?, make: @escaping (URL) -> UploadTransport) {
+    init(serverURL: @escaping @Sendable () -> URL?, make: @escaping (URL) -> Pair) {
         self.serverURL = serverURL; self.make = make
     }
 
-    /// The live transport, or an error when signed in to the demo server (nothing is uploaded there).
-    func resolve() throws -> UploadTransport {
+    private func resolvePair() throws -> Pair {
         guard let url = serverURL() else { throw ServerError(code: .networkUnavailable) }
         lock.lock(); defer { lock.unlock() }
-        if let c = current, c.url == url { return c.transport }
-        let t = make(url)
-        current = (url, t)
-        return t
+        if let c = current, c.url == url { return c.pair }
+        let p = make(url)
+        current = (url, p)
+        return p
     }
 
+    /// The live transport, or an error when signed in to the demo server (nothing is uploaded there).
+    func resolve() throws -> UploadTransport { try resolvePair().files }
+    func resolveChunks() throws -> ResumableTransport { try resolvePair().chunks }
+
     var background: BackgroundUploadTransport? { (try? resolve()) as? BackgroundUploadTransport }
+    var backgroundChunks: BackgroundChunkTransport? { (try? resolveChunks()) as? BackgroundChunkTransport }
+
+    // v2: ResumableTransport
+    func startResumable(visitID: String, file: FileToUpload) async throws -> ResumableSession {
+        try await resolveChunks().startResumable(visitID: visitID, file: file)
+    }
+    func resumableStatus(visitID: String, uploadID: String) async throws -> ResumableSession {
+        try await resolveChunks().resumableStatus(visitID: visitID, uploadID: uploadID)
+    }
+    func cancelResumable(visitID: String, uploadID: String) async throws {
+        try await resolveChunks().cancelResumable(visitID: visitID, uploadID: uploadID)
+    }
+    func queryOffset(_ session: ResumableSession) async throws -> ChunkOutcome {
+        try await resolveChunks().queryOffset(session)
+    }
+    func putChunk(fileAt url: URL, range: Range<Int64>, session: ResumableSession) async throws -> ChunkOutcome {
+        try await resolveChunks().putChunk(fileAt: url, range: range, session: session)
+    }
 
     func registerVisit(_ r: RegisterVisitRequest) async throws -> RemoteVisitStatus { try await resolve().registerVisit(r) }
     func requestUploadURLs(visitID: String, files: [FileToUpload]) async throws -> [UploadURL] {
@@ -255,6 +308,13 @@ final class AppFlowLog: FlowLog {
             .contains { name.contains($0) } ? .warn : .info
         log.log(event, level: level, visitID: visitID, projectNumber: project, code: code, fields: f)
     }
+}
+
+/// v2: FloorPlan's `CaptureEvents` (capture screens) into the app log, through the same scrubbed path as the screens.
+final class CaptureLogSink: CaptureEventSink, @unchecked Sendable {
+    let flow: AppFlowLog
+    init(flow: AppFlowLog) { self.flow = flow }
+    func record(_ event: LogEvent, fields: [String: String]) { flow.log(event, fields) }
 }
 
 final class LiveDiagnostics: DiagnosticsSource {

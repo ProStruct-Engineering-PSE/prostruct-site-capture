@@ -126,6 +126,15 @@ public struct VisitDraft: Codable, Equatable, Sendable {
     /// Runs whose scanned room was taken off the plan after they were placed: shown in the review as "check it".
     /// A run leaves the list when the engineer places it again or deletes it. Not written into the package.
     public var framingToCheck: [String]?
+    /// v2 mesh scans (files at meshes/MESH-n.usdz + .ply in the visit folder). Empty in a v1 draft.
+    @EmptyIfMissing public var meshes: [MeshMeta]
+    /// v2 video segments (files at video/VID-n.mov + .poses.jsonl). Empty in a v1 draft.
+    @EmptyIfMissing public var videos: [VideoMeta]
+    /// v2 scan frames (each AR session's coordinate frame and its tie to a building). nil in a v1 draft.
+    public var scanFrames: ScanFramesFile?
+    /// v2 scan_pose + position (with their null reasons) of photos and notes, by photo / note ID. Written into
+    /// capture_v2.json, never into the photo or note JSON (D-30). Empty in a v1 draft.
+    @EmptyMapIfMissing public var v2Positions: [String: V2Position]
 
     public init(visitID: String, project: ProjectRef, engineer: EngineerRef, replaces: String? = nil,
                 startedAt: String, device: Manifest.Device, standinsActive: [String], checklist: [ChecklistEntry],
@@ -143,6 +152,7 @@ public struct VisitDraft: Codable, Equatable, Sendable {
         self.photos = []; self.notes = []; self.scannedRooms = []; self.captureState = nil
         self.visitMode = nil
         self.drawingPins = nil
+        self.meshes = []; self.videos = []; self.scanFrames = nil; self.v2Positions = [:]
     }
 
     /// Take a deleted photo or note ID out of everything that names it.
@@ -239,6 +249,16 @@ public enum VisitChange: Codable, Equatable, Sendable {
     case addRoomScan(roomID: String)
     /// Replace the capture bookkeeping (see VisitDraft.captureState).
     case setCaptureState(JSONValue)
+    /// v2: a mesh scan whose .usdz and .ply are already saved.
+    case addMesh(MeshMeta)
+    /// v2: a video segment whose .mov and pose log are complete.
+    case addVideo(VideoMeta)
+    /// v2: replace the visit's scan frames (ScanFrameRegistry's file).
+    case setScanFrames(ScanFramesFile)
+    /// v2: discard a mesh scan before sealing (its files become orphans; recovery lists them).
+    case removeMesh(id: String)
+    /// v2: scan_pose + position of a photo or note (journaled right after its addPhoto / addNote).
+    case setV2Position(recordID: String, V2Position)
     case setItemProgress(itemID: String, progress: ItemProgress)
     case answerQuestion(SiteAnswer)
     case seal(endedAt: String)
@@ -329,6 +349,13 @@ public enum VisitChange: Codable, Equatable, Sendable {
         case .addRoomScan(let roomID):
             if !d.scannedRooms.contains(roomID) { d.scannedRooms.append(roomID) }
         case .setCaptureState(let v): d.captureState = v
+        case .addMesh(let m):
+            if let i = d.meshes.firstIndex(where: { $0.id == m.id }) { d.meshes[i] = m } else { d.meshes.append(m) }
+        case .addVideo(let v):
+            if let i = d.videos.firstIndex(where: { $0.id == v.id }) { d.videos[i] = v } else { d.videos.append(v) }
+        case .setScanFrames(let f): d.scanFrames = f
+        case .removeMesh(let id): d.meshes.removeAll { $0.id == id }
+        case .setV2Position(let id, let v): d.v2Positions[id] = v
         case .setItemProgress(let id, let p): d.progress[id] = p
         case .answerQuestion(let a):
             if let i = d.answers.firstIndex(where: { $0.key == a.key }) { d.answers[i] = a } else { d.answers.append(a) }

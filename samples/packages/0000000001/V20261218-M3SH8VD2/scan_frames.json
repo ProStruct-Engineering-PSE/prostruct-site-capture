@@ -1,0 +1,165 @@
+{
+  "_note": "MADE-UP sample: a fictional house; every transform here is invented.",
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20261218-M3SH8VD2",
+  "frames": [
+    {
+      "id": "SF-1",
+      "label": "First floor room scans (RoomPlan)",
+      "kind": "roomplan_session",
+      "started_at": "2026-12-18T17:06:00Z",
+      "room_ids": [
+        "R-1",
+        "R-2"
+      ],
+      "to_building": {
+        "building_id": "B-1",
+        "method": "reference_frame",
+        "transform_m": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          3,
+          4.5,
+          -0.1,
+          1
+        ],
+        "vertical_tied": true,
+        "residual_in": null,
+        "reference_point_count": null,
+        "via_frame_id": null
+      },
+      "null_reasons": {},
+      "note": "The building origin was set in this session; height from the scanned floor"
+    },
+    {
+      "id": "SF-2",
+      "label": "Second floor room scans (RoomPlan)",
+      "kind": "roomplan_session",
+      "started_at": "2026-12-18T17:38:00Z",
+      "room_ids": [
+        "R-3"
+      ],
+      "to_building": {
+        "building_id": "B-1",
+        "method": "two_point",
+        "transform_m": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          2.8,
+          4.6,
+          2.619,
+          1
+        ],
+        "vertical_tied": true,
+        "residual_in": 0.6,
+        "reference_point_count": 2,
+        "via_frame_id": null
+      },
+      "null_reasons": {},
+      "note": "Two outside corners located on both floors"
+    },
+    {
+      "id": "SF-3",
+      "label": "Exterior walk (mesh and video)",
+      "kind": "ar_session",
+      "started_at": "2026-12-18T17:50:00Z",
+      "room_ids": [],
+      "to_building": {
+        "building_id": "B-1",
+        "method": "two_point",
+        "transform_m": [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          6,
+          -2,
+          0.7,
+          1
+        ],
+        "vertical_tied": true,
+        "residual_in": 0.9,
+        "reference_point_count": 3,
+        "via_frame_id": null
+      },
+      "null_reasons": {},
+      "note": "Three outside corners tapped at the top of the foundation"
+    },
+    {
+      "id": "SF-4",
+      "label": "Attic",
+      "kind": "ar_session",
+      "started_at": "2026-12-18T17:45:00Z",
+      "room_ids": [],
+      "to_building": {
+        "building_id": "B-1",
+        "method": "world_map",
+        "transform_m": [
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0,
+          0,
+          2.8,
+          4.6,
+          2.619,
+          1
+        ],
+        "vertical_tied": true,
+        "residual_in": null,
+        "reference_point_count": null,
+        "via_frame_id": "SF-2"
+      },
+      "null_reasons": {},
+      "note": "Relocalised with the saved second-floor world map"
+    },
+    {
+      "id": "SF-5",
+      "label": "Crawl space",
+      "kind": "ar_session",
+      "started_at": "2026-12-18T17:31:00Z",
+      "room_ids": [],
+      "to_building": null,
+      "null_reasons": {
+        "to_building": "Could not relocalise in the crawl space and no reference point could be seen from the hatch"
+      },
+      "note": null
+    }
+  ]
+}

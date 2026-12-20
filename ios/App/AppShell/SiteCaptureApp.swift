@@ -77,7 +77,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 
     func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
                      completionHandler: @escaping () -> Void) {
-        if let t = LiveSystem.shared.transport.background {
+        if identifier == BackgroundChunkTransport.sessionIdentifier,
+           let chunks = LiveSystem.shared.transport.backgroundChunks {
+            // v2: resumable chunk uploads have their own background session.
+            chunks.handleEvents(forSessionIdentifier: identifier, completionHandler: completionHandler)
+        } else if identifier == BackgroundUploadTransport.sessionIdentifier,
+                  let t = LiveSystem.shared.transport.background {
             t.handleEvents(forSessionIdentifier: identifier, completionHandler: completionHandler)
         } else {
             completionHandler()

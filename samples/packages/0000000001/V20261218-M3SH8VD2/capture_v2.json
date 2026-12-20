@@ -1,0 +1,528 @@
+{
+  "_note": "MADE-UP sample: v2 additions of a fictional house (D-30: kept out of the v0.1 files).",
+  "format": "site-capture-v2-additions",
+  "format_version": "0.2-draft",
+  "project_number": "0000000001",
+  "visit_id": "V20261218-M3SH8VD2",
+  "capture_features": [
+    "mesh",
+    "video",
+    "scan_frame"
+  ],
+  "photos": {
+    "IMG_001": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_002": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_010": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.2,
+          1.5,
+          -0.8,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 7.22,
+        "y_ft": 18.7,
+        "z_ft": 4.59,
+        "heading_deg": 180.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_011": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.2,
+          1.5,
+          -0.8,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 7.22,
+        "y_ft": 18.7,
+        "z_ft": 4.59,
+        "heading_deg": 180.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_014": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.2,
+          1.5,
+          -0.8,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 7.22,
+        "y_ft": 18.7,
+        "z_ft": 4.59,
+        "heading_deg": 180.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_015": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.2,
+          1.5,
+          -0.8,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 7.22,
+        "y_ft": 18.7,
+        "z_ft": 4.59,
+        "heading_deg": 180.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_016": {
+      "scan_pose": {
+        "frame_id": "SF-2",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.2,
+          1.5,
+          -0.8,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 6.56,
+        "y_ft": 19.03,
+        "z_ft": 13.51,
+        "heading_deg": 180.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_017": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.2,
+          1.5,
+          -0.8,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 7.22,
+        "y_ft": 18.7,
+        "z_ft": 4.59,
+        "heading_deg": 180.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_018": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_019": {
+      "scan_pose": {
+        "frame_id": "SF-5",
+        "transform_m": [
+          -0.984808,
+          0,
+          0.173648,
+          0,
+          0,
+          1,
+          0,
+          0,
+          -0.173648,
+          0,
+          -0.984808,
+          0,
+          0.5,
+          -0.3,
+          -1,
+          1
+        ]
+      },
+      "position": null,
+      "null_reasons": {
+        "position": "Frame SF-5 (crawl space) is not tied to the building"
+      }
+    },
+    "IMG_020": {
+      "scan_pose": {
+        "frame_id": "SF-5",
+        "transform_m": [
+          -0.939693,
+          0,
+          0.34202,
+          0,
+          0,
+          1,
+          0,
+          0,
+          -0.34202,
+          0,
+          -0.939693,
+          0,
+          0.5,
+          -0.3,
+          -1,
+          1
+        ]
+      },
+      "position": null,
+      "null_reasons": {
+        "position": "Frame SF-5 (crawl space) is not tied to the building"
+      }
+    },
+    "IMG_021": {
+      "scan_pose": {
+        "frame_id": "SF-5",
+        "transform_m": [
+          -0.866025,
+          0,
+          0.5,
+          0,
+          0,
+          1,
+          0,
+          0,
+          -0.5,
+          0,
+          -0.866025,
+          0,
+          0.5,
+          -0.3,
+          -1,
+          1
+        ]
+      },
+      "position": null,
+      "null_reasons": {
+        "position": "Frame SF-5 (crawl space) is not tied to the building"
+      }
+    },
+    "IMG_022": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          1.2,
+          1.5,
+          -0.8,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 7.22,
+        "y_ft": 18.7,
+        "z_ft": 4.59,
+        "heading_deg": 180.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_023": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_024": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_025": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_026": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_027": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_028": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_029": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_030": {
+      "scan_pose": {
+        "frame_id": "SF-3",
+        "transform_m": [
+          0.866025,
+          0,
+          -0.5,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0.5,
+          0,
+          0.866025,
+          0,
+          1,
+          0.2,
+          -3,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 16.4,
+        "y_ft": -16.4,
+        "z_ft": 2.95,
+        "heading_deg": 300.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_031": {
+      "scan_pose": {
+        "frame_id": "SF-3",
+        "transform_m": [
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          4,
+          0.1,
+          -6,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 6.56,
+        "y_ft": -26.25,
+        "z_ft": 2.62,
+        "heading_deg": 0.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_032": {
+      "scan_pose": {
+        "frame_id": "SF-3",
+        "transform_m": [
+          -0.939693,
+          0,
+          0.34202,
+          0,
+          0,
+          1,
+          0,
+          0,
+          -0.34202,
+          0,
+          -0.939693,
+          0,
+          -1,
+          0,
+          -9,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 22.97,
+        "y_ft": -36.09,
+        "z_ft": 2.3,
+        "heading_deg": 110.0
+      },
+      "null_reasons": {}
+    }
+  },
+  "notes": {
+    "NOTE_001": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          1.2,
+          -1.5,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 4.92,
+        "y_ft": 18.04,
+        "z_ft": 3.61,
+        "heading_deg": null
+      },
+      "null_reasons": {
+        "position.heading_deg": "The iPad was pointing straight down"
+      }
+    },
+    "NOTE_002": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Recorded with no AR session running",
+        "position": "Recorded with no AR session running"
+      }
+    }
+  }
+}

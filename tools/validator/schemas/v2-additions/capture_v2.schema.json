@@ -1,0 +1,223 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v2-additions/capture_v2.json",
+  "title": "capture_v2.json",
+  "description": "The v2 additions of a package in one new file: which optional additions it holds (capture_features) and, for each photo and note (by ID), its pose in a shared scan frame (scan_pose) and its position in the building (position), each a value or null with a reason in that entry's null_reasons. A package without this file is a plain v0.1 package. Optional v2 addition. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "format_version",
+    "project_number",
+    "visit_id",
+    "capture_features",
+    "photos",
+    "notes"
+  ],
+  "properties": {
+    "_note": {
+      "type": "string"
+    },
+    "format": {
+      "const": "site-capture-v2-additions"
+    },
+    "format_version": {
+      "const": "0.2-draft"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "visit_id": {
+      "type": "string",
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "capture_features": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "mesh",
+          "video",
+          "scan_frame"
+        ]
+      },
+      "minItems": 1
+    },
+    "photos": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scan_pose",
+          "position",
+          "null_reasons"
+        ],
+        "properties": {
+          "scan_pose": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "frame_id",
+              "transform_m"
+            ],
+            "properties": {
+              "frame_id": {
+                "type": "string",
+                "pattern": "^SF-[0-9]+$"
+              },
+              "transform_m": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 16,
+                "maxItems": 16
+              }
+            },
+            "x-needs-reason": true
+          },
+          "position": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "building_id",
+              "x_ft",
+              "y_ft",
+              "z_ft",
+              "heading_deg"
+            ],
+            "properties": {
+              "building_id": {
+                "type": "string",
+                "pattern": "^B-[0-9A-Za-z]+$"
+              },
+              "x_ft": {
+                "type": "number"
+              },
+              "y_ft": {
+                "type": "number"
+              },
+              "z_ft": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "heading_deg": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "exclusiveMaximum": 360
+              }
+            },
+            "x-needs-reason": true
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scan_pose",
+          "position",
+          "null_reasons"
+        ],
+        "properties": {
+          "scan_pose": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "frame_id",
+              "transform_m"
+            ],
+            "properties": {
+              "frame_id": {
+                "type": "string",
+                "pattern": "^SF-[0-9]+$"
+              },
+              "transform_m": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 16,
+                "maxItems": 16
+              }
+            },
+            "x-needs-reason": true
+          },
+          "position": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": false,
+            "required": [
+              "building_id",
+              "x_ft",
+              "y_ft",
+              "z_ft",
+              "heading_deg"
+            ],
+            "properties": {
+              "building_id": {
+                "type": "string",
+                "pattern": "^B-[0-9A-Za-z]+$"
+              },
+              "x_ft": {
+                "type": "number"
+              },
+              "y_ft": {
+                "type": "number"
+              },
+              "z_ft": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "heading_deg": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "exclusiveMaximum": 360
+              }
+            },
+            "x-needs-reason": true
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          }
+        }
+      }
+    }
+  }
+}

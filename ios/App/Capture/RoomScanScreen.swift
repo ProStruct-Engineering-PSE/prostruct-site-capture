@@ -1,4 +1,5 @@
 #if os(iOS)
+import Capture3D
 import CaptureModels
 import FloorPlan
 import SwiftUI
@@ -502,10 +503,21 @@ final class RoomScanModel: ObservableObject {
         live = nil; phone = nil; toast = nil; hint = .none; seconds = 0
         tip = ScanGuide.tip(hint: .none, walls: 0, closed: false, gaps: 0, seconds: 0)
         phase = .scanning
+        // v2 (V-03): with the setting on, this RoomPlan session is a scan frame, so photos and notes during the scan
+        // get their pose in it. Never in a v1 visit (setting off).
+        if V2CaptureSetting.isEnabled {
+            do {
+                let opened = try RoomPlanFrames.frame(forSession: sessionFrame, label: "Room scans (RoomPlan)",
+                                                      startedAt: CaptureClock.now(), in: writer.draft)
+                try PlanSender.send(opened.changes, writer: writer)
+            } catch {
+                CaptureEvents.record(.storeWriteFailed, ["code": ErrorCode.storeWriteFailed.rawValue, "area": "scan_frame"])
+            }
+        }
         UIApplication.shared.isIdleTimerDisabled = true  // the screen must not go dark while walking
         if !FakeScan.isOn {
             controller.start()
-            ActiveScan.shared.set(controller.arSession, roomID: scanRoomID)
+            ActiveScan.shared.set(controller.arSession, roomID: scanRoomID, sessionFrame: sessionFrame)
         }
         let started = Date()
         scanTask = Task { [weak self] in
@@ -591,11 +603,16 @@ final class RoomScanModel: ObservableObject {
         Task {
             do {
                 let (jpeg, pose) = try await PhotoSaver.captureFromAR(session, roomID: roomID)
+                // v2 (V-03): the same camera transform in this RoomPlan session's scan frame (nil = setting off).
+                let scanPose = pose.flatMap { RoomPlanFrames.pose(session: sessionFrame, transformM: $0.transform,
+                                                                  in: writer.draft) }
                 // A1: a very dark frame is kept during a scan (no time to ask); a blank one is never saved.
                 let saved = try PhotoSaver.save(jpeg: jpeg, pose: pose, gps: nil,
                                                 gpsNullReason: "Not read during a room scan", writer: writer,
                                                 engineerID: engineerID, context: PhotoContext(roomID: roomID),
-                                                allowDark: true)
+                                                allowDark: true,
+                                                v2: ScanFrames.v2Position(pose: scanPose, draft: writer.draft,
+                                                                          reason: ScanFrames.roomScanReason))
                 let (stats, exif) = PhotoJPEG.stats(jpeg)
                 let dark = PhotoCheck.evaluate(stats, exif: exif) == .dark
                 if dark { CaptureEvents.record(.capturePhotoDarkWarned, ["path": "scan", "kept": "true"]) }

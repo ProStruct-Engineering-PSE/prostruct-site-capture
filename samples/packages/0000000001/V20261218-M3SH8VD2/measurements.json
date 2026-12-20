@@ -1,0 +1,75 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20261218-M3SH8VD2",
+  "measurements": [
+    {
+      "id": "M-1",
+      "kind": "tape_check",
+      "length_ft": 40.0,
+      "from": "South-west outside corner",
+      "to": "South-east outside corner",
+      "wall_id": "W-1",
+      "building_id": "B-1",
+      "used_for": [
+        "B-1"
+      ],
+      "plan_length_ft": 39.96,
+      "difference_in": 0.48,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:06:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "M-2",
+      "kind": "tape_check",
+      "length_ft": 30.0,
+      "from": "South-west outside corner",
+      "to": "North-west outside corner",
+      "wall_id": "W-4",
+      "building_id": "B-1",
+      "used_for": [
+        "B-1"
+      ],
+      "plan_length_ft": 30.04,
+      "difference_in": -0.48,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:07:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "M-3",
+      "kind": "height",
+      "length_ft": 8.0,
+      "from": "Kitchen floor",
+      "to": "Kitchen ceiling",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [
+        "R-1"
+      ],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2026-12-18T17:15:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    }
+  ]
+}

@@ -116,10 +116,42 @@ extension View {
     func cameraHost(_ vm: VisitViewModel) -> some View { modifier(CameraHost(vm: vm)) }
 }
 
-/// The floor to scan, as a full-screen cover.
-struct ScanRequest: Identifiable {
-    let floor: FloorID
-    var id: String { floor.rawValue }
+/// What to scan or record, as a full-screen cover.
+enum ScanRequest: Identifiable {
+    case room(FloorID)
+    /// v2: LiDAR mesh scan, video with position, and placing a saved scan in the building.
+    case mesh(MeshKind)
+    case video
+    case place(frameID: String)
+
+    var id: String {
+        switch self {
+        case .room(let f): return "room-\(f.rawValue)"
+        case .mesh(let k): return "mesh-\(k.rawValue)"
+        case .video: return "video"
+        case .place(let f): return "place-\(f)"
+        }
+    }
+}
+
+struct ScanCover: View {
+    let vm: VisitViewModel
+    let request: ScanRequest
+
+    var body: some View {
+        let done = { vm.scanning = nil }
+        switch request {
+        case .room(let floor):
+            RoomScanScreen(writer: vm.writer, buildingID: vm.buildingID, floor: floor, engineerID: vm.engineerID, onDone: done)
+        #if canImport(ARKit)
+        case .mesh(let kind): MeshScanScreen(writer: vm.writer, kind: kind, engineerID: vm.engineerID, onDone: done)
+        case .video: VideoRecorderScreen(writer: vm.writer, engineerID: vm.engineerID, onDone: done)
+        case .place(let frame): PlaceInBuildingScreen(writer: vm.writer, frameID: frame, onDone: done)
+        #else
+        default: Text(ErrorCode.captureNotSupported.userMessage)
+        #endif
+        }
+    }
 }
 
 /// A downloaded drawing open for pins, as a full-screen cover (check-existing-drawings visits). The pin sheet opens

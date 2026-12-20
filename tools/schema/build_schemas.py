@@ -7,6 +7,12 @@ Run `python3 tools/schema/build_schemas.py` to (re)write contracts/package-schem
 Records that hold measured values get the shared evidence fields (docs/PACKAGE_SCHEMA.md §3) merged in, so each
 generated schema is flat, standard JSON Schema (draft 2020-12) with additionalProperties false.
 Value properties carry "x-value": true: the validator requires a null_reasons entry for each one that is null.
+Capture metadata of the optional v2 additions carries "x-needs-reason": true instead (same null rule, but not a plan
+gen value, so no checklist item has to ask for it).
+
+v2 additions (D-30, docs/PACKAGE_SCHEMA.md §7) live only in NEW files with their own schemas in
+contracts/package-schema/v2-additions/. The v0.1 schemas are exactly the ones a v0.1 reader has: a v2 package keeps
+every v0.1 file v0.1-valid, with no new keys.
 """
 import json
 import pathlib
@@ -16,6 +22,9 @@ VERSION = "0.1"
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 OUT = ROOT / "contracts" / "package-schema" / f"v{VERSION}"
 COPY = ROOT / "tools" / "validator" / "schemas" / f"v{VERSION}"  # so the validator folder works on its own
+V2_DIR = "v2-additions"  # schemas of the files that only a v2 package has (next to v0.1/ in both places)
+V2_FORMAT = "site-capture-v2-additions"
+V2_FORMAT_VERSION = "0.2-draft"
 
 METHODS = ["measured", "scan", "seen", "estimated"]
 VISIT_ID = r"^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
@@ -328,6 +337,150 @@ framing_plan = top("framing_plan.json", HEADER_REQ + ["runs"], {
 }, "Where framing is on the plan: runs that link to structure.members (or to a bearing wall). Optional file.")
 
 VISIT_MODES = ["full", "structure_only", "verify_drawings"]
+# ---------------------------------------------------------------- v2 additions (all optional, still format 0.1)
+# docs/PACKAGE_SCHEMA.md "v2 additions (optional)" and docs/V2_ARCHITECTURE.md. A package that lists none of these in
+# manifest.capture_features is a plain v0.1 package and must not contain any of the files or fields below.
+CAPTURE_FEATURES = ["mesh", "video", "scan_frame"]
+MESH_ID = r"^MESH-[0-9]+$"
+VIDEO_ID = r"^VID-[0-9]+$"
+FRAME_ID = r"^SF-[0-9]+$"
+
+
+def needs_reason(schema):
+    """Capture metadata (not a plan gen value) that may be null only with a reason in null_reasons. Marked
+    "x-needs-reason" instead of "x-value", so checklist coverage of plan gen values is not affected."""
+    schema = dict(schema)
+    schema["x-needs-reason"] = True
+    return schema
+
+
+THERMAL = {"enum": ["nominal", "fair", "serious", "critical"]}
+MATRIX = {"type": "array", "items": {"type": "number"}, "minItems": 16, "maxItems": 16}
+VEC3 = {"type": "array", "items": {"type": "number"}, "minItems": 3, "maxItems": 3}
+# Camera pose in a shared scan frame: 4x4 column-major camera-to-frame transform, metres (ARKit convention, y up).
+SCAN_POSE = {"type": ["object", "null"], "additionalProperties": False, "required": ["frame_id", "transform_m"],
+             "properties": {"frame_id": s(FRAME_ID), "transform_m": MATRIX}, "x-needs-reason": True}
+# Where the camera (or the engineer, for a note) was, in the building's plan coordinates. z_ft is the height above the
+# first floor (level_ft 0). heading_deg is the way the camera looked, counter-clockwise from the plan's x axis.
+# z_ft / heading_deg may be null with a reason under null_reasons["position.z_ft"] / ["position.heading_deg"].
+POSITION = {"type": ["object", "null"], "additionalProperties": False,
+            "required": ["building_id", "x_ft", "y_ft", "z_ft", "heading_deg"],
+            "properties": {"building_id": idref("B"), "x_ft": {"type": "number"}, "y_ft": {"type": "number"},
+                           "z_ft": {"type": ["number", "null"]},
+                           "heading_deg": {"type": ["number", "null"], "minimum": 0, "exclusiveMaximum": 360}},
+            "x-needs-reason": True}
+V2_COMMON = {"format_version": {"const": VERSION}, "recorded_by": s(ENGINEER_ID),
+             "started_at": s(TIMESTAMP), "ended_at": s(TIMESTAMP), "room_id": idref("R", nullable=True),
+             "checklist_item_ids": arr({"type": "string"}),
+             "scan_frame_id": needs_reason(s(FRAME_ID, nullable=True)), "thermal_state_max": THERMAL,
+             "null_reasons": EVIDENCE["null_reasons"], "note": {"type": ["string", "null"]},
+             "carried_from_visit": EVIDENCE["carried_from_visit"]}
+V2_COMMON_REQ = ["format_version", "id", "recorded_by", "started_at", "ended_at", "room_id", "checklist_item_ids",
+                 "scan_frame_id", "thermal_state_max", "null_reasons", "note", "carried_from_visit"]
+
+
+def v2_schema(name, title, description, required, props):
+    return {"$schema": "https://json-schema.org/draft/2020-12/schema",
+            "$id": f"https://prostruct.example/site-capture/package/{V2_DIR}/{name}", "title": title,
+            "description": description + " Optional v2 addition. DRAFT until Utsav confirms.",
+            "type": "object", "additionalProperties": False, "required": required, "properties": props}
+
+
+mesh = v2_schema("mesh.json", "meshes/MESH-n.json", "One ARKit mesh scan (scene reconstruction): its USDZ and PLY files "
+                 "(metres, in the scan frame named by scan_frame_id) and what the scan covered. Evidence for the "
+                 "engineer and 3D tools; values plan gen uses stay in the JSON files.",
+                 V2_COMMON_REQ[:1] + ["id", "kind", "label", "usdz_file", "ply_file"] + V2_COMMON_REQ[2:]
+                 + ["vertex_count", "face_count", "has_classification", "bounds_m", "coverage", "range_limit_m",
+                    "ended_because"], {
+                     "_note": {"type": "string"},
+                     **V2_COMMON, "id": s(MESH_ID),
+                     "kind": {"enum": ["exterior", "attic", "crawlspace", "other"]},
+                     "label": {"type": "string", "minLength": 3},
+                     "usdz_file": s(r"^meshes/MESH-[0-9]+\.usdz$"), "ply_file": s(r"^meshes/MESH-[0-9]+\.ply$"),
+                     "vertex_count": {"type": "integer", "minimum": 0}, "face_count": {"type": "integer", "minimum": 0},
+                     "has_classification": {"type": "boolean"},
+                     "bounds_m": {"type": "object", "additionalProperties": False, "required": ["min", "max"],
+                                  "properties": {"min": VEC3, "max": VEC3}},
+                     "coverage": needs_reason({"type": ["object", "null"], "additionalProperties": False,
+                                      "required": ["cell_size_m", "cells_covered", "holes"],
+                                      "properties": {"cell_size_m": {"type": "number", "minimum": 0.05},
+                                                     "cells_covered": {"type": "integer", "minimum": 0},
+                                                     "holes": {"type": "integer", "minimum": 0}}}),
+                     "range_limit_m": {"type": "number", "minimum": 0},
+                     "ended_because": {"enum": ["stopped", "interrupted", "app_backgrounded", "thermal",
+                                                "storage_low", "battery_low", "app_killed_recovered"]},
+                 })
+
+video = v2_schema("video.json", "video/VID-n.json", "One video segment written from ARKit frames, with a pose log "
+                  "(one row per frame). width_px, height_px and fps_nominal are what the device really recorded; "
+                  "requested is what the spec asked for (it may be higher).",
+                  V2_COMMON_REQ[:1] + ["id", "file", "pose_log"] + V2_COMMON_REQ[2:]
+                  + ["width_px", "height_px", "fps_nominal", "frame_count", "duration_s", "codec", "has_audio",
+                     "requested", "intrinsics", "ended_because", "continues_video_id"], {
+                      "_note": {"type": "string"},
+                      **V2_COMMON, "id": s(VIDEO_ID),
+                      "file": s(r"^video/VID-[0-9]+\.mov$"), "pose_log": s(r"^video/VID-[0-9]+\.poses\.jsonl$"),
+                      "width_px": {"type": "integer", "minimum": 1}, "height_px": {"type": "integer", "minimum": 1},
+                      "fps_nominal": {"type": "number", "minimum": 1, "maximum": 240},
+                      "frame_count": {"type": "integer", "minimum": 1},
+                      "duration_s": {"type": "number", "exclusiveMinimum": 0},
+                      "codec": {"enum": ["hevc", "h264"]}, "has_audio": {"type": "boolean"},
+                      "requested": {"type": "object", "additionalProperties": False,
+                                    "required": ["width_px", "height_px", "fps"],
+                                    "properties": {"width_px": {"type": "integer"}, "height_px": {"type": "integer"},
+                                                   "fps": {"type": "number"}}},
+                      "intrinsics": needs_reason({"type": ["object", "null"], "additionalProperties": False,
+                                         "required": ["fx_px", "fy_px", "cx_px", "cy_px"],
+                                         "properties": {k: {"type": "number"} for k in
+                                                        ["fx_px", "fy_px", "cx_px", "cy_px"]}}),
+                      "ended_because": {"enum": ["stopped", "interrupted", "app_backgrounded", "thermal",
+                                                 "storage_low", "battery_low", "segment_limit",
+                                                 "app_killed_recovered"]},
+                      "continues_video_id": s(VIDEO_ID, nullable=True),
+                  })
+
+video_pose_row = v2_schema("video_pose_row.json", "video/VID-n.poses.jsonl (one line)",
+                           "One frame of a video's pose log (JSON Lines: one object per line, one line per video "
+                           "frame, in frame order). i = frame index from 0; t_s = seconds since the first frame; "
+                           "transform_m = camera-to-frame 4x4 column-major, metres, in the video's scan frame, or "
+                           "null with null_reason when tracking was not available.",
+                           ["i", "t_s", "tracking", "transform_m"], {
+                               "i": {"type": "integer", "minimum": 0}, "t_s": {"type": "number", "minimum": 0},
+                               "tracking": {"enum": ["normal", "limited", "not_available"]},
+                               "tracking_reason": {"enum": ["initializing", "relocalizing", "excessive_motion",
+                                                            "insufficient_features", "unknown", None]},
+                               "transform_m": {"type": ["array", "null"], "items": {"type": "number"},
+                                               "minItems": 16, "maxItems": 16},
+                               "null_reason": {"type": "string", "minLength": 3},
+                           })
+
+TO_BUILDING = needs_reason({"type": ["object", "null"], "additionalProperties": False,
+                   "required": ["building_id", "method", "transform_m", "vertical_tied", "residual_in",
+                                "reference_point_count", "via_frame_id"],
+                   "properties": {"building_id": idref("B"),
+                                  "method": {"enum": ["reference_frame", "world_map", "two_point"]},
+                                  "transform_m": MATRIX, "vertical_tied": {"type": "boolean"},
+                                  "residual_in": {"type": ["number", "null"], "minimum": 0},
+                                  "reference_point_count": {"type": ["integer", "null"], "minimum": 2},
+                                  "via_frame_id": s(FRAME_ID, nullable=True)}})
+scan_frames = v2_schema("scan_frames.json", "scan_frames.json",
+                        "Every AR session frame of the visit and how it is tied to a building's frame. transform_m "
+                        "turns a point in the session frame (metres, ARKit: y up) into the building frame (metres: "
+                        "x and y = the plan's axes, z up, 0 at the first floor's level). It is a turn about the "
+                        "vertical plus a shift (ARKit frames are level). to_building null = not tied, with a reason.",
+                        HEADER_REQ + ["frames"], {
+                            "_note": {"type": "string"}, **HEADER,
+                            "frames": arr({"type": "object", "additionalProperties": False,
+                                           "required": ["id", "label", "kind", "started_at", "room_ids",
+                                                        "to_building", "null_reasons", "note"],
+                                           "properties": {"id": s(FRAME_ID), "label": {"type": "string", "minLength": 3},
+                                                          "kind": {"enum": ["roomplan_session", "ar_session"]},
+                                                          "started_at": s(TIMESTAMP), "room_ids": idlist("R"),
+                                                          "to_building": TO_BUILDING,
+                                                          "null_reasons": EVIDENCE["null_reasons"],
+                                                          "note": {"type": ["string", "null"]}}}),
+                        })
+
 FILE_ENTRY = {"type": "object", "additionalProperties": False, "required": ["path", "bytes", "sha256", "content_type"],
               "properties": {"path": {"type": "string",
                                       "pattern": r"^(?!manifest\.json$)(?!/)(?!.*(^|/)\.\.(/|$))[A-Za-z0-9_\-./]+$"},
@@ -462,6 +615,32 @@ SCHEMAS = {"manifest": manifest, "floorplan": floorplan, "structure": structure,
            "measurements": measurements, "checklist": checklist, "photo": photo, "note": note,
            "site_answers": site_answers, "drawing_pins": drawing_pins, "framing_plan": framing_plan}
 
+# capture_v2.json: what the package holds beyond v0.1 (capture_features) and the v2 fields of photos and notes,
+# keyed by photo / note ID. Kept out of photos/IMG_n.json and notes/NOTE_n.json so those stay exactly v0.1 (D-30).
+PLACEMENT = {"type": "object", "additionalProperties": False, "required": ["scan_pose", "position", "null_reasons"],
+             "properties": {"scan_pose": SCAN_POSE, "position": POSITION,
+                            # keys: scan_pose, position, position.z_ft, position.heading_deg (at least 3 characters)
+                            "null_reasons": {"type": "object",
+                                             "additionalProperties": {"type": "string", "minLength": 3}}}}
+capture_v2 = v2_schema("capture_v2.json", "capture_v2.json",
+                       "The v2 additions of a package in one new file: which optional additions it holds "
+                       "(capture_features) and, for each photo and note (by ID), its pose in a shared scan frame "
+                       "(scan_pose) and its position in the building (position), each a value or null with a reason "
+                       "in that entry's null_reasons. A package without this file is a plain v0.1 package.",
+                       ["format", "format_version", "project_number", "visit_id", "capture_features", "photos",
+                        "notes"], {
+                           "_note": {"type": "string"},
+                           "format": {"const": V2_FORMAT}, "format_version": {"const": V2_FORMAT_VERSION},
+                           "project_number": s(PROJECT_NUMBER), "visit_id": s(VISIT_ID),
+                           "capture_features": {"type": "array", "items": {"enum": CAPTURE_FEATURES}, "minItems": 1},
+                           "photos": {"type": "object", "additionalProperties": PLACEMENT},
+                           "notes": {"type": "object", "additionalProperties": PLACEMENT},
+                       })
+
+# Files only a v2 package has (docs/PACKAGE_SCHEMA.md §7). Written to v2-additions/, never into v0.1/.
+V2_SCHEMAS = {"capture_v2": capture_v2, "mesh": mesh, "video": video, "video_pose_row": video_pose_row,
+              "scan_frames": scan_frames}
+
 
 def render(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
@@ -470,9 +649,14 @@ def render(obj):
 def main():
     check = "--check" in sys.argv
     stale = []
-    for out in (OUT, COPY):
+    for out, schemas in ((OUT, SCHEMAS), (COPY, SCHEMAS), (OUT.parent / V2_DIR, V2_SCHEMAS),
+                         (COPY.parent / V2_DIR, V2_SCHEMAS)):
         out.mkdir(parents=True, exist_ok=True)
-        for name, schema in SCHEMAS.items():
+        if check:
+            extra = sorted(p.name for p in out.glob("*.schema.json")
+                           if p.name.removesuffix(".schema.json") not in schemas)
+            stale += [f"{(out / n).relative_to(ROOT)} (not generated: remove it)" for n in extra]
+        for name, schema in schemas.items():
             path = out / f"{name}.schema.json"
             text = render(schema)
             if check:

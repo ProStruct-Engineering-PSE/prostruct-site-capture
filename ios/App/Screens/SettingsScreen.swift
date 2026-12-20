@@ -2,15 +2,23 @@ import CaptureModels
 import SwiftUI
 import VisitFlow
 
+/// v2: the setting "3D scans and video (v2 test)" (D-29), kept in UserDefaults under `V2Features.userDefaultsKey`. On by
+/// default in Debug builds, off in Release (`V2Features.enabledByDefault`) until Talha's device test passes.
+enum V2CaptureSetting {
+    static let key = V2Features.userDefaultsKey
+    static var isEnabled: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? V2Features.enabledByDefault }
+}
+
 /// App version, engineer, active stand-ins, server URL (Debug builds only), log and crash info.
 struct SettingsScreen: View {
     @Bindable var app: AppModel
     @State private var confirmSignOut = false
+    @AppStorage(V2CaptureSetting.key) private var v2CaptureEnabled = V2Features.enabledByDefault
 
     var body: some View {
         let info = SettingsInfo(appVersion: AppDependencies.appVersion, appBuild: AppDependencies.appBuild,
                                 signedIn: app.signedIn, isDebugBuild: AppDependencies.isDebugBuild,
-                                diagnostics: app.deps.diagnostics)
+                                diagnostics: app.deps.diagnostics, v2CaptureEnabled: v2CaptureEnabled)
         NavigationStack {
             Form {
                 Section("This app") {
@@ -47,6 +55,11 @@ struct SettingsScreen: View {
                 // UX-S17: the low-storage limits, explained once.
                 Section("Space on this iPad") {
                     Text(StorageAdvice.explanation).font(.callout)
+                }
+                Section {
+                    Toggle(V2Features.toggleTitle, isOn: $v2CaptureEnabled)
+                } footer: {
+                    Text("Adds the step \"3D scans and video\" to visits: LiDAR mesh scans and video with position. Not tested on a device yet.")
                 }
                 Section {
                     Button("Sign out", role: .destructive) { confirmSignOut = true }.frame(minHeight: 44)

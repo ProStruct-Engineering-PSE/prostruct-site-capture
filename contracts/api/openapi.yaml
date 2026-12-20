@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ProStruct Site Capture server
-  version: 0.1.0
+  version: 0.2.0
   description: >
     Contract between the iPad app and our server. Lead-owned: agents implement it, only the lead changes it.
     Every request carries `X-Visit-Id` when it concerns a visit and `X-App-Version`. Errors use the shape
@@ -9,6 +9,8 @@ info:
     Signed-in endpoints are rate limited per engineer (429 RATE_LIMITED, retry auto); sign-in endpoints per email
     and address (429 AUTH_RATE_LIMITED). Unknown emails get AUTH_CODE_INVALID like a wrong code. Responses carry
     Cache-Control no-store.
+    0.2.0 (v2) only ADDS the resumable upload endpoints under /visits/{visitId}/resumable-uploads (files over 32 MiB,
+    docs/V2_ARCHITECTURE.md section 7); every 0.1.0 endpoint is unchanged.
 servers:
   - url: https://site-capture.example/v1
 security:
@@ -198,6 +200,39 @@ components:
         files_verified: {type: integer}
         manifest_written_at: {type: [string, 'null'], format: date-time}
         files: {type: array, items: {$ref: '#/components/schemas/FileStatus'}}
+    ResumableStart:
+      type: object
+      description: >
+        v2. Same fields as FileToUpload. For files over 32 MiB (the app's threshold; the server accepts any size up to
+        MAX_RESUMABLE_FILE_BYTES, default 4 GiB, else 413 UPLOAD_FILE_TOO_LARGE). The server registers the file like
+        upload-urls does (state url_issued) and starts a storage upload session that only accepts these bytes (GCS
+        checks md5 at the end) and only if the object does not exist yet (ifGenerationMatch 0).
+      required: [path, bytes, sha256, md5_base64, content_type]
+      properties:
+        path: {type: string, description: Path inside the package, e.g. video/VID-1.mov. Never manifest.json}
+        bytes: {type: integer, minimum: 1}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        md5_base64: {type: string, description: Given to storage when the session starts; storage refuses a different body}
+        content_type: {type: string}
+    ResumableSession:
+      type: object
+      description: >
+        v2. One storage upload session for one file. The app PUTs chunks straight to session_url with
+        Content-Range "bytes <start>-<end>/<bytes>" (each chunk chunk_bytes long, a multiple of 256 KiB, except the
+        last). Storage answers 308 with a Range header "bytes=0-<n>" (next chunk starts at n+1; no Range header = 0)
+        until the last chunk, then 200 or 201. To learn the offset after a drop, PUT with an empty body and
+        Content-Range "bytes */<bytes>", or call GET on this resource. 404 or 410 from storage = session gone: POST
+        again for a new one. session_url is a credential: never logged, never shown.
+      required: [upload_id, path, session_url, bytes, offset_bytes, chunk_bytes, state, expires_at]
+      properties:
+        upload_id: {type: string, pattern: '^RU-[0-9A-Za-z]{20,40}$'}
+        path: {type: string}
+        session_url: {type: string, description: Storage resumable session URI (GCS) or the local stand-in's URL}
+        bytes: {type: integer}
+        offset_bytes: {type: integer, minimum: 0, description: Bytes storage has committed; the next chunk starts here}
+        chunk_bytes: {type: integer, description: 16777216 (16 MiB) by default; always a multiple of 262144}
+        state: {enum: [active, complete, expired]}
+        expires_at: {type: string, format: date-time, description: When storage forgets the session (GCS one week; we say 6 days)}
     LogEntry:
       type: object
       required: [ts, level, event]
@@ -475,6 +510,59 @@ paths:
               schema: {$ref: '#/components/schemas/VisitStatus'}
         '409': {description: 'MANIFEST_EXISTS (treat as success if the stored manifest is identical) or UPLOAD_FILE_MISSING'}
         '422': {$ref: '#/components/responses/Error'}
+  /visits/{visitId}/resumable-uploads:
+    post:
+      summary: v2. Start (or return the live) resumable upload session for one large file. Refused once the manifest exists
+      description: >
+        Idempotent by (visit, path, sha256, md5): a second call returns the same upload_id with the offset storage
+        reports now (200). A different body for a path already verified is PACKAGE_INVALID, as for upload-urls. When
+        the object is already complete in storage, state is complete and offset_bytes equals bytes: go straight to
+        verify. After the last chunk the app calls the unchanged POST /visits/{visitId}/verify with the path; the
+        server checks size and MD5 as for any file.
+      parameters: [{$ref: '#/components/parameters/VisitId'}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ResumableStart'}
+      responses:
+        '201':
+          description: New session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResumableSession'}
+        '200':
+          description: Existing session (or the object is already complete)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResumableSession'}
+        '400': {$ref: '#/components/responses/Error'}
+        '403': {$ref: '#/components/responses/Error'}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {description: 'MANIFEST_EXISTS', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '413': {description: UPLOAD_FILE_TOO_LARGE, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '422': {description: 'PACKAGE_INVALID (path verified or stored with other content; HTTP status as in errors.json)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+        '503': {description: STORAGE_UNAVAILABLE, content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+  /visits/{visitId}/resumable-uploads/{uploadId}:
+    parameters:
+      - {$ref: '#/components/parameters/VisitId'}
+      - {name: uploadId, in: path, required: true, schema: {type: string, pattern: '^RU-[0-9A-Za-z]{20,40}$'}}
+    get:
+      summary: v2. Session state with the offset storage has committed now (the server asks storage)
+      responses:
+        '200':
+          description: Session
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ResumableSession'}
+        '404': {$ref: '#/components/responses/Error'}
+        '410': {description: 'UPLOAD_SESSION_EXPIRED: storage forgot the session; POST again (offset restarts at 0)', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
+    delete:
+      summary: v2. Cancel a session (e.g. the app found its local file changed). The next POST starts a new one
+      responses:
+        '204': {description: Cancelled (also when it was already gone)}
+        '404': {$ref: '#/components/responses/Error'}
+        '409': {description: 'MANIFEST_EXISTS', content: {application/json: {schema: {$ref: '#/components/schemas/Error'}}}}
   /logs:
     post:
       summary: App log batch

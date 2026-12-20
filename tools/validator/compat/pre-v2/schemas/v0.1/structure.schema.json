@@ -1,0 +1,1227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v0.1/structure.json",
+  "title": "structure.json",
+  "description": "Framing members, foundation, sheathing, hardware, chimneys and roofing. Actual measured sizes. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "project_number",
+    "visit_id",
+    "members",
+    "foundations",
+    "sheathing",
+    "hardware",
+    "chimneys",
+    "roofing"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "0.1"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "visit_id": {
+      "type": "string",
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "floor_id",
+          "location",
+          "room_id",
+          "nominal",
+          "width_in",
+          "depth_in",
+          "plies",
+          "spacing_in",
+          "span_ft",
+          "direction",
+          "species_grade",
+          "condition",
+          "condition_note",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(J|CJ|RF|BM|H|G|P|ST)-[0-9A-Za-z]+$"
+          },
+          "type": {
+            "enum": [
+              "joist",
+              "ceiling_joist",
+              "rafter",
+              "beam",
+              "header",
+              "girder",
+              "post",
+              "stud"
+            ]
+          },
+          "floor_id": {
+            "enum": [
+              "basement",
+              "first",
+              "second",
+              "third",
+              "attic"
+            ]
+          },
+          "location": {
+            "type": "string"
+          },
+          "room_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^R-[0-9A-Za-z]+$"
+          },
+          "nominal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-value": true
+          },
+          "width_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "depth_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "plies": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "x-value": true
+          },
+          "spacing_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "span_ft": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "direction": {
+            "x-value": true,
+            "anyOf": [
+              {
+                "enum": [
+                  "x",
+                  "y"
+                ]
+              },
+              {
+                "type": "number",
+                "minimum": 0,
+                "exclusiveMaximum": 360
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "species_grade": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-value": true
+          },
+          "condition": {
+            "enum": [
+              "good",
+              "fair",
+              "poor",
+              "damaged",
+              null
+            ],
+            "x-value": true
+          },
+          "condition_note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    },
+    "foundations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "location",
+          "wall_ids",
+          "footing_width_in",
+          "footing_depth_in",
+          "stem_wall_height_in",
+          "stem_wall_thickness_in",
+          "crawl_space_height_in",
+          "slab_thickness_in",
+          "sill_plate_width_in",
+          "sill_plate_depth_in",
+          "anchor_bolt_diameter_in",
+          "anchor_bolt_spacing_in",
+          "anchor_bolt_edge_distance_in",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^F-[0-9A-Za-z]+$"
+          },
+          "type": {
+            "enum": [
+              "slab_on_grade",
+              "crawlspace",
+              "basement",
+              "pier_and_beam",
+              "other",
+              null
+            ],
+            "x-value": true
+          },
+          "location": {
+            "type": "string"
+          },
+          "wall_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^W-[0-9A-Za-z]+$"
+            }
+          },
+          "footing_width_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "footing_depth_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "stem_wall_height_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "stem_wall_thickness_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "crawl_space_height_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "slab_thickness_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "sill_plate_width_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "sill_plate_depth_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "anchor_bolt_diameter_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "anchor_bolt_spacing_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "anchor_bolt_edge_distance_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "footing_bars": {
+            "enum": [
+              "none",
+              "one_no4_top_and_bottom",
+              "two_no4_top_and_bottom",
+              null
+            ],
+            "x-value": true
+          },
+          "concrete_strength_psi": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "concrete_strength_source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sill_species": {
+            "enum": [
+              "df_l",
+              "hem_fir",
+              "other",
+              null
+            ],
+            "x-value": true
+          },
+          "cripple_wall_height_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "exterior_grade_above_crawl_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "slab_moisture_barrier_visible": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "x-value": true
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    },
+    "sheathing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "wall_ids",
+          "material",
+          "thickness_in",
+          "seen_at",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SH-[0-9A-Za-z]+$"
+          },
+          "wall_ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^W-[0-9A-Za-z]+$"
+            }
+          },
+          "material": {
+            "enum": [
+              "none",
+              "diagonal_boards",
+              "horizontal_boards",
+              "plywood",
+              "osb",
+              "let_in_brace",
+              "other",
+              null
+            ],
+            "x-value": true
+          },
+          "thickness_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "seen_at": {
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    },
+    "hardware": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "label",
+          "wall_id",
+          "location",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^HW-[0-9A-Za-z]+$"
+          },
+          "kind": {
+            "enum": [
+              "holddown",
+              "strap",
+              "tie",
+              "other"
+            ]
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-value": true
+          },
+          "wall_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^W-[0-9A-Za-z]+$"
+          },
+          "location": {
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    },
+    "chimneys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "material",
+          "plan_width_ft",
+          "plan_depth_ft",
+          "height_above_roof_ft",
+          "condition",
+          "wall_id",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^CH-[0-9A-Za-z]+$"
+          },
+          "material": {
+            "enum": [
+              "brick",
+              "block",
+              "stone",
+              "concrete",
+              "metal_flue",
+              "other",
+              null
+            ],
+            "x-value": true
+          },
+          "plan_width_ft": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "plan_depth_ft": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "height_above_roof_ft": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "condition": {
+            "enum": [
+              "good",
+              "fair",
+              "poor",
+              "damaged",
+              null
+            ],
+            "x-value": true
+          },
+          "wall_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^W-[0-9A-Za-z]+$"
+          },
+          "reinforced": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "x-value": true
+          },
+          "anchored": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "x-value": true
+          },
+          "position": {
+            "enum": [
+              "exterior_wall",
+              "interior",
+              null
+            ],
+            "x-value": true
+          },
+          "stories": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "x-value": true
+          },
+          "footing_width_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "footing_length_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "footing_depth_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "serves": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "x-value": true
+          },
+          "affected_by_work": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "x-value": true
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    },
+    "roofing": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "building_id",
+          "material",
+          "layers",
+          "roof_sheathing",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^RC-[0-9A-Za-z]+$"
+          },
+          "building_id": {
+            "type": "string",
+            "pattern": "^B-[0-9A-Za-z]+$"
+          },
+          "material": {
+            "enum": [
+              "asphalt_shingle",
+              "tile_clay",
+              "tile_concrete",
+              "metal",
+              "wood_shake",
+              "built_up",
+              "other",
+              null
+            ],
+            "x-value": true
+          },
+          "layers": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "x-value": true
+          },
+          "roof_sheathing": {
+            "enum": [
+              "skip_boards",
+              "plywood",
+              "osb",
+              "boards",
+              "unknown",
+              null
+            ],
+            "x-value": true
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    },
+    "post_supports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "location",
+          "wall_id",
+          "support_kind",
+          "footing_width_in",
+          "footing_length_in",
+          "footing_depth_in",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^PS-[0-9A-Za-z]+$"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 2
+          },
+          "wall_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^W-[0-9A-Za-z]+$"
+          },
+          "support_kind": {
+            "enum": [
+              "slab",
+              "footing",
+              "girder",
+              null
+            ],
+            "x-value": true
+          },
+          "footing_width_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "footing_length_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "footing_depth_in": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "x-value": true
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    }
+  }
+}

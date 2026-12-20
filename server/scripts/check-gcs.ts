@@ -2,6 +2,8 @@
 //   1. Lists at most one object under _ready-check/ (what /ready does; needs Storage Object Viewer).
 //   2. Signs a V4 PUT URL (Content-MD5 + x-goog-if-generation-match: 0) for a check object. The URL is NOT used.
 //   3. Signs a V4 GET URL for an object that does not exist and GETs it: 404 = signature accepted and read allowed.
+//   4. v2: starts a resumable session for a throwaway object name, asks its status (offset 0), then cancels it. No
+//      bytes are sent, so no object is created (needs Storage Object Creator for the start).
 // Nothing is written to the bucket.
 import { Storage } from "@google-cloud/storage";
 import { GcsStorage, READY_PREFIX } from "../src/storage/gcs.js";
@@ -42,5 +44,19 @@ try {
   else fail(C, `unexpected answer to the signed GET URL: HTTP ${res.status}`);
 } catch (e) {
   fail(C, `signed GET failed: ${errKind(e)}`);
+}
+try {
+  const name = `${READY_PREFIX}resumable-check-${stamp}.bin`;
+  const started = await gcs.startResumable(name, { contentType: "application/octet-stream", md5Base64: "1B2M2Y8AsgTpgAmY7PhCfg==", bytes: 262_144 });
+  ok("v2 resumable session started (session URI not printed: it is a credential)");
+  const st = await gcs.resumableState(started.sessionUrl, 262_144);
+  if (st.state !== "active" || st.committedBytes !== 0) fail(C, `resumable status: expected active at 0, got ${st.state} at ${st.committedBytes}`);
+  ok("v2 resumable status: active, offset 0");
+  await gcs.cancelResumable(started.sessionUrl);
+  const after = await gcs.resumableState(started.sessionUrl, 262_144);
+  if (after.state !== "expired") fail(C, `resumable cancel: session still ${after.state}`);
+  ok("v2 resumable session cancelled");
+} catch (e) {
+  fail(C, `resumable session check failed: ${errKind(e)} (the service account needs Storage Object Creator to start a session)`);
 }
 done(C);

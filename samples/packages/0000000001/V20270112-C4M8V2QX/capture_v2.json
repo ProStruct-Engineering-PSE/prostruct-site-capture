@@ -1,0 +1,199 @@
+{
+  "_note": "MADE-UP sample: round 3 visit mode and framing together with the v2 additions.",
+  "format": "site-capture-v2-additions",
+  "format_version": "0.2-draft",
+  "project_number": "0000000001",
+  "visit_id": "V20270112-C4M8V2QX",
+  "capture_features": [
+    "mesh",
+    "video",
+    "scan_frame"
+  ],
+  "photos": {
+    "IMG_001": {
+      "scan_pose": {
+        "frame_id": "SF-1",
+        "transform_m": [
+          0.866025,
+          0,
+          -0.5,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0.5,
+          0,
+          0.866025,
+          0,
+          1,
+          0.2,
+          -3,
+          1
+        ]
+      },
+      "position": {
+        "building_id": "B-1",
+        "x_ft": 16.4,
+        "y_ft": -16.4,
+        "z_ft": 2.95,
+        "heading_deg": 300.0
+      },
+      "null_reasons": {}
+    },
+    "IMG_002": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_011": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_014": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_015": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_016": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_017": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_018": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_019": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_020": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_021": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_022": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_023": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_024": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_025": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_026": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_027": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    },
+    "IMG_030": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Taken with the plain camera, outside an AR session",
+        "position": "Taken with the plain camera, outside an AR session"
+      }
+    }
+  },
+  "notes": {
+    "NOTE_001": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Recorded with no AR session running",
+        "position": "Recorded with no AR session running"
+      }
+    },
+    "NOTE_002": {
+      "scan_pose": null,
+      "position": null,
+      "null_reasons": {
+        "scan_pose": "Recorded with no AR session running",
+        "position": "Recorded with no AR session running"
+      }
+    }
+  }
+}

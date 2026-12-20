@@ -1,5 +1,7 @@
 BUILD STATUS: WAITING FOR DEVICE TEST
 
+ROUND 2 STATUS: ALL PARTS COMPLETE
+
 # Progress
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
@@ -105,7 +107,11 @@ rows; `UITests/FormsStayOpenTests.swift` checks every step on a simulator). New:
 texts, a corner picker for the origin, "can't check" in one tap, one bottom bar, Review by step. Skipping an office
 question now answers it with the reason (before, it stayed open). Walls get their type on the Wall types step; job-type
 extras (REM-, ADU-, GC-, ADD-) show on Structure or Site instead of only on Review. Not updated yet: the screenshots, the
-recorded demo and its narration. v2 still has the old screens.
+recorded demo and its narration.
+
+v2 (2026-12-18): the same screens, and "3D scans and video" is cards too (`StepTasks.scans3D`, all optional). Scans, video
+and placing open from the fixed place like everything else. With the 3D setting off, Next no longer goes to the hidden
+step. The mesh, video and placing screens themselves are unchanged. NEEDS DEVICE TEST.
 
 ## Scan camera and result screen (branch `claude/site-capture-scan-screen`, NEEDS DEVICE TEST)
 
@@ -181,6 +187,28 @@ Apple's own small model and coaching are switched off. Debug builds started with
 | B2 lastCrashReportAt | done, NEEDS DEVICE TEST | `CrashReportStamp` file written by the MetricKit reporter, shown in Settings |
 | B8 iOS CI and macOS minutes | done | Repo checked on 2026-12-16: **public** (visibility not changed), so macOS minutes are free and the iOS build keeps running on every push to `claude/**` plus manual trigger. If it is made private: remove the `push` trigger and the Intel runner in `.github/workflows/ios.yml` (comment there, RISKS R-09) and run it by hand at the end of each Part |
 | B6 Server security review | done | 18 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, Server), incl. a prototype pollution through package paths; new code `RATE_LIMITED`, event `monitor.alert_failed` |
+| V-00 v2 docs-first (design) | done | `docs/V2_ARCHITECTURE.md`, `docs/V2_IMPLEMENTATION_BRIEF.md`, `docs/V2_TEST_PLAN.md`, "v2 device tests" in `docs/DEVICE_TEST.md`; package format v2 additions (optional, D-23; moved into new files only by D-30) in schemas, validator (+52 tests) and the made-up sample `V20261218-M3SH8VD2`; contracts: 25 log events, 11 error codes, resumable endpoints (openapi 0.2.0), `session_url` never logged. No app or server code yet |
+| V-A1 v2 models | done | `CaptureModels/V2Files.swift`, additive `PackageFormat` paths, `Manifest.captureFeatures`, photo/note `v2Position`, `VisitDraft.meshes/videos/scanFrames`, `VisitChange.addMesh/addVideo/setScanFrames/removeMesh`; `V2FilesTests` round-trip the v2 sample; v1 records encode as before |
+| V-A2 frame maths, two-point tie, frame registry | done | `Capture3D`: `FrameMath` (same results as the validator on every sample photo/note), `SharedFrame`, `ScanFrameRegistry`; Linux tests with made-up numbers. Real relocalisation / reference points NEEDS DEVICE TEST (V-T08..V-T10) |
+| V-A3 PLY writer | done | binary little-endian, chunks with offset indices, optional classification, atomic (temp in `files/.tmp`, fsync, rename); read back by a test parser and the validator's header reader |
+| V-A4 coverage grid, range hint | done | thresholds are initial picks, NEEDS DEVICE TEST (V-T03) |
+| V-A5 pose log | done | `PoseLogWriter` (refuses gaps / non-rising time, flush every 30 rows, cuts a torn tail on reopen), `PoseLog.read/reconcile/countTolerance/write` |
+| V-A6 capture policy, format choice | done | `VideoPolicy`, `MeshPolicy` (every §6.2 row a test), `VideoFormatChooser` (never says 4K below 3840 wide). All thresholds initial picks, NEEDS DEVICE TEST (V-T06, V-T12) |
+| V-A7 v2 records, journal, assembly, checker | done | `V2Records` (null + reason enforced, `nextMeshID/nextVideoID` skip files on disk), assembler writes `scan_frames.json`, `meshes/`, `video/`, `capture_features` = contents (photos/notes without an AR position get null + reason when the package uses the shared frame); Swift checker ports the validator's v2 rules; unjournaled mesh/video files listed and protected as recovered; `files/worldmaps/` never an orphan. Assembled v2 visit and a recovered killed video pass the Python validator; v1 visit unchanged |
+| V-A8 resumable upload, Wi-Fi rule | done (fakes + local server) | `ResumableTransport`, `NetworkStatusSource`, `ResumablePolicy`; `UploadQueue(resumable:network:)` (nil = v1 PUT for every file), offset from storage saved after every chunk, new session on 404/410 or near expiry, `UPLOAD_OFFSET_MISMATCH` after 3 short commits, video waits for Wi-Fi, `allowCellularVideo`; `HTTPUploadTransport` conformance. Tests: 100 MiB killed after every chunk; end to end through our real server and the local bucket over URLSession (`V2UploadEndToEndTests`, skipped without `server/node_modules`). Background chunks and real Wi-Fi/cellular NEEDS DEVICE TEST (V-T14) |
+| V-A9 server resumable endpoints | done (fakes only for GCS) | `ResumableService`, `resumableRoutes`, storage `startResumable/resumableState/cancelResumable` for the local stand-in (GCS-like sessions, survive restart) and `GcsStorage` (injected fetch, fake bucket); settings `MAX_RESUMABLE_FILE_BYTES`, `RESUMABLE_CHUNK_BYTES`, `RESUMABLE_SESSION_TTL_SEC` (in `.env.example`; `docs/DEPLOY.md` for the lead); `check:gcs` step added, never run against a real bucket |
+| V-A10 visit flow | done | `VisitStep.scans3D` (only with the setting on), `V2Features`/`V2Settings`, `Scans3DStepModel`, Wi-Fi status text and cellular prompt, `UploadCoordinator.waitingForWiFiBytes/allowCellularVideo` |
+| V-B1 ARSessionHub, photo/note `scan_pose` + `position` | compiled (macOS CI), NEEDS DEVICE TEST | Agent B, branch `v2-agent-b`. One RealityKit ARView/ARSession for mesh and video; world maps in `files/worldmaps/` (never an orphan, never packaged, freed with the visit's files); RoomPlan keeps its own session (`ActiveScan` registers it with the hub). In a visit with scan frames every new photo/note gets both v2 fields (null + reason outside an AR session) |
+| V-B2 MeshScanAdapter, MeshScanScreen, USDZ/PLY | compiled (macOS CI), NEEDS DEVICE TEST | mesh anchors → `MeshBuffers` every 0.5 s on a background queue; PLY via `PlyWriter`, USDZ via ModelIO (SceneKit fallback), both imported into the visit, then `addMesh`; range line, coverage map, MeshPolicy auto-stop |
+| V-B3 FrameTieSheet + Place in building | compiled (macOS CI), NEEDS DEVICE TEST | half-height sheet that lets taps reach the camera view; relocalise (30 s) → `world_map`, reference points → `two_point`, Skip with a reason |
+| V-B4 ARVideoWriter, VideoRecorderScreen | compiled (macOS CI), NEEDS DEVICE TEST | HEVC `.mov`, fragments every 2 s, one pose row per appended frame, segments (`continues_video_id`), size read back from the file; never claims 4K |
+| V-B5 CaptureConditionsMonitor | compiled (macOS CI), NEEDS DEVICE TEST | thermal, battery, free space, app active, AR interruption; 5 s timer |
+| V-B6 VideoRecovery | compiled (macOS CI), NEEDS DEVICE TEST | at launch: AVAssetReader frame count, `PoseLog.reconcile`, `app_killed_recovered`; unreadable → `recovered/` + CAPTURE_VIDEO_UNREADABLE |
+| V-B7 NetworkMonitor, BackgroundChunkTransport | compiled (macOS CI), NEEDS DEVICE TEST | NWPathMonitor (Wi-Fi/Ethernet, not expensive, not Low Data Mode = unmetered); chunks copied to `<visit>/upload/chunks/<n>.part` and sent with a second background URLSession |
+| V-B8 Wiring | compiled (macOS CI), NEEDS DEVICE TEST | step "3D scans and video", Settings toggle **3D scans and video (v2 test)** (`v2CaptureEnabled`), **Upload video on cellular** + dialog, `AppWiring` (resumable + network into `UploadQueue`, VideoRecovery at launch, capture events now reach the app log), project links `Capture3D`. Reconciled with Agent A's API in V-INT |
+| V-INT v2 integration | done | App on Agent A's real API: steps via `VisitSteps.progress(_:review:v2Enabled:)` (the step was hidden before), `V2Features` key/title, `SettingsInfo(v2CaptureEnabled:)`, `VisitRow.statusText`/`CellularVideo`, `UploadCoordinator.allowCellularVideo` + `network`, queue run ignoring backoff on every network change, `Scans3DStepModel(draft:supported:)`, `V2Records.nextMeshID/nextVideoID`, `VideoRecovery` = `PoseLog.write` → `addVideo` → `markOrphanAttached`, 308 Range via `HTTPUploadTransport.committedBytes`. openapi: resumable start PACKAGE_INVALID = 422; `docs/DEPLOY.md` resumable settings. Test: photos/notes before the first scan frame get null + reason (§7.6). App compiles on macOS CI; everything on a device NEEDS DEVICE TEST |
+| V-RC review C fixes (v2) | done (Linux tests); app changes compile only on macOS CI, NEEDS DEVICE TEST | **D-30 format:** v2 data only in new files (`capture_v2.json` = `capture_features` + photo/note `scan_pose`/`position` keyed by ID; `scan_frames.json`, `meshes/`, `video/` kept); manifest, photo and note JSON exactly v0.1; `contracts/package-schema/v0.1/` and `tools/validator/schemas/v0.1/` byte-identical to v1, new schemas in `v2-additions/`; the v0.1-era validator (`tools/validator/compat/v0.1/`) accepts the v2 sample and an assembled v2 visit (tests). Validator: PLY body vs header, `has_classification` vs PLY, blank v2 reasons. Uploads: one storage-answer reader for both transports (`chunkOutcome(status:rangeHeader:body:)`), local digest check on final-chunk failure / gone session (no endless re-send), unique chunk file names, setting off = v1 single PUT and no Wi-Fi rule (`UploadQueue(v2Enabled:)`, `V2GatedNetwork`). Server: resumable session URL masked in `server.request`, case-only path clash refused at resumable start. Video: policy at the chosen format's bit rate (4K 3.0 GB to start), writer: no size fallback, measured fps in `note`, writer failure stops and tells the engineer, row 0 = first written frame. USDZ: y up; `metersPerUnit` has no public API, NEEDS DEVICE TEST. V-03: RoomPlan sessions are `roomplan_session` frames with their rooms, reference session tied, room-scan photos/notes get poses (`RoomPlanFrames`) |
+| V-T01..V-T14 v2 device test | waiting | after V-B*; Talha, `docs/DEVICE_TEST.md` "v2 device tests" |
 | B6 App security review | done (Linux tests); app wiring not compiled here | 10 findings fixed with failing-first tests (`docs/SECURITY_REVIEW.md`, App): Release https only (`TransportPolicy`), project numbers checked before they become folders (`remove("..")` deleted every visit), project cache per engineer, other engineers' visits hidden and not uploaded, package paths = server rule, scrubber masks URLs / secrets / drawing names, no redirects, no `file:` downloads, Release strips the ATS exception. Watch the macOS build |
 | Part B independent review fixes | done (branch `partb-fixes`, not pushed) | 11 reviewer findings fixed (`docs/SECURITY_REVIEW.md`, "Independent Part B review"): sign-in attempt reserved before Hub, `manifest.json` in any case and case-only path clashes refused, queue reports owner-checked and capped, server and app log scrubbers identical (shared cases `shared/logging/scrub-cases.json`, camelCase split), `compare.py` encodings/shapes/`1-1/4"`/duplicates, local bucket temp files cleaned, app ID checks refuse a trailing newline, one reader for `QUESTIONS_*` |
 | B7 Layout review (iPhone + iPad) | done, NEEDS DEVICE TEST | `docs/LAYOUT_REVIEW.md`: 11 small SwiftUI fixes (voice note out of the nav bar, button rows that stack on iPhone, 44 pt targets, Can't-check toggle no longer fires from a field tap); 9-step phone check for Talha |
@@ -211,30 +239,34 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   runs the v1 branch and refuses round 3 visits (`docs/GO_LIVE.md` §8): use the dev server from the round 3 checkout.
 - Waiting for Talha's retest (`docs/DEVICE_TEST.md`). No coding blocker. Parts A and B done and reviewed. v2 is
   on its own branch `claude/site-capture-v2` (see its PROGRESS.md).
+- v1: waiting for Talha's retest (`docs/DEVICE_TEST.md`). No coding blocker.
+- v2: built, integrated, independently reviewed and fixed; the app compiles on macOS CI. Waiting for Talha's v2
+  device tests (`docs/DEVICE_TEST.md`, "v2 device tests", V-T01..V-T14). Open: Q-14 (Utsav: v2 data is only in new
+  files (D-30); does psdraft want it?), Q-15..Q-17.
 
-## Not built in v1 (by design or waiting on someone)
+## Not built (by design or waiting on someone)
 
-- v2 items (3D mesh scans, video with pose, shared scan frame, resumable uploads) are built on
-  `claude/site-capture-v2`, not here. Photos taken outside a room scan have no pose in v1.
 - Known limits from the Part A review, not fixed: a gap at a missing corner is shown as the straight distance between
   the loose wall ends; files recovered after a crash are kept and protected but not yet shown on any screen (attach
   or discard needs a screen).
+- v2 limits: RoomPlan reference-session ties have no height (`z_ft` null with a reason); other RoomPlan sessions stay
+  untied with a reason unless placed by hand; USDZ unit metadata can't be set through ModelIO/SceneKit (NEEDS DEVICE
+  TEST); sealing copies each video into the package folder, so a 2 GB video needs about 2 GB extra free space.
 - Real Hub sign-in and project list, Utsav's question export, Fable on Bedrock, the GCS bucket, alert emails, the
-  company Apple team: all STAND-INs (table above). The server is not deployed anywhere; it runs on Talha's Mac.
-- Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. The A-1 script
-  `tools/accuracy/compare.py` is written; it needs real as-built dimensions.
+  company Apple team, the production server address: all STAND-INs (table above). Nothing deployed.
+- Field validation (phase 8): accuracy on 3 sites, 5 pilot visits, EOR sign-off. `tools/accuracy/compare.py` is ready.
 - Package schema v0.1 stays DRAFT until Utsav loads a sample in psdraft.
 
 ## Next step
 
-1. Talha runs `docs/DEVICE_TEST.md` on the iPhone 14 Pro Max and reports results per step.
-2. Lead fixes what fails, re-runs CI, then asks for a second device check.
-3. After Talha confirms v1: open the single v1 pull request for review. v2 is already on `claude/site-capture-v2`;
-   merge v1 fixes into it as they land.
-4. When credentials exist: Talha / Aakash run the checks in `docs/HANDOFF.md` §6; the lead flips each stand-in in
+1. Talha retests v1 (`claude/site-capture-v1`, `docs/DEVICE_TEST.md` R-1..R-7, S-1..S-7).
+2. Talha runs the v2 device tests on this branch (V-T01..V-T14), with "3D scans and video" turned on in Settings.
+3. Lead fixes what fails; v1 fixes are merged into v2 as they land. After Talha confirms v1: open the v1 pull request.
+4. Utsav: Q-14 with the v2 sample (`samples/packages/0000000001/V20261218-M3SH8VD2`) before the first v2 field visit.
+5. When credentials exist: Talha / Aakash run the checks in `docs/HANDOFF.md` §6; the lead flips each stand-in in
    `contracts/standins.json` after its check passes. Hosting decision (Aakash), then `docs/DEPLOY.md`.
-5. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team), Utsav (Q-01, Q-04, Q-05, Q-06,
-   Q-10, Q-11, Q-13, test the samples with the validator), Talha (bucket per HANDOFF §4, Q-12).
+6. In parallel, people: Aakash (H-1, H-2, Q-02, Q-03, Q-07, Q-08, Q-09, Apple team, Q-15), Utsav (Q-01, Q-04..Q-06,
+   Q-10, Q-11, Q-13, Q-14, Q-16, Q-17, test the samples with the validator), Talha (bucket per HANDOFF §4, Q-12).
 
 ## Notes for whoever continues
 
@@ -294,6 +326,10 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-16: B4/B5/B6 (server): real connections ready behind settings with check scripts, Dockerfile + `/ready` +
   `docs/DEPLOY.md`, security review with 18 fixes (`docs/SECURITY_REVIEW.md`). Unknown emails now get
   AUTH_CODE_INVALID; Fable needs `FABLE_MODE=bedrock`. Tests: server 148, validator 51, contracts green.
+- 2026-12-16: V-00 v2 docs-first (design agent, branch `v2-docs` from `claude/site-capture-v2`): v2 architecture,
+  implementation brief (exact paths and signatures for Agents A and B), test plan, device steps V-T01..V-T14; package
+  v2 additions kept under format 0.1 (D-23..D-29), validator v2 rules + 52 tests, v2 sample; contracts (events, codes,
+  resumable endpoints). v0.1 samples byte-identical. Tests: Swift 347, server 148, validator 103, contracts green.
 - 2026-12-16 (later): Lead: A1 (photo/voice checks, mirroring bar), A6 (`ItemEvidence`, AutoProgress both ways),
   A7 (floor model known; orphan photos/notes protected, B3 known bug fixed), A8 guide + debug fast path, B2. Merged
   the A2-A5, B1/B3 and B4-B6 agent branches. Swift 349, server 148, validator 51, tools 22. v2 branch created from
@@ -301,13 +337,35 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 
 - 2026-12-16: B6 app security review (10 fixes, `docs/SECURITY_REVIEW.md` App) and B7 layout review (11 fixes,
   `docs/LAYOUT_REVIEW.md`). Tests: Swift 363 (16 new), server 148, validator 51, accuracy 22.
+- 2026-12-16: V-A1..V-A10 (v2 Agent A, branch `v2-agent-a` from `claude/site-capture-v2`): v2 models, `Capture3D`
+  target, v2 assembly + checker, resumable uploads with the Wi-Fi rule, server resumable endpoints (local stand-in +
+  GCS adapter with fakes), visit-flow step; end-to-end Linux test through our real server. Nothing on a device:
+  everything camera/LiDAR/AR/background is NEEDS DEVICE TEST. Tests: Swift 450, server 155, validator 103, tools 22,
+  contracts green.
+- 2026-12-16: v2 Agent B (branch `v2-agent-b`): V-B1..V-B8 app code in `ios/App/Capture3D/` and `ios/App/Platform/`
+  plus the step, settings, visit-list and wiring edits. Written against the brief's CaptureKit signatures before Agent
+  A's interface commit landed; not compiled anywhere yet (macOS CI after the merge). Everything NEEDS DEVICE TEST.
+- 2026-12-16: V-INT v2 integration (branch `claude/site-capture-v2`): the merged A+B app already compiled on the
+  macOS runner; fixed the places where it used the brief instead of Agent A's API (the v2 step never showed, Wi-Fi
+  waits, IDs, world-map folder, video recovery orphans) and the openapi/DEPLOY gaps; one new Swift test. Tests: Swift
+  469, server 168, validator and contracts green; ios-build green. Everything v2 on a device: NEEDS DEVICE TEST.
 - 2026-12-16: Part B independent review: 11 findings fixed on `partb-fixes` with the reviewer's failing tests plus
   new ones. Tests: Swift 383, server 161, validator 51, accuracy 31.
+- 2026-12-16: v2 review C fixes (branch `claude/site-capture-v2`). D-30: v2 data moved out of the v0.1 files into the
+  new `capture_v2.json`; the v0.1-era validator now accepts the v2 sample (it refused it with 52 errors). Plus PLY body
+  checks, upload fixes (background transport reads storage answers like the foreground one, no endless re-send of a
+  changed file, unique chunk names, setting off = v1 upload), two server log/path fixes, video policy at the real
+  bit rate, video writer fixes, RoomPlan sessions as scan frames. Tests: Swift 479, server 170, validator 119. CI at `01c38b2`: Linux "ci" run 49917262339 green; macOS "ios-build" run 49917262260 green on both runners (app compiles). Everything on a device NEEDS DEVICE TEST.
 - 2026-12-16 (evening): Independent reviews of Part A (12 failing tests: job-type extras, pre-filled defaults, stale
   origin words, floor model of pending rooms, repeated recovery logs, flat black AR frames...) and Part B (11
   findings: parallel code guessing, case-insensitive manifest name, /logs ownership, scrubber parity, compare.py
   encodings/feet-inches/duplicates, temp files, ID newline) all fixed. App B6/B7 merged; stand-in `server_address`.
   Tests: Swift 383, server 161, validator 51, tools 31. Status back to WAITING FOR DEVICE TEST.
+- 2026-12-16 (night): v2 review C fixes merged (D-30: v2 data only in new files; a checked-in copy of the v0.1
+  validator accepts the v2 sample); lead wired the upload queue to the "3D scans and video" setting (off = v1
+  uploads) and merged the latest v1. Status: WAITING FOR DEVICE TEST.
+- 2026-12-17 00:16 UTC: Safety-net session checked: Parts A, B and C done and independently reviewed; CI green on both
+  branches (v1 `196ff7c`, ios-build green at `8cb62f1`; v2 `9b6776b`, all checks green). Marked ROUND 2 STATUS: ALL PARTS COMPLETE.
 - 2026-12-17: Low-storage warnings wired into the app (spec "warns before storage runs low"): StorageGuard
   thresholds were tested but no screen used them. Now: under 3 GB a warning with the photo count before a visit
   starts ("Start anyway" / "Cancel"); under 1 GB an orange banner on the visit; under 300 MB a red banner and photos
@@ -353,6 +411,12 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   and GO_LIVE updated. `make test` green locally (Swift 650, server 227, Python suites). Two app commits did not
   compile on the Mac at first (fixed in `4aceaa8`, `756aa35`). ci, ios-build and screenshots green on `e7bbcac`.
   Next: Talha's phone test (ROUND3_REVIEW §6), then Talha decides on the merge into v1.
+- 2026-12-19: v2 brought up to date with v1 (20 commits: Google sign-in, projects downloading by themselves, Face ID
+  lock, Download all, iPhone and iPad in every build, the new scan camera screen, Render, Expo, PostHog, Slack
+  alerts, GO_LIVE). Three conflicts, both sides kept: `Info.plist` (Face ID text + v2's camera text),
+  `server/src/config.ts` (resumable upload settings + PostHog and Google settings), `RoomScanScreen.swift` (v2's
+  scan frame for the room scan + v1's keep-awake, live outline updates and test scan). Swift 542, server 231, all
+  pass on Linux. The merged room scan screen is compiled on macOS by CI only: NEEDS DEVICE TEST. Round 3 is not in v2.
 
 ## 20 Dec 2026: going live on Render
 

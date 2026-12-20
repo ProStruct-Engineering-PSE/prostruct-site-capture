@@ -44,6 +44,8 @@ targets:
         product: Checklist
       - package: CaptureKit
         product: VisitFlow
+      - package: CaptureKit
+        product: Capture3D
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.prostructengineering.sitecapture

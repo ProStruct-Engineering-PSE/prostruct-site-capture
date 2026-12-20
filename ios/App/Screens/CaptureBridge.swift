@@ -65,3 +65,19 @@ struct InchesEntry: View {
     @Binding var value: Double?
     var body: some View { InchesField(label, value: $value) }
 }
+
+// MARK: v2 (Agent B, V-B8): 3D scans and video. NEEDS DEVICE TEST.
+
+/// Whether this device can make mesh scans and video with position (LiDAR scene reconstruction).
+enum Scans3DSupport {
+    static var isSupported: Bool {
+        #if DEBUG
+        if AppDependencies.screenshotMode { return true }  // pictures of the step on a simulator (no LiDAR there)
+        #endif
+        #if canImport(ARKit)
+        return MeshScanAdapter.isSupported
+        #else
+        return false
+        #endif
+    }
+}

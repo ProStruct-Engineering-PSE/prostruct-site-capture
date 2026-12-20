@@ -1,0 +1,55 @@
+{
+  "_note": "MADE-UP sample: a fictional house; every transform here is invented.",
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20270112-C4M8V2QX",
+  "frames": [
+    {
+      "id": "SF-1",
+      "label": "Exterior walk (mesh and video)",
+      "kind": "ar_session",
+      "started_at": "2027-01-12T17:10:00Z",
+      "room_ids": [],
+      "to_building": {
+        "building_id": "B-1",
+        "method": "two_point",
+        "transform_m": [
+          -1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          1,
+          0,
+          0,
+          6,
+          -2,
+          0.7,
+          1
+        ],
+        "vertical_tied": true,
+        "residual_in": 0.8,
+        "reference_point_count": 2,
+        "via_frame_id": null
+      },
+      "null_reasons": {},
+      "note": "Two outside corners tapped at the top of the foundation"
+    },
+    {
+      "id": "SF-2",
+      "label": "Crawl space",
+      "kind": "ar_session",
+      "started_at": "2027-01-12T17:30:00Z",
+      "room_ids": [],
+      "to_building": null,
+      "null_reasons": {
+        "to_building": "No room scan in this visit, so nothing to tie the crawl space to"
+      },
+      "note": null
+    }
+  ]
+}

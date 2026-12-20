@@ -1,0 +1,89 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20270112-C4M8V2QX",
+  "buildings": [
+    {
+      "id": "B-1",
+      "name": "Main house",
+      "origin": "South-west outside corner of the house, at the top of the foundation",
+      "x_axis": "East, along the south (street) wall",
+      "y_axis": "North, along the west wall",
+      "north_angle_deg": 90,
+      "floor_ids": [
+        "first",
+        "second"
+      ],
+      "tape_check_ids": [],
+      "exterior_wall_finish": "stucco",
+      "method": "measured",
+      "method_by_field": {
+        "north_angle_deg": "seen",
+        "exterior_wall_finish": "seen"
+      },
+      "photos": [
+        "IMG_001"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-12T17:05:00Z",
+      "null_reasons": {},
+      "note": "North taken from the iPad compass, rounded to 90"
+    }
+  ],
+  "floors": [
+    {
+      "id": "first",
+      "building_id": "B-1",
+      "level_ft": null,
+      "ceiling_height_ft": null,
+      "floor_depth_in": null,
+      "roof_slope_in_per_ft": null,
+      "plate_height_ft": 8.08,
+      "attic_clear_height_ft": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-12T17:10:00Z",
+      "null_reasons": {
+        "roof_slope_in_per_ft": "Not applicable: second floor above",
+        "attic_clear_height_ft": "Not applicable: second floor above",
+        "level_ft": "Not needed for a structure-only visit",
+        "ceiling_height_ft": "Not needed for a structure-only visit",
+        "floor_depth_in": "Not needed for a structure-only visit"
+      },
+      "note": null
+    },
+    {
+      "id": "second",
+      "building_id": "B-1",
+      "level_ft": null,
+      "ceiling_height_ft": null,
+      "floor_depth_in": null,
+      "roof_slope_in_per_ft": 4,
+      "plate_height_ft": null,
+      "attic_clear_height_ft": 4.5,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_016"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-12T17:40:00Z",
+      "null_reasons": {
+        "plate_height_ft": "Insulation covers the top plate in the attic; not reached",
+        "level_ft": "Not needed for a structure-only visit",
+        "ceiling_height_ft": "Not needed for a structure-only visit",
+        "floor_depth_in": "Not needed for a structure-only visit"
+      },
+      "note": null
+    }
+  ],
+  "wall_types": [],
+  "walls": [],
+  "openings": [],
+  "rooms": []
+}

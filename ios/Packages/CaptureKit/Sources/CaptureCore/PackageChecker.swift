@@ -24,6 +24,7 @@ public enum PackageChecker {
         p += checklist(d)
         p += drawingPins(d)
         p += textScan(d)
+        p += v2(d, fileExists: fileExists)
         return p
     }
 
@@ -59,11 +60,28 @@ public enum PackageChecker {
         for ph in d.photos {
             nullRule(ph.id, "gps", isNull: ph.gps == nil, ph.nullReasons)
             nullRule(ph.id, "pose", isNull: ph.pose == nil, ph.nullReasons)
-            for k in ph.nullReasons.keys where k != "gps" && k != "pose" { p.append("\(ph.id): null_reasons names unknown field '\(k)'") }
+            for k in ph.nullReasons.keys.sorted() where !["gps", "pose"].contains(k) { p.append("\(ph.id): null_reasons names unknown field '\(k)'") }
         }
         for n in d.notes {
             nullRule(n.id, "transcript", isNull: n.transcript == nil, n.nullReasons)
-            for k in n.nullReasons.keys where k != "transcript" { p.append("\(n.id): null_reasons names unknown field '\(k)'") }
+            for k in n.nullReasons.keys.sorted() where k != "transcript" { p.append("\(n.id): null_reasons names unknown field '\(k)'") }
+        }
+        // v2 (capture_v2.json entries, as written: photos/notes without an AR position get null + reason when the
+        // package uses the shared scan frame). Blank reasons are refused like everywhere (NullReason.isValid trims).
+        let v2 = V2Package(d, projectNumber: d.project.projectNumber ?? "")
+        for (id, v) in (v2.photoPositions.merging(v2.notePositions) { a, _ in a }).sorted(by: { $0.key < $1.key }) {
+            let r = v.nullReasons
+            nullRule(id, "scan_pose", isNull: v.scanPose == nil, r)
+            nullRule(id, "position", isNull: v.position == nil, r)
+            if let pos = v.position {
+                nullRule(id, "position.z_ft", isNull: pos.zFt == nil, r)
+                nullRule(id, "position.heading_deg", isNull: pos.headingDeg == nil, r)
+            } else {
+                for k in ["position.z_ft", "position.heading_deg"] where r[k] != nil {
+                    p.append("\(id): reason given for '\(k)', but position is null")
+                }
+            }
+            for k in r.keys.sorted() where !V2Position.reasonKeys.contains(k) { p.append("\(id): null_reasons names unknown field '\(k)'") }
         }
         return p
     }
@@ -337,6 +355,9 @@ public enum PackageChecker {
         if let framing = d.framingPlanFile { tree(framing, "framing_plan.json") }
         for ph in d.photos { tree(ph, "photos/\(ph.id).json") }
         for n in d.notes { tree(n, "notes/\(n.id).json") }
+        if let f = d.scanFrames { tree(f, PackageFormat.scanFrames) }
+        for m in d.meshes { tree(m, PackageFormat.meshMeta(m.id)) }
+        for v in d.videos { tree(v, PackageFormat.videoMeta(v.id)) }
         scan(.string(d.project.address), "manifest.json.address")
         scan(.string(d.engineer.name), "manifest.json.visited_by.name")
         return p

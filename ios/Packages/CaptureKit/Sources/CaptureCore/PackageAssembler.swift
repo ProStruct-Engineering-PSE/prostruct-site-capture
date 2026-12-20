@@ -111,6 +111,7 @@ public enum PackageAssembler {
             try put(SiteQuestionsFormat.writeAnswers(siteAnswersFile(d)), PackageFormat.siteAnswers)
             // Optional file: only a visit with drawing pins has it.
             if let pins = d.drawingPinsFile { try put(PackageJSON.encode(pins), PackageFormat.drawingPins) }
+            // Photos and notes exactly as v0.1 (D-30: their v2 fields go into capture_v2.json).
             for p in d.photos {
                 try put(PackageJSON.encode(p), PackageFormat.photoMeta(p.id))
                 try copy(p.file)
@@ -118,6 +119,21 @@ public enum PackageAssembler {
             for n in d.notes {
                 try put(PackageJSON.encode(n), PackageFormat.noteMeta(n.id))
                 try copy(n.audioFile)
+            }
+            // v2 additions, only when present and only in new files (a visit without them assembles byte-for-byte
+            // as in v1; with them, every v0.1 file is still exactly v0.1).
+            let v2 = V2Package(d, projectNumber: pn)
+            if let extra = v2.captureV2 { try put(PackageJSON.encode(extra), PackageFormat.captureV2) }
+            if let frames = v2.scanFrames { try put(PackageJSON.encode(frames), PackageFormat.scanFrames) }
+            for m in d.meshes {
+                try put(PackageJSON.encode(m), PackageFormat.meshMeta(m.id))
+                try copy(m.usdzFile)
+                try copy(m.plyFile)
+            }
+            for v in d.videos {
+                try put(PackageJSON.encode(v), PackageFormat.videoMeta(v.id))
+                try copy(v.file)
+                try copy(v.poseLog)
             }
             var scans = Set<String>()
             for r in d.scannedRooms { scans.insert(PackageFormat.roomScan(r)); scans.insert(PackageFormat.roomScanData(r)) }
@@ -150,8 +166,10 @@ public enum PackageAssembler {
             try fs.rename(staging, to: finalDir)
             let pkg = AssembledPackage(visitID: d.visitID, projectNumber: pn, replaces: d.replaces, directory: finalDir,
                                        manifest: manifest, files: uploads)
-            log?.log(.packageAssembled, visitID: d.visitID, projectNumber: pn,
-                     fields: ["files": .number(Double(uploads.count)), "bytes": .number(Double(pkg.totalBytes))])
+            var fields: [String: JSONValue] = ["files": .number(Double(uploads.count)),
+                                               "bytes": .number(Double(pkg.totalBytes))]
+            if let f = v2.captureFeatures { fields["capture_features"] = .string(f.map(\.rawValue).joined(separator: ",")) }
+            log?.log(.packageAssembled, visitID: d.visitID, projectNumber: pn, fields: fields)
             return pkg
         } catch let e as AssembleError {
             try? fs.remove(staging)
@@ -201,5 +219,52 @@ public enum PackageAssembler {
     public static func siteAnswersFile(_ d: VisitDraft) -> SiteAnswersFile {
         SiteAnswersFile(projectNumber: d.project.projectNumber ?? "", questionSetID: d.questions?.questionSetID,
                         visitID: d.visitID, answers: d.questions == nil ? [] : d.answers)
+    }
+}
+
+/// The v2 parts of a package as they are written (docs/PACKAGE_SCHEMA.md §7, D-30: only in new files), shared by the
+/// assembler and the checker so both see the same records.
+public struct V2Package: Equatable, Sendable {
+    /// Reason given to a photo or note without an AR position when the package uses the shared scan frame (every
+    /// photo and note then needs an entry in capture_v2.json, docs/PACKAGE_SCHEMA.md §7.6).
+    public static let noPositionRecordedReason = "No AR camera position was recorded for this capture"
+
+    /// capture_v2.json entries by photo ID (only photos in the package).
+    public var photoPositions: [String: V2Position]
+    /// capture_v2.json entries by note ID (only notes in the package).
+    public var notePositions: [String: V2Position]
+    /// scan_frames.json, with the package's project number and visit ID; nil when the visit has no frames.
+    public var scanFrames: ScanFramesFile?
+    /// `capture_features` in the order mesh, video, scan_frame; nil when the package has no v2 additions.
+    public var captureFeatures: [CaptureFeature]?
+    /// capture_v2.json; nil when the package has no v2 additions (a plain v0.1 package).
+    public var captureV2: CaptureV2File?
+
+    public init(_ d: VisitDraft, projectNumber: String) {
+        var frames: ScanFramesFile?
+        if let f = d.scanFrames, !f.frames.isEmpty {
+            frames = f
+            frames?.projectNumber = projectNumber
+            frames?.visitID = d.visitID
+        }
+        let photoIDs = d.photos.map(\.id), noteIDs = d.notes.map(\.id)
+        var photos = d.v2Positions.filter { photoIDs.contains($0.key) }
+        var notes = d.v2Positions.filter { noteIDs.contains($0.key) }
+        let usesFrames = frames != nil || !photos.isEmpty || !notes.isEmpty
+        if usesFrames {
+            let r = Self.noPositionRecordedReason
+            let none = V2Position(scanPose: nil, position: nil, nullReasons: ["scan_pose": r, "position": r])
+            for id in photoIDs where photos[id] == nil { photos[id] = none }
+            for id in noteIDs where notes[id] == nil { notes[id] = none }
+        }
+        var features: [CaptureFeature] = []
+        if !d.meshes.isEmpty { features.append(.mesh) }
+        if !d.videos.isEmpty { features.append(.video) }
+        if usesFrames { features.append(.scanFrame) }
+        self.photoPositions = photos; self.notePositions = notes; self.scanFrames = frames
+        self.captureFeatures = features.isEmpty ? nil : features
+        self.captureV2 = features.isEmpty ? nil
+            : CaptureV2File(projectNumber: projectNumber, visitID: d.visitID, captureFeatures: features,
+                            photos: photos, notes: notes)
     }
 }

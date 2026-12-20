@@ -98,3 +98,76 @@ test("createIfAbsent uses ifGenerationMatch 0 and reports 'exists' on 412; stat/
   f.broken();
   await assert.rejects(gcs.list("p/"), StorageUnavailableError);
 });
+
+test("v2 resumable: createResumableUpload with contentType, md5Hash and ifGenerationMatch 0; status PUT and cancel DELETE through an injected fetch", async () => {
+  const uri = "https://storage.googleapis.com/upload/storage/v1/b/made-up-bucket/o?uploadType=resumable&upload_id=MADEUP";
+  const starts: { name: string; opts: unknown }[] = [];
+  const bucket = {
+    file(name: string) {
+      return {
+        async createResumableUpload(opts: unknown) {
+          starts.push({ name, opts });
+          if (name.endsWith("broken.mov")) throw Object.assign(new Error("HTTP 503"), { code: 503 });
+          if (name.endsWith("odd.mov")) return ["https://elsewhere.example/upload"];
+          return [uri];
+        },
+      };
+    },
+    async getFiles() {
+      return [[]];
+    },
+  } as unknown as Bucket;
+  const calls: { url: string; method: string; headers: Record<string, string> }[] = [];
+  let answer: { status: number; headers?: Record<string, string> } = { status: 308 };
+  const fakeFetch = (async (url: string | URL, init?: RequestInit) => {
+    calls.push({ url: String(url), method: String(init?.method), headers: (init?.headers ?? {}) as Record<string, string> });
+    if (answer.status < 0) throw new TypeError("fetch failed");
+    return new Response(null, { status: answer.status, headers: answer.headers });
+  }) as unknown as typeof fetch;
+  const { FakeClock } = await import("../src/clock.js");
+  const clock = new FakeClock("2026-12-18T19:00:00Z");
+  const gcs = new GcsStorage(bucket, { fetch: fakeFetch, clock, sessionTtlSec: 6 * 86_400 });
+
+  const started = await gcs.startResumable("0000000001/V20261219-ABCDEFGH/video/VID-1.mov", { contentType: "video/quicktime", md5Base64: "1B2M2Y8AsgTpgAmY7PhCfg==", bytes: 100 });
+  assert.equal(started.sessionUrl, uri);
+  assert.equal(started.expiresAt, "2026-12-24T19:00:00.000Z");
+  assert.deepEqual(starts[0].opts, { metadata: { contentType: "video/quicktime", md5Hash: "1B2M2Y8AsgTpgAmY7PhCfg==" }, preconditionOpts: { ifGenerationMatch: 0 } });
+  await assert.rejects(gcs.startResumable("p/v/broken.mov", { contentType: "video/quicktime", md5Base64: "x", bytes: 1 }), StorageUnavailableError);
+  await assert.rejects(gcs.startResumable("p/v/odd.mov", { contentType: "video/quicktime", md5Base64: "x", bytes: 1 }), StorageUnavailableError);
+  await assert.rejects(gcs.startResumable("../bad", { contentType: "video/quicktime", md5Base64: "x", bytes: 1 }));
+
+  // Status: PUT with "bytes */N" and no body. 308 + Range → committed; no Range → 0; 200/201 complete; 404/410 expired.
+  answer = { status: 308, headers: { Range: "bytes=0-262143" } };
+  assert.deepEqual(await gcs.resumableState(uri, 1_000_000), { state: "active", committedBytes: 262_144 });
+  assert.equal(calls[0].method, "PUT");
+  assert.equal(calls[0].url, uri);
+  assert.equal(calls[0].headers["Content-Range"], "bytes */1000000");
+  answer = { status: 308 };
+  assert.deepEqual(await gcs.resumableState(uri, 10), { state: "active", committedBytes: 0 });
+  answer = { status: 200 };
+  assert.deepEqual(await gcs.resumableState(uri, 10), { state: "complete", committedBytes: 10 });
+  answer = { status: 201 };
+  assert.equal((await gcs.resumableState(uri, 10)).state, "complete");
+  for (const status of [404, 410]) {
+    answer = { status };
+    assert.deepEqual(await gcs.resumableState(uri, 10), { state: "expired", committedBytes: 0 });
+  }
+  answer = { status: 503 };
+  await assert.rejects(gcs.resumableState(uri, 10), StorageUnavailableError);
+  answer = { status: -1 };
+  await assert.rejects(gcs.resumableState(uri, 10), StorageUnavailableError);
+  // Never calls an address that is not GCS's upload endpoint.
+  const before = calls.length;
+  assert.deepEqual(await gcs.resumableState("https://elsewhere.example/x", 10), { state: "expired", committedBytes: 0 });
+  await gcs.cancelResumable("http://169.254.169.254/latest");
+  assert.equal(calls.length, before);
+
+  // Cancel: DELETE; GCS answers 499 when cancelled, 404/410 when gone (both fine); 5xx is an error.
+  for (const status of [499, 404, 410, 204]) {
+    answer = { status };
+    await gcs.cancelResumable(uri);
+  }
+  assert.equal(calls.at(-1)!.method, "DELETE");
+  answer = { status: 503 };
+  await assert.rejects(gcs.cancelResumable(uri), StorageUnavailableError);
+});

@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/site-answers/0.2-draft",
+  "title": "site_answers.json",
+  "description": "Answers to plan gen site questions. Utsav's draft format 0.2-draft.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "format_version",
+    "project_number",
+    "question_set_id",
+    "visit_id",
+    "answers"
+  ],
+  "properties": {
+    "_note": {
+      "type": "string"
+    },
+    "format": {
+      "const": "site-answers"
+    },
+    "format_version": {
+      "const": "0.2-draft"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "question_set_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "visit_id": {
+      "type": "string"
+    },
+    "answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "question",
+          "element_ids",
+          "answer",
+          "method",
+          "method_by_field",
+          "photos",
+          "answered_by",
+          "answered_at",
+          "note"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "element_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "answer": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "additionalProperties": {
+              "type": [
+                "number",
+                "string",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "null_reason": {
+            "type": "string",
+            "minLength": 3
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "photo_null_reason": {
+            "type": "string"
+          },
+          "answered_by": {
+            "type": "string"
+          },
+          "answered_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    }
+  }
+}

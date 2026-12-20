@@ -12,8 +12,14 @@ public struct TaskRecord: Equatable, Sendable, Identifiable {
     public var detail: String?
     /// A value is still missing on it.
     public var attention: Bool
-    public init(id: String, title: String, detail: String? = nil, attention: Bool = false) {
+    /// v2: a saved scan that can still be placed in the building: its scan frame.
+    public var placeFrameID: String?
+    /// Tapping it opens something (a form, or placing a scan).
+    public var opens: Bool
+    public init(id: String, title: String, detail: String? = nil, attention: Bool = false,
+                placeFrameID: String? = nil, opens: Bool = true) {
         self.id = id; self.title = title; self.detail = detail; self.attention = attention
+        self.placeFrameID = placeFrameID; self.opens = opens
     }
 }
 
@@ -52,6 +58,9 @@ public struct StepTask: Equatable, Sendable, Identifiable {
         case utility(UtilityKind)
         case tapeCheck(buildingID: String)
         case question(key: String)
+        /// v2: a LiDAR mesh scan, or video with position.
+        case meshScan(MeshKind)
+        case video
         /// No form covers it: the engineer ticks it off by hand.
         case markDone(itemID: String)
     }
@@ -102,6 +111,7 @@ extension VisitStep {
         case .structure: return "Record what you can see. Skip what you can't."
         case .site: return "Slope, property lines and the yard."
         case .utilities: return "A photo of each, and the wall it's on."
+        case .scans3D: return "Extra evidence, if it helps."
         case .measurements: return "Two tape measurements check the scan."
         case .questions: return "What the office needs to know."
         case .review: return "Finish what's left, then lock the visit."
@@ -118,6 +128,7 @@ extension VisitStep {
         case .structure: return "square.grid.3x3"
         case .site: return "tree"
         case .utilities: return "bolt"
+        case .scans3D: return "cube.transparent"
         case .measurements: return "ruler"
         case .questions: return "questionmark.bubble"
         case .review: return "checkmark.seal"
@@ -157,6 +168,7 @@ public enum StepTasks {
         case .structure: groups = structure(d)
         case .site: groups = [StepGroup(title: nil, tasks: site(d))]
         case .utilities: groups = [StepGroup(title: nil, tasks: utilities(d))]
+        case .scans3D: groups = [StepGroup(title: nil, tasks: scans3D(d))]
         case .measurements: groups = [StepGroup(title: nil, tasks: measurements(d))]
         case .questions: groups = [StepGroup(title: nil, tasks: questions(d))]
         // "Check drawings" has one card per downloaded drawing (`DrawingPins.cards`), built by the screen from the
@@ -493,6 +505,42 @@ public enum StepTasks {
                         status: rec != nil && status([k.checklistItemID], in: d) == .todo
                             ? .partly("Add a photo or the wall") : nil, in: d)
         }
+    }
+
+    /// v2: one card per kind of mesh scan, and one for video. All optional. The words for a scan's placement come from
+    /// `Scans3DStepModel`.
+    static func scans3D(_ d: VisitDraft) -> [StepTask] {
+        let m = Scans3DStepModel(draft: d)
+        /// "MESH-1 · Exterior · 6 min" -> "Scan 1 · 6 min": the card already says what it is.
+        func short(_ title: String, _ n: Int, _ word: String, drop: String?) -> String {
+            let parts = title.components(separatedBy: " · ").dropFirst().filter { $0 != drop }
+            return (["\(word) \(n)"] + parts).joined(separator: " · ")
+        }
+        func record(_ id: String, _ title: String, _ placement: String, _ canPlace: Bool, _ frame: String?) -> TaskRecord {
+            TaskRecord(id: id, title: title, detail: canPlace ? "Tap to place it in the building" : placement,
+                       attention: canPlace, placeFrameID: canPlace ? frame : nil, opens: canPlace)
+        }
+        let kinds: [(MeshKind, String, String, String)] = [
+            (.exterior, "Outside of the house", "Walk around it, about 6 ft away", "house"),
+            (.attic, "Attic", "Only if it's safe to go in", "triangle"),
+            (.crawlspace, "Crawl space", "Only if it's safe to go in", "arrow.down.to.line"),
+            (.other, "Another area", "Anything else worth showing", "cube.transparent"),
+        ]
+        var out = kinds.map { kind, title, hint, icon -> StepTask in
+            let rows = m.meshRows.filter { $0.kind == kind }.enumerated().map { n, r in
+                record(r.id, short(r.title, n + 1, "Scan", drop: Scans3DStepModel.kindLabel(kind)), r.placement, r.canPlace, r.scanFrameID)
+            }
+            return task("mesh-\(kind.rawValue)", title, rows.isEmpty ? hint : "\(rows.count) scan\(rows.count == 1 ? "" : "s")",
+                        icon: icon, items: [], action: .meshScan(kind), button: rows.isEmpty ? "Scan" : "Scan again",
+                        records: rows, required: false, in: d)
+        }
+        let videos = m.videoRows.enumerated().map { n, r in
+            record(r.id, short(r.title, n + 1, "Video", drop: nil), r.placement, r.canPlace, r.scanFrameID)
+        }
+        out.append(task("video", "Video", videos.isEmpty ? "A slow walk-through" : "\(videos.count) recorded", icon: "video",
+                        items: [], action: .video, button: videos.isEmpty ? "Record" : "Record more", records: videos,
+                        required: false, in: d))
+        return out
     }
 
     static func measurements(_ d: VisitDraft) -> [StepTask] {

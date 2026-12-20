@@ -1,0 +1,334 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v0.1/framing_plan.json",
+  "title": "framing_plan.json",
+  "description": "Where framing is on the plan: runs that link to structure.members (or to a bearing wall). Optional file. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format_version",
+    "project_number",
+    "visit_id",
+    "runs"
+  ],
+  "properties": {
+    "format_version": {
+      "const": "0.1"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "visit_id": {
+      "type": "string",
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "sketch_rooms": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "building_id",
+          "floor_id",
+          "points",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^SK-[0-9A-Za-z]+$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 2
+          },
+          "building_id": {
+            "type": "string",
+            "pattern": "^B-[0-9A-Za-z]+$"
+          },
+          "floor_id": {
+            "enum": [
+              "basement",
+              "first",
+              "second",
+              "third",
+              "attic"
+            ]
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x_ft",
+                "y_ft"
+              ],
+              "properties": {
+                "x_ft": {
+                  "type": "number"
+                },
+                "y_ft": {
+                  "type": "number"
+                }
+              }
+            },
+            "minItems": 3
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    },
+    "runs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "kind",
+          "member_id",
+          "wall_id",
+          "building_id",
+          "floor_id",
+          "room_id",
+          "shape",
+          "points",
+          "frame",
+          "method",
+          "method_by_field",
+          "photos",
+          "notes",
+          "recorded_by",
+          "recorded_at",
+          "null_reasons",
+          "note"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^FP-[0-9A-Za-z]+$"
+          },
+          "kind": {
+            "enum": [
+              "joists",
+              "ceiling_joists",
+              "rafters",
+              "beam",
+              "girder",
+              "header",
+              "post",
+              "bearing_wall"
+            ]
+          },
+          "member_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^(J|CJ|RF|BM|H|G|P)-[0-9A-Za-z]+$"
+          },
+          "wall_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^W-[0-9A-Za-z]+$"
+          },
+          "building_id": {
+            "type": "string",
+            "pattern": "^B-[0-9A-Za-z]+$"
+          },
+          "floor_id": {
+            "enum": [
+              "basement",
+              "first",
+              "second",
+              "third",
+              "attic"
+            ]
+          },
+          "room_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^R-[0-9A-Za-z]+$"
+          },
+          "shape": {
+            "enum": [
+              "area",
+              "line",
+              "point"
+            ]
+          },
+          "points": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "x_ft",
+                "y_ft"
+              ],
+              "properties": {
+                "x_ft": {
+                  "type": "number"
+                },
+                "y_ft": {
+                  "type": "number"
+                }
+              }
+            }
+          },
+          "frame": {
+            "enum": [
+              "floorplan",
+              "sketch"
+            ]
+          },
+          "sketch_room_id": {
+            "type": "string",
+            "pattern": "^SK-[0-9A-Za-z]+$"
+          },
+          "method": {
+            "enum": [
+              "measured",
+              "scan",
+              "seen",
+              "estimated",
+              null
+            ]
+          },
+          "method_by_field": {
+            "type": "object",
+            "additionalProperties": {
+              "enum": [
+                "measured",
+                "scan",
+                "seen",
+                "estimated"
+              ]
+            }
+          },
+          "photos": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^IMG_[0-9]{3,}$"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^NOTE_[0-9]{3,}$"
+            }
+          },
+          "recorded_by": {
+            "type": "string",
+            "pattern": "^ENG-[0-9A-Z]{4,}$"
+          },
+          "recorded_at": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?Z$"
+          },
+          "null_reasons": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 3
+            }
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "carried_from_visit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+          }
+        }
+      }
+    }
+  }
+}

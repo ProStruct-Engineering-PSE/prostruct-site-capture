@@ -82,17 +82,21 @@ public struct CaptureState: Codable, Equatable, Sendable {
     /// Run ID -> the run's points when it was flagged. A run leaves the list when the engineer keeps it
     /// (`FramingPlanChecks.keep`), moves it (its points differ) or deletes it. Never written into the package.
     public var framingRecheck: [String: [PlanPoint]]
+    /// v2 (V-03): RoomPlan session frame ("session:<uuid>") -> its scan frame ID in scan_frames.json ("SF-n").
+    /// Managed by Capture3D's `RoomPlanFrames`; empty in a v1 visit.
+    public var roomPlanFrames: [String: String]
 
     public init() {
         version = Self.currentVersion; buildings = [:]; frameTransforms = [:]; rooms = [:]; pendingRooms = [:]
         roomBuildings = [:]; sources = ScanSourceMap(); tapeChecks = [:]
         openSpaceParts = [:]; separateRooms = []; gapDecisions = [:]; stubDecisions = [:]; engineerSides = [:]
         framingRecheck = [:]
+        roomPlanFrames = [:]
     }
 
     enum CodingKeys: String, CodingKey {
         case version, buildings, frameTransforms, rooms, pendingRooms, roomBuildings, sources, tapeChecks
-        case openSpaceParts, separateRooms, gapDecisions, stubDecisions, engineerSides, framingRecheck
+        case openSpaceParts, separateRooms, gapDecisions, stubDecisions, engineerSides, framingRecheck, roomPlanFrames
     }
 
     /// Fields added after the first device test are read with defaults, so a visit saved before keeps loading.
@@ -112,6 +116,7 @@ public struct CaptureState: Codable, Equatable, Sendable {
         stubDecisions = try c.decodeIfPresent([String: StubDecision].self, forKey: .stubDecisions) ?? [:]
         engineerSides = try c.decodeIfPresent([String: WallSide].self, forKey: .engineerSides) ?? [:]
         framingRecheck = try c.decodeIfPresent([String: [PlanPoint]].self, forKey: .framingRecheck) ?? [:]
+        roomPlanFrames = try c.decodeIfPresent([String: String].self, forKey: .roomPlanFrames) ?? [:]
     }
 
     /// D-R3-3: flag every post, line and dragged area placed on these floors of the building's scanned plan.

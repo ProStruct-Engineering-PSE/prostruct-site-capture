@@ -22,6 +22,8 @@ public final class UploadCoordinator: UploadStatusSource, @unchecked Sendable {
     /// server registers a visit under the session's engineer and refuses a manifest naming someone else, which
     /// would block the visit for good. Other engineers' visits wait until they sign in on this device.
     public var signedInEngineerID: (@Sendable () -> String?)?
+    /// v2: the network kind (the app sets its NWPathMonitor-backed source; the same one the queue uses).
+    public var network: NetworkStatusSource = AlwaysUnmetered()
 
     private let notifications: NotificationCenter
     private var signInObserver: NSObjectProtocol?
@@ -149,6 +151,20 @@ public final class UploadCoordinator: UploadStatusSource, @unchecked Sendable {
         guard decision.allowed else { throw ServerError(code: .badRequest) }
         try store.freeLocalFiles(visitID: visitID, decision: decision)
         log?.log(.storeLocalDeleted, ["visit_id": visitID])
+    }
+
+    /// v2: video bytes of the visit waiting for Wi-Fi now.
+    public func waitingForWiFiBytes(visitID: String) -> Int64 {
+        guard let q = (try? UploadQueueFile.load(visitFolder: store.visitFolder(visitID), fileSystem: RealFileSystem())) ?? nil,
+              !q.finalized else { return 0 }
+        return q.waitingForWiFiBytes(network: network.current())
+    }
+
+    /// v2: the engineer confirmed "Send now" in the "Upload video on cellular" dialog: allow cellular for the visit's
+    /// video and run its upload now.
+    public func allowCellularVideo(visitID: String) async throws {
+        try await queue.allowCellularVideo(visitID: visitID)
+        await queue.run(visitID: visitID, ignoringBackoff: true)
     }
 
     public static func map(_ p: UploadPhase) -> UploadDisplayPhase {

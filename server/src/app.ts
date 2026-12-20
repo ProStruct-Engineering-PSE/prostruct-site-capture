@@ -20,10 +20,12 @@ import { Monitor } from "./monitor/sweep.js";
 import { authRoutes, requireSession } from "./routes/auth.js";
 import { logRoutes } from "./routes/logs.js";
 import { downloadRoute, projectRoutes } from "./routes/projects.js";
+import { resumableRoutes } from "./routes/resumable.js";
 import { visitRoutes } from "./routes/visits.js";
 import { standInsInUse } from "./standins.js";
 import type { StorageBackend } from "./storage/types.js";
 import type { Store } from "./store.js";
+import { ResumableService } from "./visits/resumable.js";
 import { VisitService } from "./visits/service.js";
 
 export interface AppDeps {
@@ -45,6 +47,8 @@ export interface CreatedApp {
   alerts: Alerts;
   sessions: SessionService;
   visits: VisitService;
+  /** v2 resumable upload sessions. */
+  resumable: ResumableService;
   /** Stand-ins shown in /health and in each session (contract list + what this server runs). */
   standInsActive: () => string[];
   /** Stand-ins this server's own parts run (for the production guard). */
@@ -83,6 +87,7 @@ export function createApp(deps: AppDeps): CreatedApp {
     }
   };
   const visits = new VisitService(config, store, deps.storage, clock, alerts, canUseProject);
+  const resumable = new ResumableService(store, deps.storage, config, clock);
   const projectDeps = {
     config,
     clock,
@@ -140,6 +145,7 @@ export function createApp(deps: AppDeps): CreatedApp {
   authed.use(express.json({ limit: "5mb" }));
   authed.use(projectRoutes(projectDeps));
   authed.use(visitRoutes(visits));
+  authed.use(resumableRoutes(resumable));
   authed.use(logRoutes(monitor));
   app.use("/v1", authed);
 
@@ -156,5 +162,5 @@ export function createApp(deps: AppDeps): CreatedApp {
     }),
   );
 
-  return { app, monitor, alerts, sessions, visits, standInsActive, runtimeStandIns };
+  return { app, monitor, alerts, sessions, visits, resumable, standInsActive, runtimeStandIns };
 }

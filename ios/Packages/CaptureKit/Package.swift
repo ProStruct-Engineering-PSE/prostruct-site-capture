@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "FloorPlan", targets: ["FloorPlan"]),
         .library(name: "Checklist", targets: ["Checklist"]),
         .library(name: "VisitFlow", targets: ["VisitFlow"]),
+        .library(name: "Capture3D", targets: ["Capture3D"]),
     ],
     targets: [
         // Lead-owned: package schema v0.1 types, units, IDs, errors, log events, stand-ins.
@@ -25,10 +26,13 @@ let package = Package(
         .target(name: "Checklist", dependencies: ["CaptureModels"], resources: [.copy("Resources")]),
         // Agent C: screen logic without UI (visit steps, form models, project download state). Linux-tested.
         .target(name: "VisitFlow", dependencies: ["CaptureModels", "CaptureCore", "FloorPlan", "Checklist"]),
+        // v2 Agent A: frame maths, PLY, coverage, pose log, capture policy, v2 records. Linux-tested; no ARKit here.
+        .target(name: "Capture3D", dependencies: ["CaptureModels", "CaptureCore", "FloorPlan"]),
         .testTarget(name: "CaptureModelsTests", dependencies: ["CaptureModels"]),
-        .testTarget(name: "CaptureCoreTests", dependencies: ["CaptureCore"]),
+        .testTarget(name: "CaptureCoreTests", dependencies: ["CaptureCore", "Capture3D"]),
         .testTarget(name: "FloorPlanTests", dependencies: ["FloorPlan"]),
         .testTarget(name: "ChecklistTests", dependencies: ["Checklist"]),
-        .testTarget(name: "VisitFlowTests", dependencies: ["VisitFlow"]),
+        .testTarget(name: "VisitFlowTests", dependencies: ["VisitFlow", "Capture3D"]),
+        .testTarget(name: "Capture3DTests", dependencies: ["Capture3D", "CaptureCore", "CaptureModels", "FloorPlan"]),
     ]
 )

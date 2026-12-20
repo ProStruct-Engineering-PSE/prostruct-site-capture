@@ -13,12 +13,16 @@ struct StepScreen: View {
     var body: some View {
         let groups = StepTasks.groups(step, in: vm.draft)
         let open = groups.flatMap(\.tasks).filter { $0.required && $0.status.isOpen }.count
+        let scans3D = step == .scans3D
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 // Review and Check drawings have no count of their own (a drawing is never "left to do").
                 StepHeader(steps: vm.steps, step: step, badge: VisitSteps.headerBadge(step, in: vm.draft))
                 if step == .review {
                     ReviewContent(vm: vm)
+                } else if scans3D, !Scans3DSupport.isSupported {
+                    Label(Scans3DStepModel.unsupportedText, systemImage: "info.circle").foregroundStyle(.secondary)
+                        .padding(16).frame(maxWidth: .infinity, alignment: .leading).card()
                 } else {
                     ForEach(groups) { g in
                         if let t = g.title {
@@ -163,6 +167,8 @@ struct StepScreen: View {
         case .utility(let k): open(.utility(k, d.site.utilities.first { $0.values.kind == k }))
         case .tapeCheck: open(.measurement(.tapeCheck, nil))
         case .question(let key): open(.question(key))
+        case .meshScan(let kind): capture3D(.mesh(kind))
+        case .video: capture3D(.video)
         case .markDone(let item):
             if let why = vm.run({ try ReviewModel.markDone(item, writer: vm.writer) }).first {
                 vm.show(why, title: "Can't mark done yet")
@@ -177,7 +183,12 @@ struct StepScreen: View {
 
     private func scan(_ f: FloorID) {
         if let why = vm.storageBlock(.scan) { vm.show(why, title: "Not enough space"); return }
-        vm.scanning = ScanRequest(floor: f)
+        vm.scanning = .room(f)
+    }
+
+    private func capture3D(_ r: ScanRequest) {
+        if let why = vm.storageBlock(.scan) { vm.show(why, title: "Not enough space"); return }
+        vm.scanning = r
     }
 
     /// What the button asks when more than one kind can be added.
@@ -270,7 +281,7 @@ struct StepBar: View {
                     .buttonStyle(.brandPrimary)
                     .disabled(!vm.reviewOutcome.canSeal)
             }
-        } else if let next = step.next(in: vm.draft.mode) {
+        } else if let next = step.next(in: vm.draft.mode, v2Enabled: V2CaptureSetting.isEnabled) {
             if ready {
                 Button { vm.selectedStep = next } label: { Text("Next: \(next.title)") }.buttonStyle(.brandPrimary)
             } else {

@@ -82,8 +82,7 @@ struct VisitScreen: View {
             }
         }
         .fullScreenCover(item: $vm.scanning, onDismiss: { vm.refresh() }) { r in
-            RoomScanScreen(writer: vm.writer, buildingID: vm.buildingID, floor: r.floor, engineerID: vm.engineerID,
-                           onDone: { vm.scanning = nil })
+            ScanCover(vm: vm, request: r)
         }
         .fullScreenCover(item: $vm.drawing, onDismiss: { vm.refresh() }) { r in
             PinDrawingScreen(vm: vm, request: r)

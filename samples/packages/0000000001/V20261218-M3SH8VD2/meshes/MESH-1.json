@@ -1,0 +1,44 @@
+{
+  "_note": "PLACEHOLDER: made-up sample; the .usdz and .ply files are not real captures.",
+  "format_version": "0.1",
+  "id": "MESH-1",
+  "kind": "exterior",
+  "label": "Exterior walk, all four sides",
+  "usdz_file": "meshes/MESH-1.usdz",
+  "ply_file": "meshes/MESH-1.ply",
+  "recorded_by": "ENG-0007",
+  "started_at": "2026-12-18T17:50:00Z",
+  "ended_at": "2026-12-18T17:56:00Z",
+  "room_id": null,
+  "checklist_item_ids": [
+    "ST-1",
+    "ST-4"
+  ],
+  "scan_frame_id": "SF-3",
+  "thermal_state_max": "fair",
+  "vertex_count": 4,
+  "face_count": 4,
+  "has_classification": false,
+  "bounds_m": {
+    "min": [
+      -2.0,
+      -0.8,
+      -14.0
+    ],
+    "max": [
+      15.0,
+      6.5,
+      2.0
+    ]
+  },
+  "coverage": {
+    "cell_size_m": 0.5,
+    "cells_covered": 412,
+    "holes": 3
+  },
+  "range_limit_m": 5.0,
+  "ended_because": "stopped",
+  "null_reasons": {},
+  "note": null,
+  "carried_from_visit": null
+}

@@ -18,6 +18,9 @@ export interface FileRecord {
   failures: number;
   error_code: string | null;
   updated_at: string;
+  /** v2: the live resumable upload session for this file (absent for v1 files; old state files load unchanged).
+   *  session_url is a credential: never logged, never in a status answer. */
+  resumable?: { upload_id: string; session_url: string; expires_at: string };
 }
 
 export interface VisitRecord {

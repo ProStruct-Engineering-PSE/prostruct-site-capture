@@ -1,5 +1,6 @@
 #if os(iOS)
 import AVFoundation
+import Capture3D
 import CaptureModels
 import FloorPlan
 import Speech
@@ -12,6 +13,8 @@ import UIKit
 // transcript null ("Transcription did not finish"), then transcribe the saved file ON DEVICE only
 // (requiresOnDeviceRecognition) and save the note again with the text, or null + the reason. The transcript is
 // package data only: it is never logged (capture.transcript_failed carries the note ID and a reason code).
+// v2 (V-B1): `scan_pose` is the iPad's pose from ARSessionHub when recording started, with `position` through the
+// frame's tie (both null with a reason in a visit with scan frames when no AR session ran). NEEDS DEVICE TEST.
 
 /// What the note is about. Agent C passes it in.
 public struct NoteContext: Equatable, Sendable {
@@ -179,6 +182,8 @@ public struct VoiceNoteButton: View {
     private let trailing: AnyView?
     @StateObject private var recorder = VoiceNoteRecorder()
     @GestureState private var pressing = false
+    /// v2: the iPad's pose when recording started (ARSessionHub), and whether one was asked for.
+    @State private var startPose: ScanPose?
     @Environment(\.openURL) private var openURL
     /// When the finger went down, and whether a recording was already running then (so this touch is a "stop").
     @State private var pressedAt: Date?
@@ -290,7 +295,7 @@ public struct VoiceNoteButton: View {
     private func pressDown() {
         pressedAt = Date()
         stopOnRelease = recorder.recording
-        if !recorder.recording { Task { await recorder.begin() } }
+        if !recorder.recording { begin() }
     }
 
     /// A tap leaves a new recording running (tap again to stop). A tap on a running recording, or the release of a
@@ -304,7 +309,14 @@ public struct VoiceNoteButton: View {
 
     /// VoiceOver and other assistive activation: start, or stop and save.
     private func toggle() {
-        if recorder.recording { stopAndSave() } else { Task { await recorder.begin() } }
+        if recorder.recording { stopAndSave() } else { begin() }
+    }
+
+    /// Start recording. v2: scan_pose at record start (the hub's session, or a running RoomPlan scan's frame).
+    private func begin() {
+        startPose = ARSessionHub.shared.currentPose()
+            ?? ActiveScan.shared.currentScanPose(draft: writer.draft)
+        Task { await recorder.begin() }
     }
 
     private func stopAndSave() {
@@ -315,17 +327,23 @@ public struct VoiceNoteButton: View {
         let locale = Locale.current
         let localeID = locale.identifier.replacingOccurrences(of: "_", with: "-")
         let recordedAt = CaptureClock.now()
+        // v2: scan_pose + position (or both null with the reason in a visit with scan frames; nil = v0.1 note).
+        let inRoomScan = ActiveScan.shared.arSession != nil
+        let v2 = ScanFrames.v2Position(pose: startPose, draft: writer.draft,
+                                       reason: inRoomScan ? ScanFrames.roomScanReason : V2Records.noARSessionReason)
         func meta(_ transcript: String?, _ reason: String?) throws -> NoteMeta {
             try CaptureMeta.note(id: id, recordedAt: recordedAt, recordedBy: engineerID, durationS: duration,
-                                 roomID: context.roomID, photoID: context.photoID,
-                                 checklistItemID: context.checklistItemID, transcript: transcript,
-                                 transcriptNullReason: reason, locale: localeID)
+                                         roomID: context.roomID, photoID: context.photoID,
+                                         checklistItemID: context.checklistItemID, transcript: transcript,
+                                         transcriptNullReason: reason, locale: localeID)
         }
         do {
             // Audio file first (atomic move), then the note. Saved before transcribing, so a crash keeps the audio.
             try writer.importFile(from: url, to: path)
             let first = try meta(nil, "Transcription did not finish")
             try writer.apply(.addNote(first))
+            // v2 entry right after the note (capture_v2.json; D-30: never in the note's JSON).
+            if let v2 { try writer.apply(.setV2Position(recordID: id, v2)) }
             onSaved(first)
             recorder.status = "\(name) saved. Writing out the words on this device…"
         } catch {

@@ -43,9 +43,11 @@ export async function buildStorage(config: Config): Promise<StorageBackend> {
   if (config.storageMode === "gcs") {
     const { Storage } = await import("@google-cloud/storage");
     // Credentials: Application Default Credentials (service account site-capture-server, docs/HANDOFF.md section 4).
-    return new GcsStorage(new Storage(config.gcpProjectId ? { projectId: config.gcpProjectId } : {}).bucket(config.gcsBucket));
+    return new GcsStorage(new Storage(config.gcpProjectId ? { projectId: config.gcpProjectId } : {}).bucket(config.gcsBucket),
+      { sessionTtlSec: config.resumableSessionTtlSec });
   }
-  return new LocalFolderStorage(config.localBucketDir, config.publicBaseUrl, config.sessionSecret, systemClock, config.maxFileBytes);
+  return new LocalFolderStorage(config.localBucketDir, config.publicBaseUrl, config.sessionSecret, systemClock, config.maxFileBytes,
+    config.resumableSessionTtlSec);
 }
 
 export function buildAlertSink(config: Config): AlertSink {
