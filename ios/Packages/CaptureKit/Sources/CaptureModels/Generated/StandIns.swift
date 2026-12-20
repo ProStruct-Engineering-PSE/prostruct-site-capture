@@ -24,7 +24,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .storageBucket: return "GCS bucket (HANDOFF 4)"
         case .standardChecklistApproval: return "Approved standard checklists (Q-07)"
         case .appleTeam: return "Company Apple Developer team (signing, TestFlight)"
-        case .alertEmail: return "Alert emails to Talha (alerts are log lines for now)"
+        case .alertEmail: return "Alert emails to Talha; alerts go to Slack instead (D-ALERT-1), set on Render 20 Dec 2026"
         case .serverAddress: return "The production server address built into Release (https://site-capture-test.onrender.com/v1 on Render since 20 Dec 2026, Q-08)"
         }
     }
@@ -52,7 +52,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .storageBucket: return false
         case .standardChecklistApproval: return true
         case .appleTeam: return false
-        case .alertEmail: return true
+        case .alertEmail: return false
         case .serverAddress: return false
         }
     }

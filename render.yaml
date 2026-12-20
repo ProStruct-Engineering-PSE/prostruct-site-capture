@@ -45,8 +45,18 @@ services:
         value: /etc/secrets/gcs-key.json
       - key: QUESTIONS_SOURCE
         value: sample
+      # AI checklist items: Fable on AWS Bedrock, the same model and region as PlanCheck (docs/GO_LIVE.md section 3).
+      # The two AWS keys are set on Render only. Without them a checklist still comes back: the standard list.
       - key: FABLE_MODE
-        value: standin
+        value: bedrock
+      - key: FABLE_MODEL_ID
+        value: us.anthropic.claude-fable-5-2
+      - key: FABLE_AWS_REGION
+        value: us-east-2
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
       # Alerts go to Slack as soon as these are set (docs/HANDOFF.md 6.5), the same way as the Hub: its bot token, and
       # the ID of the alerts channel (the bot must be in it). Until then alerts are only log lines.
       - key: SLACK_BOT_TOKEN
