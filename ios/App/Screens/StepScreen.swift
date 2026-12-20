@@ -55,7 +55,7 @@ struct StepScreen: View {
         }
         .background(Color(.systemGroupedBackground))
         .task(id: placeKey) { if step == .arrive { await vm.lookUpArrivalPlace() } }
-        .navigationTitle(VisitSteps.positionTitle(of: step, in: vm.draft.mode))
+        .navigationTitle(VisitSteps.positionTitle(of: step, in: vm.draft.mode, jobType: vm.draft.project.jobType))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) { StepBar(vm: vm, step: step, ready: open == 0) }
     }
@@ -281,7 +281,7 @@ struct StepBar: View {
                     .buttonStyle(.brandPrimary)
                     .disabled(!vm.reviewOutcome.canSeal)
             }
-        } else if let next = step.next(in: vm.draft.mode, v2Enabled: V2CaptureSetting.isEnabled) {
+        } else if let next = step.next(in: vm.draft.mode, jobType: vm.draft.project.jobType, v2Enabled: V2CaptureSetting.isEnabled) {
             if ready {
                 Button { vm.selectedStep = next } label: { Text("Next: \(next.title)") }.buttonStyle(.brandPrimary)
             } else {

@@ -1,8 +1,8 @@
 // Hub records -> our API shapes. Client names, Hub file names and contact fields are never passed on.
 import { hubProjectNumber, type HubFile, type HubProject } from "./types.js";
 
-export type JobType = "adu" | "garage_conversion" | "addition" | "remodel";
-export const JOB_TYPES: readonly JobType[] = ["adu", "garage_conversion", "addition", "remodel"];
+import { JOB_TYPES, LEGACY_JOB_TYPES, type JobType } from "../checklist/types.js";
+export { JOB_TYPES, type JobType };
 export type FileKind = "architectural_plans" | "existing_drawings" | "permit" | "client_photo" | "plan_gen_draft" | "other";
 
 /** Whether Site Capture has a checklist for this kind of Hub project. */
@@ -33,7 +33,13 @@ export interface ProjectDetail extends ProjectSummary {
   files: ProjectFile[];
 }
 
-/** Hub's service_type text -> our job type. Ambiguous text (e.g. "Addition/Remodel") -> null; the engineer picks. */
+/**
+ * Hub's service_type / project type text -> our job type (D-JT-3). Hub's exact wording (projectFileTypes.ts keys and
+ * HubSpot service_type values): "ADU", "Addition", "Remodel", "Addition/Remodel", "Load-Bearing Wall Removal(LBWR)"
+ * (also "Load Bearing Wall", "LBWR"), "Deck/Patio/Porch" (also "Outdoor Living Space (Deck/Patio/Porch)", "Outdoor
+ * Living Space (Decks/Patios/Pergolas etc.)" and the typo "Deck/Patio/Patch"), "Retaining Wall", "Legalization".
+ * Text that names two different kinds of work (e.g. "ADU + Remodel") -> null: the engineer picks.
+ */
 export function jobTypeFromServiceType(text: string | null | undefined): JobType | null {
   const t = (text ?? "").toLowerCase();
   if (!t.trim() || t === "n/a") return null;
@@ -42,32 +48,66 @@ export function jobTypeFromServiceType(text: string | null | undefined): JobType
   if (/garage/.test(t) && /conver/.test(t)) hits.add("garage_conversion");
   if (/\baddition\b/.test(t)) hits.add("addition");
   if (/remodel|renovat/.test(t)) hits.add("remodel");
-  // Hub's "Load-Bearing Wall Removal(LBWR)": work inside an existing house, our remodel list (walls to be removed).
-  if (/load[- ]?bearing wall|\blbwr\b/.test(t)) hits.add("remodel");
+  if (/load[- ]?bearing wall|\blbwr\b/.test(t)) hits.add("lbwr");
+  if (/\bdeck|\bpatio|\bporch|pergola|outdoor living/.test(t)) hits.add("deck_patio_porch");
+  if (/retaining wall/.test(t)) hits.add("retaining_wall");
+  if (/legali[sz]/.test(t)) hits.add("legalization");
+  // Addition and remodel together is Hub's "Addition/Remodel". A wall removal is remodel work: with a remodel it is
+  // the remodel list (which holds the wall-removal items), with an addition the Addition/Remodel list.
+  if (hits.has("lbwr") && hits.has("remodel")) hits.delete("lbwr");
+  if (hits.has("addition") && (hits.has("remodel") || hits.has("lbwr"))) {
+    hits.delete("addition"); hits.delete("remodel"); hits.delete("lbwr"); hits.add("addition_remodel");
+  }
   return hits.size === 1 ? [...hits][0] : null;
 }
 
 /**
- * Hub's project types (Hub backend src/data/projectFileTypes.ts, read-only) under our own names, and whether Site
- * Capture has a checklist for them. First match wins. The app's four job types cover work on an existing building;
- * the rest (decks, retaining walls, new homes on empty lots, civil work, inspections during construction) are
- * "not_set_up": the engineer is told, and can still do a visit with the closest job type (docs/RISKS_AND_QUESTIONS.md).
+ * Hub's project types (Hub backend src/data/projectFileTypes.ts and HubSpot service_type, read-only) under Hub's own
+ * wording, and whether Site Capture has a checklist for them (D-JT-1, D-JT-3). First match wins. New homes on empty
+ * lots, civil work and inspections during construction (they have their own Hub checklist) are "not_set_up": the
+ * engineer is told, and can still do a visit with the closest job type. Anything else (Foundation, Retrofit, Pool,
+ * ...) is "unknown": the engineer picks the job type.
  */
 const HUB_PROJECT_TYPES: readonly { name: string; match: RegExp; support: CaptureSupport }[] = [
   { name: "ADU", match: /\badu\b|accessory dwelling|\bjadu\b/, support: "set_up" },
-  { name: "Garage conversion", match: /garage.*conver/, support: "set_up" },
-  { name: "Load-Bearing Wall Removal", match: /load[- ]?bearing wall|\blbwr\b/, support: "set_up" },
-  { name: "Deck/Patio/Porch", match: /\bdeck|patio|porch|outdoor living/, support: "not_set_up" },
-  { name: "Retaining wall", match: /retaining wall/, support: "not_set_up" },
-  { name: "New home", match: /ground[- ]?up|new (custom )?home|new construction/, support: "not_set_up" },
-  { name: "Civil engineering", match: /\bcivil\b/, support: "not_set_up" },
-  { name: "Construction inspection", match: /\bose\b|special inspection/, support: "not_set_up" },
-  { name: "Addition/Remodel", match: /addition|remodel|renovat/, support: "set_up" },
+  { name: "Garage Conversion", match: /garage.*conver/, support: "set_up" },
+  { name: "Load-Bearing Wall Removal(LBWR)", match: /load[- ]?bearing wall|\blbwr\b/, support: "set_up" },
+  { name: "Deck/Patio/Porch", match: /\bdeck|\bpatio|\bporch|pergola|outdoor living/, support: "set_up" },
+  { name: "Retaining Wall", match: /retaining wall/, support: "set_up" },
+  { name: "Legalization", match: /legali[sz]/, support: "set_up" },
+  { name: "New Custom Home", match: /new custom home/, support: "not_set_up" },
+  { name: "New Home", match: /new home|new construction/, support: "not_set_up" },
+  { name: "Ground Up Construction", match: /ground[- ]?up/, support: "not_set_up" },
+  { name: "Civil Engineering", match: /\bcivil\b/, support: "not_set_up" },
+  { name: "OSE (Structural)", match: /\bose\b.*structural/, support: "not_set_up" },
+  { name: "OSE", match: /\bose\b/, support: "not_set_up" },
+  { name: "Special Inspection", match: /special inspection/, support: "not_set_up" },
+  { name: "Addition/Remodel", match: /addition.*(remodel|renovat)|(remodel|renovat).*addition/, support: "set_up" },
+  { name: "Addition", match: /\baddition\b/, support: "set_up" },
+  { name: "Remodel", match: /remodel|renovat/, support: "set_up" },
 ];
 export function hubProjectType(text: string | null | undefined): { name: string; support: CaptureSupport } {
   const t = (text ?? "").toLowerCase();
   for (const k of HUB_PROJECT_TYPES) if (k.match.test(t)) return { name: k.name, support: k.support };
   return { name: "", support: "unknown" };
+}
+
+/**
+ * D-JT-7: app builds made before 2026-12-20 know only the first four job types, and refuse the whole project list
+ * if one project has another. Such an app does not send `X-Job-Types: 2`, so it gets what the server sent before:
+ * Load-Bearing Wall Removal as remodel, Addition/Remodel with no job type (set up: the engineer picks), decks and
+ * retaining walls with no job type and "not set up", Legalization with no job type.
+ */
+export const JOB_TYPES_HEADER = "X-Job-Types";
+export function acceptsNewJobTypes(headerValue: string | undefined): boolean {
+  return Number.parseInt(String(headerValue ?? "").trim(), 10) >= 2;
+}
+export function forOlderApp<T extends ProjectSummary>(s: T): T {
+  if (s.job_type === null || (LEGACY_JOB_TYPES as readonly string[]).includes(s.job_type)) return s;
+  if (s.job_type === "lbwr") return { ...s, job_type: "remodel" };
+  const support: CaptureSupport =
+    s.job_type === "addition_remodel" ? "set_up" : s.job_type === "legalization" ? "unknown" : "not_set_up";
+  return { ...s, job_type: null, job_type_source: "unknown", site_capture_support: support };
 }
 
 function normalizeJobType(v: unknown): JobType | null {

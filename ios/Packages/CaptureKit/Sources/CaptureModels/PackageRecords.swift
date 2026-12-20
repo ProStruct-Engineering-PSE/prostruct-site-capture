@@ -57,8 +57,14 @@ public enum UtilityKind: String, Codable, CaseIterable, Sendable {
 public enum MeasurementKind: String, Codable, CaseIterable, Sendable {
     case tapeCheck = "tape_check", span, height, opening, other
 }
+/// The kind of project. `allCases` is the order of the job-type picker: Hub's types first, in Hub's order, then
+/// Garage Conversion, which Hub never sends but the engineer can pick (D-JT-1). New cases are additive (D-JT-2): a
+/// package with one of the first four job types reads as before.
 public enum JobType: String, Codable, CaseIterable, Sendable {
-    case adu, garageConversion = "garage_conversion", addition, remodel
+    case adu, addition, remodel
+    case additionRemodel = "addition_remodel", lbwr
+    case deckPatioPorch = "deck_patio_porch", retainingWall = "retaining_wall", legalization
+    case garageConversion = "garage_conversion"
 }
 
 public struct RemovalSource: Codable, Equatable, Sendable {

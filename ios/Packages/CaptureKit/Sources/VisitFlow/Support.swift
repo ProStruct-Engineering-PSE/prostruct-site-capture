@@ -80,10 +80,16 @@ extension CaptureModels.Method {
 extension JobType {
     public var label: String {
         switch self {
+        // Hub's exact wording (D-JT-1), so the engineer sees the same name as in Design Hub.
         case .adu: return "ADU"
-        case .garageConversion: return "Garage conversion"
         case .addition: return "Addition"
         case .remodel: return "Remodel"
+        case .additionRemodel: return "Addition/Remodel"
+        case .lbwr: return "Load-Bearing Wall Removal(LBWR)"
+        case .deckPatioPorch: return "Deck/Patio/Porch"
+        case .retainingWall: return "Retaining Wall"
+        case .legalization: return "Legalization"
+        case .garageConversion: return "Garage Conversion"
         }
     }
 }

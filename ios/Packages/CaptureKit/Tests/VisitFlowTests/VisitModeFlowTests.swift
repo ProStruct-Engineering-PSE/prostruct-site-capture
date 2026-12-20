@@ -130,7 +130,8 @@ final class VisitModeStepTests: XCTestCase {
 
     func testJobTypeExtrasPlanGenAndStructureStayRequiredInEveryMode() throws {
         let qs = try SiteQuestionsFormat.readQuestions(Data(contentsOf: modeQuestions))
-        for jobType in JobType.allCases {
+        // A deck or retaining-wall visit has its own optional items in every mode (D-JT-6): JobTypesTests.
+        for jobType in JobType.allCases where JobTypeRules.scope(jobType) == nil {
             let full = try modeDraft(.full, jobType: jobType, questions: qs)
             for mode in [VisitMode.structureOnly, .verifyDrawings] {
                 let d = try modeDraft(mode, jobType: jobType, questions: qs)

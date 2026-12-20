@@ -185,6 +185,10 @@ floorplan = top("floorplan.json", HEADER_REQ + ["buildings", "floors", "wall_typ
     })),
 }, "Buildings, floors, wall types, walls, openings and rooms. One origin per building.")
 
+# Job types (D-JT-2): the first four from the first draft; the rest added 2026-12-20 with the Hub's wording as labels.
+# Additive only: an old package's job type stays valid.
+JOB_TYPES = ["adu", "garage_conversion", "addition", "remodel", "addition_remodel", "lbwr", "deck_patio_porch",
+             "retaining_wall", "legalization"]
 MEMBER_TYPES = ["joist", "ceiling_joist", "rafter", "beam", "header", "girder", "post", "stud"]
 structure = top("structure.json", HEADER_REQ + ["members", "foundations", "sheathing", "hardware", "chimneys",
                                                 "roofing"], {
@@ -291,7 +295,7 @@ measurements = top("measurements.json", HEADER_REQ + ["measurements"], {
 checklist = top("checklist.json", HEADER_REQ + ["job_type", "standard_list_version", "question_set_id", "fable",
                                                 "items"], {
     **HEADER,
-    "job_type": {"enum": ["adu", "garage_conversion", "addition", "remodel"]},
+    "job_type": {"enum": JOB_TYPES},
     "standard_list_version": {"type": "string"},
     "question_set_id": {"type": ["string", "null"]},
     "fable": {"type": "object", "additionalProperties": False, "required": ["status", "schema_version"],
@@ -308,7 +312,7 @@ checklist = top("checklist.json", HEADER_REQ + ["job_type", "standard_list_versi
                                  "captures": {"type": "array", "items": {"type": "string"}},
                                  # Optional (visit modes): the mode made this item optional. Then required is false
                                  # and an item not done is closed with a reason that names the mode.
-                                 "mode_scope": {"enum": ["optional_for_mode"]},
+                                 "mode_scope": {"enum": ["optional_for_mode", "optional_for_job_type"]},
                                  # Optional (drawing pins): the item was closed by these pins of drawing_pins.json
                                  # (then status is closed_with_reason and the reason names the pins).
                                  "closed_by_pins": {"type": "array", "items": s(PIN_ID), "minItems": 1}}}),
@@ -496,7 +500,7 @@ manifest = top("manifest.json", ["format", "format_version", "project_number", "
     "date": s(DATE), "started_at": s(TIMESTAMP), "ended_at": s(TIMESTAMP),
     "visited_by": {"type": "object", "additionalProperties": False, "required": ["engineer_id", "name"],
                    "properties": {"engineer_id": s(ENGINEER_ID), "name": {"type": "string", "minLength": 1}}},
-    "job_type": {"enum": ["adu", "garage_conversion", "addition", "remodel"]},
+    "job_type": {"enum": JOB_TYPES},
     "address": {"type": "string", "minLength": 5},
     "gps": GPS,
     "null_reasons": {"type": "object", "additionalProperties": {"type": "string", "minLength": 3}},

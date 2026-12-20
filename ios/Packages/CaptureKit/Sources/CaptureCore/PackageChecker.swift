@@ -320,11 +320,18 @@ public enum PackageChecker {
                 p.append("checklist \(item.id): closed_with_reason without a reason")
             }
             // Visit modes (same rules as the Python validator).
-            if item.modeScope != nil {
+            // D-JT-6: optional_for_job_type only on an item the job type makes optional, in any mode.
+            if item.modeScope == .optionalForJobType {
+                if let e = d.checklist.first(where: { $0.id == item.id }), !JobTypeRules.isOptional(e, for: d.project.jobType) {
+                    p.append("checklist \(item.id): mode_scope optional_for_job_type on an item this job type does not make optional")
+                }
+            } else if item.modeScope != nil {
                 if d.mode == .full { p.append("checklist \(item.id): mode_scope on an item of a full visit") }
                 else if let e = d.checklist.first(where: { $0.id == item.id }), !VisitModeRules.isOptional(e, in: d.mode) {
                     p.append("checklist \(item.id): mode_scope on an item this visit mode does not make optional")
                 }
+            }
+            if item.modeScope != nil {
                 if item.required { p.append("checklist \(item.id): mode_scope on a required item") }
                 if item.status == .notDone { p.append("checklist \(item.id): out of scope for the mode but no reason") }
             }

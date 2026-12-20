@@ -42,6 +42,34 @@
       ],
       "expected_ids_after_standard": ["PG-s1:Q1", "PG-s1:Q3", "PG-s1:Q1-2", "FB-1"],
       "expected_also_asked_by": {"GC-2": ["fable"]}
+    },
+    {
+      "name": "addition_remodel (D-JT-2): addition then remodel extras, each once; Fable repeats REM-2",
+      "job_type": "addition_remodel",
+      "questions": null,
+      "fable": [
+        {"id": "REM-2", "source": "fable", "section": "Fable", "title": "Joists over the removed wall", "where": "Attic", "how": "form", "values": ["span_ft"], "why": "The new beam carries them", "required": true}
+      ],
+      "expected_ids_after_standard": [],
+      "expected_also_asked_by": {"REM-2": ["fable"]}
+    },
+    {
+      "name": "deck_patio_porch (D-JT-4), no questions, one Fable item",
+      "job_type": "deck_patio_porch",
+      "questions": null,
+      "fable": [
+        {"id": "FB-1", "source": "fable", "section": "Fable", "title": "Hot tub pad on the deck", "where": "Deck, east end", "how": "photo", "values": [], "why": "A heavy point load on the deck framing", "required": false}
+      ],
+      "expected_ids_after_standard": ["FB-1"],
+      "expected_also_asked_by": {}
+    },
+    {
+      "name": "retaining_wall (D-JT-4), no questions, no Fable items",
+      "job_type": "retaining_wall",
+      "questions": null,
+      "fable": [],
+      "expected_ids_after_standard": [],
+      "expected_also_asked_by": {}
     }
   ]
 }

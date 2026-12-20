@@ -34,6 +34,15 @@ round 3 files (visit_mode, framing_plan.json on the sketch grid) AND the v2 file
 space mesh scan whose frame is not tied, one video, scan_frames.json and capture_v2.json. Shows both kinds of
 optional additions can sit in one package.
 
+Package 7 (job types, D-JT-4/D-JT-6, MADE-UP): a deck visit at the same fictional house (job type "deck_patio_porch",
+visit mode "structure_only"). The house's rooms, walls, floors, framing, foundation, roof and utilities items carry
+mode_scope "optional_for_job_type": done anyway where package 3 had them, otherwise closed with "Not needed for a
+deck/patio/porch visit". The DRAFT deck items DCK-1..7 are recorded with existing package fields (a ledger, a post and
+its footing, joists and a beam, two heights); there is no patio cover, so DCK-7 is closed as not present.
+Package 8 (MADE-UP): a retaining wall visit (job type "retaining_wall") at the same fictional house, built the same
+way, with the DRAFT items RW-1..6 (lengths and heights as measurements, the ground behind and in front as slopes, a
+driveway near the top, the rear property line).
+
 Images, audio and scans are tiny PLACEHOLDER files, not real captures.
 """
 import copy
@@ -58,6 +67,14 @@ NOT_NEEDED = "Not needed for a structure-only visit"
 NO_SCAN = "No room scan in this visit"
 VISIT_5 = "V20261218-M3SH8VD2"   # v2 additions sample
 VISIT_6 = "V20270112-C4M8V2QX"   # structure-only + v2 sample
+VISIT_7 = "V20270118-DK7P4R2M"   # deck/patio/porch job type sample (D-JT-4)
+VISIT_8 = "V20270119-RW3T8N6Q"   # retaining wall job type sample (D-JT-4)
+# The reasons the app writes for an item the job type made optional and the engineer did not do (D-JT-6).
+NOT_NEEDED_DECK = "Not needed for a deck/patio/porch visit"
+NOT_NEEDED_RW = "Not needed for a retaining wall visit"
+# A copy of JobTypeRules (ios/.../CaptureModels/VisitMode.swift) for the samples.
+OUTSIDE_ONLY_SECTIONS = {"Rooms", "Walls", "Wall types", "Floors", "Framing", "Foundation", "Lateral", "Roof",
+                         "Utilities"}
 ENG = "ENG-0007"
 FV = "0.1"
 # A valid 1x1 grey JPEG (placeholder photo).
@@ -1101,6 +1118,185 @@ CONTENT_TYPES = {".json": "application/json", ".jpg": "image/jpeg", ".m4a": "aud
                  ".jsonl": "application/x-ndjson"}
 
 
+def _standard_extra(iid):
+    """One DRAFT job-type extra from the shared standard list, as a checklist.json item (not done yet)."""
+    std = json.loads((ROOT / "shared" / "checklists" / "standard-v0.1.json").read_text())
+    it = next(i for v in std["extras"].values() for i in v if i["id"] == iid)
+    return {"id": iid, "source": "standard", "section": it["section"], "title": it["title"], "how": it["how"],
+            "required": it["required"], "status": "not_done", "reason": None, "captures": []}
+
+
+def outside_only_visit(v3, v, day, job_type, not_needed, extra_ids, optional_ids):
+    """Packages 7 and 8: package 3's structure-only visit to the same made-up house, as a visit of another job type.
+    Remodel extras out, the job type's DRAFT extras in, and the job type's optional items scoped (D-JT-6)."""
+    data, photos, notes, manifest = copy.deepcopy(v3)
+
+    def redate(obj):
+        if isinstance(obj, dict):
+            return {k: redate(x) for k, x in obj.items()}
+        if isinstance(obj, list):
+            return [redate(x) for x in obj]
+        return obj.replace("2026-12-29T", day + "T") if isinstance(obj, str) else obj
+
+    data, photos, notes = redate(data), redate(photos), redate(notes)
+    for obj in data.values():
+        obj["visit_id"] = v
+    data["checklist.json"]["job_type"] = job_type
+    # Floor levels: not needed for this job type (the job type's reason replaces the mode's).
+    for floor in data["floorplan.json"]["floors"]:
+        floor["null_reasons"] = {k: (not_needed if r == NOT_NEEDED else r) for k, r in floor["null_reasons"].items()}
+    items = [i for i in data["checklist.json"]["items"] if i["section"] != "Remodel"]
+    std_end = max(n for n, i in enumerate(items) if i["source"] == "standard") + 1
+    items[std_end:std_end] = [_standard_extra(i) for i in extra_ids]
+    for it in items:
+        if it["source"] != "standard":
+            continue
+        if it["section"] in OUTSIDE_ONLY_SECTIONS or it["id"] in optional_ids:
+            it.update({"required": False, "mode_scope": "optional_for_job_type"})
+            if it["status"] != "done":
+                it.update({"status": "closed_with_reason", "reason": not_needed, "captures": []})
+    data["checklist.json"]["items"] = items
+    for pid in list(photos):           # the remodel's wall photos are not part of this visit
+        photos[pid]["checklist_item_ids"] = [i for i in photos[pid]["checklist_item_ids"] if not i.startswith("REM-")]
+    manifest.update({"visit_id": v, "replaces": None, "date": day, "started_at": t("09:02", day),
+                     "ended_at": t("10:05", day), "visit_mode": "structure_only", "job_type": job_type})
+    return data, photos, notes, manifest
+
+
+def _photo(photos, pid, at, day, item_ids, element_ids=()):
+    photos[pid] = {"format_version": FV, "id": pid, "file": f"photos/{pid}.jpg", "taken_at": t(at, day),
+                   "taken_by": ENG, "room_id": None, "checklist_item_ids": list(item_ids),
+                   "element_ids": list(element_ids), "wall_id": None,
+                   "gps": {"lat": 37.0001, "lon": -122.0001, "accuracy_m": 6.0}, "pose": None,
+                   "width_px": 1, "height_px": 1,
+                   "null_reasons": {"pose": "Taken outside a room scan (shared scan frame is v2)"},
+                   "carried_from_visit": None}
+
+
+def _rec(rid, at, day, photos=(), notes=(), method="measured", null_reasons=None, note=None, **fields):
+    return {"id": rid, **fields, "method": method, "method_by_field": {}, "photos": list(photos),
+            "notes": list(notes), "recorded_by": ENG, "recorded_at": t(at, day), "null_reasons": null_reasons or {},
+            "note": note}
+
+
+def _member(rid, typ, at, day, location, nominal, w, dpt, spacing, span, direction, photos=(), plies=1,
+            null_reasons=None, notes=()):
+    nr = {"species_grade": "No grade stamp seen", **(null_reasons or {})}
+    return _rec(rid, at, day, photos, notes, null_reasons=nr, type=typ, floor_id="first", location=location,
+                room_id=None, nominal=nominal, width_in=w, depth_in=dpt, plies=plies, spacing_in=spacing,
+                span_ft=span, direction=direction, species_grade=None, condition="good", condition_note=None)
+
+
+def _measure(rid, kind, length, frm, to, at, day, photos=()):
+    return _rec(rid, at, day, photos, kind=kind, length_ft=length, **{"from": frm, "to": to}, wall_id=None,
+                building_id="B-1", used_for=[], plan_length_ft=None, difference_in=None,
+                null_reasons={"plan_length_ft": "Not a tape check"})
+
+
+def _note(notes, nid, at, day, item, photo, text):
+    notes[nid] = {"format_version": FV, "id": nid, "audio_file": f"notes/{nid}.m4a", "recorded_at": t(at, day),
+                  "recorded_by": ENG, "duration_s": 5.0, "room_id": None, "photo_id": photo,
+                  "checklist_item_id": item, "transcript": text, "locale": "en-US", "null_reasons": {},
+                  "carried_from_visit": None}
+
+
+def _close(data, iid, status, captures=(), reason=None):
+    it = next(i for i in data["checklist.json"]["items"] if i["id"] == iid)
+    it.update({"status": status, "captures": list(captures), "reason": reason})
+
+
+def build_visit_7(v3):
+    """A deck visit (made up): the DRAFT deck items with existing package fields; the house's items not needed."""
+    v, day = VISIT_7, "2027-01-18"
+    data, photos, notes, manifest = outside_only_visit(
+        v3, v, day, "deck_patio_porch", NOT_NEEDED_DECK, [f"DCK-{n}" for n in range(1, 8)], {"BLD-3"})
+    st, ms = data["structure.json"], data["measurements.json"]["measurements"]
+    _photo(photos, "IMG_050", "09:20", day, ["DCK-1"], ["BM-1", "HW-2"])
+    _photo(photos, "IMG_051", "09:30", day, ["DCK-3"], ["P-2", "PS-4"])
+    _photo(photos, "IMG_052", "09:35", day, ["DCK-4"], ["J-2", "BM-2"])
+    _photo(photos, "IMG_053", "09:40", day, ["DCK-5"], ["M-11"])
+    _photo(photos, "IMG_054", "09:45", day, ["DCK-6"])
+    _note(notes, "NOTE_010", "09:21", day, "DCK-1", "IMG_050",
+          "Ledger is lagged into the rim joist through the stucco. Metal flashing over the top. Made-up sample.")
+    st["members"] += [
+        _member("BM-1", "beam", "09:20", day, "Deck ledger on the rear (north) wall of the house", "2x10", 1.5, 9.25,
+                None, 16.0, "x", ["IMG_050"], notes=["NOTE_010"],
+                null_reasons={"spacing_in": "Not applicable: single member"}),
+        _member("P-2", "post", "09:30", day, "Deck post at the north-east corner of the deck", "4x4", 3.5, 3.5, 72.0,
+                None, None, ["IMG_051"], null_reasons={"span_ft": "Not applicable: post",
+                                                       "direction": "Not applicable: post"}),
+        _member("J-2", "joist", "09:35", day, "Deck joists, hung from the ledger", "2x8", 1.5, 7.25, 16.0, 10.0, "y",
+                ["IMG_052"]),
+        _member("BM-2", "beam", "09:36", day, "Deck beam on the posts, outer edge of the deck", "2x10", 1.5, 9.25,
+                None, 6.0, "x", ["IMG_052"], plies=2, null_reasons={"spacing_in": "Not applicable: single member"}),
+    ]
+    st["hardware"].append(_rec("HW-2", "09:22", day, ["IMG_050"], method="seen", kind="other",
+                               label="1/2 in lag screws at 16 in, staggered", wall_id=None,
+                               location="Deck ledger, rear (north) wall of the house"))
+    st["post_supports"].append(_rec(
+        "PS-4", "09:31", day, ["IMG_051"], method="measured", location="Under deck post P-2",
+        wall_id=None, support_kind="footing", footing_width_in=12.0, footing_length_in=12.0, footing_depth_in=None,
+        null_reasons={"footing_depth_in": "Below grade, not dug out"}))
+    ms += [_measure("M-10", "height", 6.5, "Top of the deck boards at the north-east corner", "Ground below",
+                    "09:25", day),
+           _measure("M-11", "height", 3.0, "Top of the deck boards", "Top of the guardrail", "09:40", day,
+                    ["IMG_053"])]
+    _close(data, "DCK-1", "done", ["BM-1", "HW-2", "IMG_050", "NOTE_010"])
+    _close(data, "DCK-2", "done", ["M-10"])
+    _close(data, "DCK-3", "done", ["P-2", "PS-4", "IMG_051"])
+    _close(data, "DCK-4", "done", ["J-2", "BM-2", "IMG_052"])
+    _close(data, "DCK-5", "done", ["M-11", "IMG_053"])
+    _close(data, "DCK-6", "done", ["IMG_054"])
+    _close(data, "DCK-7", "closed_with_reason", reason="Not present: no patio cover or pergola")
+    return data, photos, notes, manifest
+
+
+def build_visit_8(v3):
+    """A retaining wall visit (made up): the DRAFT wall items; the house's items not needed."""
+    v, day = VISIT_8, "2027-01-19"
+    data, photos, notes, manifest = outside_only_visit(
+        v3, v, day, "retaining_wall", NOT_NEEDED_RW, [f"RW-{n}" for n in range(1, 7)], {"BLD-3", "BLD-4"})
+    site, ms = data["site.json"], data["measurements.json"]["measurements"]
+    _photo(photos, "IMG_060", "09:15", day, ["RW-1"], ["M-20", "M-21", "M-22", "M-23"])
+    _photo(photos, "IMG_061", "09:25", day, ["RW-2"], ["M-24"])
+    _photo(photos, "IMG_062", "09:35", day, ["RW-3"], ["GS-10", "NS-10"])
+    _photo(photos, "IMG_063", "09:40", day, ["RW-4"], ["GS-11", "PL-10"])
+    _photo(photos, "IMG_064", "09:45", day, ["RW-5"])
+    _photo(photos, "IMG_065", "09:50", day, ["RW-6"])
+    _note(notes, "NOTE_011", "09:26", day, "RW-2", "IMG_061",
+          "Grouted concrete block wall, about eight inches thick at the top. Made-up sample.")
+    _note(notes, "NOTE_012", "09:51", day, "RW-6", "IMG_065",
+          "One stepped crack near the east end. The face leans out about one inch over four feet. Made-up sample.")
+    ms += [_measure("M-20", "other", 42.0, "West end of the retaining wall", "East end of the retaining wall",
+                    "09:10", day, ["IMG_060"]),
+           _measure("M-21", "height", 3.5, "Top of the wall at the west end", "Ground in front", "09:12", day),
+           _measure("M-22", "height", 4.0, "Top of the wall at the middle", "Ground in front", "09:13", day),
+           _measure("M-23", "height", 2.5, "Top of the wall at the east end", "Ground in front", "09:14", day),
+           _measure("M-24", "other", 0.67, "Front face at the top of the wall", "Back face at the top of the wall",
+                    "09:24", day, ["IMG_061"])]
+    no_scan = {"near_wall_id": NO_SCAN}
+    site["ground_slopes"] += [
+        _rec("GS-10", "09:33", day, ["IMG_062"], null_reasons=no_scan, note="Behind the wall: slopes up away from it",
+             building_id="B-1", near_wall_id=None, direction="y", drop_ft=2.0, over_distance_ft=15.0),
+        _rec("GS-11", "09:38", day, ["IMG_063"], null_reasons=no_scan, note="In front of the wall: nearly level",
+             building_id="B-1", near_wall_id=None, direction="y", drop_ft=0.5, over_distance_ft=10.0)]
+    site["nearby_structures"].append(_rec(
+        "NS-10", "09:34", day, ["IMG_062"], null_reasons={"from_wall_id": NO_SCAN},
+        note="Taped from the back face of the retaining wall", kind="driveway",
+        description="Concrete driveway along the top of the wall", from_wall_id=None, distance_ft=3.0))
+    site["property_lines"].append(_rec(
+        "PL-10", "09:39", day, ["IMG_063"], null_reasons={"from_wall_id": NO_SCAN},
+        note="Taped from the front face of the retaining wall", side="rear", from_wall_id=None, distance_ft=5.0,
+        identified_by="fence", identified_note="Rear fence; not confirmed by a survey"))
+    _close(data, "RW-1", "done", ["M-20", "M-21", "M-22", "M-23", "IMG_060"])
+    _close(data, "RW-2", "done", ["M-24", "IMG_061", "NOTE_011"])
+    _close(data, "RW-3", "done", ["GS-10", "NS-10", "IMG_062"])
+    _close(data, "RW-4", "done", ["GS-11", "PL-10", "IMG_063"])
+    _close(data, "RW-5", "done", ["IMG_064"])
+    _close(data, "RW-6", "done", ["IMG_065", "NOTE_012"])
+    return data, photos, notes, manifest
+
+
 def dumps(obj):
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
@@ -1150,7 +1346,8 @@ def main():
     v3 = build_visit_3(v1)
     packages = {VISIT_1: render(v1, rooms), VISIT_2: render(build_visit_2(v1), rooms),
                 VISIT_3: render(v3, []), VISIT_4: render(build_visit_4(v3), []),
-                VISIT_5: render(build_visit_5(v1), rooms), VISIT_6: render(build_visit_6(v3), [])}
+                VISIT_5: render(build_visit_5(v1), rooms), VISIT_6: render(build_visit_6(v3), []),
+                VISIT_7: render(build_visit_7(v3), []), VISIT_8: render(build_visit_8(v3), [])}
     base = OUT / PROJECT
     if check:
         bad = []

@@ -367,7 +367,7 @@ public enum VisitChange: Codable, Equatable, Sendable {
             d.endedAt = at; d.state = .sealed
         case .setVisitMode(let mode):
             d.visitMode = mode
-            d.checklist = VisitModeRules.apply(mode, to: d.checklist)
+            d.checklist = VisitModeRules.apply(mode, jobType: d.project.jobType, to: d.checklist)
         case .upsertPin(let pin, let drawing):
             guard pin.isOnPage, pin.drawingFileID == drawing.fileID else { throw VisitChangeError.pinOutsidePage }
             var state = d.drawingPins ?? DrawingPinsDraft()

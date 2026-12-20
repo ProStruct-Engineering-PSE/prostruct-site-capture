@@ -1,6 +1,13 @@
 // Types for GET /projects/{projectNumber}/checklist (contracts/api/openapi.yaml, schema "Checklist").
 
-export const JOB_TYPES = ["adu", "garage_conversion", "addition", "remodel"] as const;
+// Job types (D-JT-2). The first four are the first draft's; the rest were added 2026-12-20 (labels = Hub's wording,
+// docs/JOB_TYPES.md). Additive: an old package's job type stays valid.
+export const JOB_TYPES = [
+  "adu", "garage_conversion", "addition", "remodel", "addition_remodel", "lbwr", "deck_patio_porch", "retaining_wall",
+  "legalization",
+] as const;
+/** The job types app builds made before 2026-12-20 can read (D-JT-7). */
+export const LEGACY_JOB_TYPES = ["adu", "garage_conversion", "addition", "remodel"] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 export const isJobType = (v: unknown): v is JobType => typeof v === "string" && (JOB_TYPES as readonly string[]).includes(v);
 

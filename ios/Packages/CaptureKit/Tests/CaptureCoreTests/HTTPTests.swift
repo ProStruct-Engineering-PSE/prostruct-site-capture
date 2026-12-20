@@ -69,6 +69,8 @@ final class HTTPTests: XCTestCase {
         XCTAssertEqual(r0.method, "GET")
         XCTAssertEqual(r0.headers["Authorization"], "Bearer tok")
         XCTAssertEqual(r0.headers["X-App-Version"], "0.1.0")
+        // D-JT-7: this build reads every job type; without the header the server sends only the first four.
+        XCTAssertEqual(r0.headers["X-Job-Types"], "2")
         let send = c.requests[2]
         XCTAssertEqual(send.url.path, "/v1/auth/code/send")
         XCTAssertNil(send.headers["Authorization"], "sign-in calls carry no token")

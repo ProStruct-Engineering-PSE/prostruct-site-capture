@@ -179,6 +179,9 @@ public struct DemoServerAPI: ServerAPI {
             list.append(ChecklistEntry(id: "REM-4", source: .standard, section: "Remodel",
                                        title: "Removed bearing wall: what is under each new post location today",
                                        how: .form, required: true, requiredIfPresent: true))
+        case .additionRemodel, .lbwr, .deckPatioPorch, .retainingWall, .legalization:
+            // The demo server keeps its short lists; the real lists come from the bundled standard file (D-JT-2).
+            break
         }
         return list
     }

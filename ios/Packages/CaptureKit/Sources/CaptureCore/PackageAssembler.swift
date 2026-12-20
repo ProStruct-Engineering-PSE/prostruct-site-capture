@@ -202,8 +202,9 @@ public enum PackageAssembler {
     public static func checklistFile(_ d: VisitDraft) -> ChecklistFile {
         let items = d.checklist.map { e -> ChecklistFile.Item in
             var p = d.progress[e.id] ?? ItemProgress()
-            if e.modeScope != nil, p.status == .notDone || (p.status == .closedWithReason && !NullReason.isValid(p.reason)) {
-                p.status = .closedWithReason; p.reason = d.mode.notNeededReason
+            if let scope = e.modeScope,
+               p.status == .notDone || (p.status == .closedWithReason && !NullReason.isValid(p.reason)) {
+                p.status = .closedWithReason; p.reason = d.notNeededReason(scope)
             }
             return .init(id: e.id, source: e.source, section: e.section, title: e.title, how: e.how,
                          required: e.required, status: p.status, reason: p.reason, captures: p.captures,

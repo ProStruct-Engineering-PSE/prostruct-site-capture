@@ -32,7 +32,12 @@
         "adu",
         "garage_conversion",
         "addition",
-        "remodel"
+        "remodel",
+        "addition_remodel",
+        "lbwr",
+        "deck_patio_porch",
+        "retaining_wall",
+        "legalization"
       ]
     },
     "standard_list_version": {
@@ -134,7 +139,8 @@
           },
           "mode_scope": {
             "enum": [
-              "optional_for_mode"
+              "optional_for_mode",
+              "optional_for_job_type"
             ]
           },
           "closed_by_pins": {

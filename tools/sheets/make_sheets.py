@@ -1795,7 +1795,9 @@ def not_verified_sections(pkg):
         if item.get("status") == "closed_with_reason":
             why = item.get("reason") if isinstance(item.get("reason"), str) and item.get("reason") else \
                 "no reason given in the package"
-            (mode if item.get("mode_scope") == "optional_for_mode" else closed).append(f"{line}: {why}")
+            # Not needed for the visit mode, or for the job type (D-JT-6: a deck-only or retaining-wall-only visit).
+            (mode if item.get("mode_scope") in ("optional_for_mode", "optional_for_job_type") else closed).append(
+                f"{line}: {why}")
         elif item.get("status") == "not_done":
             not_done.append(line + (" (required)" if item.get("required") is True else " (optional)"))
     if closed:
