@@ -22,9 +22,9 @@
     },
     {
       "name": "fable_checklist",
-      "replaces": "Fable call on AWS Bedrock (Q-09)",
+      "replaces": "Fable call on AWS Bedrock (Q-09); on Render since 21 Dec 2026 with PlanCheck's AWS keys (D-DEPLOY-4)",
       "provider": "Aakash (AWS access)",
-      "active": true
+      "active": false
     },
     {
       "name": "storage_bucket",

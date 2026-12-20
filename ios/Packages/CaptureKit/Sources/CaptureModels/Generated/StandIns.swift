@@ -20,7 +20,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .hubAuth: return "Hub email-code sign-in relay (H-1)"
         case .hubProjects: return "Hub project list for site engineers (H-2)"
         case .questionSource: return "Utsav's site question export (Q-01)"
-        case .fableChecklist: return "Fable call on AWS Bedrock (Q-09)"
+        case .fableChecklist: return "Fable call on AWS Bedrock (Q-09); on Render since 21 Dec 2026 with PlanCheck's AWS keys (D-DEPLOY-4)"
         case .storageBucket: return "GCS bucket (HANDOFF 4)"
         case .standardChecklistApproval: return "Approved standard checklists (Q-07)"
         case .appleTeam: return "Company Apple Developer team (signing, TestFlight)"
@@ -48,7 +48,7 @@ public enum StandIn: String, CaseIterable, Codable, Sendable {
         case .hubAuth: return false
         case .hubProjects: return false
         case .questionSource: return true
-        case .fableChecklist: return true
+        case .fableChecklist: return false
         case .storageBucket: return false
         case .standardChecklistApproval: return true
         case .appleTeam: return false
