@@ -7,7 +7,7 @@ services:
     runtime: docker
     dockerfilePath: ./server/Dockerfile
     dockerContext: .
-    branch: claude/site-capture-v1
+    branch: main # the live version; work branches are merged into main (D-DEPLOY-1)
     region: oregon
     plan: starter
     numInstances: 1 # state lives in one file on the disk: never more than one copy

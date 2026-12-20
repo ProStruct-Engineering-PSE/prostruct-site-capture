@@ -20,7 +20,7 @@ step switches them off.
 
 1. GitHub → `talhaf2/prostruct-site-capture` → Settings → General → Danger zone → **Change visibility → Private**.
 2. Render → **New → Blueprint** → connect GitHub → pick the repository. Render reads `render.yaml` (branch
-   `claude/site-capture-v1`, Starter plan, Oregon, 5 GB disk). When it asks for values:
+   `main`, Starter plan, Oregon, 5 GB disk). When it asks for values:
    - `GOOGLE_IOS_CLIENT_ID`: the same value as in `server/.env` on the Mac (not secret)
    - `FIREBASE_WEB_API_KEY`: the same value as in `server/.env` on the Mac
    - `SLACK_BOT_TOKEN`, `SLACK_CHANNEL_ID`: step 4 (can be added later)
@@ -106,8 +106,8 @@ with an approve column). Also to decide there: which items a "Check existing dra
 
 ## 8. Round 3 on the phone (Talha)
 
-Round 3 is on the branch `claude/site-capture-round3`, not on `claude/site-capture-v1`, and Render deploys the v1
-branch. Round 3 adds no endpoint to the server's API, and the server stores the new optional package files
+Round 3 was merged into `claude/site-capture-v1` and `main` on 20 Dec 2026 (Talha's yes), and Render deploys `main`,
+so the server on Render has the round 3 schema. The text below explains why the order mattered. Round 3 adds no endpoint to the server's API, and the server stores the new optional package files
 (`framing_plan.json`, `drawing_pins.json`) like any other file. But the server checks every manifest against the
 manifest schema of the branch it runs, and only the round 3 branch knows the new optional field `visit_mode`, which
 the round 3 app writes in every visit. So **a server running the v1 branch (Render today) refuses every round 3
