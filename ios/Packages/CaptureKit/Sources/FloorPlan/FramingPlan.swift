@@ -77,8 +77,8 @@ public struct TappedDirection: Equatable, Sendable {
 /// The plan is drawn with the building's x to the right and y up the page, so the screen says left to right and up
 /// and down. The stored direction is unchanged: "x", "y" or degrees counter-clockwise from x.
 public enum PlanDirectionWords {
-    public static let leftRightButton = "Left to right on the plan  ↔"
-    public static let upDownButton = "Up and down on the plan  ↕"
+    public static let leftRightButton = "Left to right on the plan  ↔\u{FE0E}"
+    public static let upDownButton = "Up and down on the plan  ↕\u{FE0E}"  // FE0E: the plain arrow, not the emoji
     public static let footer = "Left to right on this plan is the building's first direction from Building setup "
         + "(usually along the front wall); up and down is the second. An angle is measured from left to right, turning up."
 

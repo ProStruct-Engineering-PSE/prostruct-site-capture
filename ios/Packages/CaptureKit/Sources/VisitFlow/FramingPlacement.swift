@@ -30,7 +30,7 @@ public enum FramingPlacement {
     /// The words on the button that marks a scanned wall as bearing. FR-4: only walls confirmed on site.
     public static let confirmBearingTitle = "Confirmed bearing on site"
     /// On the sketch screen, always.
-    public static let sketchNotice = "Sketch, not to scale. 1 square = 1 ft. x runs to the right, the way set in Building."
+    public static let sketchNotice = "Sketch, not to scale. 1 square = 1 ft. Left to right is the building's first direction from Building setup."
     public static let cardTitle = "Framing on the plan"
 
     static func fail(_ message: String) -> FormErrors { FormErrors([FormProblem(field: "", message: message)]) }

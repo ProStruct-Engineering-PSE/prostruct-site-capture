@@ -113,6 +113,8 @@ final class FramingPlanTests: XCTestCase {
                   PlanDirectionWords.leftRightButton, PlanDirectionWords.upDownButton] {
             XCTAssertFalse(t.contains(" x") || t.contains(" y") || t.hasPrefix("x") || t.contains("toward y"), t)
         }
+        // The arrows are drawn as text, never as emoji (the up-down one showed as an emoji box).
+        XCTAssertEqual(PlanDirectionWords.upDownButton.unicodeScalars.last, "\u{FE0E}")
     }
 
     // MARK: shapes

@@ -25,6 +25,8 @@ test that failed first comes with it. Nothing here has been run on a device: eve
 | `d2902dc` | Small iPhone: wall picker and "How you got these values" put the answer on its own line (no more "No walls y…room first", "Seen, not…easured"); a disabled main button is grey with readable grey text in dark mode; "···" buttons 44 x 44 pt |
 | `240d841` | Demo server only: ADU-1 and ADU-2 filed under "ADU" with the real list's titles |
 | `4aceaa8`, `756aa35` | iOS build fixes for the two commits above that did not compile on the Mac (`db2a4c6`, `c4ad53f`): a name clash in the pin viewer, and the photo sheet's initializer. `ios-build` now also prints every error line |
+| `c450d12`, `30708b1` | Screenshot tour: member forms now get "Can't check the rest" filled in, so the tour places a beam and a post; the pin Discard question is answered |
+| (this commit) | Framing screen: the arrows show as plain text, not an emoji; the sketch's top line says "Left to right is the building's first direction" instead of "x runs to the right" |
 | `4516498` | Screenshot tour: the visit-type sheet on iPhone (it scrolled under the bar before), the confirmation, the Optional badge, a pin opened by a tap, a beam and a post placed on the plan |
 
 **Still open** (need a package format change or a lead decision; not touched):
@@ -39,7 +41,17 @@ test that failed first comes with it. Nothing here has been run on a device: eve
 | A rescan can remove a record a pin points at; finishing is then refused with the checker's own words | later (known from round 3) |
 | `VisitMode.help` in CaptureModels (lead-owned) still holds the old words; it is no longer shown (the screen reads `VisitModes.help`) | lead may delete it |
 
-**Verdict:** VERDICT_LINE
+**Verdict:** **ready to merge into v1** as far as code review can tell: both "blocks merge" items and every "fix soon"
+item are fixed, `make test` passes, and `ci`, `ios-build` (both Macs) and the screenshot tour (iPhone, iPhone dark,
+iPad: all 15 tour parts pass) are green. Nothing is proven on a phone: do the phone test in §6 first, then Talha decides
+on the merge. Deploy order when it goes live: the round 3 server first, then the app (GO_LIVE §8).
+
+Screenshots of the new behaviour (`docs/screenshots/site-capture-round3-review/`): `*-structure-*-visit-type-sheet`
+and `*-visit-type-confirm` (iPhone now too), `*-structure-*-step-rooms-optional` ("Optional" in grey),
+`*-drawings-*-check-drawings-pins` (three round pins with plain numbers), `*-structure-*-framing-on-plan-post-and-beam`
+(joists, a beam and a post placed on the sketch grid). The tour's "tap beside a pin" picture did not come out: in the
+simulator the tour can't tell where a pin ends up on screen after the drawing scrolls. The 22 pt rule is covered by
+a unit test; check it on the phone (§6 step 7).
 
 
 Independent review of round 3 (`claude/site-capture-round3`, head `9a36c27`). Everything below is on branch
