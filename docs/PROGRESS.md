@@ -1,10 +1,25 @@
 BUILD STATUS: WAITING FOR DEVICE TEST
 
-ROUND 2 STATUS: ALL PARTS COMPLETE
-
 # Progress
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
+
+## v2 merged onto main (branch `claude/site-capture-v2-on-main`, 2026-12-20)
+
+`main` (`0a4c3ef`) + `claude/site-capture-v2` (`d8206f6`), real merge commit `cef5b17`. Details, risks and Talha's phone
+test order: `docs/V2_MERGE.md`. Not merged into `main`; no pull request.
+
+| Task | Status | Note |
+|---|---|---|
+| V2M-1 Merge + 13 conflicts | done | Main's behaviour kept; generated files (LogEvents.swift, schemas, samples) regenerated with the repo's tools |
+| V2M-2 Package format | done | Round 3 and v2 files coexist, both optional. New sample `V20270112-C4M8V2QX` (structure-only + framing + mesh/video/scan frames). Validator, on-device check (`AllSamplesCheckerTests`), server (`render-config.test.ts`) accept all 6 samples; pre-v2 reader accepts them too (D-V2M-3) |
+| V2M-3 Visit flow | done, NEEDS DEVICE TEST | "3D scans and video" = optional step in every visit mode, only with the switch on (D-V2M-1); switch off by default in every build (D-V2M-2) |
+| V2M-4 Server | done | Resumable routes merged; 3 optional settings with defaults, no new variable on Render; `render.yaml` unchanged |
+| V2M-5 Tests | done | `make test` green on Linux: Swift 750, server 238, Python suites; parity test +7 v2 cases. ci and ios-build: see the session log line |
+| V2M-6 Docs | done | `docs/V2_MERGE.md`, DEVICE_TEST v2 section (V-T00, V-T01 rewritten for the merged app), DECISIONS D-V2M-1..3 |
+
+Blocker: none for coding. Next step: Talha's phone test (`docs/V2_MERGE.md` §6), then his lead decides on merging into
+`main`. Stand-ins unchanged (`question_source`, `standard_checklist_approval` pilot_allowed).
 
 ## Round 3 (branch `claude/site-capture-round3`, from `claude/site-capture-v1`)
 
@@ -417,6 +432,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   `server/src/config.ts` (resumable upload settings + PostHog and Google settings), `RoomScanScreen.swift` (v2's
   scan frame for the room scan + v1's keep-awake, live outline updates and test scan). Swift 542, server 231, all
   pass on Linux. The merged room scan screen is compiled on macOS by CI only: NEEDS DEVICE TEST. Round 3 is not in v2.
+- 2026-12-20: v2 merged onto main (branch `claude/site-capture-v2-on-main`): 13 conflicts resolved (main wins), new round 3 + v2 sample, D-V2M-1..3, `docs/V2_MERGE.md`. `make test` green (Swift 750, server 238). Talha's phone test next.
 
 ## 20 Dec 2026: going live on Render
 

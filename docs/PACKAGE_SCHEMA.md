@@ -444,8 +444,8 @@ for Utsav (`docs/RISKS_AND_QUESTIONS.md`). Design and maths: `docs/V2_ARCHITECTU
   `floorplan.json`, ..., `photos/IMG_nnn.json`, `notes/NOTE_nnn.json`) stay exactly v0.1: same schema, **no new keys**,
   `format_version` `"0.1"`. So a v0.1 reader that checks strictly (`additionalProperties: false`, like our own v0.1
   validator) still accepts a v2 package: it sees extra files listed in `manifest.files` and nothing else. Proven by a
-  test that runs the v0.1-era validator (`tools/validator/compat/v0.1/`, a copy of the one on branch
-  `claude/site-capture-v1`) on the v2 sample. A package with no v2 file is a plain v0.1 package, checked as before.
+  test that runs the pre-v2 validator (`tools/validator/compat/pre-v2/`, a copy of the one on `main` just before v2
+  was merged, v1 + round 3; D-V2M-3) on the v2 sample and on the round 3 + v2 sample `V20270112-C4M8V2QX`. A package with no v2 file is a plain v0.1 package, checked as before.
 - **One file says what is inside: `capture_v2.json`.** `format: "site-capture-v2-additions"`,
   `format_version: "0.2-draft"`, `project_number`, `visit_id`, `capture_features` (any of `"mesh"`, `"video"`,
   `"scan_frame"`, never empty), and the photo/note v2 fields keyed by ID (§7.6). A reader that only reads this list

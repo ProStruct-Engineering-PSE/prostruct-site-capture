@@ -13,7 +13,7 @@ Already done in the docs-first step: package schemas, validator rules and 52 val
 | Requirement | Test | Kind |
 |---|---|---|
 | v2 fields additive and optional; v0.1 samples unchanged and valid | `SamplePasses.test_v01_samples_have_no_v2_fields`; `make test-contracts` byte-compares generated samples | U |
-| D-30: v2 data only in new files; a strict v0.1 reader accepts the v2 sample and an assembled v2 visit | `test_review_c_attacks.V01ReaderAttack.*` (v0.1-era validator in `tools/validator/compat/v0.1/`), `SamplePasses.test_v2_sample_photos_and_notes_are_plain_v01`, `CaptureFeatures.test_v2_keys_in_a_photo_are_refused`; Swift `assertV01Files` in `V2AssemblyTests` | U |
+| D-30: v2 data only in new files; a strict v0.1 reader accepts the v2 sample and an assembled v2 visit | `test_review_c_attacks.V01ReaderAttack.*` (pre-v2 validator in `tools/validator/compat/pre-v2/`, D-V2M-3), `SamplePasses.test_v2_sample_photos_and_notes_are_plain_v01`, `CaptureFeatures.test_v2_keys_in_a_photo_are_refused`; Swift `assertV01Files` in `V2AssemblyTests` | U |
 | v2 sample valid with Utsav's questions | `SamplePasses.test_v2_sample_valid_with_questions`; `make test-validator` | U |
 | `capture_features` (in `capture_v2.json`) matches contents both ways | `CaptureFeatures.*`, `V01PackageWithV2Things.*` | U |
 | Every v2 file listed with correct size and SHA-256 | generic manifest check; `Meshes.test_listed_mesh_file_with_wrong_checksum_fails` | U |

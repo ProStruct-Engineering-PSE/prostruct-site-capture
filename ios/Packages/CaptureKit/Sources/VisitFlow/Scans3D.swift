@@ -5,13 +5,10 @@ import Foundation
 // (D-29) and the cellular-video prompt (§5.5). Screens (Agent B) show these strings exactly; Talha's device test
 // steps name them. Nothing here has run on a device: NEEDS DEVICE TEST through the app.
 
-/// The v2 capture switch (D-29): on in Debug builds, off in Release until Talha's device test passes.
+/// The v2 capture switch (D-29). Off by default in every build since v2 was merged onto main (D-V2M-2): the app
+/// behaves exactly as before v2 until the engineer turns "3D scans and video (v2 test)" on in Settings.
 public enum V2Features {
-    #if DEBUG
-    public static let enabledByDefault = true
-    #else
     public static let enabledByDefault = false
-    #endif
     /// UserDefaults key the app stores `V2Settings.captureEnabled` under.
     public static let userDefaultsKey = "v2CaptureEnabled"
     /// The Settings toggle.

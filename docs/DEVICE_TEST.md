@@ -249,13 +249,13 @@ it is finalized.
 For each step: OK or what happened. Screenshots of anything odd. If the app crashes, Xcode shows where; copy the red
 line. Also try the layout on the iPhone (it's built for iPad first): note any screen that's hard to use.
 
-## v2 device tests
+## v2 device tests (merged app, branch `claude/site-capture-v2-on-main`)
 
-**Only after the v2 build agents have finished** (see `docs/PROGRESS.md`: the V-B tasks say "written, NEEDS DEVICE
-TEST"). Use the branch named there (`claude/site-capture-v2` unless told otherwise) and set it up exactly as in parts A
-and B above. These steps test the new 3D scans, video and large-file upload. **Everything here is NEEDS DEVICE TEST:
-none of it has ever run on a real iPhone or iPad.** For each step write OK, or what happened, plus a screenshot of
-anything odd. Numbers to write down are in **bold**.
+**Updated 2026-12-20 for v2 merged onto main.** Use branch `claude/site-capture-v2-on-main` and set it up exactly as in
+parts A and B above. It is the live app (main: round 3, visit types, pins, framing, Render settings) plus 3D scans,
+video and large-file upload behind one switch. **Everything here is NEEDS DEVICE TEST: none of it has ever run on a
+real iPhone or iPad.** Short order of what to test first: `docs/V2_MERGE.md` §6. For each step write OK, or what
+happened, plus a screenshot of anything odd. Numbers to write down are in **bold**.
 
 You need: the iPhone 14 Pro Max (it has LiDAR) or the iPad Pro, the Mac with the dev server from part D, at least
 **5 GB free** on the phone (Settings → General → iPhone Storage), the phone charged above 50 %, and a house you are
@@ -265,20 +265,38 @@ Words used: a **mesh scan** is a 3D surface the phone builds from its LiDAR sens
 cameras), shown as coloured triangles over the camera picture. A **scan frame** (SF-1, SF-2...) is one scan
 session's own "zero point"; **placing** a scan means telling the app where that zero point is on the floor plan.
 
-**Names on the new screens (2026-12-18).** The step is now cards, like every other step, and is marked "Optional". Older
-lines below use the old names:
+**Button names in the merged app.** The step is cards, like every other step. Older lines below may still use the
+old names; this table wins:
 
 | Old name below | Now |
 |---|---|
-| **Scan exterior** / **Scan attic** / **Scan crawl space** / **Scan other area** | The card **Outside of the house** / **Attic** / **Crawl space** / **Another area**, button **Scan** |
-| **Record video** | The card **Video**, button **Record** |
-| Row "MESH-1 · Exterior · 6 min" with a **Place in building** button | "Scan 1 · 6 min" inside the card; "Tap to place it in the building" |
+| **Scan exterior** / **Scan attic** / **Scan crawl space** / **Scan other area** | The card **Outside of the house** / **Attic** / **Crawl space** / **Another area**, button **Scan** (**Scan again** once there is one) |
+| **Record video** | The card **Video**, button **Record** (**Record more** once there is one) |
+| Row "MESH-1 · Exterior · 6 min" with a **Place in building** button | "Scan 1 · 6 min" inside the card; tap the line "Tap to place it in the building" |
+| The step "after Utilities" | Under the heading **Optional for this visit** at the bottom of the step list (D-V2M-1) |
+
+Inside the capture screens the names are unchanged: **Start scan**, **Stop and save**, **Cancel** (then **Discard**
+or **Keep scanning**), **Take photo**; on the video screen (title **Record video**) **Start recording**, **Stop
+recording**, **Continue video**, **Done**; the sheet **Place in building** with **Use reference points**, **Skip (keep
+without position)**, **Add point**, **Check fit**, **Save placement**.
+
+### V-T00 The switch is off: the app is exactly the live app
+
+0. Install this branch on a phone that never had a v2 build (or delete the app first). Go to **Settings**: the switch
+   **3D scans and video (v2 test)** must be **OFF**. Start a visit of each type (**Everything**, **Structure only**,
+   **Check existing drawings**): there is **no** step "3D scans and video", the step count and "n of N steps done" are
+   the same as on the live app, and Next goes from **Utilities** straight to **Tape checks**. Finish and upload one
+   visit: the visit list shows no "video waits for Wi-Fi" and no **Upload video on cellular** button.
 
 ### V-T01 Turn the v2 features on
 
-1. Run the app from Xcode (part B). Go to **Settings**. Find the switch **3D scans and video (v2 test)**. It should be
-   ON in this test build. Turn it OFF, go back, open a visit: the step **3D scans and video** must NOT be in the
-   list on the left. Turn it ON again: the step appears **after "Utilities"**.
+1. Go to **Settings**. Turn **3D scans and video (v2 test)** ON. Go back and open a visit. The step **3D scans and
+   video** is now in the step list under **Optional for this visit** (in an Everything visit it is the only step
+   there). Open it: the title says **Optional step** and the badge at the top says **Optional**. The steps above it
+   keep their numbers ("Step 5 of 10" stays "Step 5 of 10"). Do this once in each visit type: in **Structure only** it
+   sits between **Utilities** and **Tape checks**; in **Check existing drawings** it is the last optional step.
+   Tap **Next** on it: it goes to the next optional step, or to **Review and finish**. Turn the switch OFF again: the
+   step disappears (anything you scanned stays saved in the visit). Turn it ON for the rest of these tests.
 
 ### V-T02 Phone without LiDAR (skip if you have none)
 
@@ -287,8 +305,9 @@ lines below use the old names:
 
 ### V-T03 Exterior mesh scan
 
-3. Start a visit on project 0000000001 (demo server is fine) and do a short **Rooms** scan of one room first (as in
-   part C). Then open **3D scans and video** → tap **Scan exterior**. The screen title is "Mesh scan: Exterior".
+3. Start an **Everything** visit on project 0000000001 (demo server is fine) and do a short **Rooms** scan of one room
+   first (as in part C). Then open **3D scans and video** (under **Optional for this visit**) → card **Outside of the
+   house** → **Scan**. The screen title is "Mesh scan: Exterior".
 4. Go outside. Tap **Start scan**. Walk slowly along one wall of the house, about 2 m (6 ft) away, pointing at the
    wall. Expect coloured triangles to cover the wall on screen.
 5. Walk back until you are far from the wall (more than 5 m, about 16 ft). Expect the line under the picture to change
@@ -371,8 +390,9 @@ lines below use the old names:
 
 ### V-T11 A photo's position
 
-26. During a mesh scan, tap **Take photo** near a known spot (e.g. standing in a doorway). After upload, open that
-    photo's `.json` file under `photos/` on the Mac and copy the `position` part into your notes. Compare with the
+26. During a mesh scan, tap **Take photo** near a known spot (e.g. standing in a doorway). After upload, open
+    `capture_v2.json` in the visit folder on the Mac, find the photo's ID under `photos` and copy its `position` part
+    into your notes (the photo's own `.json` file under `photos/` has no position: D-30). Compare with the
     floor plan: is the doorway roughly at those `x_ft`, `y_ft` numbers? (A rough check is enough.)
 
 ### V-T12 Heat (and optionally low space)

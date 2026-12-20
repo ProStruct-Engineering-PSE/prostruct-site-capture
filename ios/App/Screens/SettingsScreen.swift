@@ -2,8 +2,8 @@ import CaptureModels
 import SwiftUI
 import VisitFlow
 
-/// v2: the setting "3D scans and video (v2 test)" (D-29), kept in UserDefaults under `V2Features.userDefaultsKey`. On by
-/// default in Debug builds, off in Release (`V2Features.enabledByDefault`) until Talha's device test passes.
+/// v2: the setting "3D scans and video (v2 test)" (D-29), kept in UserDefaults under `V2Features.userDefaultsKey`. Off by
+/// default in every build (`V2Features.enabledByDefault`, D-V2M-2) until Talha's device test passes.
 enum V2CaptureSetting {
     static let key = V2Features.userDefaultsKey
     static var isEnabled: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? V2Features.enabledByDefault }

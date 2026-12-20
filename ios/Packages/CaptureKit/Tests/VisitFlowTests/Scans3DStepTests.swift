@@ -35,7 +35,7 @@ final class Scans3DStepTests: XCTestCase {
     }
 
     func testSettingAndDefaults() {
-        XCTAssertTrue(V2Features.enabledByDefault, "on in Debug builds (tests run as Debug)")
+        XCTAssertFalse(V2Features.enabledByDefault, "off by default in every build (D-V2M-2), Debug included")
         XCTAssertEqual(V2Settings().captureEnabled, V2Features.enabledByDefault)
         XCTAssertEqual(V2Features.userDefaultsKey, "v2CaptureEnabled")
         XCTAssertEqual(V2Features.toggleTitle, "3D scans and video (v2 test)")
