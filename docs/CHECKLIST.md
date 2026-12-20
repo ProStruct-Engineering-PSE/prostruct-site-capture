@@ -77,6 +77,14 @@ R = required, O = optional. "How": photo, scan, measurement, form (structured va
 | ADU (attached) / addition | Tie-in wall: framing, sheathing, foundation at the joining wall (Hub item `ex-tiein`); roof framing where the new roof joins |
 | Garage conversion | Garage slab: thickness at an edge if visible, cracks; garage door header size and span; stem wall / curb height; wall framing (often unsheathed); ceiling joist direction and size; **GC-6** slab moisture barrier visible (yes / no / can't tell); **GC-7** attic clear height above the ceiling joists |
 | Remodel | Walls to be removed (scope or plan sheet named); framing above each; headers over openings to be widened; **REM-4** (R if present) what is under each new post location today: slab, footing (with size) or girder, with a photo |
+| Addition/Remodel (2026-12-20) | The Addition items and the Remodel items (ADD-1..2, REM-1..4), each once |
+| Load-Bearing Wall Removal(LBWR) (2026-12-20) | The Remodel items REM-1..4 |
+| Deck/Patio/Porch (2026-12-20, DRAFT) | DCK-1..7: see §10 |
+| Retaining Wall (2026-12-20, DRAFT) | RW-1..6: see §10 |
+| Legalization (2026-12-20, DRAFT) | LEG-1: see §10 |
+
+Job type names on screen are Design Hub's wording (`docs/JOB_TYPES.md`). Garage Conversion is never sent by Hub; the
+engineer can pick it.
 
 ## 3. Adding plan gen questions and Fable items (never removing)
 
@@ -201,8 +209,8 @@ the visit):
 
 | On screen | Stored as | Suggested for | Needed | Optional for this visit |
 |---|---|---|---|---|
-| Everything | `full` | garage conversion, remodel | every required item in §1 and §2 | nothing |
-| Structure only | `structure_only` | ADU, addition | Arrive, Building origin (BLD-1), outside wall finish (BLD-4), plate height per floor (FL-2), Framing, Foundation, Roof, Work area, the job-type extras | Rooms (RM-1..3), Wall types (WT-1), Floor levels (FL-1), Site (ST-1..4), Utilities (UT-1..3), the two tape checks (BLD-3) |
+| Everything | `full` | garage conversion, remodel, addition/remodel, LBWR, legalization | every required item in §1 and §2 | nothing |
+| Structure only | `structure_only` | ADU, addition, deck/patio/porch, retaining wall | Arrive, Building origin (BLD-1), outside wall finish (BLD-4), plate height per floor (FL-2), Framing, Foundation, Roof, Work area, the job-type extras | Rooms (RM-1..3), Wall types (WT-1), Floor levels (FL-1), Site (ST-1..4), Utilities (UT-1..3), the two tape checks (BLD-3) |
 | Check existing drawings | `verify_drawings` | (never suggested yet) | as "Everything", except what needs a room scan | Rooms (RM-1..3), Wall types (WT-1), the two tape checks (BLD-3) |
 
 Rules (one place in the code: `VisitModeRules` in `CaptureModels/VisitMode.swift`):
@@ -268,3 +276,55 @@ What each answer does to the checklist item (one rule in the code: `PinClosing` 
 
 **There is no "legalization" job type yet** (Hub has none that maps to it, see RISKS Q-18), so nothing suggests
 "Structure only" for it; the engineer picks it by hand.
+
+## 10. New job types (2026-12-20): review list for the US engineer
+
+**DRAFT.** Talha decided the job types and the topics of these items on 2026-12-20 (`docs/DECISIONS.md` D-JT-1..8,
+`docs/JOB_TYPES.md`). The wording, what counts as done, and which house items a deck or retaining-wall visit does not
+need are proposals for the US engineer. Please mark each row **Approve**, or write what to change.
+
+Terms: **ledger** = the board bolted to the house that carries one end of the deck joists; **flashing** = a metal strip
+over the ledger that keeps rain out of the house wall; **lag screw** = a heavy wood screw with a hex head; **footing** =
+the concrete pad under a post; **guardrail** = the rail around the edge of a raised deck; **stair stringer** = the
+sloped board that carries the steps; **pergola** = an open roof of beams over a patio; **exposed height** = the part of
+a retaining wall you can see above the ground in front; **weep hole** = a small hole near the bottom of a wall that
+lets water out; **out of plumb** = leaning away from upright; **unpermitted work** = work built without a building
+permit.
+
+### 10.1 New items
+
+All new items are required; "R if present" items are closed as "not present" when the thing does not exist. No new
+package field was added: each item uses fields that already exist (D-JT-4). The engineer marks each one done by hand,
+like the other job-type extras; photos and voice notes tagged to the item are its evidence.
+
+| # | Item | Required | Recorded as (existing package fields) | Please confirm | Approve / change |
+|---|---|---|---|---|---|
+| 1 | DCK-1 Ledger on the house: board size, bolts or screws and their spacing, flashing, what it is fixed to | R if present | Ledger = a `beam` member (location "Deck ledger", actual size); bolts or screws = a `hardware` record (kind `other`, size and spacing in the label); flashing and what it is fixed to = voice note; photo | Should the ledger be its own member type instead of a beam? Is the fastener label enough, or are size and spacing separate values? | |
+| 2 | DCK-2 Deck height above the ground at its highest point | R | A `height` measurement | Highest point only, or also the lowest? | |
+| 3 | DCK-3 Posts and footings: post size and spacing, footing type and size if visible | R | A `post` member (size, spacing); a post support record (`footing` or `slab`, footing width, length, depth); photo | One typical post enough, or every post? Is post height needed? | |
+| 4 | DCK-4 Joists and beams: size, spacing, span and direction | R | `joist` and `beam` members | Are joist hangers a separate question? | |
+| 5 | DCK-5 Guardrail and stairs: height, and how they are attached | R if present | A `height` measurement for the guardrail; photos of the attachments; number of steps in a voice note | Stair rise and run too? Baluster spacing? | |
+| 6 | DCK-6 Condition: rot, rusted hangers or connectors, loose boards | R | Photos and voice notes | Required, or optional like the house's damage item (DM-1)? | |
+| 7 | DCK-7 Patio cover or pergola: how it attaches to the house wall or roof, post and beam sizes | R if present | `post` and `beam` members; the attachment in a voice note with a photo | When it is fixed to the roof, should the roof framing items (RF-) become required again? | |
+| 8 | RW-1 Length, and exposed height at the start, the middle and the end | R | One measurement for the length (kind `other`) and three `height` measurements ("from" says which point) | Three heights enough? Should the footing be dug to? | |
+| 9 | RW-2 Material (concrete, block, wood, stone) and thickness | R | Thickness = a measurement (kind `other`); material in a voice note; photos | Should material be a fixed choice (a new package field)? Reinforcing steel if visible? | |
+| 10 | RW-3 Ground behind the wall: level or sloping up, and anything on top close to the wall (driveway, building, pool, fence) | R | A ground slope record; each thing near the top = a nearby structure (kind, description, distance) | "Close" = within the wall's height of the top: right rule? | |
+| 11 | RW-4 Ground in front: slope, and distance to the property line and to buildings | R | A ground slope; a property line (side, distance, how identified); nearby structures | Anything else in front that matters (a pool, a slope down)? | |
+| 12 | RW-5 Drainage: weep holes, drain pipe, wet patches | R | Photos (and a voice note) | Is "none seen" a valid answer with one photo? | |
+| 13 | RW-6 Condition: cracks, lean measured over the height, bulging | R | Photos; lean in a voice note ("1 in over 4 ft") | Should the lean be a measured value (a new package field)? | |
+| 14 | LEG-1 The unpermitted work: where it is, what was built, spots where the framing can be seen or checked | R | Photos and voice notes | Should Legalization make any standard item optional (for example when only a garage was converted), or always the whole house? | |
+
+Where these items sit in the app: DCK-1..7, RW-1, RW-2, RW-5, RW-6 and LEG-1 on the **Structure** step; RW-3 and RW-4
+on the **Site** step. Not mapped to the plan generator: no field path is known yet (`docs/RISKS_AND_QUESTIONS.md`
+Q-JT-1).
+
+### 10.2 What a deck or retaining-wall visit does not need
+
+| # | Job type | Optional for the job type (marked `optional_for_job_type`, "Not needed for a ... visit") | Stays as before | Please confirm | Approve / change |
+|---|---|---|---|---|---|
+| 15 | Deck/Patio/Porch | Rooms (RM-1..3), wall types (WT-1), floor levels and plate height (FL-1, FL-2), the house's framing (FR-1..4), foundation (FN-1..3), lateral (LT-1..2), roof (RF-1..3), utilities (UT-1..3), tape checks (BLD-3) | Arrive, building origin (BLD-1), north (BLD-2), outside wall finish (BLD-4), site (ST-1..4), damage (DM-1), work area (WA-1) | Is the house's floor framing at the ledger (FR-1) or the house foundation needed for a deck? Is the floor level (FL-1) needed for the deck height? | |
+| 16 | Retaining Wall | As for a deck, plus the outside wall finish (BLD-4) | Arrive, building origin (BLD-1), north, site, damage, work area | Is a building origin needed at all when the wall is far from the house? | |
+| 17 | Addition/Remodel, LBWR, Legalization | Nothing (as a remodel) | Everything | Agree? | |
+
+The engineer can still do any optional item; it is then "done" like any other. The visit type (Everything, Structure
+only, Check existing drawings) works as before on top of this.

@@ -24,6 +24,9 @@
    keys can change when plans are read again.
 4. **Corrections**: when a package has `replaces`, use it instead of the replaced one.
 5. Review the Fable checklist prompt (`server/src/checklist/prompt.md`) and say what it should ask for.
+6. **New job types (2026-12-20, `docs/JOB_TYPES.md`):** update psdraft's copy of the v0.1 schemas to accept the new
+   `job_type` values (`addition_remodel`, `lbwr`, `deck_patio_porch`, `retaining_wall`, `legalization`) and
+   `mode_scope: "optional_for_job_type"` (Q-JT-2); say which plan generator fields the new items should feed (Q-JT-1).
 
 ## 3. Requests to Hub (read-only use; nothing changes in Hub without its owner)
 

@@ -4,6 +4,26 @@ BUILD STATUS: WAITING FOR DEVICE TEST
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
 
+## Job types in Hub wording (branch `claude/site-capture-job-types`, from `main` e58c57f, 2026-12-20)
+
+Talha's decisions D-JT-1..8 (`docs/DECISIONS.md`); summary and tables in `docs/JOB_TYPES.md`. Not merged; no pull
+request. Everything on the phone is **NEEDS DEVICE TEST**.
+
+| Task | Status | Note |
+|---|---|---|
+| JT-1 Hub wording on screen | done, NEEDS DEVICE TEST | Picker: ADU, Addition, Remodel, Addition/Remodel, Load-Bearing Wall Removal(LBWR), Deck/Patio/Porch, Retaining Wall, Legalization, Garage Conversion |
+| JT-2 New job types | done | `addition_remodel`, `lbwr`, `deck_patio_porch`, `retaining_wall`, `legalization`: schemas, OpenAPI, server, Swift; additive |
+| JT-3 Hub mapping | done | Every Hub wording variant; Addition/Remodel no longer "engineer picks"; not set up / unknown lists per D-JT-3 |
+| JT-4 DRAFT extras | done, DRAFT | DCK-1..7, RW-1..6, LEG-1 with existing fields; review list `docs/CHECKLIST.md` §10; no `plangen_map` (Q-JT-1) |
+| JT-5 Deck / retaining-wall scope | done, NEEDS DEVICE TEST | `optional_for_job_type` (D-JT-6) in app, on-device check, validator (parity test), sheets tool |
+| JT-6 Older app builds | done | Server sends new job types only with `X-Job-Types: 2` (D-JT-7); new app reads unknown job types as nil |
+| JT-7 Samples | done | `V20270118-DK7P4R2M` (deck), `V20270119-RW3T8N6Q` (retaining wall); the 6 older samples unchanged, accepted by validator, server and on-device check |
+| JT-8 Tests and CI | done | `make test` green on Linux (Swift 759, server 240, Python suites); ci and ios-build: see the session log line |
+
+Blockers: none for coding. Waiting on: the US engineer's review of `docs/CHECKLIST.md` §10, Utsav's schema update
+(Q-JT-2) before psdraft reads a package of a new job type, Talha's phone test. Next step: Talha's lead reads the
+report and decides on merging into `main`.
+
 ## v2 merged onto main (branch `claude/site-capture-v2-on-main`, 2026-12-20)
 
 `main` (`0a4c3ef`) + `claude/site-capture-v2` (`d8206f6`), real merge commit `cef5b17`. Details, risks and Talha's phone
@@ -433,6 +453,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   scan frame for the room scan + v1's keep-awake, live outline updates and test scan). Swift 542, server 231, all
   pass on Linux. The merged room scan screen is compiled on macOS by CI only: NEEDS DEVICE TEST. Round 3 is not in v2.
 - 2026-12-20: v2 merged onto main (branch `claude/site-capture-v2-on-main`): 13 conflicts resolved (main wins), new round 3 + v2 sample, D-V2M-1..3, `docs/V2_MERGE.md`. `make test` green (Swift 750, server 238). Talha's phone test next.
+- 2026-12-20: Job types in Hub wording on `claude/site-capture-job-types` (D-JT-1..8, `docs/JOB_TYPES.md`): five new job types, Hub mapping, DRAFT deck/retaining wall/legalization items, `optional_for_job_type`, older-app safety header, two new made-up samples. `make test` green (Swift 759, server 240). CI: see the last commit's checks.
 
 ## 20 Dec 2026: going live on Render
 

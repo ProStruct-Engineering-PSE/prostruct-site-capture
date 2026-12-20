@@ -93,7 +93,8 @@ plus the reason. A reason for a key that is not in the record fails validation.
 ### manifest.json
 `format` ("site-capture-package"), `format_version` ("0.1"), `project_number`, `visit_id`, `replaces` (null or a
 visit ID), `date` (local date of the visit), `started_at`, `ended_at`, `visited_by` (`{engineer_id, name}`),
-`job_type` (`adu`, `garage_conversion`, `addition`, `remodel`), `address` (street address of the property only),
+`job_type` (`adu`, `garage_conversion`, `addition`, `remodel`; added 2026-12-20, D-JT-2: `addition_remodel`, `lbwr`,
+`deck_patio_porch`, `retaining_wall`, `legalization`), `address` (street address of the property only),
 `gps` (`{lat, lon, accuracy_m}` at arrival, or null + `null_reasons`), `device` (`{model, os_version, app_version,
 app_build}`), `checklist_summary` (`{required_total, required_done, required_closed_with_reason, optional_total,
 optional_done}`), `standins_active` (names of stand-ins in use during this visit, e.g. `["question_source"]`),
@@ -185,8 +186,9 @@ merged plan) and `difference_in`.
 `job_type`, `standard_list_version`, `question_set_id` (or null), `fable` (`{status: "ok" | "failed" | "standin",
 schema_version}`), `items[]`: `id`, `source` (`standard`, `plan_gen`, `fable`), `section`, `title`, `how`
 (`scan`, `photo`, `measurement`, `note`, `form`), `required`, `status` (`done`, `closed_with_reason`, `not_done`),
-`reason`, `captures` (IDs of photos, notes, scans, elements). Optional per item: `mode_scope`
-(`"optional_for_mode"`), only on an item the visit mode made optional, see §4a; `closed_by_pins` (pin IDs), only on an
+`reason`, `captures` (IDs of photos, notes, scans, elements). `job_type` has the same values as in the manifest.
+Optional per item: `mode_scope` (`"optional_for_mode"`, only on an item the visit mode made optional, see §4a; or
+`"optional_for_job_type"`, only on an item the job type made optional, see §4a); `closed_by_pins` (pin IDs), only on an
 item that drawing pins closed, see §4c (then `captures` holds those pin IDs too).
 
 ## 4a. Visit modes (optional fields, added after the first draft)
@@ -217,6 +219,16 @@ How a reader tells **"not needed" from "missed"**:
  "required": false, "status": "closed_with_reason", "reason": "Not needed for a structure-only visit",
  "captures": [], "mode_scope": "optional_for_mode"}
 ```
+
+**Job types that make items optional (added 2026-12-20, D-JT-6).** A `deck_patio_porch` or `retaining_wall` visit
+does not need the house's items: standard items in Rooms, Walls, Wall types, Floors, Framing, Foundation, Lateral,
+Roof and Utilities, and BLD-3 (and BLD-4 for a retaining wall). They carry `"mode_scope": "optional_for_job_type"`,
+in **any** visit mode (also `full`), with the same rules as above: `required: false`, never `not_done`, and if not done
+closed with a reason ("Not needed for a deck/patio/porch visit", "Not needed for a retaining wall visit"). When both
+the job type and the mode would make an item optional, it says `optional_for_job_type`. Validator rules:
+`optional_for_job_type` fails on an item the package's `job_type` does not make optional (any other job type, a
+job-type extra, an office or Fable item). Made-up samples: `V20270118-DK7P4R2M` (deck) and `V20270119-RW3T8N6Q`
+(retaining wall). A reader with the older schemas refuses these two values (D-JT-8).
 
 What else differs in such a package (everything else is as in a full visit):
 
