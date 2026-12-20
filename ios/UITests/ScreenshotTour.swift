@@ -187,8 +187,10 @@ final class ScreenshotTour: XCTestCase {
                 pin(x: 0.75, y: 0.52, item: "RF-1", status: "confirmed", name: "pin-as-drawn")
                 pause(1); shot("check-drawings-pins")
                 // A pin is 34 pt on screen and opens with a tap near it (round 3 review: it was about 10 pt).
-                app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.42)).tap()
-                if app.navigationBars["Pin 1"].waitForExistence(timeout: 4) {
+                // Just beside the "can't verify" pin (put at 0.25, 0.30): within 22 pt, not on the marker.
+                app.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.30)).withOffset(CGVector(dx: 14, dy: 10)).tap()
+                let opened = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Pin '")).firstMatch
+                if opened.waitForExistence(timeout: 4) {
                     pause(1); shot("pin-opened-by-tap")
                     tap(top("Cancel"), wait: 2); pause(1)
                 }
@@ -456,9 +458,14 @@ final class ScreenshotTour: XCTestCase {
         // It is the last part of a long form: further down than `reach` looks before turning back.
         for _ in 0..<16 where !(rest.exists && rest.isHittable) { drag(up: true); pause(0.4) }
         if reach(rest) {
-            pause(1)
-            let noAccess = app.buttons.matching(NSPredicate(format: "label == %@", "No access"))
-            if noAccess.count > 0 { tap(noAccess.element(boundBy: noAccess.count - 1), wait: 2) }
+            pause(1.5)
+            if !pickNoAccess() {
+                // The menu did not open (or closed): open it once more where it is drawn.
+                rest.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+                pause(1.5)
+                if let picture { shot(picture + "-rest-menu") }
+                _ = pickNoAccess()
+            }
             pause(1)
         }
         if let picture { shot(picture) }
@@ -471,6 +478,16 @@ final class ScreenshotTour: XCTestCase {
             return false
         }
         return true
+    }
+
+    /// In an open "Can't check the rest" menu: tap its "No access". True when the form then says what it marked.
+    private func pickNoAccess() -> Bool {
+        let items = app.buttons.matching(NSPredicate(format: "label == %@", "No access")).allElementsBoundByIndex
+        guard let item = items.last(where: { $0.exists && $0.isHittable }) ?? items.last else { return false }
+        if item.isHittable { item.tap() } else { item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+        pause(1)
+        return app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "marked \"can't check\"")).firstMatch
+            .waitForExistence(timeout: 2)
     }
 
     // MARK: drawing pins
