@@ -7,7 +7,9 @@ merge commit (`cef5b17`). Not merged into `main`; no pull request. Talha's lead 
 ## 1. In one paragraph
 
 The merge had the 13 expected conflicts. All are resolved with main's behaviour kept and v2 adapted to it. v2 stays
-behind the Settings switch **3D scans and video (v2 test)**, now **off by default in every build** (D-V2M-2). With the
+behind the Settings switch **3D scans and video (v2 test)**, now **off by default in every build** (D-V2M-2).
+(Update 21 Dec 2026, D-SPEC-2: the switch is now called **3D scans and video** and is **on by default in Debug and
+preview builds**, still off in Release until the v2 device tests pass.) With the
 switch off the app, the package and the server behave as on `main`. `make test` passes on Linux (Swift 750 tests,
 server 238, every Python suite, contract checks). The app compiled on the macOS `ios-build` workflow. None of the v2
 capture screens has run on a phone: **NEEDS DEVICE TEST**.

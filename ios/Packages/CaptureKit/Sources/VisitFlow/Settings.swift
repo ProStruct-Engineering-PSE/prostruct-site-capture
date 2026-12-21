@@ -41,7 +41,7 @@ public struct SettingsInfo: Equatable, Sendable {
         }
     }
 
-    /// `v2CaptureEnabled`: the "3D scans and video (v2 test)" setting, shown as a row when given.
+    /// `v2CaptureEnabled`: the "3D scans and video" setting, shown as a row when given.
     public init(appVersion: String, appBuild: String, signedIn: SignedInEngineer?, isDebugBuild: Bool,
                 diagnostics: DiagnosticsSource?, v2CaptureEnabled: Bool? = nil) {
         var r: [Row] = [Row(label: "App version", value: "\(appVersion) (\(appBuild))")]
