@@ -28,6 +28,7 @@ export const PLANGEN_INPUT_FILES = [
   "checklist.json",
   "site_answers.json",
   "site.json",
+  "plangen_fields.json",
 ] as const;
 
 /** Same order as OUTPUT_FILES in export.py; manifest.json is LAST and is uploaded last. */

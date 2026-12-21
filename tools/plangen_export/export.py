@@ -37,7 +37,7 @@ OUTPUT_FILES = ("walls.json", "framing.json", "answers.jsonl", "not_verified.jso
                 "manifest.json")
 # The package files the export reads. The server downloads only these (never photos, scans, audio or video).
 INPUT_FILES = ("manifest.json", "floorplan.json", "structure.json", "framing_plan.json", "measurements.json",
-               "checklist.json", "site_answers.json", "site.json")
+               "checklist.json", "site_answers.json", "site.json", "plangen_fields.json")
 DEFAULT_CHECKLIST = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "shared",
                                  "checklists", "standard-v0.1.json")
 # A plan generator question id ("stage1:Q5", "Q3"). Those are never written as a key by this tool.
@@ -163,6 +163,24 @@ def records(doc, list_name):
 
 def photo_ids(record):
     return [p for p in as_list(record.get("photos")) if isinstance(p, str)]
+
+
+def apply_plangen_fields(files, pg):
+    """Copy the facts of plangen_fields.json (D-PG-9: recorded by the app, kept out of the v0.1 files) onto the
+    records they name, so every rule below reads them where an older export looked for them. Unknown ids are
+    ignored; a record with no entry keeps the fallback."""
+    targets = (("walls", "floorplan", "walls", ("wall_line", "face_side")),
+               ("tape_checks", "measurements", "measurements", ("from_corner", "to_corner")),
+               ("members", "structure", "members", ("use", "ends")),
+               ("chimneys", "structure", "chimneys", ("plan_point", "building_id")))
+    for key, file_name, list_name, fields in targets:
+        by_id = {r.get("id"): r for r in records(files.get(file_name), list_name)}
+        for e in as_list(as_dict(pg).get(key)):
+            rec = by_id.get(as_dict(e).get("id"))
+            if rec is not None:
+                for f in fields:
+                    if f in e:
+                        rec[f] = e[f]
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -780,6 +798,7 @@ def build_export(package_dir, checklist_path=DEFAULT_CHECKLIST):
     files = {name: load_optional(package_dir, name + ".json")
              for name in sorted({e[1] for e in entries} | {"floorplan", "structure", "framing_plan", "measurements",
                                                            "site_answers"})}
+    apply_plangen_fields(files, load_optional(package_dir, "plangen_fields.json"))
     floorplan = dict(files["floorplan"])
     floorplan["_visit_mode"] = visit_mode
     floorplan["_missing"] = not os.path.isfile(os.path.join(package_dir, "floorplan.json"))

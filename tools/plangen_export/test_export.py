@@ -676,6 +676,35 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual([a for a in p.answers if "plate" in a["key"]], [])
 
 
+class PlangenFieldsFileTests(unittest.TestCase):
+    def test_review_pg_recorded_facts_come_from_plangen_fields_json(self):
+        walls = rectangle(40, 30)
+        pg = {"walls": [{"id": w["id"], "wall_line": "face", "face_side": "right"} for w in walls]
+                       + [{"id": "W-99", "wall_line": "centreline"}],
+              "tape_checks": [{"id": "M-1", "from_corner": "W-1.start", "to_corner": "B-1.SE"}],
+              "members": [{"id": "B-9", "use": "deck", "ends": {"start": "W-1", "end": None}}],
+              "chimneys": [{"id": "CH-1", "building_id": "B-1", "plan_point": {"x_ft": 1.0, "y_ft": 20.0}}]}
+        ms = {"measurements": [{"id": "M-1", "kind": "tape_check", "length_ft": 40.0, "from": "x", "to": "y",
+                                "building_id": "B-1", "wall_id": "W-1"}]}
+        st = {"members": [{"id": "B-9", "type": "beam", "direction": "x", "photos": [], "null_reasons": {}}],
+              "chimneys": [{"id": "CH-1", "material": "brick", "photos": [], "null_reasons": {}}]}
+        p = Pkg(self, {"buildings": [building()], "walls": walls}, structure=st,
+                extra_files={"plangen_fields.json": pg, "measurements.json": ms}).run()
+        self.assertEqual(p.transform["B-1"]["translation_ft"], {"x": 0.0, "y": 30.0})
+        self.assertEqual({(w["wall_line"], w["face_side"]) for w in p.walls.values()}, {("face", "right")})
+        t = p.walls_doc["tape_checks"][0]
+        self.assertEqual((t["from_corner"], t["from_corner_source"], t["to_corner"]), ("W-1.start", "picked_on_plan",
+                                                                                       "B-1.SE"))
+        f = json.loads(p.raw["framing.json"])["members"][0]
+        self.assertEqual((f["use"], f["use_source"], f["ends"], f["ends_reason"]),
+                         ("deck", "recorded", {"start": "W-1", "end": None}, None))
+        self.assertEqual(p.answers[0]["chimney"], {"id": None, "x_ft": 1.0, "y_ft": 10.0, "wall_id": None,
+                                                   "position_from": "plan_point"})
+
+    def test_review_pg_input_files_include_plangen_fields(self):
+        self.assertIn("plangen_fields.json", export.INPUT_FILES)
+
+
 class SampleAndCliTests(unittest.TestCase):
     def test_sample_packages_export(self):
         self.assertGreaterEqual(len(SAMPLES), 2)

@@ -135,6 +135,10 @@ public struct VisitDraft: Codable, Equatable, Sendable {
     /// v2 scan_pose + position (with their null reasons) of photos and notes, by photo / note ID. Written into
     /// capture_v2.json, never into the photo or note JSON (D-30). Empty in a v1 draft.
     @EmptyMapIfMissing public var v2Positions: [String: V2Position]
+    /// D-PG-9: facts for the plan generator that the v0.1 records have no field for (wall line, tape-check corners,
+    /// member use and ends, chimney point), by record ID. Written into plangen_fields.json, never into the v0.1
+    /// files. nil in visits saved before it existed.
+    public var plangen: PlangenFields?
 
     public init(visitID: String, project: ProjectRef, engineer: EngineerRef, replaces: String? = nil,
                 startedAt: String, device: Manifest.Device, standinsActive: [String], checklist: [ChecklistEntry],
@@ -274,6 +278,11 @@ public enum VisitChange: Codable, Equatable, Sendable {
     case upsertFramingRun(Record<FramingRunValues>)
     case removeFramingRun(id: String)
     /// A room drawn on the sketch grid. Removing one keeps the runs drawn in it (they lose the link only).
+    /// D-PG-9: set (or, with nil, clear) a plan generator fact of one record.
+    case setWallLine(wallID: String, WallLineInfo?)
+    case setTapeCorners(measurementID: String, TapeCorners?)
+    case setMemberPlanInfo(memberID: String, MemberPlanInfo?)
+    case setChimneyPoint(chimneyID: String, ChimneyPlanPoint?)
     case upsertSketchRoom(Record<SketchRoomValues>)
     case removeSketchRoom(id: String)
 
@@ -336,6 +345,7 @@ public enum VisitChange: Codable, Equatable, Sendable {
             d.site.nearbyStructures.removeAll { $0.id == id }; d.site.utilities.removeAll { $0.id == id }
             d.measurements.measurements.removeAll { $0.id == id }
             d.forgetFramingLinks(to: id)
+            d.plangen?.forget(id)
         case .addPhoto(let p):
             if let i = d.photos.firstIndex(where: { $0.id == p.id }) { d.photos[i] = p } else { d.photos.append(p) }
         case .addNote(let n):
@@ -386,6 +396,16 @@ public enum VisitChange: Codable, Equatable, Sendable {
         case .removeFramingRun(let id):
             d.framingRuns?.removeAll { $0.id == id }
             d.framingToCheck?.removeAll { $0 == id }
+        case .setWallLine(let id, let v):
+            var f = d.plangen ?? PlangenFields(); f.walls[id] = v; d.plangen = f.isEmpty ? nil : f
+        case .setTapeCorners(let id, let v):
+            var f = d.plangen ?? PlangenFields(); f.tapeChecks[id] = (v?.isEmpty ?? true) ? nil : v
+            d.plangen = f.isEmpty ? nil : f
+        case .setMemberPlanInfo(let id, let v):
+            var f = d.plangen ?? PlangenFields(); f.members[id] = (v?.isEmpty ?? true) ? nil : v
+            d.plangen = f.isEmpty ? nil : f
+        case .setChimneyPoint(let id, let v):
+            var f = d.plangen ?? PlangenFields(); f.chimneys[id] = v; d.plangen = f.isEmpty ? nil : f
         case .upsertSketchRoom(let r):
             var rooms = d.sketches
             up(&rooms, r)

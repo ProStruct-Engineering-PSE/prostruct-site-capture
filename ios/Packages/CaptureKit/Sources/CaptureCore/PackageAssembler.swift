@@ -111,6 +111,8 @@ public enum PackageAssembler {
             try put(SiteQuestionsFormat.writeAnswers(siteAnswersFile(d)), PackageFormat.siteAnswers)
             // Optional file: only a visit with drawing pins has it.
             if let pins = d.drawingPinsFile { try put(PackageJSON.encode(pins), PackageFormat.drawingPins) }
+            // Optional file (D-PG-9): the plan generator facts the v0.1 records have no field for.
+            if let pg = d.plangenFieldsFile { try put(PackageJSON.encode(pg), PackageFormat.plangenFields) }
             // Photos and notes exactly as v0.1 (D-30: their v2 fields go into capture_v2.json).
             for p in d.photos {
                 try put(PackageJSON.encode(p), PackageFormat.photoMeta(p.id))

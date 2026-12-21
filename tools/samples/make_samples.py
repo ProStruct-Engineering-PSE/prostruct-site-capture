@@ -58,6 +58,7 @@ NOT_NEEDED = "Not needed for a structure-only visit"
 NO_SCAN = "No room scan in this visit"
 VISIT_5 = "V20261218-M3SH8VD2"   # v2 additions sample
 VISIT_6 = "V20270112-C4M8V2QX"   # structure-only + v2 sample
+VISIT_7 = "V20270119-H6G2P4ND"   # full visit with the plan generator hand-off fields (D-PG-9)
 ENG = "ENG-0007"
 FV = "0.1"
 # A valid 1x1 grey JPEG (placeholder photo).
@@ -793,6 +794,55 @@ def build_visit_4(v3):
 
 # ---------------------------------------------------------------- package 3: v2 additions (MADE-UP)
 
+def build_visit_7(v1):
+    """A full visit made with the app that records what the plan generator export needs (D-PG-9, made up), in the
+    new optional file plangen_fields.json (the v0.1 files stay exactly v0.1): each wall's line (centreline or face),
+    tape-check corners picked on the plan, chimney points on the plan, member use and the ends of the header. What a
+    chimney serves comes from the pick list, in the chimney's own `serves` field."""
+    data, photos, notes, manifest = copy.deepcopy(v1)
+    v, day = VISIT_7, "2027-01-19"
+
+    def redate(obj):
+        if isinstance(obj, dict):
+            return {k: redate(x) for k, x in obj.items()}
+        if isinstance(obj, list):
+            return [redate(x) for x in obj]
+        return obj.replace("2026-12-18T", day + "T") if isinstance(obj, str) else obj
+
+    data, photos, notes = redate(data), redate(photos), redate(notes)
+    for obj in data.values():
+        obj["visit_id"] = v
+
+    # Walls: the sample stores the outside walls on their OUTSIDE face; going round the house counter-clockwise
+    # (start to end), that is the right face. The kitchen/living room wall W-5 was seen from both rooms: centreline.
+    walls = []
+    for w in data["floorplan.json"]["walls"]:
+        walls.append({"id": w["id"], "wall_line": "face", "face_side": "right"} if w["side"] == "exterior"
+                     else {"id": w["id"], "wall_line": "centreline"})
+    corners = {"M-1": ("B-1.SW", "B-1.SE"), "M-2": ("B-1.SW", "B-1.NW")}
+    tape_checks = [{"id": m["id"], "from_corner": corners[m["id"]][0], "to_corner": corners[m["id"]][1]}
+                   for m in data["measurements.json"]["measurements"] if m["id"] in corners]
+    use = {"J-1": "floor", "CJ-1": "ceiling", "RF-1": "roof", "H-1": "floor"}
+    members = []
+    for m in data["structure.json"]["members"]:
+        if m["id"] in use:
+            e = {"id": m["id"], "use": use[m["id"]]}
+            if m["id"] == "H-1":                     # a header sits on the jack studs of its own wall at both ends
+                e["ends"] = {"start": "W-1", "end": "W-1"}
+            members.append(e)
+    chimneys = [{"id": "CH-1", "building_id": "B-1", "plan_point": pt(-1.0, 15.0)},
+                {"id": "CH-2", "building_id": "B-1", "plan_point": pt(41.5, 2.0)}]
+    data["plangen_fields.json"] = {"format": "site-capture-plangen-fields", "format_version": "0.1",
+                                   "project_number": PROJECT, "visit_id": v, "walls": walls,
+                                   "tape_checks": tape_checks, "members": members, "chimneys": chimneys}
+    ch1 = data["structure.json"]["chimneys"][0]
+    ch1.update({"serves": "fireplace_in_use",
+                "note": "Living room fireplace. Height above roof estimated from the ground with the photo"})
+    manifest.update({"visit_id": v, "replaces": None, "date": day, "started_at": t("17:02", day),
+                     "ended_at": t("18:01", day)})
+    return data, photos, notes, manifest
+
+
 def num(x):
     """Round to 6 places; whole numbers as ints (so the JSON stays short and stable)."""
     v = round(x, 6)
@@ -1150,7 +1200,8 @@ def main():
     v3 = build_visit_3(v1)
     packages = {VISIT_1: render(v1, rooms), VISIT_2: render(build_visit_2(v1), rooms),
                 VISIT_3: render(v3, []), VISIT_4: render(build_visit_4(v3), []),
-                VISIT_5: render(build_visit_5(v1), rooms), VISIT_6: render(build_visit_6(v3), [])}
+                VISIT_5: render(build_visit_5(v1), rooms), VISIT_6: render(build_visit_6(v3), []),
+                VISIT_7: render(build_visit_7(v1), rooms)}
     base = OUT / PROJECT
     if check:
         bad = []
