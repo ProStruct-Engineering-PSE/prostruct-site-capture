@@ -82,6 +82,9 @@ export class VisitService {
     private readonly alerts: Alerts,
     /** Can this engineer use this project? (Seen in their Hub project list, or found in Hub now.) */
     private readonly canUseProject?: (engineer: EngineerEntry, projectNumber: string) => Promise<boolean>,
+    /** Called once a package is complete (manifest.json written): starts the plan generator export in the
+     *  background (D-PG-1). Must not throw or wait; finalize never depends on it. */
+    private readonly afterFinalize?: (v: { project_number: string; visit_id: string }) => void,
   ) {}
 
   private ctx(v: { visit_id: string; project_number: string }, engineer: EngineerEntry, extra: LogContext = {}): LogContext {
@@ -354,6 +357,11 @@ export class VisitService {
       return r;
     });
     log("info", "upload.finalized", this.ctx(v, engineer), { files: listed.length, is_correction: !!v.replaces });
+    try {
+      this.afterFinalize?.({ project_number: v.project_number, visit_id: v.visit_id });
+    } catch {
+      // never fails the upload; the exporter logs and alerts its own failures
+    }
     return statusBody(rec);
   }
 

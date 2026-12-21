@@ -16,7 +16,8 @@
     "check:gcs": "tsx --env-file-if-exists=.env scripts/check-gcs.ts",
     "check:fable": "tsx --env-file-if-exists=.env scripts/check-fable.ts",
     "check:questions": "tsx --env-file-if-exists=.env scripts/check-questions.ts",
-    "check:email": "tsx --env-file-if-exists=.env scripts/check-email.ts"
+    "check:email": "tsx --env-file-if-exists=.env scripts/check-email.ts",
+    "plangen:backfill": "tsx --env-file-if-exists=.env scripts/plangen-backfill.ts"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.3.1",

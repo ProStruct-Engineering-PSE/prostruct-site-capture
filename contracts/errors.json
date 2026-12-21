@@ -329,6 +329,13 @@
       "alert": "none",
       "alert_after": null,
       "user_message": "Couldn't find this place in the earlier scan. Tap \"Use reference points\" instead, or \"Skip\"."
+    },
+    "PLANGEN_EXPORT_FAILED": {
+      "http": 0,
+      "retry": "auto",
+      "alert": "talha",
+      "alert_after": null,
+      "user_message": ""
     }
   }
 }

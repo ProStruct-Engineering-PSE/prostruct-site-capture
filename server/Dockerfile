@@ -31,11 +31,17 @@ ENV NODE_ENV=production \
     PORT=8080 \
     DATA_DIR=/data
 WORKDIR /app
+# python3 runs the plan generator export after each finalize (tools/plangen_export/export.py, standard library only;
+# docs/PLANGEN_HANDOFF.md, D-PG-1). No pip packages.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 \
+ && rm -rf /var/lib/apt/lists/*
 # Read at run time: contracts (errors, log events, stand-ins, schemas), the standard checklist, the Fable prompt, and
 # the sample question file (used only by the question_source stand-in, which production refuses).
 COPY contracts ./contracts
 COPY shared/checklists/standard-v0.1.json ./shared/checklists/standard-v0.1.json
 COPY samples/site_questions_SAMPLE_v2.json ./samples/site_questions_SAMPLE_v2.json
+COPY tools/plangen_export/export.py ./tools/plangen_export/export.py
 COPY server/package.json ./server/package.json
 COPY server/src/checklist/prompt.md ./server/src/checklist/prompt.md
 COPY --from=deps /app/server/node_modules ./server/node_modules

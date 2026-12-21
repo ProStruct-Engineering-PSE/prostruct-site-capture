@@ -96,6 +96,13 @@ export interface Config {
   fableMode: FableMode;
   /** STAND-IN question_source when "sample". */
   questionsMode: QuestionsMode;
+  /** The plan generator export after finalize (docs/PLANGEN_HANDOFF.md, D-PG-1). "off" only for tests and drills. */
+  plangenExport: "on" | "off";
+  /** python 3 program that runs tools/plangen_export/export.py. */
+  plangenPython: string;
+  /** Tries per visit, and the wait before the 2nd try (doubled after each failed try). */
+  plangenAttempts: number;
+  plangenRetryMs: number;
 }
 
 /** Start-up refused: every problem found, each naming the setting (never its value). */
@@ -422,6 +429,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     slack,
     fableMode,
     questionsMode,
+    plangenExport: mode("PLANGEN_EXPORT", ["on", "off"] as const, "on"),
+    plangenPython: text("PLANGEN_PYTHON") || "python3",
+    plangenAttempts: int("PLANGEN_ATTEMPTS", 3, 1, 10),
+    plangenRetryMs: int("PLANGEN_RETRY_MS", 30_000, 0, 3_600_000),
   };
   if (problems.length) throw new ConfigError(problems);
   return config;
@@ -477,6 +488,10 @@ export function testConfig(over: Partial<Config> = {}): Config {
     slack: null,
     fableMode: "standin",
     questionsMode: "sample",
+    plangenExport: "off",
+    plangenPython: "python3",
+    plangenAttempts: 3,
+    plangenRetryMs: 0,
     ...over,
   };
 }
