@@ -269,7 +269,7 @@ final class StructureFormTests: XCTestCase {
         ch.material.value = .brick; ch.planWidthFt.value = 2.5; ch.planDepthFt.value = 1.5
         ch.heightAboveRoofFt.value = 3; ch.condition.value = .poor
         ch.reinforced = .cantCheck(ChimneyForm.reinforcingHidden); ch.anchored.value = false
-        ch.position.value = .exteriorWall; ch.stories.value = 1; ch.serves.value = ChimneyForm.servesChoices[0]
+        ch.position.value = .exteriorWall; ch.stories.value = 1; ch.setServes(.fireplaceInUse)
         ch.affectedByWork.value = true
         for k in [\ChimneyForm.footingWidthIn, \.footingLengthIn, \.footingDepthIn] {
             ch[keyPath: k] = .cantCheck(ChimneyForm.footingHidden)

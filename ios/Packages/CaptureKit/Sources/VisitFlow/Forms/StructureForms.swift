@@ -59,6 +59,10 @@ public struct MemberForm: RecordForm, RemembersValues, Equatable {
     public var condition: FieldInput<Condition>
     public var conditionNote: String
     public var evidence: EvidenceInput
+    /// D-PG-9: what it holds up, and (beams, girders, headers) what each end bears on. Kept in plangen_fields.json.
+    public var use: MemberUse? = nil
+    public var startEnd: EndChoice = .notSet
+    public var endEnd: EndChoice = .notSet
 
     public static let memoryKey = "member"
     public static let noStamp = "No grade stamp visible"
@@ -448,28 +452,27 @@ public struct ChimneyForm: RecordForm, Equatable {
     public var footingWidthIn = FieldInput<Double>()
     public var footingLengthIn = FieldInput<Double>()
     public var footingDepthIn = FieldInput<Double>()
-    /// What it serves, in words.
+    /// What it serves: a `ChimneyServes` word from the pick list (older visits: free words). PlangenForms.swift.
     public var serves = FieldInput<String>()
     /// Does the planned work touch it?
     public var affectedByWork = FieldInput<Bool>()
     public var evidence: EvidenceInput
+    /// D-PG-9: where it is on the plan of `planBuildingID` (tapped by the engineer). Kept in plangen_fields.json.
+    public var planPoint: PlanPoint? = nil
+    public var planBuildingID: String? = nil
 
     public static let footingHidden = "Footing is below grade, not visible"
     public static let reinforcingHidden = "Can't see inside the masonry, no record"
     public static let noAtticAccess = "No attic access"
-    public static let servesChoices = ["Fireplace", "Furnace flue", "Water heater flue", "Wood stove", "Not in use"]
     public static let help = [
         "reinforced": "Reinforced: steel bars inside the masonry. Usually only known from records or a broken spot.",
         "anchored": "Anchored: steel straps tying the chimney to the roof or floor framing. Look in the attic.",
         "position": "On an outside wall, or inside the house.",
         "stories": "How many floors the chimney passes on its way up.",
         "footing_width_in": "Footing: the concrete pad under the chimney. Only if you can see it.",
-        "serves": "What is connected to it: a fireplace, a furnace, a water heater. Or not in use.",
+        "serves": "What it serves: pick one. Anything more goes in the note.",
         "affected_by_work": "Yes if the planned work removes, cuts, covers or builds against it.",
     ]
-
-    /// Set what the chimney serves from one of the usual answers (the engineer can also type their own words).
-    public mutating func setServes(_ words: String) { serves = FieldInput(words, method: serves.method) }
 
     public init(wallID: String? = nil) {
         material = FieldInput(); planWidthFt = FieldInput(); planDepthFt = FieldInput()

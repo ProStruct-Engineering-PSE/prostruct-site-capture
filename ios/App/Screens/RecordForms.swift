@@ -84,12 +84,15 @@ struct FormRouter: View {
             OpeningFormView(vm: vm, form: r.map(OpeningForm.init(editing:)) ?? OpeningForm(kind: k, wallID: w))
         case .room(let r): RoomFormView(vm: vm, form: RoomForm(editing: r))
         case .member(let t, let f, let r):
-            MemberFormView(vm: vm, form: r.map(MemberForm.init(editing:)) ?? MemberForm(type: t, floorID: f, lastUsed: vm.lastUsed))
+            MemberFormView(vm: vm, form: (r.map(MemberForm.init(editing:)) ?? MemberForm(type: t, floorID: f, lastUsed: vm.lastUsed))
+                .withPlangen(vm.draft))
         case .foundation(let r):
             FoundationFormView(vm: vm, form: (r.map(FoundationForm.init(editing:)) ?? FoundationForm()).askingForJob(vm.draft))
         case .sheathing(let r): SheathingFormView(vm: vm, form: r.map(SheathingForm.init(editing:)) ?? SheathingForm())
         case .hardware(let k, let r): HardwareFormView(vm: vm, form: r.map(HardwareForm.init(editing:)) ?? HardwareForm(kind: k))
-        case .chimney(let r): ChimneyFormView(vm: vm, form: r.map(ChimneyForm.init(editing:)) ?? ChimneyForm())
+        case .chimney(let r):
+            ChimneyFormView(vm: vm, form: (r.map(ChimneyForm.init(editing:)) ?? ChimneyForm())
+                .withPlangen(vm.draft, buildingID: vm.buildingID))
         case .roofing(let r):
             RoofingFormView(vm: vm, form: r.map(RoofingForm.init(editing:)) ?? RoofingForm(buildingID: vm.buildingID))
         case .postSupport(let r):
@@ -102,8 +105,9 @@ struct FormRouter: View {
         case .nearby(let r): NearbyFormView(vm: vm, form: (r.map(NearbyStructureForm.init(editing:)) ?? NearbyStructureForm()).forVisit(vm.draft))
         case .utility(let k, let r): UtilityFormView(vm: vm, form: r.map(UtilityForm.init(editing:)) ?? UtilityForm(kind: k))
         case .measurement(let k, let r):
-            MeasurementFormView(vm: vm, form: r.map(MeasurementForm.init(editing:))
+            MeasurementFormView(vm: vm, form: (r.map(MeasurementForm.init(editing:))
                                 ?? MeasurementForm(kind: k, buildingID: k == .tapeCheck ? vm.buildingID : nil))
+                .withPlangen(vm.draft))
         case .yard: YardFormView(vm: vm, form: YardForm(vm.draft.site.yard))
         case .question(let key):
             if let q = vm.draft.questions?.siteVisitQuestions.first(where: { $0.key == key }) {
@@ -219,8 +223,12 @@ struct BuildingFormView: View {
                     }
                 FieldProblem(field: "origin")
             } header: { Text("Tap the corner you measure from") } footer: {
-                Text(form.origin.isEmpty ? "Front-left is the usual choice. Every distance on the plan starts here."
-                     : "\(DisplayNames.shortCorner(form.origin)). \(directions)")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(form.origin.isEmpty ? "Front-left is the usual choice. Every distance on the plan starts here."
+                         : "\(DisplayNames.shortCorner(form.origin)). \(directions)")
+                    // D-PG-9: the plan generator draws x left to right, as on the architect's drawing.
+                    if BuildingForm.showsDrawingHint(vm.draft) { Text(BuildingForm.drawingHint) }
+                }
             }
             Section {
                 NumberRow(label: "North angle", input: $form.northAngleDeg, unit: "°",
@@ -561,6 +569,20 @@ struct MemberFormView: View {
                 FeetRow(label: "Span", input: $form.spanFt, help: MemberForm.help["span_ft"], field: "span_ft")
                 DirectionRow(label: "Which way it runs", input: $form.direction, field: "direction")
             }
+            Section {
+                Picker("Holds up", selection: $form.use) {
+                    Text("Not set").tag(MemberUse?.none)
+                    ForEach(MemberUse.allCases, id: \.self) { u in Text(u.label).tag(Optional(u)) }
+                }
+                .frame(minHeight: 44)
+                if form.hasEnds {
+                    endPicker("One end rests on", selection: $form.startEnd)
+                    endPicker("Other end rests on", selection: $form.endEnd)
+                }
+            } header: { Text("What it holds up") } footer: {
+                Text(form.hasEnds ? "Pick the wall or post under each end. \"Not seen\" if you couldn't see it."
+                     : "Roof, ceiling, floor or deck.")
+            }
             Section("Grade and condition") {
                 TextValueRow(label: "Species and grade (stamp)", input: $form.speciesGrade,
                              help: MemberForm.help["species_grade"], presets: [MemberForm.noStamp], field: "species_grade")
@@ -576,6 +598,18 @@ struct MemberFormView: View {
 }
 
 extension MemberFormView {
+    /// What one end of a beam, girder or header bears on (D-PG-9): a wall of its floor, a post, or not seen.
+    func endPicker(_ label: String, selection: Binding<EndChoice>) -> some View {
+        Picker(label, selection: selection) {
+            Text("Not set").tag(EndChoice.notSet)
+            Text("Not seen").tag(EndChoice.notSeen)
+            ForEach(MemberForm.endOptions(floor: form.floorID, in: vm.draft)) { o in
+                Text(o.isWall ? vm.wallLabel(o.id) : "Post \(o.id)").tag(EndChoice.element(o.id))
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
     /// One button per nominal size; about 44 pt high with the bordered padding.
     func nominalButtons(_ sizes: [String]) -> some View {
         ForEach(sizes, id: \.self) { n in
@@ -743,16 +777,24 @@ struct ChimneyFormView: View {
                           input: $form.position, help: ChimneyForm.help["position"], field: "position")
                 ChoiceRow(label: "Storeys it passes", options: [1, 2, 3, 4], title: { String($0) },
                           input: $form.stories, help: ChimneyForm.help["stories"], field: "stories")
-                Menu("Pick what it serves") {
-                    ForEach(ChimneyForm.servesChoices, id: \.self) { c in Button(c) { form.setServes(c) } }
-                }
-                .frame(minHeight: 44)
-                TextValueRow(label: "What it serves", input: $form.serves, help: ChimneyForm.help["serves"],
-                             presets: ["Owner does not know"], field: "serves")
                 YesNoRow(label: "Does the work touch it?", input: $form.affectedByWork,
                          help: ChimneyForm.help["affected_by_work"], presets: ["Scope does not say"],
                          field: "affected_by_work")
             }
+            Section {
+                ServesChoices(form: $form)
+            } header: { Text("What it serves") } footer: { Text(ChimneyForm.help["serves"] ?? "") }
+            Section {
+                if let b = form.planBuildingID, let floor = ChimneyForm.planFloor(buildingID: b, in: vm.draft) {
+                    PlanPointPicker(draft: vm.draft, buildingID: b, floor: floor, point: $form.planPoint)
+                        .frame(height: 240)
+                    if form.planPoint != nil {
+                        Button("Clear the point", role: .destructive) { form.planPoint = nil }.frame(minHeight: 44)
+                    }
+                } else {
+                    Text("No scanned plan yet. The chimney is placed by the wall it's on.").font(.callout)
+                }
+            } header: { Text("Where it is on the plan") } footer: { Text("Tap the plan where the chimney stands.") }
             Section("Steel and footing") {
                 YesNoRow(label: "Reinforced (steel bars inside)?", input: $form.reinforced,
                          help: ChimneyForm.help["reinforced"], presets: [ChimneyForm.reinforcingHidden],
@@ -948,6 +990,14 @@ struct MeasurementFormView: View {
                   value: form, media: form.evidence.media, method: $form.evidence.method,
                   deleteID: form.original?.id,
                   onSave: { problems = vm.saveMeasurement(form); return problems.isEmpty }) {
+            if form.kind == .tapeCheck, !cornerOptions.isEmpty {
+                Section {
+                    cornerPicker("From corner", isFrom: true)
+                    cornerPicker("To corner", isFrom: false)
+                } header: { Text("Corners on the plan") } footer: {
+                    Text("Pick where the tape started and ended: an outside corner, or the end of a wall.")
+                }
+            }
             Section {
                 if form.kind == .tapeCheck { Text(MeasurementForm.help).font(.callout) }
                 TextField("From (e.g. outside face, front-left corner)", text: $form.from, axis: .vertical)
@@ -982,6 +1032,22 @@ struct MeasurementFormView: View {
             EvidenceSection(vm: vm, evidence: $form.evidence, checklistItemIDs: form.kind == .tapeCheck ? ["BLD-3"] : [],
                             wallID: form.wallID)
         }
+    }
+}
+
+extension MeasurementFormView {
+    /// D-PG-9: the corners a tape check can start or end at (outside corners by compass, then wall ends).
+    var cornerOptions: [CornerOption] { TapeCornerOptions.options(buildingID: form.buildingID, in: vm.draft) }
+
+    func cornerPicker(_ label: String, isFrom: Bool) -> some View {
+        let options = cornerOptions
+        return Picker(label, selection: Binding<String?>(
+            get: { isFrom ? form.fromCorner : form.toCorner },
+            set: { id in form.pickCorner(options.first { $0.id == id }, from: isFrom) })) {
+            Text("Not set").tag(String?.none)
+            ForEach(options) { o in Text(o.label).tag(Optional(o.id)) }
+        }
+        .frame(minHeight: 44)
     }
 }
 
