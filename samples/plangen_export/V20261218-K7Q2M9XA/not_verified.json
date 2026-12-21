@@ -118,93 +118,333 @@
     },
     {
       "kind": "answer",
-      "key": "chimneys[0].reinforced",
+      "key": "chimneys[].reinforced",
       "checklist_item": "RF-3",
       "source": "structure.chimneys.reinforced",
       "record_ids": [
         "CH-1"
       ],
-      "reason": "Not visible without opening the masonry"
+      "reason": "Not visible without opening the masonry",
+      "chimney": {
+        "id": null,
+        "x_ft": 0.2292,
+        "y_ft": 15.2292,
+        "wall_id": "W-4",
+        "position_from": "wall_midpoint"
+      }
     },
     {
       "kind": "answer",
-      "key": "chimneys[1].anchored",
-      "checklist_item": "RF-3",
-      "source": "structure.chimneys.anchored",
-      "record_ids": [
-        "CH-2"
-      ],
-      "reason": "No access to the attic over the garage"
-    },
-    {
-      "kind": "answer",
-      "key": "chimneys[1].position",
-      "checklist_item": "RF-3",
-      "source": "structure.chimneys.position",
-      "record_ids": [
-        "CH-2"
-      ],
-      "reason": "Boxed in between the garage and the house; not clear which wall it stands on"
-    },
-    {
-      "kind": "answer",
-      "key": "chimneys[1].stories",
-      "checklist_item": "RF-3",
-      "source": "structure.chimneys.stories",
-      "record_ids": [
-        "CH-2"
-      ],
-      "reason": "Top hidden by the roof framing; not counted"
-    },
-    {
-      "kind": "answer",
-      "key": "chimneys[0].footing_width_in",
-      "checklist_item": "RF-3",
-      "source": "structure.chimneys.footing_width_in",
-      "record_ids": [
-        "CH-1"
-      ],
-      "reason": "Not visible: below grade"
-    },
-    {
-      "kind": "answer",
-      "key": "chimneys[0].footing_length_in",
+      "key": "chimneys[].footing_length_in",
       "checklist_item": "RF-3",
       "source": "structure.chimneys.footing_length_in",
       "record_ids": [
         "CH-1"
       ],
-      "reason": "Not visible: below grade"
+      "reason": "Not visible: below grade",
+      "chimney": {
+        "id": null,
+        "x_ft": 0.2292,
+        "y_ft": 15.2292,
+        "wall_id": "W-4",
+        "position_from": "wall_midpoint"
+      }
     },
     {
       "kind": "answer",
-      "key": "chimneys[0].footing_depth_in",
+      "key": "chimneys[].footing_width_in",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.footing_width_in",
+      "record_ids": [
+        "CH-1"
+      ],
+      "reason": "Not visible: below grade",
+      "chimney": {
+        "id": null,
+        "x_ft": 0.2292,
+        "y_ft": 15.2292,
+        "wall_id": "W-4",
+        "position_from": "wall_midpoint"
+      }
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[].footing_depth_in",
       "checklist_item": "RF-3",
       "source": "structure.chimneys.footing_depth_in",
       "record_ids": [
         "CH-1"
       ],
-      "reason": "Not visible: below grade"
+      "reason": "Not visible: below grade",
+      "chimney": {
+        "id": null,
+        "x_ft": 0.2292,
+        "y_ft": 15.2292,
+        "wall_id": "W-4",
+        "position_from": "wall_midpoint"
+      }
     },
     {
       "kind": "answer",
-      "key": "chimneys[1].serves",
+      "key": "chimneys[].anchored",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.anchored",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "No access to the attic over the garage",
+      "chimney": {
+        "id": null,
+        "x_ft": null,
+        "y_ft": null,
+        "wall_id": null,
+        "position_from": null,
+        "position_reason": "no point on the plan and no scanned wall to place it on"
+      }
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[].position",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.position",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "Boxed in between the garage and the house; not clear which wall it stands on",
+      "chimney": {
+        "id": null,
+        "x_ft": null,
+        "y_ft": null,
+        "wall_id": null,
+        "position_from": null,
+        "position_reason": "no point on the plan and no scanned wall to place it on"
+      }
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[].stories",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.stories",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "Top hidden by the roof framing; not counted",
+      "chimney": {
+        "id": null,
+        "x_ft": null,
+        "y_ft": null,
+        "wall_id": null,
+        "position_from": null,
+        "position_reason": "no point on the plan and no scanned wall to place it on"
+      }
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[].serves",
       "checklist_item": "RF-3",
       "source": "structure.chimneys.serves",
       "record_ids": [
         "CH-2"
       ],
-      "reason": "Nothing visible is connected to it; owner does not know"
+      "reason": "Nothing visible is connected to it; owner does not know",
+      "chimney": {
+        "id": null,
+        "x_ft": null,
+        "y_ft": null,
+        "wall_id": null,
+        "position_from": null,
+        "position_reason": "no point on the plan and no scanned wall to place it on"
+      }
     },
     {
       "kind": "answer",
-      "key": "chimneys[1].affected_by_work",
+      "key": "chimneys[].affected_by_work",
       "checklist_item": "RF-3",
       "source": "structure.chimneys.affected_by_work",
       "record_ids": [
         "CH-2"
       ],
-      "reason": "Scope does not say if the garage is touched"
+      "reason": "Scope does not say if the garage is touched",
+      "chimney": {
+        "id": null,
+        "x_ft": null,
+        "y_ft": null,
+        "wall_id": null,
+        "position_from": null,
+        "position_reason": "no point on the plan and no scanned wall to place it on"
+      }
+    },
+    {
+      "kind": "answer",
+      "key": "chimneys[].height_above_roof_ft",
+      "checklist_item": "RF-3",
+      "source": "structure.chimneys.height_above_roof_ft",
+      "record_ids": [
+        "CH-2"
+      ],
+      "reason": "Top not visible from the ground",
+      "chimney": {
+        "id": null,
+        "x_ft": null,
+        "y_ft": null,
+        "wall_id": null,
+        "position_from": null,
+        "position_reason": "no point on the plan and no scanned wall to place it on"
+      }
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.post_supports.support_kind",
+      "record_ids": [
+        "PS-3"
+      ],
+      "reason": "Crawl space too low to reach this spot",
+      "hint": "what is under a new post today"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_width_in",
+      "record_ids": [
+        "PS-1"
+      ],
+      "reason": "Not a footing: this spot is over the existing girder",
+      "hint": "footing under a new post: width"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_width_in",
+      "record_ids": [
+        "PS-3"
+      ],
+      "reason": "Crawl space too low to reach this spot",
+      "hint": "footing under a new post: width"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_length_in",
+      "record_ids": [
+        "PS-1"
+      ],
+      "reason": "Not a footing: this spot is over the existing girder",
+      "hint": "footing under a new post: length"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_length_in",
+      "record_ids": [
+        "PS-3"
+      ],
+      "reason": "Crawl space too low to reach this spot",
+      "hint": "footing under a new post: length"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_depth_in",
+      "record_ids": [
+        "PS-1"
+      ],
+      "reason": "Not a footing: this spot is over the existing girder",
+      "hint": "footing under a new post: depth"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_depth_in",
+      "record_ids": [
+        "PS-3"
+      ],
+      "reason": "Crawl space too low to reach this spot",
+      "hint": "footing under a new post: depth"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.foundations.cripple_wall_height_in",
+      "record_ids": [
+        "F-2"
+      ],
+      "reason": "Not measured: stored items in the way",
+      "hint": "cripple wall height"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.foundations.crawl_space_height_in",
+      "record_ids": [
+        "F-2"
+      ],
+      "reason": "Not measured: stored items in the way",
+      "hint": "crawl space height"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.foundations.crawl_space_height_in",
+      "record_ids": [
+        "F-3"
+      ],
+      "reason": "Not applicable: slab on grade",
+      "hint": "crawl space height"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "floorplan.floors.plate_height_ft",
+      "record_ids": [
+        "second"
+      ],
+      "reason": "Insulation covers the top plate in the attic; not reached",
+      "hint": "plate height"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "floorplan.wall_types.stud_spacing_in",
+      "record_ids": [
+        "WT-2"
+      ],
+      "reason": "Studs not visible: drywall on both sides",
+      "hint": "stud spacing"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "floorplan.floors.attic_clear_height_ft",
+      "record_ids": [
+        "first"
+      ],
+      "reason": "Not applicable: second floor above",
+      "hint": "attic clear height"
+    },
+    {
+      "kind": "answer",
+      "key": null,
+      "checklist_item": null,
+      "source": "structure.foundations.slab_moisture_barrier_visible",
+      "record_ids": [
+        "F-1"
+      ],
+      "reason": "Not applicable: crawl space, no slab",
+      "hint": "slab moisture barrier"
     },
     {
       "kind": "wall_thickness",
@@ -218,9 +458,26 @@
       "kind": "wall_line_position",
       "key": null,
       "record_ids": [
-        "B-1"
+        "W-1",
+        "W-2",
+        "W-3",
+        "W-4",
+        "W-5",
+        "W-11",
+        "W-12",
+        "W-13",
+        "W-14"
       ],
-      "reason": "the package does not say whether wall points are on the centreline or on a face; exported as centrelines (assumption)"
+      "reason": "the package does not say whether these walls' points are on the centreline or on a face; exported with wall_line 'unknown'"
+    },
+    {
+      "kind": "framing_position",
+      "key": null,
+      "record_ids": [
+        "RF-1",
+        "FP-6"
+      ],
+      "reason": "Rafters seen from the attic hatch only; where they stop over the plan was not followed"
     }
   ],
   "no_field_path": [
@@ -231,6 +488,94 @@
       "record_id": "RC-1",
       "value": "skip_boards",
       "note": "RC-1; photos IMG_023, IMG_016; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "what is under a new post today",
+      "checklist_item": null,
+      "source": "structure.post_supports.support_kind",
+      "record_id": "PS-1",
+      "value": "girder",
+      "note": "PS-1; photos IMG_019; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "what is under a new post today",
+      "checklist_item": null,
+      "source": "structure.post_supports.support_kind",
+      "record_id": "PS-2",
+      "value": "footing",
+      "note": "PS-2; photos IMG_018; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "footing under a new post: width",
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_width_in",
+      "record_id": "PS-2",
+      "value": 16,
+      "note": "PS-2; photos IMG_018; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "footing under a new post: length",
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_length_in",
+      "record_id": "PS-2",
+      "value": 16,
+      "note": "PS-2; photos IMG_018; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "footing under a new post: depth",
+      "checklist_item": null,
+      "source": "structure.post_supports.footing_depth_in",
+      "record_id": "PS-2",
+      "value": 8,
+      "note": "PS-2; photos IMG_018; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "cripple wall height",
+      "checklist_item": null,
+      "source": "structure.foundations.cripple_wall_height_in",
+      "record_id": "F-1",
+      "value": 0,
+      "note": "F-1; photos IMG_019, IMG_021; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "crawl space height",
+      "checklist_item": null,
+      "source": "structure.foundations.crawl_space_height_in",
+      "record_id": "F-1",
+      "value": 20,
+      "note": "F-1; photos IMG_019, IMG_021; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "plate height",
+      "checklist_item": null,
+      "source": "floorplan.floors.plate_height_ft",
+      "record_id": "first",
+      "value": 8.08,
+      "note": "first; photos none; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "stud spacing",
+      "checklist_item": null,
+      "source": "floorplan.wall_types.stud_spacing_in",
+      "record_id": "WT-1",
+      "value": 16,
+      "note": "WT-1; photos IMG_010; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "attic clear height",
+      "checklist_item": null,
+      "source": "floorplan.floors.attic_clear_height_ft",
+      "record_id": "second",
+      "value": 4.5,
+      "note": "second; photos IMG_016; visit V20261218-K7Q2M9XA"
+    },
+    {
+      "hint": "slab moisture barrier",
+      "checklist_item": null,
+      "source": "structure.foundations.slab_moisture_barrier_visible",
+      "record_id": "F-3",
+      "value": false,
+      "note": "F-3; photos IMG_020; visit V20261218-K7Q2M9XA"
     }
   ]
 }

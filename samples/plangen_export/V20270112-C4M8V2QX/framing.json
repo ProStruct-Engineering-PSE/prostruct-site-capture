@@ -1,0 +1,267 @@
+{
+  "format": "site-capture-plangen-framing",
+  "visit_id": "V20270112-C4M8V2QX",
+  "project_number": "0000000001",
+  "visit_mode": "structure_only",
+  "package_format_version": "0.1",
+  "who": "site-capture",
+  "units": {
+    "positions": "decimal feet, walls frame",
+    "sizes": "decimal inches",
+    "span": "decimal feet"
+  },
+  "direction": "'x' or 'y' (walls frame), or degrees from +x toward +y, clockwise on the page",
+  "frame": "'walls' = the same transform as walls.json; 'sketch' = drawn on a grid with no scan, not to scale, y mirrored only and NOT aligned with the walls",
+  "members": [
+    {
+      "id": "J-1",
+      "type": "joist",
+      "use": "floor",
+      "use_source": "from_member_type",
+      "use_reason": null,
+      "nominal": "2x8",
+      "width_in": 1.5,
+      "depth_in": 7.25,
+      "plies": 1,
+      "spacing_in": 16,
+      "span_ft": 12.1,
+      "direction": "x",
+      "grade_stamp": null,
+      "grade_stamp_reason": "No grade stamp visible",
+      "condition": "good",
+      "member_floor_id": "second",
+      "run_id": "FP-1",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "shape": "area",
+      "frame": "sketch",
+      "points": [
+        {
+          "x_ft": 0.0,
+          "y_ft": 0.0
+        },
+        {
+          "x_ft": 12.0,
+          "y_ft": 0.0
+        },
+        {
+          "x_ft": 12.0,
+          "y_ft": -30.0
+        },
+        {
+          "x_ft": 0.0,
+          "y_ft": -30.0
+        }
+      ],
+      "position_method": "estimated",
+      "bears_on_wall": null,
+      "placed": true,
+      "placed_reason": null,
+      "method": "measured",
+      "photos": [
+        "IMG_014",
+        "IMG_015"
+      ]
+    },
+    {
+      "id": "CJ-1",
+      "type": "ceiling_joist",
+      "use": "ceiling",
+      "use_source": "from_member_type",
+      "use_reason": null,
+      "nominal": "2x6",
+      "width_in": 1.5,
+      "depth_in": 5.5,
+      "plies": 1,
+      "spacing_in": 16,
+      "span_ft": 14.6,
+      "direction": "y",
+      "grade_stamp": null,
+      "grade_stamp_reason": "No grade stamp visible",
+      "condition": "good",
+      "member_floor_id": "second",
+      "run_id": "FP-2",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "shape": "area",
+      "frame": "sketch",
+      "points": [
+        {
+          "x_ft": 0.0,
+          "y_ft": 0.0
+        },
+        {
+          "x_ft": 40.0,
+          "y_ft": 0.0
+        },
+        {
+          "x_ft": 40.0,
+          "y_ft": -30.0
+        },
+        {
+          "x_ft": 0.0,
+          "y_ft": -30.0
+        }
+      ],
+      "position_method": "estimated",
+      "bears_on_wall": null,
+      "placed": true,
+      "placed_reason": null,
+      "method": "measured",
+      "photos": [
+        "IMG_016"
+      ]
+    },
+    {
+      "id": "RF-1",
+      "type": "rafter",
+      "use": "roof",
+      "use_source": "from_member_type",
+      "use_reason": null,
+      "nominal": "2x6",
+      "width_in": 1.5,
+      "depth_in": 5.5,
+      "plies": 1,
+      "spacing_in": 24,
+      "span_ft": 16.2,
+      "direction": "y",
+      "grade_stamp": "DF-L No. 2",
+      "grade_stamp_reason": null,
+      "condition": "fair",
+      "member_floor_id": "second",
+      "run_id": "FP-6",
+      "building_id": "B-1",
+      "floor_id": "second",
+      "shape": "area",
+      "frame": "sketch",
+      "points": null,
+      "position_method": null,
+      "bears_on_wall": null,
+      "placed": false,
+      "placed_reason": "Rafters seen from the attic hatch only; where they stop over the plan was not followed",
+      "method": "measured",
+      "photos": [
+        "IMG_016"
+      ]
+    },
+    {
+      "id": "H-1",
+      "type": "header",
+      "use": null,
+      "use_source": null,
+      "use_reason": "not recorded by the app yet, and the member type does not say",
+      "nominal": "4x10",
+      "width_in": 3.5,
+      "depth_in": 9.25,
+      "plies": 1,
+      "spacing_in": null,
+      "span_ft": 5.5,
+      "direction": "x",
+      "grade_stamp": null,
+      "grade_stamp_reason": "Covered by drywall",
+      "condition": "good",
+      "member_floor_id": "first",
+      "ends": null,
+      "ends_reason": "not recorded by the app yet",
+      "run_id": "FP-3",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "shape": "line",
+      "frame": "sketch",
+      "points": [
+        {
+          "x_ft": 25.0,
+          "y_ft": 0.0
+        },
+        {
+          "x_ft": 30.0,
+          "y_ft": 0.0
+        }
+      ],
+      "position_method": "estimated",
+      "bears_on_wall": null,
+      "placed": true,
+      "placed_reason": null,
+      "method": "estimated",
+      "photos": [
+        "IMG_017"
+      ]
+    },
+    {
+      "id": "P-1",
+      "type": "post",
+      "use": null,
+      "use_source": null,
+      "use_reason": "not recorded by the app yet, and the member type does not say",
+      "nominal": "4x4",
+      "width_in": 3.5,
+      "depth_in": 3.5,
+      "plies": 1,
+      "spacing_in": null,
+      "span_ft": 1.67,
+      "direction": null,
+      "grade_stamp": null,
+      "grade_stamp_reason": "No grade stamp visible",
+      "condition": "fair",
+      "member_floor_id": "first",
+      "run_id": "FP-4",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "shape": "point",
+      "frame": "sketch",
+      "points": [
+        {
+          "x_ft": 12.0,
+          "y_ft": -15.0
+        }
+      ],
+      "position_method": "estimated",
+      "bears_on_wall": null,
+      "placed": true,
+      "placed_reason": null,
+      "method": "measured",
+      "photos": [
+        "IMG_018"
+      ]
+    },
+    {
+      "id": "FP-5",
+      "type": "bearing_wall",
+      "use": null,
+      "use_source": null,
+      "use_reason": "a wall, not a member",
+      "nominal": null,
+      "width_in": null,
+      "depth_in": null,
+      "plies": null,
+      "spacing_in": null,
+      "span_ft": null,
+      "direction": null,
+      "grade_stamp": null,
+      "grade_stamp_reason": "a wall, not a member",
+      "condition": null,
+      "member_floor_id": null,
+      "run_id": "FP-5",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "shape": "line",
+      "frame": "sketch",
+      "points": [
+        {
+          "x_ft": 12.0,
+          "y_ft": 0.0
+        },
+        {
+          "x_ft": 12.0,
+          "y_ft": -30.0
+        }
+      ],
+      "position_method": "estimated",
+      "bears_on_wall": null,
+      "placed": true,
+      "placed_reason": null,
+      "method": "estimated",
+      "photos": []
+    }
+  ]
+}

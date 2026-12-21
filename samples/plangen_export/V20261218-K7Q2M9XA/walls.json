@@ -7,14 +7,15 @@
   "who": "site-capture",
   "units": "decimal feet",
   "axes": {
-    "x": "east (page right)",
-    "y": "south (page down)"
+    "x": "left to right on the page (the package x axis)",
+    "y": "down the page"
   },
-  "origin": "per building: outside face of the westmost and northmost exterior walls",
-  "wall_line": "start/end are the wall centreline; thickness is centred on it",
+  "origin": "per building: outside face of the left and top exterior walls of the plan as drawn",
+  "wall_line": "per wall: 'centreline', 'face' (face_side 'left' or 'right' looking from start to end, as seen on the plan) or 'unknown'",
+  "north": "north_angle_deg is kept in each transform for reference only; the plan is not rotated",
   "assumptions": [
-    "The package does not say whether a wall's start/end points are on its centreline or on one face (a wall scanned from both sides is placed on its centreline, a wall seen from one side on that face; see question Q-13). This export ASSUMES every start/end is the centreline. If a wall was in fact stored on a face, its line and the origin are off by half that wall's thickness.",
-    "The package frame is taken as: y is a quarter turn counter-clockwise from x when seen from above (the same sense in which north_angle_deg is measured)."
+    "Some walls have wall_line 'unknown': the package does not say whether their start/end points are on the centreline or on one face. Only to find the origin, such a wall is treated as if its points were on its centreline. If it was in fact stored on a face, that wall's line (and an origin taken from it) is off by up to half its thickness.",
+    "The package frame is taken as: y is a quarter turn counter-clockwise from x when seen from above. The plan is drawn with the package x axis left to right and is never rotated toward north."
   ],
   "rounding_decimals": 4,
   "transform": [
@@ -22,10 +23,8 @@
       "building_id": "B-1",
       "wall_count": 9,
       "north": {
-        "known": true,
         "north_angle_deg": 90,
-        "rotation_deg_ccw": 0,
-        "north_after_deg_clockwise_from_up": 0.0
+        "use": "reference only: the plan is not rotated toward north"
       },
       "mirror_y": true,
       "translation_ft": {
@@ -54,14 +53,25 @@
       ],
       "formula": "target = matrix * package + translation_ft ; package = inverse_matrix * (target - translation_ft)",
       "origin_from": "outside faces of exterior walls",
-      "west_face_wall_ids": [
+      "left_face_wall_ids": [
         "W-4"
       ],
-      "north_face_wall_ids": [
+      "top_face_wall_ids": [
         "W-3",
         "W-13"
       ],
       "walls_bounded_without_thickness": [
+        "W-14"
+      ],
+      "walls_with_unknown_line": [
+        "W-1",
+        "W-2",
+        "W-3",
+        "W-4",
+        "W-5",
+        "W-11",
+        "W-12",
+        "W-13",
         "W-14"
       ]
     }
@@ -81,8 +91,11 @@
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     },
     {
       "id": "W-2",
@@ -98,8 +111,11 @@
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     },
     {
       "id": "W-3",
@@ -115,8 +131,11 @@
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     },
     {
       "id": "W-4",
@@ -132,8 +151,11 @@
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     },
     {
       "id": "W-5",
@@ -149,8 +171,11 @@
       },
       "thickness_ft": 0.375,
       "thickness_in": 4.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "interior",
-      "status": "to_be_removed"
+      "status": "to_be_removed",
+      "bearing": true
     },
     {
       "id": "W-11",
@@ -166,8 +191,11 @@
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     },
     {
       "id": "W-12",
@@ -183,8 +211,11 @@
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     },
     {
       "id": "W-13",
@@ -200,8 +231,11 @@
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     },
     {
       "id": "W-14",
@@ -217,9 +251,38 @@
       },
       "thickness_ft": null,
       "thickness_in": null,
+      "wall_line": "unknown",
+      "face_side": null,
       "side": "exterior",
-      "status": "existing"
+      "status": "existing",
+      "bearing": null
     }
   ],
-  "walls_reason": null
+  "walls_reason": null,
+  "tape_checks": [
+    {
+      "id": "M-1",
+      "building_id": "B-1",
+      "from_corner": "B-1.SW",
+      "from_corner_source": "parsed_from_text",
+      "from_text": "South-west outside corner",
+      "to_corner": "B-1.SE",
+      "to_corner_source": "parsed_from_text",
+      "to_text": "South-east outside corner",
+      "length_ft": 40.0,
+      "wall_id": "W-1"
+    },
+    {
+      "id": "M-2",
+      "building_id": "B-1",
+      "from_corner": "B-1.SW",
+      "from_corner_source": "parsed_from_text",
+      "from_text": "South-west outside corner",
+      "to_corner": "B-1.NW",
+      "to_corner_source": "parsed_from_text",
+      "to_text": "North-west outside corner",
+      "length_ft": 30.0,
+      "wall_id": "W-4"
+    }
+  ]
 }
