@@ -63,6 +63,9 @@ export interface HubProject {
   serviceScope?: string | null;
   /** HubSpot milestone ("Completed/Done", "Design Phase" ...). Only used to tell finished projects apart. */
   milestone?: string | null;
+  /** Future Hub field: HubSpot's project_description (the client notes), request H-7. Sent to Fable (scrubbed) when
+   *  present; never to the app, a package or a log. */
+  projectDescription?: string | null;
   /** Future Hub field for the job type (request H-3). Used when present. */
   jobType?: string | null;
   [k: string]: unknown;

@@ -9,7 +9,7 @@ import { FakeFable, message, networkError, serverError, testConfig, validOutput 
 
 const SCOPE = "Remove the wall between kitchen and living room; new beam. Unique scope marker 7Q.";
 const input: FableInput = {
-  project_number: "0000000001", job_type: "remodel", city: "Sampletown", scope_summary: SCOPE,
+  project_number: "0000000001", job_type: "remodel", city: "Sampletown", scope_summary: SCOPE, client_notes: null, files_identity: [],
   file_kinds: ["architectural_plans"], plan_gen_site_questions: [{ key: "stage1:Q1", question: "Joists?", answer_fields: ["width_in"] }],
   standard_items: [{ id: "FR-2", section: "Framing", title: "Ceiling joists", how: "form", values: ["width_in"], required: true }],
   package_value_fields: ["width_in"],

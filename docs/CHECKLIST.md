@@ -106,13 +106,63 @@ Merge order, in `Checklist/ChecklistMerge.swift` and `server/src/checklist/merge
 
 Input to Fable: scope of work (emails and phone numbers masked), job type, city only (no street, no client names,
 phones or emails; names inside Hub's scope text can't be removed reliably, see RISKS R-10), file list, plan gen
-questions, and the standard list (so it adds only what is missing). Prompt: `server/src/checklist/prompt.md`, reviewed
-by Utsav.
+questions, and the standard list (so it adds only what is missing). Since 21 Dec 2026 also the project's **files**
+(§4a) and, once Hub sends them, the **client notes** (Hub request H-7; masked like the scope). Prompt:
+`server/src/checklist/prompt.md`, reviewed by Utsav.
 
 When Fable runs: **once per project**, not on every download. The server stores Fable's items per project number and
 job type and reuses them for every engineer until the input above (or the prompt, schema or model) changes; then it
 asks again and replaces them. Loading the project list starts the call in the background, so the items are usually
 ready before the engineer downloads the project. Details: `docs/ARCHITECTURE.md` §8.
+
+## 4a. Fable reads the project's files (spec: "Fable reads the project")
+
+What is sent, in this order, through the engineer's Hub session (the same path as a drawing download):
+
+| Hub file kind | Sent as | Order when a cap is hit |
+|---|---|---|
+| Architectural plans | PDF document | 1st (newest first) |
+| Existing drawings (as-builts, structural plans, topo) | PDF document | 2nd |
+| Plan gen drafts | PDF document | 3rd |
+| Permit documents (plan check, city forms, red marks) | PDF document | 4th |
+| Client photos, survey photos | Image (JPEG, PNG, GIF, WebP; HEIC is skipped) | after all PDFs |
+| Other | never sent | - |
+
+A drawing saved as an image is sent as an image. Each file is named to Fable by its neutral label ("Architectural
+plans 1"), never Hub's file name; the prompt asks Fable to name that label and the sheet in `where` / `why`.
+
+Caps (server settings, all optional; defaults in brackets): `FABLE_FILES` on/off [on], `FABLE_FILES_MAX_PDFS` [6],
+`FABLE_FILES_MAX_PAGES` over all PDFs [60], `FABLE_FILES_MAX_IMAGES` [12], `FABLE_FILES_MAX_FILE_MB` per PDF [10],
+`FABLE_FILES_MAX_IMAGE_MB` per photo [3], `FABLE_FILES_MAX_TOTAL_MB` [15], `FABLE_FILES_FETCH_SEC` [60]. The defaults keep
+one request at about 20 MB after base64, under the 32 MB request limit and far under the 600-page PDF limit.
+
+Rules:
+
+- A file over a cap, not a PDF or supported image, not fetched in time, or failing to download is **skipped**; the
+  checklist never fails because of a file. If no file can be read, Fable runs on the text alone, as before. If Fable
+  fails, the standard list and plan gen questions go out exactly as before (§5).
+- The files are held in memory for that one request only: never written to disk, the store or a log. The log line
+  `checklist.fable_call` carries counts only (`files_pdfs`, `files_pages`, `files_images`, `files_skipped`).
+- Files are read only when Fable is actually called (no stored items for this project). The stored items' key includes
+  every readable file's id + size + Hub `updated_at`, so a new or changed drawing or photo makes Fable run again; a
+  change to a file Fable never reads ("Other") does not.
+- Known limit: when a file fails to download, the items Fable made without it are still stored, and Fable runs again
+  only when something in the project changes.
+
+### Cost note (estimate; check the real numbers in `checklist.fable_call`)
+
+- Anthropic's PDF guide estimates **about 1,500 to 3,000 input tokens per PDF page** (text plus the page as an image),
+  more for dense drawing sheets. A photo is roughly width x height / 750 tokens after the API scales it down, about
+  1,600 tokens at most for a large photo.
+- A typical project (one plan set of about 15 sheets, a few photos): about **25,000 to 55,000 extra input tokens** per
+  Fable call. The worst case at the default caps (60 pages + 12 photos) is about **200,000 to 300,000**.
+- Cost = tokens / 1,000,000 x the Bedrock input price (`FABLE_PRICE_INPUT_PER_MTOK`, from the AWS Bedrock price page;
+  we don't fill it in). For scale only: Anthropic's own list price for Claude Fable 5.2 is $8 per million input tokens,
+  which would make the typical project about $0.20 to $0.45 extra per call; Bedrock's price is what we pay.
+- It is paid **once per project**, not per download: the items are stored and reused until the project changes (a
+  new drawing, a new scope). The warm-up on the project list (`FABLE_WARMUP_MAX` [20] per list load) now also reads
+  files, so the first list load after this change can make up to 20 such calls. Lower `FABLE_FILES_MAX_PAGES` or set
+  `FABLE_FILES=off` to cut cost.
 
 ## 5. If Fable fails
 

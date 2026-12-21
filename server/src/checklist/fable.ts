@@ -18,10 +18,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import AnthropicBedrock from "@anthropic-ai/bedrock-sdk";
 import { APIConnectionError, APIConnectionTimeoutError, APIError } from "@anthropic-ai/sdk";
-import type { Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
+import type { ContentBlockParam, Message, MessageCreateParamsNonStreaming } from "@anthropic-ai/sdk/resources/messages";
 import { repoRoot } from "../contracts.js";
 import { log, scrub } from "../log.js";
 import { apiSchema, outputSchema, validate, type FableOutput } from "./schema.js";
+import { attachedFilesInfo, attachmentBlocks, type FableAttachment } from "./projectFiles.js";
 import type { JobType } from "./types.js";
 
 export const DEFAULT_FABLE_MODEL_ID = "us.anthropic.claude-fable-5-2";
@@ -102,7 +103,13 @@ export interface FableInput {
   job_type: JobType;
   city: string | null;
   scope_summary: string;
+  /** Hub's client notes (HubSpot project_description) once Hub sends them (request H-7), emails and phone numbers
+   *  masked like the scope. null when Hub has none. */
+  client_notes: string | null;
   file_kinds: string[];
+  /** Identity of the project files Fable may read (file id|size|updated_at), for the cache fingerprint only: never
+   *  sent to Fable. */
+  files_identity: string[];
   plan_gen_site_questions: Array<{ key: string; question: string; answer_fields: string[] }>;
   standard_items: Array<{ id: string; section: string; title: string; how: string; values: string[]; required: boolean }>;
   package_value_fields: string[];
@@ -118,12 +125,23 @@ export function systemPrompt(): string {
   return promptCache;
 }
 
-export function buildRequest(input: FableInput, cfg: FableConfig): MessageCreateParamsNonStreaming {
+/**
+ * The request. Without attachments the user message is the JSON text alone, exactly as before files were read. With
+ * attachments, the drawings (PDF document blocks, titled with their neutral label) and photos (image blocks, each after
+ * a "Photo: <label>" line) come first, then the JSON, which lists what is attached under `attached_files`.
+ */
+export function buildRequest(input: FableInput, cfg: FableConfig,
+                             attachments: readonly FableAttachment[] = []): MessageCreateParamsNonStreaming {
+  const { files_identity: _identity, ...sent } = input;
+  const json = (body: object) => `Project to prepare the site checklist for (JSON):\n\n${JSON.stringify(body, null, 2)}`;
+  const content: string | ContentBlockParam[] = attachments.length
+    ? [...attachmentBlocks(attachments), { type: "text", text: json({ ...sent, attached_files: attachedFilesInfo(attachments) }) }]
+    : json(sent);
   return {
     model: cfg.modelId,
     max_tokens: cfg.maxTokens,
     system: systemPrompt(),
-    messages: [{ role: "user", content: `Project to prepare the site checklist for (JSON):\n\n${JSON.stringify(input, null, 2)}` }],
+    messages: [{ role: "user", content }],
     output_config: { effort: cfg.effort, format: { type: "json_schema", schema: apiSchema() } },
   };
 }
@@ -173,9 +191,17 @@ export function readMessage(msg: Message, projectNumber: string): FableResult {
 }
 
 /** One Fable call (plus at most one retry). Never throws. */
+export interface FilesSummary {
+  attached_pdfs: number;
+  attached_pages: number;
+  attached_images: number;
+  skipped: number;
+}
+
 export async function callFable(client: FableClient, cfg: FableConfig, input: FableInput,
-                                ctx: { request_id: string }): Promise<FableResult> {
-  const body = buildRequest(input, cfg);
+                                ctx: { request_id: string }, attachments: readonly FableAttachment[] = [],
+                                files: FilesSummary | null = null): Promise<FableResult> {
+  const body = buildRequest(input, cfg, attachments);
   const lc = { request_id: ctx.request_id, project_number: input.project_number };
   for (let attempt = 1; ; attempt++) {
     const started = Date.now();
@@ -209,6 +235,9 @@ export async function callFable(client: FableClient, cfg: FableConfig, input: Fa
       cache_read_tokens: msg ? usage.cacheRead : null, latency_ms: Date.now() - started,
       stop_reason: msg?.stop_reason ?? null, result: result.ok ? "ok" : result.reason,
       cost_usd: msg ? costUsd(cfg, usage) : null,
+      // Counts only: never file names, labels or bytes.
+      files_pdfs: files?.attached_pdfs ?? 0, files_pages: files?.attached_pages ?? 0,
+      files_images: files?.attached_images ?? 0, files_skipped: files?.skipped ?? 0,
     });
     if (result.ok || attempt >= 2 || error === null || !retryable(error)) return result;
     await new Promise((r) => setTimeout(r, cfg.retryDelayMs));

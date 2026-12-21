@@ -1,6 +1,7 @@
 import { SLACK_BOT_TOKEN, SLACK_CHANNEL_ID, SLACK_WEBHOOK, type SlackTarget } from "./monitor/slack.js";
 import { GOOGLE_CLIENT_ID, type GoogleConfig } from "./auth/google.js";
 import { isProduction } from "./standins.js";
+import { fableFilesSettings } from "./checklist/projectFiles.js";
 // Server configuration. Everything comes from environment variables (see server/README.md and server/.env.example).
 // No secrets in the repo: dev defaults are random per start or obviously fake.
 import { randomBytes, randomInt } from "node:crypto";
@@ -338,6 +339,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
   const fableMode = mode("FABLE_MODE", ["standin", "bedrock"] as const, "standin");
   problems.push(...fableOnceSettings(env).problems);
+  problems.push(...fableFilesSettings(env).problems);
   const qs = questionsSettings(env);
   let questionsMode: QuestionsMode = "sample";
   if (qs.mode === "sample" || qs.mode === "http") questionsMode = qs.mode;

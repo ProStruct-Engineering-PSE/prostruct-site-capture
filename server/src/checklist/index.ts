@@ -13,6 +13,7 @@
 import { AsyncResource } from "node:async_hooks";
 import { type Clock, systemClock } from "../clock.js";
 import { fableOnceSettings, questionsSettings, type FableOnceSettings } from "../config.js";
+import type { ProjectFile } from "../hub/map.js";
 import { log, scrub } from "../log.js";
 import { MemoryStore, type Store } from "../store.js";
 import {
@@ -21,6 +22,9 @@ import {
 } from "./fable.js";
 import { cacheKey, FableCache, fingerprintsOf, listFingerprint } from "./fableCache.js";
 import { fableOutputToItems, mergeChecklist } from "./merge.js";
+import {
+  collectAttachments, eligibleFiles, fableFilesSettings, filesIdentity, type FableFilesSettings, type FileFetcher,
+} from "./projectFiles.js";
 import {
   HttpQuestionSource, SampleQuestionSource, loadQuestions, siteVisitQuestions, type QuestionSource,
   type SiteQuestionSet,
@@ -39,7 +43,16 @@ export interface ChecklistProjectInfo {
   address_city?: string;
   /** Kinds of project files on record (e.g. "architectural_plans"), never file names. */
   file_kinds: string[];
+  /** Hub's client notes (projectDescription, request H-7). Scrubbed like the scope before Fable sees it. */
+  client_notes?: string;
+  /** The project's files (neutral labels, ids, sizes, dates) and a way to read one. With both, Fable reads the
+   *  drawings and photos (projectFiles.ts); without, it gets the file kinds only. */
+  files?: ProjectFile[];
+  fetchFile?: FileFetcher;
 }
+
+/** What the warm-up reads for one project: its files and a way to read one (or, as before, the file kinds only). */
+export type WarmFiles = string[] | { files: ProjectFile[]; fetchFile: FileFetcher };
 
 /** A project as the project list shows it (no file kinds yet), for the warm-up. */
 export interface WarmProject {
@@ -47,6 +60,7 @@ export interface WarmProject {
   job_type: JobType;
   scope_summary: string;
   address_city?: string;
+  client_notes?: string;
 }
 
 export interface ChecklistProvider {
@@ -60,7 +74,7 @@ export interface ChecklistProvider {
    * call of warm() starts at most FABLE_WARMUP_MAX projects. Does nothing with the Fable stand-in or FABLE_WARMUP=off.
    * `fileKinds` reads a project's file kinds (a Hub read); when it fails that project is skipped.
    */
-  warm(projects: WarmProject[], fileKinds: (projectNumber: string) => Promise<string[]>, ctx: { request_id: string }): void;
+  warm(projects: WarmProject[], fileKinds: (projectNumber: string) => Promise<WarmFiles>, ctx: { request_id: string }): void;
   /** Resolves when no warm-up work is queued or running (tests). */
   whenIdle(): Promise<void>;
 }
@@ -84,6 +98,14 @@ export interface ChecklistProviderConfig {
   clock?: Clock;
   /** Default: fableOnceSettings(env) (FABLE_CACHE_MAX, FABLE_WARMUP, FABLE_WARMUP_MAX, FABLE_RETRY_AFTER_SEC). */
   once?: Partial<Omit<FableOnceSettings, "problems">>;
+  /** Default: fableFilesSettings(env) (FABLE_FILES, FABLE_FILES_MAX_*). */
+  files?: Partial<FableFilesSettings>;
+}
+
+/** The files Fable may read for one request: kept in memory only for that request. */
+interface FilesSource {
+  files: ProjectFile[];
+  fetchFile: FileFetcher;
 }
 
 type FableItems =
@@ -117,18 +139,24 @@ export function createChecklistProvider(config: ChecklistProviderConfig = {}): C
 
   const clock = config.clock ?? systemClock;
   const once = { ...fableOnceSettings(env), ...config.once };
+  const filesCfg: FableFilesSettings = { ...fableFilesSettings(env), ...config.files };
   const cache = new FableCache(config.store ?? new MemoryStore(), clock, { max: once.cacheMax, retryAfterMs: once.retryAfterMs });
   const valueFields = [...new Set([...file.items, ...Object.values(file.extras).flat()].flatMap((i) => i!.values))].sort();
 
   /** What Fable is sent, minus the parts that need a Hub or question read. */
-  const baseInput = (projectNumber: string, jobType: JobType, project: { scope_summary: string; address_city?: string },
-                     standard: ChecklistItem[]): Omit<FableInput, "file_kinds" | "plan_gen_site_questions"> => ({
+  const baseInput = (projectNumber: string, jobType: JobType,
+                     project: { scope_summary: string; address_city?: string; client_notes?: string },
+                     standard: ChecklistItem[]): Omit<FableInput, "file_kinds" | "files_identity" | "plan_gen_site_questions"> => ({
     project_number: projectNumber, job_type: jobType, city: project.address_city?.trim() || null,
     scope_summary: scrub(project.scope_summary) as string,
+    // Client notes: masked exactly like the scope (emails, phones, street addresses, web addresses, file names).
+    client_notes: project.client_notes?.trim() ? (scrub(project.client_notes.trim()) as string) : null,
     standard_items: standard.map((s) => ({ id: s.id, section: s.section, title: s.title, how: s.how,
                                            values: s.values, required: s.required })),
     package_value_fields: valueFields,
   });
+  /** Files Fable would read (none when reading files is off): their identity is part of the cache key. */
+  const identityOf = (files: FilesSource | null): string[] => (files && filesCfg.enabled ? filesIdentity(files.files) : []);
   const questionsFor = (set: SiteQuestionSet | null): FableInput["plan_gen_site_questions"] =>
     siteVisitQuestions(set).map((x) => ({ key: x.key, question: x.question, answer_fields: x.answer_fields }));
 
@@ -138,7 +166,7 @@ export function createChecklistProvider(config: ChecklistProviderConfig = {}): C
    * could not be reached, so stored items are not thrown away just because the questions can't be compared.
    */
   async function fableItems(c: FableClient, input: FableInput, questionsDown: boolean,
-                            ctx: { request_id: string }): Promise<FableItems> {
+                            ctx: { request_id: string }, filesSrc: FilesSource | null = null): Promise<FableItems> {
     const fp = fingerprintsOf(fableCfg, input);
     const hit = await cache.get(input.project_number, input.job_type);
     if (hit && hit.fingerprint === fp.fingerprint && (hit.questions_sha256 === fp.questions_sha256 || questionsDown)) {
@@ -150,7 +178,18 @@ export function createChecklistProvider(config: ChecklistProviderConfig = {}): C
     const r = await cache.once<FableItems>(key, async () => {
       let res: FableResult;
       try {
-        res = await callFable(c, fableCfg, input, ctx);
+        // The files are read only now, on a cache miss, and dropped when the call ends. A file problem never stops
+        // the call: Fable then reads what could be fetched, or the text alone.
+        const got = filesSrc && filesCfg.enabled
+          ? await collectAttachments(eligibleFiles(filesSrc.files), filesSrc.fetchFile, filesCfg).catch(() => null)
+          : null;
+        const attachments = got?.attachments ?? [];
+        res = await callFable(c, fableCfg, input, ctx, attachments, got && {
+          attached_pdfs: attachments.filter((a) => a.type === "pdf").length,
+          attached_pages: attachments.reduce((n, a) => n + (a.pages ?? 0), 0),
+          attached_images: attachments.filter((a) => a.type === "image").length,
+          skipped: Object.values(got.skipped).reduce((a, b) => a + b, 0),
+        });
       } catch {
         res = { ok: false, reason: "error", detail: "call threw" };
       }
@@ -219,13 +258,15 @@ export function createChecklistProvider(config: ChecklistProviderConfig = {}): C
           queue.push(AsyncResource.bind(async () => {
             try {
               if (cache.inBackoff(p.project_number)) return;
-              const file_kinds = await fileKinds(p.project_number);
+              const read = await fileKinds(p.project_number);
+              const files = Array.isArray(read) ? null : read;
+              const file_kinds = files ? [...new Set(files.files.map((f) => f.kind))] : read as string[];
               const q = await loadQuestions(source, p.project_number, ctx);
               // Questions can't be read right now: wait for the next list load rather than generate without them.
               if (q.status === "unavailable" && q.reason === "source_error") return;
-              const input: FableInput = { ...base, file_kinds: [...file_kinds],
+              const input: FableInput = { ...base, file_kinds: [...file_kinds], files_identity: identityOf(files),
                                           plan_gen_site_questions: questionsFor(q.status === "ok" ? q.set : null) };
-              const r = await fableItems(c, input, false, ctx);
+              const r = await fableItems(c, input, false, ctx, files);
               if (!r.ok && r.reason !== "backoff") {
                 log("warn", "checklist.fable_failed", { request_id: ctx.request_id, project_number: p.project_number },
                     { error_code: "FABLE_FAILED", reason: r.reason, warmup: true });
@@ -254,11 +295,13 @@ export function createChecklistProvider(config: ChecklistProviderConfig = {}): C
         fable = { status: "standin", schema_version: null, error_code: "FABLE_STANDIN" };
         log("info", "checklist.fable_standin", lc, { error_code: "FABLE_STANDIN", standin: "fable_checklist" });
       } else {
+        const files = project.files && project.fetchFile ? { files: project.files, fetchFile: project.fetchFile } : null;
         const input: FableInput = { ...baseInput(projectNumber, jobType, project, standard),
-                                    file_kinds: [...project.file_kinds], plan_gen_site_questions: questionsFor(set) };
+                                    file_kinds: [...project.file_kinds], files_identity: identityOf(files),
+                                    plan_gen_site_questions: questionsFor(set) };
         let r: FableItems;
         try {
-          r = await fableItems(client, input, q.status === "unavailable" && q.reason === "source_error", ctx);
+          r = await fableItems(client, input, q.status === "unavailable" && q.reason === "source_error", ctx, files);
         } catch {
           r = { ok: false, reason: "error" };
         }
