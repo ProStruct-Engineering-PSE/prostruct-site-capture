@@ -19,6 +19,17 @@ Not merged into `main`; no pull request. Merging into `main` redeploys Render (D
 | PG-8 Samples + docs | done | `samples/plangen_export/<visit>/` for every sample (`tools/plangen_export/samples.py --check` in `make test-tools`); `docs/PLANGEN_HANDOFF.md`; READMEs |
 | PG-9 App records the missing facts | done, NEEDS DEVICE TEST | New optional file `plangen_fields.json` (D-PG-11; v0.1 files unchanged, older reader still accepts): wall line from the scan merge, tape-check corners, member use + beam ends, chimney point; serves as a pick list; origin hint. Schema, validator, on-device check, parity test, sample `V20270119-H6G2P4ND`; the export uses them. App screens compiled on macOS CI only (`docs/DEVICE_TEST.md`, last section) |
 
+CI: `ci` green on every push; `ios-build` (macos-15 and macos-15-intel) green on `dce6db5`, the last commit that
+changes the app (later commits are docs only, which do not start ios-build). `make test` green locally (Swift 762,
+server 248, Python suites). Not tested: the Docker image build (no Docker daemon in the session), the backfill against
+the real bucket (never run against GCS), anything on a device.
+
+Blocker: none for coding. Next: Talha's phone test (`docs/DEVICE_TEST.md`, last section); the lead reads the report
+and decides on merging into `main` (that redeploys Render: the export then starts after every upload); after the
+merge, run `node dist/scripts/plangen-backfill.js --dry-run`, then without `--dry-run`, in the Render shell
+(server/README.md); send Utsav `docs/PLANGEN_HANDOFF.md` and the two sample folders. Open question for Talha/Utsav:
+D-PG-11 (facts in `plangen_fields.json` rather than on the records).
+
 ## v2 merged onto main (branch `claude/site-capture-v2-on-main`, 2026-12-20)
 
 `main` (`0a4c3ef`) + `claude/site-capture-v2` (`d8206f6`), real merge commit `cef5b17`. Details, risks and Talha's phone
