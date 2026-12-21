@@ -21,6 +21,7 @@ import { authRoutes, requireSession } from "./routes/auth.js";
 import { logRoutes } from "./routes/logs.js";
 import { downloadRoute, projectRoutes } from "./routes/projects.js";
 import { resumableRoutes } from "./routes/resumable.js";
+import { hubLinkRoutes } from "./routes/hubLink.js";
 import { visitRoutes } from "./routes/visits.js";
 import { standInsInUse } from "./standins.js";
 import type { StorageBackend } from "./storage/types.js";
@@ -86,7 +87,18 @@ export function createApp(deps: AppDeps): CreatedApp {
       return false;
     }
   };
-  const visits = new VisitService(config, store, deps.storage, clock, alerts, canUseProject);
+  /** Hub's own id (HubSpot record id) for one of this engineer's projects, for the link back; null if unknown. */
+  const hubProjectId = async (engineer: { engineer_id: string }, n: string): Promise<string | null> => {
+    const tokens = await vault.get(engineer.engineer_id);
+    if (!tokens) return null;
+    try {
+      const id = String((await deps.hub.getProject(tokens, n))?.projectId ?? "").trim();
+      return id || null;
+    } catch {
+      return null;
+    }
+  };
+  const visits = new VisitService(config, store, deps.storage, clock, alerts, canUseProject, hubProjectId);
   const resumable = new ResumableService(store, deps.storage, config, clock);
   const projectDeps = {
     config,
@@ -130,6 +142,9 @@ export function createApp(deps: AppDeps): CreatedApp {
   // Routes that carry their own signature (no session), mounted before the JSON parser so PUT bodies stay raw.
   if (deps.storage.routes) app.use(deps.storage.routes());
   app.use(downloadRoute(projectDeps));
+
+  // Design Hub's read-only link back (its own shared key, no engineer session; off unless HUB_LINK_KEY is set).
+  app.use("/v1", hubLinkRoutes({ config, store, clock }));
 
   // Sign-in routes parse their own small bodies (16 KB).
   app.use("/v1", authRoutes({ config, clock, hubAuth: deps.hubAuth, sessions, vault, standInsActive, ...(deps.google !== undefined ? { google: deps.google } : {}) }));

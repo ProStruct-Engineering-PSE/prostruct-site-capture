@@ -33,8 +33,35 @@
 | H-2 | **Answered from Hub's code (please confirm):** site engineers are Hub CPs. `projects_v2` lists the projects the CP's HubSpot contact is associated with under a CP-type label, so projects come from the CRM associations; no extra role or list is needed on our side. Still to confirm: the Hub role (`project_read`) that every CP who does site visits has | Project list | STAND-IN project list with made-up projects |
 | H-3 | A field that says the job type (ADU / garage conversion / addition / remodel) | Pick the standard checklist | Map from `service_type` text (ADU; Addition/Remodel = engineer picks; Load-Bearing Wall Removal = remodel); engineer confirms on the iPad. Hub types with no checklist yet are marked "not set up" (RISKS Q-18) |
 | H-4 | Confirm `GET /v1/cp/all-files/:hsObjectId` returns download URLs for drawings and permits | Offline drawings | Engineer can start without drawings; flagged on screen |
-| H-5 | Later: a way to show "capture package uploaded" on the Hub project | Spec "link back" | `hub_project_link` in the manifest + our server's visit list |
+| H-5 | A way to show "site visit uploaded" on the Hub project (spec: "after upload, the package links to its Design Hub project"). Option A or B below (§3.1) | Spec "link back" | Our side is ready: `hub_project_link` in the manifest, and our server keeps each uploaded visit's Hub project id, visit type, status and package link and serves them read-only at `GET /v1/hub/site-visits` (§3.1) |
 | H-7 | Add `projectDescription` (HubSpot `project_description`, the client notes) to each project in the CP `GET /v1/cp/projects_v2` response, only for projects that CP is on (the list already limits that). Plain text; `null` when empty | Spec "the app pulls ... client notes" and "Fable reads the project": the notes are filled on most projects and often say what the client wants changed | Our server is ready: when the field appears it is masked like the scope (emails, phones, street addresses removed) and sent to Fable only (never to the app, a package or a log). Until then Fable reads the scope, files and photos without the notes. Test: `server/test/checklist-fable-files.test.ts` (client notes) |
+
+### 3.1 Request H-5 for the Hub owner: link each site visit back to its Hub project
+
+We change nothing in the Hub. Two ways the Hub owner could do it; either is fine for us:
+
+- **Option A (small):** after upload, our server adds a link (or a small `site-visit-<visit id>.json`) to the
+  project's Hub folder. This needs a Hub endpoint our server may call to add a file or link to one project, with a
+  service key limited to that. Today no such endpoint exists for us (we call Hub read-only), so the Hub owner would
+  add one and tell us its path and key. Until then we add nothing.
+- **Option B (no write from us):** the Hub shows a **Site visits** list on the project page by calling our read-only
+  endpoint below with the project's number or its own project id. Nothing is written into the Hub by us.
+
+Our endpoint, ready now (tested in `server/test/hub-link.test.ts`):
+
+- `GET /v1/hub/site-visits?project_number=<10 digits>` or `?hub_project_id=<Hub's project id>`
+- Header `Authorization: Bearer <HUB_LINK_KEY>`. `HUB_LINK_KEY` is a shared secret (32+ characters) that Talha sets
+  on Render and gives to the Hub owner; it is never in the repo or `render.yaml`. Not set = the endpoint is off.
+  Off, a missing or a wrong key all answer 404. At most 120 calls a minute per caller.
+- Answer: `{"project_number": "...", "visits": [{"visit_id", "project_number", "hub_project_id", "visit_type"
+  (full | structure_only | verify_drawings), "status" (uploading | uploaded | replaced), "uploaded_at",
+  "replaces", "replaced_by", "package_path", "package_link"}]}`. `package_link` is the manifest's place in our bucket
+  (`gs://<bucket>/<project>/<visit>/manifest.json`), not a signed URL; a link people can click is for the Hub owner
+  and us to agree (for example a page on our server that checks the Hub user).
+- No engineer names or ids, no address, no file names.
+- Proposed contract entry (the lead adds it to `contracts/api/openapi.yaml`; we did not change the contract):
+  `/hub/site-visits: get: security: hubLinkKey (bearer); parameters: project_number | hub_project_id; responses:
+  200 SiteVisitLinks, 400 BAD_REQUEST, 404 NOT_FOUND, 429 RATE_LIMITED`.
 
 ## 4. Storage setup steps for Talha (we create nothing ourselves)
 

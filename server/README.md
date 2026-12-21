@@ -121,6 +121,7 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 | `FABLE_WARMUP` / `FABLE_WARMUP_MAX` | `on` / `20` | Start Fable in the background when a project list is loaded; most projects one list load may start (each is a billed call) |
 | `FABLE_FILES`, `FABLE_FILES_MAX_PDFS` / `_PAGES` / `_IMAGES` / `_FILE_MB` / `_IMAGE_MB` / `_TOTAL_MB`, `FABLE_FILES_FETCH_SEC` | `on`, `6` / `60` / `12` / `10` / `3` / `15`, `60` | Fable reads the project's drawings (PDF) and photos within these caps; over a cap = skipped, never fatal (docs/CHECKLIST.md §4a) |
 | `FABLE_RETRY_AFTER_SEC` | `300` | After a failed Fable call, wait before asking again for that project |
+| `HUB_LINK_KEY` | not set (off) | Secret, 32+ characters: lets Design Hub read `GET /v1/hub/site-visits` (link back, docs/HANDOFF.md §3.1). Set on the host only |
 | `ALERT_MODE` | `log` | `log` (stand-in) or `smtp`; then `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` |
 
 ## Code map

@@ -37,6 +37,14 @@ export interface VisitRecord {
   /** Stuck reasons currently flagged by the monitor sweep (cleared on progress). */
   stuck: string[];
   files: Record<string, FileRecord>;
+  /** Set when the package is finalized: what Design Hub needs to link back to it (GET /v1/hub/site-visits, HANDOFF
+   *  H-5). Absent for visits finalized before this existed. */
+  hub_link?: {
+    /** Hub's own project id (HubSpot record id) from the engineer's Hub list; null when Hub could not be asked. */
+    hub_project_id: string | null;
+    /** The manifest's visit_mode (full when absent). */
+    visit_type: string;
+  };
 }
 
 export interface RefreshRecord {

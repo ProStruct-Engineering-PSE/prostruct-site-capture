@@ -97,6 +97,8 @@ export interface Config {
   fableMode: FableMode;
   /** STAND-IN question_source when "sample". */
   questionsMode: QuestionsMode;
+  /** HUB_LINK_KEY: shared secret Design Hub sends to read GET /v1/hub/site-visits. "" = that endpoint is off. */
+  hubLinkKey: string;
 }
 
 /** Start-up refused: every problem found, each naming the setting (never its value). */
@@ -385,6 +387,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     else google = { iosClientId: gClient, firebaseApiKey: fbKey };
   }
 
+  // Link back to Design Hub (docs/HANDOFF.md H-5): optional; a secret set on the host, never in render.yaml.
+  const hubLinkKey = text("HUB_LINK_KEY");
+  if (hubLinkKey && hubLinkKey.length < 32) problems.push("HUB_LINK_KEY must be at least 32 characters (or not set)");
+
   const dataDir = resolve(text("DATA_DIR") || resolve(serverDir, ".data"));
   const config: Config = {
     nodeEnv,
@@ -424,6 +430,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     slack,
     fableMode,
     questionsMode,
+    hubLinkKey,
   };
   if (problems.length) throw new ConfigError(problems);
   return config;
@@ -479,6 +486,7 @@ export function testConfig(over: Partial<Config> = {}): Config {
     slack: null,
     fableMode: "standin",
     questionsMode: "sample",
+    hubLinkKey: "",
     ...over,
   };
 }
