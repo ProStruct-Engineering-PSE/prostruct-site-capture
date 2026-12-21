@@ -4,8 +4,12 @@ For Utsav (plan generator, psdraft). Agreed on 2026-12-21; the decisions are D-P
 `docs/DECISIONS.md`. Everything here is made from the package; the package itself is unchanged and still the full
 record (photos, scans, voice notes).
 
-Sample output for every sample package (all made up): `samples/plangen_export/<visit id>/`. Start with
-**`samples/plangen_export/V20261218-K7Q2M9XA/`** (a full visit with walls, framing, two chimneys and two tape checks).
+Sample output for every sample package (all made up): `samples/plangen_export/<visit id>/`. Two to start with:
+
+- **`samples/plangen_export/V20270119-H6G2P4ND/`**: a full visit made with the updated app (D-PG-9): wall lines,
+  tape-check corners, chimney points, member use and beam ends are all recorded.
+- **`samples/plangen_export/V20261218-K7Q2M9XA/`**: the same house from an app without those changes (every real
+  package so far): the fallbacks of section 3 ("unknown", corners read from words, chimney at its wall's middle).
 
 ## 1. Where it is and when it is ready
 
@@ -183,8 +187,10 @@ moisture barrier. Tell us the paths and they become answer lines.
 
 ## 3. What is 'unknown' until the app change reaches the engineers
 
-Part 2 of this work (D-PG-9) makes the app record these. Packages made before it (all real ones so far) export the
-fallback; new packages export the recorded value. Nothing in the file shapes changes.
+Part 2 of this work (D-PG-9) makes the app record these, in a new optional package file `plangen_fields.json`
+(`docs/PACKAGE_SCHEMA.md` §4d; the v0.1 files are unchanged). Packages made before it (all real ones so far) export
+the fallback; new packages export the recorded value. Nothing in the export's file shapes changes. Until Talha has
+tested the updated app on a device and it is released to the engineers, expect the fallbacks.
 
 | Field | Until the app records it | After |
 |---|---|---|

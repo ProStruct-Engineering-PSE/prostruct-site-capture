@@ -7,7 +7,8 @@ Read this first. Update it before you finish (status by task ID, blockers, next 
 ## Plan generator hand-off (branch `claude/site-capture-plangen-handoff`, from `main` `e58c57f`, 2026-12-21)
 
 Utsav's approved plan (21 Dec 2026), decisions D-PG-1..10. Description for Utsav: `docs/PLANGEN_HANDOFF.md`.
-**Sample folder for Utsav: `samples/plangen_export/V20261218-K7Q2M9XA/`** (all six samples have one).
+**Sample folders for Utsav: `samples/plangen_export/V20270119-H6G2P4ND/`** (with the app changes) **and
+`samples/plangen_export/V20261218-K7Q2M9XA/`** (today's packages, fallbacks). All seven samples have one.
 Not merged into `main`; no pull request. Merging into `main` redeploys Render (D-DEPLOY-1).
 
 | Task | Status | Note |
@@ -16,7 +17,7 @@ Not merged into `main`; no pull request. Merging into `main` redeploys Render (D
 | PG-1b Backfill | done | `npm run plangen:backfill` / `node dist/scripts/plangen-backfill.js` (server/README.md). Tried on a local bucket only; never run against GCS |
 | PG-2..7 Export format | done | Export manifest (5 fields); no north rotation; `wall_line`; `tape_checks`; `framing.json`; chimneys by id or position; footing all-or-none; serves mapped; facts with no field path listed |
 | PG-8 Samples + docs | done | `samples/plangen_export/<visit>/` for every sample (`tools/plangen_export/samples.py --check` in `make test-tools`); `docs/PLANGEN_HANDOFF.md`; READMEs |
-| PG-9 App records the missing facts | see below | |
+| PG-9 App records the missing facts | done, NEEDS DEVICE TEST | New optional file `plangen_fields.json` (D-PG-11; v0.1 files unchanged, older reader still accepts): wall line from the scan merge, tape-check corners, member use + beam ends, chimney point; serves as a pick list; origin hint. Schema, validator, on-device check, parity test, sample `V20270119-H6G2P4ND`; the export uses them. App screens compiled on macOS CI only (`docs/DEVICE_TEST.md`, last section) |
 
 ## v2 merged onto main (branch `claude/site-capture-v2-on-main`, 2026-12-20)
 
@@ -447,6 +448,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   scan frame for the room scan + v1's keep-awake, live outline updates and test scan). Swift 542, server 231, all
   pass on Linux. The merged room scan screen is compiled on macOS by CI only: NEEDS DEVICE TEST. Round 3 is not in v2.
 - 2026-12-20: v2 merged onto main (branch `claude/site-capture-v2-on-main`): 13 conflicts resolved (main wins), new round 3 + v2 sample, D-V2M-1..3, `docs/V2_MERGE.md`. `make test` green (Swift 750, server 238). Talha's phone test next.
+- 2026-12-21: Plan generator hand-off part 2: app records wall line, tape-check corners, member use/ends, chimney point + serves pick list in `plangen_fields.json` (D-PG-9, D-PG-11); new sample `V20270119-H6G2P4ND`. Swift 762 on Linux.
 - 2026-12-21: Plan generator hand-off part 1 (branch `claude/site-capture-plangen-handoff`): export in the bucket after finalize, agreed format, samples for all six packages, `docs/PLANGEN_HANDOFF.md`, D-PG-1..10.
 
 ## 20 Dec 2026: going live on Render

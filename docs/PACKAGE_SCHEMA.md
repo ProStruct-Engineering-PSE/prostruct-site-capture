@@ -396,6 +396,41 @@ their record (or a note); a note pin has a note and nothing else; an item's `clo
 that are about that item, and only on a `closed_with_reason` item; a `PIN-` ID in `captures` exists; a manifest that
 lists the file must have it, and a file on disk must be listed (the rule for every file); no phone numbers or
 emails in any text. Sample: `samples/packages/0000000001/V20270105-D7W3K9PB/`.
+## 4d. Plan generator facts: `plangen_fields.json` (optional file, D-PG-9, added 2026-12-21)
+
+Facts the plan generator export needs that the v0.1 records have no field for. Like the v2 additions (D-30) they live
+in ONE new file, so every v0.1 file stays exactly v0.1 and a reader that does not know this file still accepts the
+package. Schema: `contracts/package-schema/v2-additions/plangen_fields.schema.json`. A record with no entry means
+"not recorded" (older packages have no file at all). The export reads it (`tools/plangen_export/`,
+`docs/PLANGEN_HANDOFF.md`).
+
+Top level: `format` (`site-capture-plangen-fields`), `format_version` (`0.1`), `project_number`, `visit_id`, and four
+lists; each entry is a record `id` plus its facts, in the order of the records in the package:
+
+| List | Entry | Meaning |
+|---|---|---|
+| `walls` | `id`, `wall_line`, `face_side` | `centreline` (wall seen from both sides in the scan merge) or `face` (seen from one side: the stored line is that face). `face_side` (`left`/`right`, looking from start to end on the plan, seen from above) only, and always, with `face` |
+| `tape_checks` | `id`, `from_corner`, `to_corner` | The corners picked on the plan: `<building>.SW/SE/NW/NE` (outside corners by compass) or `<wall id>.start` / `.end`. Only for `tape_check` measurements |
+| `members` | `id`, `use`, `ends` | `use`: `roof`, `ceiling`, `floor`, `deck`. `ends` (beams, girders, headers only): `{start, end}`, each a wall ID, a post ID, or null = not seen |
+| `chimneys` | `id`, `building_id`, `plan_point` | Where the chimney stands on that building's plan (package frame, decimal feet) |
+
+What a chimney serves stays in the chimney's own `serves` field (a v0.1 words field). From D-PG-9 the app writes one
+of `fireplace_in_use`, `abandoned`, `appliance`, `unknown` there, and any other words go to the chimney's `note`.
+
+```json
+{"format": "site-capture-plangen-fields", "format_version": "0.1", "project_number": "0000000001",
+ "visit_id": "V20270119-H6G2P4ND",
+ "walls": [{"id": "W-1", "wall_line": "face", "face_side": "right"}, {"id": "W-5", "wall_line": "centreline"}],
+ "tape_checks": [{"id": "M-1", "from_corner": "B-1.SW", "to_corner": "B-1.SE"}],
+ "members": [{"id": "H-1", "use": "floor", "ends": {"start": "W-1", "end": "W-1"}}],
+ "chimneys": [{"id": "CH-1", "building_id": "B-1", "plan_point": {"x_ft": -1.0, "y_ft": 15.0}}]}
+```
+
+The validator also checks: every entry names a record of the right kind, once; corners name a real building or wall;
+`ends` only on a beam, girder or header and naming a wall or a post; the chimney's building exists. The on-device
+check (`CaptureCore/PlangenRules.swift`) has the same rules (parity test `PlangenParityTests`). Sample:
+`V20270119-H6G2P4ND`.
+
 ## 5. ID prefixes
 
 `B-` building · `WT-` wall type · `W-` wall · `O-` opening · `R-` room · `J-` joist · `CJ-` ceiling joist · `RF-`

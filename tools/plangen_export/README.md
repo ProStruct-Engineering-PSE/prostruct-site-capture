@@ -58,15 +58,18 @@ package = [[1, 0], [0, -1]] * (target - translation_ft)
 
 ## Fallbacks until the app records a value (D-PG-4..6, D-PG-9)
 
-| Value | Recorded by the app (package field) | Fallback for older packages |
+| Value | Recorded by the app (`plangen_fields.json`, D-PG-11) | Fallback for older packages |
 |---|---|---|
-| Wall line | `walls[].wall_line`, `walls[].face_side` | `unknown` |
-| Tape-check corners | `measurements[].from_corner`, `to_corner` (`B-1.SW`, `W-1.start`) | `corner_from_text`: one compass corner + the word "corner", no "inside"; else null + the words |
-| Chimney point | `chimneys[].plan_point` `{x_ft, y_ft}` (package frame) | Midpoint of `wall_id`'s wall; else null |
-| Chimney serves | `chimneys[].serves` = `fireplace_in_use` / `abandoned` / `appliance` / `unknown` | `map_serves`: mapped only when the words clearly mean one; else `unknown`; the words always in the note |
-| Member use | `members[].use` | rafter = roof, ceiling_joist = ceiling, joist = floor; else null + reason |
-| Beam ends | `members[].ends` `{start, end}` | null + reason |
+| Wall line | `walls[]`: `wall_line`, `face_side` | `unknown` |
+| Tape-check corners | `tape_checks[]`: `from_corner`, `to_corner` (`B-1.SW`, `W-1.start`) | `corner_from_text`: one compass corner + the word "corner", no "inside"; else null + the words |
+| Chimney point | `chimneys[]`: `plan_point` `{x_ft, y_ft}` (package frame) + `building_id` | Midpoint of `wall_id`'s wall; else null |
+| Chimney serves | the chimney's own `serves` = `fireplace_in_use` / `abandoned` / `appliance` / `unknown` | `map_serves`: mapped only when the words clearly mean one; else `unknown`; the words always in the note |
+| Member use | `members[]`: `use` | rafter = roof, ceiling_joist = ceiling, joist = floor; else null + reason |
+| Beam ends | `members[]`: `ends` `{start, end}` | null + reason |
 | Plan generator chimney id | a `site_answers.json` answer with `element_ids` [the chimney] and `field_path`/`path`/`key` containing `chimneys[<id>]` | key `chimneys[].<field>` + `chimney` position object |
+
+`apply_plangen_fields` copies the entries onto the records they name before anything else runs, so every rule reads
+them in one place. The server downloads `plangen_fields.json` with the other JSON files (`INPUT_FILES`).
 
 ## answers.jsonl rules
 

@@ -656,3 +656,25 @@ post test how far off the square was at each zoom.
 - [ ] During a visit, take photos and scan a room: never locks.
 - [ ] Start an upload, lock, wait: the upload finishes while locked.
 
+## Plan generator facts (D-PG-9, added 2026-12-21, NEEDS DEVICE TEST)
+
+Compiled by the macOS build only; never run on a device. Use a made-up project.
+
+1. **Origin hint.** Start a "Check existing drawings" visit, open Building setup: under the corner picker a line says
+   to set x left to right along the drawing. In an "Everything" visit with no drawing opened, the line is not there.
+2. **Wall line.** Scan two rooms that share a wall, then upload. In the bucket (or the local package),
+   `plangen_fields.json` lists the shared wall as `centreline` and the outside walls as `face` with a side.
+   Check one outside wall by eye: the side named is the side the room is on.
+3. **Tape-check corners.** Add a tape check: the card "Corners on the plan" offers the outside corners by compass
+   (when north is set and the house is not turned about 45 degrees) and every wall's start and end. Pick "From" and
+   "To"; empty From/To words fill in. Save, open again: the picks are still there.
+4. **Member.** Add a rafter: "Holds up" already says Roof. Add a beam: "Holds up" is empty, and two pickers ask what
+   each end rests on (walls of that floor, posts, "Not seen"). Save, reopen, check the picks.
+5. **Chimney.** Open the chimney form: "What it serves" is four big choices; "Where it is on the plan" shows the
+   floor plan; tap where the chimney is: a square appears. "Clear the point" removes it. Open an older chimney with
+   words in "serves": the words are shown, and after a pick they are in the note.
+6. Upload, then check `<project>/<visit>/plangen/` in the bucket (server export, D-PG-1): `manifest.json` is there,
+   `walls.json` has the wall lines, `framing.json` the use and ends, `answers.jsonl` the chimney with
+   `"position_from": "plan_point"`.
+
+What to send back: screenshots of steps 3 to 5 on an iPhone and an iPad, and the visit ID.
