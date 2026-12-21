@@ -450,7 +450,10 @@ The app now uses the ProStruct green and logo, and many screens changed. Nothing
 - **U-3 Next step:** each step ends with a green **Next: …** button and "Step n of 10". Walk the whole visit with it.
 - **U-4 Photos:** **Take photo** keeps the camera open: take 3 photos in a row; each shows "Saved – Photo N" and a
   thumbnail; **Done** closes. With camera access turned off for the app, expect **Open Settings**.
-- **U-5 Voice note:** tap once to start (red, with a timer), tap again to save. Holding and releasing also works.
+- **U-5 Voice note (D-SPEC-1):** the button says **Hold to talk**. Hold it and talk: it turns red with a timer and
+  says **Let go to save**; let go and the note is saved. Then a short tap: it starts and says **Tap to stop and save**;
+  tap again to save. Take a photo in a room, record a note within 3 minutes from the bottom bar: the note shows that
+  room and photo. With VoiceOver on, the button reads "Voice note: hold to talk, or tap to start and stop".
   Play a saved note back from **Photos and notes**.
 - **U-6 Delete by mistake:** swipe left on a record in a list → **Delete** asks first. Delete a photo from **Photos and
   notes**: it says where the photo is used. A wall from a scan can't be deleted and says why.
