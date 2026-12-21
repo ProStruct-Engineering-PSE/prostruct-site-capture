@@ -172,7 +172,7 @@ Seen while reading Hub's code (read-only clone). Our server works around each on
 | optional | `FABLE_EFFORT` (`medium`), `FABLE_MAX_TOKENS`, `FABLE_TIMEOUT_MS`, `FABLE_PRICE_INPUT_PER_MTOK`, `FABLE_PRICE_OUTPUT_PER_MTOK`, `FABLE_PRICE_CACHE_READ_PER_MTOK` (from the AWS Bedrock price page; we don't fill prices in) |
 
 | once per project | `FABLE_CACHE_MAX` (`2000`: projects whose Fable items are kept), `FABLE_WARMUP` (`on` / `off`: start Fable in the background when a project list is loaded), `FABLE_WARMUP_MAX` (`20`: most projects one list load may start; `0` = none), `FABLE_RETRY_AFTER_SEC` (`300`: wait after a failed call before asking again for that project) |
-| project files | `FABLE_FILES` (`on`), `FABLE_FILES_MAX_PDFS` (`6`), `FABLE_FILES_MAX_PAGES` (`60`), `FABLE_FILES_MAX_IMAGES` (`12`), `FABLE_FILES_MAX_FILE_MB` (`10`), `FABLE_FILES_MAX_IMAGE_MB` (`3`), `FABLE_FILES_MAX_TOTAL_MB` (`15`), `FABLE_FILES_FETCH_SEC` (`60`). All optional; not in `render.yaml` (the defaults apply). Cost: docs/CHECKLIST.md §4a |
+| project files | `FABLE_FILES` (`on`), `FABLE_FILES_MAX_PDFS` (`6`), `FABLE_FILES_MAX_PAGES` (`60`), `FABLE_FILES_MAX_IMAGES` (`12`), `FABLE_FILES_MAX_FILE_MB` (`10`), `FABLE_FILES_MAX_IMAGE_MB` (`3`), `FABLE_FILES_MAX_TOTAL_MB` (`15`), `FABLE_FILES_FETCH_SEC` (`30`). All optional; not in `render.yaml` (the defaults apply). Cost: docs/CHECKLIST.md §4a |
 
 - Fable is called once per project and job type, then its items are reused from `state.json` until the scope, city,
   file kinds, questions, prompt or model change (`docs/ARCHITECTURE.md` §8). **Cost note:** with `FABLE_WARMUP=on` a

@@ -133,7 +133,7 @@ plans 1"), never Hub's file name; the prompt asks Fable to name that label and t
 
 Caps (server settings, all optional; defaults in brackets): `FABLE_FILES` on/off [on], `FABLE_FILES_MAX_PDFS` [6],
 `FABLE_FILES_MAX_PAGES` over all PDFs [60], `FABLE_FILES_MAX_IMAGES` [12], `FABLE_FILES_MAX_FILE_MB` per PDF [10],
-`FABLE_FILES_MAX_IMAGE_MB` per photo [3], `FABLE_FILES_MAX_TOTAL_MB` [15], `FABLE_FILES_FETCH_SEC` [60]. The defaults keep
+`FABLE_FILES_MAX_IMAGE_MB` per photo [3], `FABLE_FILES_MAX_TOTAL_MB` [15], `FABLE_FILES_FETCH_SEC` [30]. The defaults keep
 one request at about 20 MB after base64, under the 32 MB request limit and far under the 600-page PDF limit.
 
 Rules:

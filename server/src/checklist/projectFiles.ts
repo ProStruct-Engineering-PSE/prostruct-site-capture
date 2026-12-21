@@ -47,7 +47,7 @@ const MB = 1024 * 1024;
 // 600-page PDF limit, and keep the token cost of one call bounded (docs/CHECKLIST.md §4a).
 export const DEFAULT_FABLE_FILES: FableFilesSettings = {
   enabled: true, maxPdfs: 6, maxPages: 60, maxImages: 12, maxFileBytes: 10 * MB, maxImageBytes: 3 * MB,
-  maxTotalBytes: 15 * MB, fetchBudgetMs: 60_000,
+  maxTotalBytes: 15 * MB, fetchBudgetMs: 30_000,
 };
 
 export function fableFilesSettings(env: NodeJS.ProcessEnv): FableFilesSettings & { problems: string[] } {
