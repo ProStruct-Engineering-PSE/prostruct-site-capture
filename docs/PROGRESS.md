@@ -4,6 +4,20 @@ BUILD STATUS: WAITING FOR DEVICE TEST
 
 Read this first. Update it before you finish (status by task ID, blockers, next step, session log).
 
+## Plan generator hand-off (branch `claude/site-capture-plangen-handoff`, from `main` `e58c57f`, 2026-12-21)
+
+Utsav's approved plan (21 Dec 2026), decisions D-PG-1..10. Description for Utsav: `docs/PLANGEN_HANDOFF.md`.
+**Sample folder for Utsav: `samples/plangen_export/V20261218-K7Q2M9XA/`** (all six samples have one).
+Not merged into `main`; no pull request. Merging into `main` redeploys Render (D-DEPLOY-1).
+
+| Task | Status | Note |
+|---|---|---|
+| PG-1 Export written by the server | done | `server/src/plangen/exporter.ts`: after finalize, in the background, 3 tries, `plangen/manifest.json` last, write-once, JSON inputs only, temp folder deleted; `PLANGEN_EXPORT_FAILED` alert (Slack); python3 + export.py in the image (not built locally: no Docker daemon here) |
+| PG-1b Backfill | done | `npm run plangen:backfill` / `node dist/scripts/plangen-backfill.js` (server/README.md). Tried on a local bucket only; never run against GCS |
+| PG-2..7 Export format | done | Export manifest (5 fields); no north rotation; `wall_line`; `tape_checks`; `framing.json`; chimneys by id or position; footing all-or-none; serves mapped; facts with no field path listed |
+| PG-8 Samples + docs | done | `samples/plangen_export/<visit>/` for every sample (`tools/plangen_export/samples.py --check` in `make test-tools`); `docs/PLANGEN_HANDOFF.md`; READMEs |
+| PG-9 App records the missing facts | see below | |
+
 ## v2 merged onto main (branch `claude/site-capture-v2-on-main`, 2026-12-20)
 
 `main` (`0a4c3ef`) + `claude/site-capture-v2` (`d8206f6`), real merge commit `cef5b17`. Details, risks and Talha's phone
@@ -433,6 +447,7 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   scan frame for the room scan + v1's keep-awake, live outline updates and test scan). Swift 542, server 231, all
   pass on Linux. The merged room scan screen is compiled on macOS by CI only: NEEDS DEVICE TEST. Round 3 is not in v2.
 - 2026-12-20: v2 merged onto main (branch `claude/site-capture-v2-on-main`): 13 conflicts resolved (main wins), new round 3 + v2 sample, D-V2M-1..3, `docs/V2_MERGE.md`. `make test` green (Swift 750, server 238). Talha's phone test next.
+- 2026-12-21: Plan generator hand-off part 1 (branch `claude/site-capture-plangen-handoff`): export in the bucket after finalize, agreed format, samples for all six packages, `docs/PLANGEN_HANDOFF.md`, D-PG-1..10.
 
 ## 20 Dec 2026: going live on Render
 

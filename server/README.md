@@ -120,6 +120,9 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 | `FABLE_CACHE_MAX` | `2000` | Fable once per project: most projects whose Fable items are kept in `state.json` (oldest dropped past this) |
 | `FABLE_WARMUP` / `FABLE_WARMUP_MAX` | `on` / `20` | Start Fable in the background when a project list is loaded; most projects one list load may start (each is a billed call) |
 | `FABLE_RETRY_AFTER_SEC` | `300` | After a failed Fable call, wait before asking again for that project |
+| `PLANGEN_EXPORT` | `on` | Plan generator export after every finalize (`docs/PLANGEN_HANDOFF.md`, D-PG-1). `off` only for drills |
+| `PLANGEN_PYTHON` | `python3` | Program that runs `tools/plangen_export/export.py` (in the image) |
+| `PLANGEN_ATTEMPTS` / `PLANGEN_RETRY_MS` | `3` / `30000` | Tries per visit, and the wait before the 2nd try (doubled each time). Then a `PLANGEN_EXPORT_FAILED` alert |
 | `ALERT_MODE` | `log` | `log` (stand-in) or `smtp`; then `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO` |
 
 ## Code map
@@ -134,12 +137,32 @@ All configuration comes from the environment (or `server/.env`). Full list with 
 | `src/storage/` | `StorageBackend`, `GcsStorage` (V4 signed PUT/GET, injected bucket), `LocalFolderStorage` (stand-in) |
 | `src/visits/` | Register, upload URLs, verify, finalize; manifest schema check (ajv, draft 2020-12) |
 | `src/monitor/` | Stuck-visit sweep, alerts (24 h dedupe, digest over 5/h, thresholds from `contracts/errors.json`); `email.ts` SMTP alert sink |
+| `src/plangen/` | Plan generator export after finalize: runs `tools/plangen_export/export.py`, writes `<project>/<visit>/plangen/`, `manifest.json` last; retries and alert (D-PG-1) |
 | `src/ready.ts` | `/ready`: storage check (cached 10 s) and stand-ins |
 | `scripts/` | `npm run check:*`: one connection check each (`docs/HANDOFF.md` §6) |
 | `Dockerfile` | Image build, from the repo root (`docs/DEPLOY.md`) |
 | `src/routes/` | HTTP routes |
 | `src/store.ts` | `Store` interface; `JsonFileStore` (atomic writes) and `MemoryStore` |
 | `src/checklist/` | Checklist provider: standard list, question source (sample / HTTP), Fable on Bedrock, Fable once per project (`fableCache.ts`: stored items, warm-up from the project list) |
+
+## Plan generator export (D-PG-1)
+
+After each finalize the server writes `<project>/<visit>/plangen/` in the bucket (description for Utsav:
+`docs/PLANGEN_HANDOFF.md`). It runs in the background; a failure never touches the upload. Log events
+`plangen.export_written`, `plangen.export_skipped`, `plangen.export_failed`; after the last try an alert
+`PLANGEN_EXPORT_FAILED` goes to Slack. To write it for visits uploaded before this change, or after a failure is fixed:
+
+```bash
+# On Render: open the service's Shell, then
+cd /app/server && node dist/scripts/plangen-backfill.js --dry-run      # list what would be written
+cd /app/server && node dist/scripts/plangen-backfill.js                # write every missing export
+node dist/scripts/plangen-backfill.js --project 0000000001             # one project
+node dist/scripts/plangen-backfill.js --visit V20261218-K7Q2M9XA       # one visit
+# On a Mac with the same settings in server/.env:
+npm run plangen:backfill -- --dry-run
+```
+
+It only adds `plangen/` folders (write-once); a visit that already has `plangen/manifest.json` is skipped.
 
 ## Tests
 
