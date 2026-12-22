@@ -45,7 +45,9 @@ class V01ReaderAttack(unittest.TestCase):
         self.assertEqual(r.returncode, 0, "v0.1-era validator rejects the v2 sample:\n" + r.stdout[-1500:])
 
     def test_v01_era_validator_accepts_v01_samples(self):
-        for name in ("V20261218-K7Q2M9XA", "V20261222-P3R8T2WC", "V20261229-S5N4H8ZD", "V20270105-D7W3K9PB"):
+        # V20270119-H6G2P4ND: plangen_fields.json (D-PG-9) is a new file, so an older reader accepts it too.
+        for name in ("V20261218-K7Q2M9XA", "V20261222-P3R8T2WC", "V20261229-S5N4H8ZD", "V20270105-D7W3K9PB",
+                     "V20270119-H6G2P4ND"):
             r = self.run_v01(V2.parent / name)
             self.assertEqual(r.returncode, 0, r.stdout[-800:])
 

@@ -41,6 +41,31 @@ before Fable; fetch budget 30 s, then Fable up to 120 s): the app's request may 
 server still stores the items and the next download is instant; the warm-up on the project list usually does it
 first. Each file read is one Hub `all-files` call plus the download. Next step: Talha's phone test
 (`docs/DEVICE_TEST.md`, U-5 and the v2 section now on by default in Debug), then his lead decides on merging.
+## Plan generator hand-off (branch `claude/site-capture-plangen-handoff`, from `main` `e58c57f`, 2026-12-21)
+
+Utsav's approved plan (21 Dec 2026), decisions D-PG-1..10. Description for Utsav: `docs/PLANGEN_HANDOFF.md`.
+**Sample folders for Utsav: `samples/plangen_export/V20270119-H6G2P4ND/`** (with the app changes) **and
+`samples/plangen_export/V20261218-K7Q2M9XA/`** (today's packages, fallbacks). All seven samples have one.
+Not merged into `main`; no pull request. Merging into `main` redeploys Render (D-DEPLOY-1).
+
+| Task | Status | Note |
+|---|---|---|
+| PG-1 Export written by the server | done | `server/src/plangen/exporter.ts`: after finalize, in the background, 3 tries, `plangen/manifest.json` last, write-once, JSON inputs only, temp folder deleted; `PLANGEN_EXPORT_FAILED` alert (Slack); python3 + export.py in the image (not built locally: no Docker daemon here) |
+| PG-1b Backfill | done | `npm run plangen:backfill` / `node dist/scripts/plangen-backfill.js` (server/README.md). Tried on a local bucket only; never run against GCS |
+| PG-2..7 Export format | done | Export manifest (5 fields); no north rotation; `wall_line`; `tape_checks`; `framing.json`; chimneys by id or position; footing all-or-none; serves mapped; facts with no field path listed |
+| PG-8 Samples + docs | done | `samples/plangen_export/<visit>/` for every sample (`tools/plangen_export/samples.py --check` in `make test-tools`); `docs/PLANGEN_HANDOFF.md`; READMEs |
+| PG-9 App records the missing facts | done, NEEDS DEVICE TEST | New optional file `plangen_fields.json` (D-PG-11; v0.1 files unchanged, older reader still accepts): wall line from the scan merge, tape-check corners, member use + beam ends, chimney point; serves as a pick list; origin hint. Schema, validator, on-device check, parity test, sample `V20270119-H6G2P4ND`; the export uses them. App screens compiled on macOS CI only (`docs/DEVICE_TEST.md`, last section) |
+
+CI: `ci` green on every push; `ios-build` (macos-15 and macos-15-intel) green on `dce6db5`, the last commit that
+changes the app (later commits are docs only, which do not start ios-build). `make test` green locally (Swift 762,
+server 248, Python suites). Not tested: the Docker image build (no Docker daemon in the session), the backfill against
+the real bucket (never run against GCS), anything on a device.
+
+Blocker: none for coding. Next: Talha's phone test (`docs/DEVICE_TEST.md`, last section); the lead reads the report
+and decides on merging into `main` (that redeploys Render: the export then starts after every upload); after the
+merge, run `node dist/scripts/plangen-backfill.js --dry-run`, then without `--dry-run`, in the Render shell
+(server/README.md); send Utsav `docs/PLANGEN_HANDOFF.md` and the two sample folders. Open question for Talha/Utsav:
+D-PG-11 (facts in `plangen_fields.json` rather than on the records).
 
 ## v2 merged onto main (branch `claude/site-capture-v2-on-main`, 2026-12-20)
 
@@ -472,6 +497,8 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
   pass on Linux. The merged room scan screen is compiled on macOS by CI only: NEEDS DEVICE TEST. Round 3 is not in v2.
 - 2026-12-20: v2 merged onto main (branch `claude/site-capture-v2-on-main`): 13 conflicts resolved (main wins), new round 3 + v2 sample, D-V2M-1..3, `docs/V2_MERGE.md`. `make test` green (Swift 750, server 238). Talha's phone test next.
 - 2026-12-20: Job types in Hub wording on `claude/site-capture-job-types` (D-JT-1..8, `docs/JOB_TYPES.md`): five new job types, Hub mapping, DRAFT deck/retaining wall/legalization items, `optional_for_job_type`, older-app safety header, two new made-up samples. `make test` green (Swift 759, server 240). CI: see the last commit's checks.
+- 2026-12-21: Plan generator hand-off part 2: app records wall line, tape-check corners, member use/ends, chimney point + serves pick list in `plangen_fields.json` (D-PG-9, D-PG-11); new sample `V20270119-H6G2P4ND`. Swift 762 on Linux.
+- 2026-12-21: Plan generator hand-off part 1 (branch `claude/site-capture-plangen-handoff`): export in the bucket after finalize, agreed format, samples for all six packages, `docs/PLANGEN_HANDOFF.md`, D-PG-1..10.
 
 ## 20 Dec 2026: going live on Render
 
@@ -481,3 +508,4 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - 2026-12-21: Spec alignment on `claude/site-capture-spec-align` (SA-1..SA-5): Fable reads drawings and photos,
   hold-to-talk voice notes, 3D scans and video on in Debug/preview, Hub link-back endpoint, `docs/SPEC_TRACE.md`.
   `make test` green on Linux (Swift 757, server 255, Python suites). ci and ios-build: see the report.
+- 2026-12-22: Release 1 on `claude/site-capture-release-1`: job types + spec alignment + plan gen hand-off merged, Utsav's tape-check wall rule (D-PG-12), plan gen sample renumbered to visit 9, date-based test fixed. `make test` green on the Mac. `docs/RELEASE_1.md`.

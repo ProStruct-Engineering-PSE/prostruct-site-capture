@@ -31,12 +31,25 @@ public struct FormSaver {
     public func save<F: RecordForm>(_ form: F, itemIDs: [String] = []) throws -> SaveOutcome {
         let id = form.original?.id ?? form.newID(in: writer.draft)
         let built = try form.build(id: id, stamp: stamp)
-        if let o = form.original, Self.sameContent(o, built) {
+        // D-PG-9: facts kept apart from the record (plangen_fields.json). Written only when they change.
+        let facts = (form as? HasPlangenFacts)?.plangenChanges(id: id) ?? []
+        var probe = writer.draft
+        for c in facts { try c.apply(to: &probe) }
+        let factsChanged = probe.plangen != writer.draft.plangen
+        let recordSame = form.original.map { Self.sameContent($0, built) } ?? false
+        if recordSame && !factsChanged {
             // Nothing to write, but the engineer confirmed this record for these items (e.g. a scanned door): link it.
             if !itemIDs.isEmpty { try markDone(itemIDs, capture: id) }
             return .unchanged(id: id)
         }
+        if recordSame {
+            // Only the facts changed: the record (and a carried value's who/when) stays as it is.
+            for c in facts { try writer.apply(c) }
+            if !itemIDs.isEmpty { try markDone(itemIDs, capture: id) }
+            return .saved(id: id)
+        }
         try writer.apply(F.change(built))
+        if factsChanged { for c in facts { try writer.apply(c) } }
         // A wall type is measured once and applies to every wall of that type: carry a new thickness to its walls.
         if let wallType = built as? Record<WallTypeValues> {
             for change in WallTypes.changesAfterTypeUpdate(wallType, in: writer.draft) { try writer.apply(change) }

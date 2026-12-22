@@ -641,9 +641,40 @@ capture_v2 = v2_schema("capture_v2.json", "capture_v2.json",
                            "notes": {"type": "object", "additionalProperties": PLACEMENT},
                        })
 
-# Files only a v2 package has (docs/PACKAGE_SCHEMA.md §7). Written to v2-additions/, never into v0.1/.
+# plangen_fields.json (D-PG-9): facts the plan generator export needs that the v0.1 records have no field for. A new
+# optional file, like the v2 additions, so every v0.1 file stays exactly v0.1 and older readers accept the package.
+# Each list: record id + facts; a record with no entry = not recorded.
+CORNER = r"^[A-Za-z0-9_-]+\.(SW|SE|NW|NE|start|end)$"
+END_REF = s(r"^(W|P)-[0-9A-Za-z]+$", nullable=True)
+plangen_fields = v2_schema(
+    "plangen_fields.json", "plangen_fields.json",
+    "What the plan generator export needs beyond the v0.1 records (D-PG-9): where each wall's line is (centreline, or "
+    "one face: face_side left or right looking from start to end on the plan), the corners a tape check was taped "
+    "between (<building>.SW/SE/NW/NE or <wall id>.start/.end), what a member holds up (use) and what each end of a "
+    "beam, girder or header bears on (a wall or a post; null = not seen), and a chimney's place on a building's plan. "
+    "Not part of the v2 capture features.",
+    ["format", "format_version", "project_number", "visit_id", "walls", "tape_checks", "members", "chimneys"], {
+        "format": {"const": "site-capture-plangen-fields"}, "format_version": {"const": "0.1"},
+        "project_number": s(PROJECT_NUMBER), "visit_id": s(VISIT_ID),
+        "walls": arr({"type": "object", "additionalProperties": False, "required": ["id", "wall_line"],
+                      "properties": {"id": idref("W"), "wall_line": {"enum": ["centreline", "face"]},
+                                     "face_side": {"enum": ["left", "right"]}}}),
+        "tape_checks": arr({"type": "object", "additionalProperties": False, "required": ["id"],
+                            "properties": {"id": idref("M"), "from_corner": s(CORNER), "to_corner": s(CORNER)}}),
+        "members": arr({"type": "object", "additionalProperties": False, "required": ["id"],
+                        "properties": {"id": idref("(J|CJ|RF|BM|H|G|P|ST)"),
+                                       "use": {"enum": ["roof", "ceiling", "floor", "deck"]},
+                                       "ends": {"type": "object", "additionalProperties": False,
+                                                "required": ["start", "end"],
+                                                "properties": {"start": END_REF, "end": END_REF}}}}),
+        "chimneys": arr({"type": "object", "additionalProperties": False, "required": ["id", "building_id", "plan_point"],
+                         "properties": {"id": idref("CH"), "building_id": idref("B"), "plan_point": POINT}}),
+    })
+
+# Files only a v2 package has (docs/PACKAGE_SCHEMA.md §7), and plangen_fields.json. Written to v2-additions/, never
+# into v0.1/.
 V2_SCHEMAS = {"capture_v2": capture_v2, "mesh": mesh, "video": video, "video_pose_row": video_pose_row,
-              "scan_frames": scan_frames}
+              "scan_frames": scan_frames, "plangen_fields": plangen_fields}
 
 
 def render(obj):

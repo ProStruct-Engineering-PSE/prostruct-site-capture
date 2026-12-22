@@ -36,7 +36,9 @@ DATA_FILES = {"floorplan.json": "floorplan", "structure.json": "structure", "sit
               "measurements.json": "measurements", "checklist.json": "checklist", "site_answers.json": "site_answers"}
 # Files a package may have (added after format 0.1 first shipped). Missing = fine. Checked like the data files
 # when present (schema, project and visit IDs, photo IDs, text).
-OPTIONAL_DATA_FILES = {"drawing_pins.json": "drawing_pins", "framing_plan.json": "framing_plan"}
+OPTIONAL_DATA_FILES = {"drawing_pins.json": "drawing_pins", "framing_plan.json": "framing_plan",
+                       # D-PG-9: facts for the plan generator export (schema in schemas/v2-additions)
+                       "plangen_fields.json": "plangen_fields"}
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 PHONE = re.compile(r"(?<![\w.])(\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\w.])")
 TYPE_MAP = {"object": dict, "array": list, "string": str, "boolean": bool, "null": type(None)}
@@ -340,6 +342,7 @@ def validate(folder: pathlib.Path, questions_path: pathlib.Path | None = None,
     check_checklist(data, manifest, rep)
     check_drawing_pins(data, rep)
     check_framing_plan(data, rep)
+    check_plangen_fields(data, rep)
     v2 = check_v2(folder, manifest, data, photos, notes, schemas, rep)
     for name, obj in v2.items():
         if isinstance(obj, dict) and "project_number" in obj and project and obj["project_number"] != project:
@@ -809,6 +812,74 @@ def check_drawing_pins(data, rep: Report):
                 rep.err(where, f"closed by pin '{c}', which is not in drawing_pins.json")
             elif pin.get("item_id") != iid:
                 rep.err(where, f"closed by pin '{c}', which is about another item ({pin.get('item_id')})")
+
+
+# ---------------------------------------------------------------- plan generator facts (plangen_fields.json, optional)
+
+PLANGEN_CORNER = re.compile(r"^(?P<owner>[A-Za-z0-9_-]+)\.(?P<corner>SW|SE|NW|NE|start|end)$")
+ENDS_TYPES = ("beam", "girder", "header")
+PLANGEN = "plangen_fields.json"
+
+
+def check_plangen_fields(data, rep: Report):
+    """Rules of plangen_fields.json (D-PG-9, docs/PACKAGE_SCHEMA.md §4d): every entry names a record of the right
+    kind, once; face_side only (and always) with wall_line 'face'; corners name a real building or wall; ends only on
+    a beam, girder or header and name a wall or a post; a chimney's building exists. The Swift copy is
+    CaptureCore/PlangenRules.swift; the parity test (PlangenParityTests) keeps the two in step."""
+    pg = data.get("plangen_fields")
+    if not isinstance(pg, dict):
+        return
+    fp, st = data.get("floorplan") or {}, data.get("structure") or {}
+    buildings = {b.get("id") for b in fp.get("buildings", []) if isinstance(b, dict)}
+    walls = {w.get("id") for w in fp.get("walls", []) if isinstance(w, dict)}
+    members = {m.get("id"): m for m in st.get("members", []) if isinstance(m, dict)}
+    posts = {i for i, m in members.items() if m.get("type") == "post"}
+    tapes = {m.get("id") for m in (data.get("measurements") or {}).get("measurements", [])
+             if isinstance(m, dict) and m.get("kind") == "tape_check"}
+    chimneys = {c.get("id") for c in st.get("chimneys", []) if isinstance(c, dict)}
+
+    def entries(key, pool, what):
+        seen = set()
+        for e in pg.get(key, []) if isinstance(pg.get(key), list) else []:
+            if not isinstance(e, dict):
+                continue
+            rid = e.get("id")
+            if rid in seen:
+                rep.err(f"{PLANGEN} {key}", f"{rid} is listed twice")
+            seen.add(rid)
+            if rid not in pool:
+                rep.err(f"{PLANGEN} {key}", f"{rid} is not a {what} in this package")
+                continue
+            yield rid, e
+
+    for rid, e in entries("walls", walls, "wall"):
+        if e.get("wall_line") == "face" and "face_side" not in e:
+            rep.err(f"{PLANGEN} wall {rid}", "wall_line 'face' needs face_side (left or right)")
+        if "face_side" in e and e.get("wall_line") != "face":
+            rep.err(f"{PLANGEN} wall {rid}", "face_side is only for wall_line 'face'")
+    for rid, e in entries("tape_checks", tapes, "tape check"):
+        for key in ("from_corner", "to_corner"):
+            c = PLANGEN_CORNER.match(e.get(key) or "") if isinstance(e.get(key), str) else None
+            if not c:
+                continue                                    # absent, or the schema reports the format
+            if c["corner"] in ("start", "end"):
+                if c["owner"] not in walls:
+                    rep.err(f"{PLANGEN} tape check {rid}", f"{key} names wall {c['owner']}, which does not exist")
+            elif c["owner"] not in buildings:
+                rep.err(f"{PLANGEN} tape check {rid}", f"{key} names building {c['owner']}, which does not exist")
+    for rid, e in entries("members", set(members), "member"):
+        if "ends" not in e:
+            continue
+        if members[rid].get("type") not in ENDS_TYPES:
+            rep.err(f"{PLANGEN} member {rid}", "ends are only for a beam, girder or header")
+            continue
+        for key in ("start", "end"):
+            ref = (e.get("ends") or {}).get(key)
+            if isinstance(ref, str) and ref not in walls and ref not in posts:
+                rep.err(f"{PLANGEN} member {rid}", f"ends.{key} '{ref}' is not a wall or a post in this package")
+    for rid, e in entries("chimneys", chimneys, "chimney"):
+        if e.get("building_id") not in buildings:
+            rep.err(f"{PLANGEN} chimney {rid}", f"building {e.get('building_id')} does not exist")
 
 
 # ---------------------------------------------------------------- framing on the plan (framing_plan.json, optional)

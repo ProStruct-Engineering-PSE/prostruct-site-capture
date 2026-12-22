@@ -1,0 +1,502 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20270119-H6G2P4ND",
+  "members": [
+    {
+      "id": "J-1",
+      "type": "joist",
+      "floor_id": "second",
+      "location": "Over the kitchen",
+      "room_id": "R-1",
+      "nominal": "2x8",
+      "width_in": 1.5,
+      "depth_in": 7.25,
+      "plies": 1,
+      "spacing_in": 16,
+      "span_ft": 12.1,
+      "direction": "x",
+      "species_grade": null,
+      "condition": "good",
+      "condition_note": null,
+      "method": "measured",
+      "method_by_field": {
+        "span_ft": "scan"
+      },
+      "photos": [
+        "IMG_014",
+        "IMG_015"
+      ],
+      "notes": [
+        "NOTE_001"
+      ],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:20:00Z",
+      "null_reasons": {
+        "species_grade": "No grade stamp visible"
+      },
+      "note": null
+    },
+    {
+      "id": "CJ-1",
+      "type": "ceiling_joist",
+      "floor_id": "second",
+      "location": "Attic over the bedroom",
+      "room_id": "R-3",
+      "nominal": "2x6",
+      "width_in": 1.5,
+      "depth_in": 5.5,
+      "plies": 1,
+      "spacing_in": 16,
+      "span_ft": 14.6,
+      "direction": "y",
+      "species_grade": null,
+      "condition": "good",
+      "condition_note": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_016"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:44:00Z",
+      "null_reasons": {
+        "species_grade": "No grade stamp visible"
+      },
+      "note": null
+    },
+    {
+      "id": "RF-1",
+      "type": "rafter",
+      "floor_id": "second",
+      "location": "Whole roof",
+      "room_id": null,
+      "nominal": "2x6",
+      "width_in": 1.5,
+      "depth_in": 5.5,
+      "plies": 1,
+      "spacing_in": 24,
+      "span_ft": 16.2,
+      "direction": "y",
+      "species_grade": "DF-L No. 2",
+      "condition": "fair",
+      "condition_note": "Water stain at the chimney",
+      "method": "measured",
+      "method_by_field": {
+        "species_grade": "seen"
+      },
+      "photos": [
+        "IMG_016"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:45:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "H-1",
+      "type": "header",
+      "floor_id": "first",
+      "location": "Over window O-2",
+      "room_id": "R-2",
+      "nominal": "4x10",
+      "width_in": 3.5,
+      "depth_in": 9.25,
+      "plies": 1,
+      "spacing_in": null,
+      "span_ft": 5.5,
+      "direction": "x",
+      "species_grade": null,
+      "condition": "good",
+      "condition_note": null,
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [
+        "IMG_017"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:24:00Z",
+      "null_reasons": {
+        "species_grade": "Covered by drywall",
+        "spacing_in": "Not applicable: single member"
+      },
+      "note": null
+    },
+    {
+      "id": "P-1",
+      "type": "post",
+      "floor_id": "first",
+      "location": "Crawl space under W-5, mid-length",
+      "room_id": null,
+      "nominal": "4x4",
+      "width_in": 3.5,
+      "depth_in": 3.5,
+      "plies": 1,
+      "spacing_in": null,
+      "span_ft": 1.67,
+      "direction": null,
+      "species_grade": null,
+      "condition": "fair",
+      "condition_note": "Surface rot at the base",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_018"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:30:00Z",
+      "null_reasons": {
+        "direction": "Not applicable: vertical post",
+        "species_grade": "No grade stamp visible",
+        "spacing_in": "Not applicable: single member"
+      },
+      "note": null
+    }
+  ],
+  "foundations": [
+    {
+      "id": "F-1",
+      "type": "crawlspace",
+      "location": "North exterior wall",
+      "wall_ids": [
+        "W-3"
+      ],
+      "footing_width_in": null,
+      "footing_depth_in": null,
+      "stem_wall_height_in": 18,
+      "stem_wall_thickness_in": 6,
+      "crawl_space_height_in": 20,
+      "slab_thickness_in": null,
+      "sill_plate_width_in": 3.5,
+      "sill_plate_depth_in": 1.5,
+      "anchor_bolt_diameter_in": 0.5,
+      "anchor_bolt_spacing_in": 72,
+      "anchor_bolt_edge_distance_in": 1.75,
+      "footing_bars": null,
+      "concrete_strength_psi": null,
+      "sill_species": "df_l",
+      "cripple_wall_height_in": 0,
+      "exterior_grade_above_crawl_in": 6,
+      "slab_moisture_barrier_visible": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_019",
+        "IMG_021"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:31:00Z",
+      "null_reasons": {
+        "footing_width_in": "Not visible: below grade",
+        "footing_depth_in": "Not visible: below grade",
+        "slab_thickness_in": "Not applicable: crawl space",
+        "footing_bars": "Not visible: below grade",
+        "concrete_strength_psi": "No record of the concrete strength on site",
+        "slab_moisture_barrier_visible": "Not applicable: crawl space, no slab"
+      },
+      "note": null
+    },
+    {
+      "id": "F-2",
+      "type": "crawlspace",
+      "location": "Garage side wall (west)",
+      "wall_ids": [
+        "W-4"
+      ],
+      "footing_width_in": null,
+      "footing_depth_in": null,
+      "stem_wall_height_in": null,
+      "stem_wall_thickness_in": null,
+      "crawl_space_height_in": null,
+      "slab_thickness_in": null,
+      "sill_plate_width_in": null,
+      "sill_plate_depth_in": null,
+      "anchor_bolt_diameter_in": 0.5,
+      "anchor_bolt_spacing_in": 48,
+      "anchor_bolt_edge_distance_in": null,
+      "sill_species": null,
+      "cripple_wall_height_in": null,
+      "exterior_grade_above_crawl_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_020"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:33:00Z",
+      "null_reasons": {
+        "footing_width_in": "Not visible: below grade",
+        "footing_depth_in": "Not visible: below grade",
+        "stem_wall_height_in": "Not measured: stored items in the way",
+        "stem_wall_thickness_in": "Not measured: stored items in the way",
+        "crawl_space_height_in": "Not measured: stored items in the way",
+        "slab_thickness_in": "Not applicable: crawl space",
+        "sill_plate_width_in": "Not measured: stored items in the way",
+        "sill_plate_depth_in": "Not measured: stored items in the way",
+        "anchor_bolt_edge_distance_in": "Not measured: stored items in the way",
+        "sill_species": "No grade stamp visible",
+        "cripple_wall_height_in": "Not measured: stored items in the way",
+        "exterior_grade_above_crawl_in": "Not measured: stored items in the way"
+      },
+      "note": null
+    },
+    {
+      "id": "F-3",
+      "type": "slab_on_grade",
+      "location": "Attached garage, slab edge at the garage door",
+      "wall_ids": [],
+      "footing_width_in": 12,
+      "footing_depth_in": 12,
+      "stem_wall_height_in": null,
+      "stem_wall_thickness_in": null,
+      "crawl_space_height_in": null,
+      "slab_thickness_in": 4,
+      "sill_plate_width_in": null,
+      "sill_plate_depth_in": null,
+      "anchor_bolt_diameter_in": null,
+      "anchor_bolt_spacing_in": null,
+      "anchor_bolt_edge_distance_in": null,
+      "footing_bars": "one_no4_top_and_bottom",
+      "concrete_strength_psi": 2500,
+      "concrete_strength_source": "Owner's copy of the 1988 permit drawings, sheet S1 (fictional)",
+      "slab_moisture_barrier_visible": false,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_020"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:37:00Z",
+      "null_reasons": {
+        "stem_wall_height_in": "Not applicable: slab on grade",
+        "stem_wall_thickness_in": "Not applicable: slab on grade",
+        "crawl_space_height_in": "Not applicable: slab on grade",
+        "sill_plate_width_in": "Not visible: garage wall is finished",
+        "sill_plate_depth_in": "Not visible: garage wall is finished",
+        "anchor_bolt_diameter_in": "Not visible: garage wall is finished",
+        "anchor_bolt_spacing_in": "Not visible: garage wall is finished",
+        "anchor_bolt_edge_distance_in": "Not visible: garage wall is finished"
+      },
+      "note": "Bars and the missing moisture barrier seen at a broken corner of the slab edge"
+    }
+  ],
+  "sheathing": [
+    {
+      "id": "SH-1",
+      "wall_ids": [
+        "W-1",
+        "W-2",
+        "W-3",
+        "W-4"
+      ],
+      "material": "horizontal_boards",
+      "thickness_in": 0.75,
+      "seen_at": "Crawl space, inside face of the rim",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_025"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:34:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "hardware": [
+    {
+      "id": "HW-1",
+      "kind": "holddown",
+      "label": null,
+      "wall_id": "W-4",
+      "location": "South-west corner, crawl space",
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_026"
+      ],
+      "notes": [
+        "NOTE_002"
+      ],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:35:00Z",
+      "null_reasons": {
+        "label": "Stamp not readable"
+      },
+      "note": null
+    }
+  ],
+  "chimneys": [
+    {
+      "id": "CH-1",
+      "material": "brick",
+      "plan_width_ft": 2.0,
+      "plan_depth_ft": 3.0,
+      "height_above_roof_ft": 3.5,
+      "condition": "fair",
+      "wall_id": "W-4",
+      "reinforced": null,
+      "anchored": false,
+      "position": "exterior_wall",
+      "stories": 2,
+      "footing_width_in": null,
+      "footing_length_in": null,
+      "footing_depth_in": null,
+      "serves": "fireplace_in_use",
+      "affected_by_work": false,
+      "method": "measured",
+      "method_by_field": {
+        "height_above_roof_ft": "estimated",
+        "anchored": "seen",
+        "position": "seen",
+        "stories": "seen",
+        "serves": "seen",
+        "affected_by_work": "seen"
+      },
+      "photos": [
+        "IMG_024"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:48:00Z",
+      "null_reasons": {
+        "reinforced": "Not visible without opening the masonry",
+        "footing_width_in": "Not visible: below grade",
+        "footing_length_in": "Not visible: below grade",
+        "footing_depth_in": "Not visible: below grade"
+      },
+      "note": "Living room fireplace. Height above roof estimated from the ground with the photo"
+    },
+    {
+      "id": "CH-2",
+      "material": "concrete",
+      "plan_width_ft": 1.33,
+      "plan_depth_ft": 1.33,
+      "height_above_roof_ft": null,
+      "condition": "good",
+      "wall_id": null,
+      "reinforced": true,
+      "anchored": null,
+      "position": null,
+      "stories": null,
+      "footing_width_in": 24,
+      "footing_length_in": 24,
+      "footing_depth_in": 12,
+      "serves": null,
+      "affected_by_work": null,
+      "method": "measured",
+      "method_by_field": {
+        "reinforced": "seen"
+      },
+      "photos": [
+        "IMG_020"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:38:00Z",
+      "null_reasons": {
+        "height_above_roof_ft": "Top not visible from the ground",
+        "anchored": "No access to the attic over the garage",
+        "position": "Boxed in between the garage and the house; not clear which wall it stands on",
+        "stories": "Top hidden by the roof framing; not counted",
+        "serves": "Nothing visible is connected to it; owner does not know",
+        "affected_by_work": "Scope does not say if the garage is touched"
+      },
+      "note": "Precast concrete flue; a bar is visible at a broken corner near the base, footing seen at the slab edge"
+    }
+  ],
+  "roofing": [
+    {
+      "id": "RC-1",
+      "building_id": "B-1",
+      "material": "asphalt_shingle",
+      "layers": 1,
+      "roof_sheathing": "skip_boards",
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_023",
+        "IMG_016"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:46:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "post_supports": [
+    {
+      "id": "PS-1",
+      "location": "North end of wall W-5, at the north exterior wall",
+      "wall_id": "W-5",
+      "support_kind": "girder",
+      "footing_width_in": null,
+      "footing_length_in": null,
+      "footing_depth_in": null,
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_019"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:36:00Z",
+      "null_reasons": {
+        "footing_width_in": "Not a footing: this spot is over the existing girder",
+        "footing_length_in": "Not a footing: this spot is over the existing girder",
+        "footing_depth_in": "Not a footing: this spot is over the existing girder"
+      },
+      "note": null
+    },
+    {
+      "id": "PS-2",
+      "location": "Mid-length of wall W-5, at existing post P-1",
+      "wall_id": "W-5",
+      "support_kind": "footing",
+      "footing_width_in": 16,
+      "footing_length_in": 16,
+      "footing_depth_in": 8,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_018"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:36:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "PS-3",
+      "location": "South end of wall W-5, at the south exterior wall",
+      "wall_id": "W-5",
+      "support_kind": null,
+      "footing_width_in": null,
+      "footing_length_in": null,
+      "footing_depth_in": null,
+      "method": null,
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:37:00Z",
+      "null_reasons": {
+        "support_kind": "Crawl space too low to reach this spot",
+        "footing_width_in": "Crawl space too low to reach this spot",
+        "footing_length_in": "Crawl space too low to reach this spot",
+        "footing_depth_in": "Crawl space too low to reach this spot"
+      },
+      "note": null
+    }
+  ]
+}

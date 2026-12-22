@@ -51,6 +51,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
     case captureVideoUnreadable = "CAPTURE_VIDEO_UNREADABLE"
     case frameTieFailed = "FRAME_TIE_FAILED"
     case relocaliseFailed = "RELOCALISE_FAILED"
+    case plangenExportFailed = "PLANGEN_EXPORT_FAILED"
 
     public enum Retry: String, Sendable { case auto, user, never }
     public enum Alert: String, Sendable { case none, talha, talhaAndUtsav = "talha+utsav" }
@@ -105,6 +106,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .captureVideoUnreadable: return "A video cut off by a crash couldn't be recovered. Your other captures are safe."
         case .frameTieFailed: return "These reference points don't match the plan. Check each point, or tap \"Skip\": the scan is kept without a position."
         case .relocaliseFailed: return "Couldn't find this place in the earlier scan. Tap \"Use reference points\" instead, or \"Skip\"."
+        case .plangenExportFailed: return ""
         }
     }
 
@@ -157,6 +159,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .captureVideoUnreadable: return .never
         case .frameTieFailed: return .user
         case .relocaliseFailed: return .user
+        case .plangenExportFailed: return .auto
         }
     }
 
@@ -209,6 +212,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .captureVideoUnreadable: return .talha
         case .frameTieFailed: return .none
         case .relocaliseFailed: return .none
+        case .plangenExportFailed: return .talha
         }
     }
 
@@ -262,6 +266,7 @@ public enum ErrorCode: String, CaseIterable, Codable, Sendable {
         case .captureVideoUnreadable: return 0
         case .frameTieFailed: return 0
         case .relocaliseFailed: return 0
+        case .plangenExportFailed: return 0
         }
     }
 }

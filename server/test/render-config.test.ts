@@ -43,7 +43,8 @@ test("every sample package's manifest and file paths pass the server's checks (v
   const base = resolve(import.meta.dirname, "../../samples/packages/0000000001");
   const visits = readdirSync(base).filter((n) => n.startsWith("V")).sort();
   assert.deepEqual(visits, ["V20261218-K7Q2M9XA", "V20261218-M3SH8VD2", "V20261222-P3R8T2WC", "V20261229-S5N4H8ZD",
-    "V20270105-D7W3K9PB", "V20270112-C4M8V2QX", "V20270118-DK7P4R2M", "V20270119-RW3T8N6Q"]);
+    "V20270105-D7W3K9PB", "V20270112-C4M8V2QX", "V20270118-DK7P4R2M", "V20270119-H6G2P4ND",
+    "V20270119-RW3T8N6Q"]);
   for (const v of visits) {
     const m = JSON.parse(readFileSync(resolve(base, v, "manifest.json"), "utf8")) as { files: { path: string }[] };
     assert.deepEqual(manifestSchemaErrors(m), [], v);

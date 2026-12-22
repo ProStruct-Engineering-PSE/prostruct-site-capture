@@ -17,6 +17,7 @@ import { HubUnavailableError } from "./hub/types.js";
 import type { HubAuth, HubClient } from "./hub/types.js";
 import { Alerts, type AlertSink } from "./monitor/alerts.js";
 import { Monitor } from "./monitor/sweep.js";
+import { PlangenExporter, type ExportRunner } from "./plangen/exporter.js";
 import { authRoutes, requireSession } from "./routes/auth.js";
 import { logRoutes } from "./routes/logs.js";
 import { downloadRoute, projectRoutes } from "./routes/projects.js";
@@ -40,6 +41,8 @@ export interface AppDeps {
   alertSink: AlertSink;
   /** Google sign-in; by default built from config.google (docs/GOOGLE_SIGNIN.md). Tests pass a fake. */
   google?: GoogleSignIn | null;
+  /** Tests only: how the plan generator export is run (default: python3 tools/plangen_export/export.py). */
+  plangenRunner?: ExportRunner;
 }
 
 export interface CreatedApp {
@@ -50,6 +53,8 @@ export interface CreatedApp {
   visits: VisitService;
   /** v2 resumable upload sessions. */
   resumable: ResumableService;
+  /** The plan generator export after finalize; null when PLANGEN_EXPORT=off. */
+  plangen: PlangenExporter | null;
   /** Stand-ins shown in /health and in each session (contract list + what this server runs). */
   standInsActive: () => string[];
   /** Stand-ins this server's own parts run (for the production guard). */
@@ -98,7 +103,12 @@ export function createApp(deps: AppDeps): CreatedApp {
       return null;
     }
   };
-  const visits = new VisitService(config, store, deps.storage, clock, alerts, canUseProject, hubProjectId);
+  const plangen = config.plangenExport === "on"
+    ? new PlangenExporter(deps.storage, alerts, { python: config.plangenPython, attempts: config.plangenAttempts, retryMs: config.plangenRetryMs },
+      deps.plangenRunner)
+    : null;
+  const visits = new VisitService(config, store, deps.storage, clock, alerts, canUseProject, hubProjectId,
+    plangen ? (v) => void plangen.schedule(v) : undefined);
   const resumable = new ResumableService(store, deps.storage, config, clock);
   const projectDeps = {
     config,
@@ -177,5 +187,5 @@ export function createApp(deps: AppDeps): CreatedApp {
     }),
   );
 
-  return { app, monitor, alerts, sessions, visits, resumable, standInsActive, runtimeStandIns };
+  return { app, monitor, alerts, sessions, visits, resumable, plangen, standInsActive, runtimeStandIns };
 }

@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prostruct.example/site-capture/package/v2-additions/plangen_fields.json",
+  "title": "plangen_fields.json",
+  "description": "What the plan generator export needs beyond the v0.1 records (D-PG-9): where each wall's line is (centreline, or one face: face_side left or right looking from start to end on the plan), the corners a tape check was taped between (<building>.SW/SE/NW/NE or <wall id>.start/.end), what a member holds up (use) and what each end of a beam, girder or header bears on (a wall or a post; null = not seen), and a chimney's place on a building's plan. Not part of the v2 capture features. Optional v2 addition. DRAFT until Utsav confirms.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "format_version",
+    "project_number",
+    "visit_id",
+    "walls",
+    "tape_checks",
+    "members",
+    "chimneys"
+  ],
+  "properties": {
+    "format": {
+      "const": "site-capture-plangen-fields"
+    },
+    "format_version": {
+      "const": "0.1"
+    },
+    "project_number": {
+      "type": "string",
+      "pattern": "^[0-9]{10}$"
+    },
+    "visit_id": {
+      "type": "string",
+      "pattern": "^V[0-9]{8}-[0-9A-HJKMNP-TV-Z]{8}$"
+    },
+    "walls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "wall_line"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^W-[0-9A-Za-z]+$"
+          },
+          "wall_line": {
+            "enum": [
+              "centreline",
+              "face"
+            ]
+          },
+          "face_side": {
+            "enum": [
+              "left",
+              "right"
+            ]
+          }
+        }
+      }
+    },
+    "tape_checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^M-[0-9A-Za-z]+$"
+          },
+          "from_corner": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+\\.(SW|SE|NW|NE|start|end)$"
+          },
+          "to_corner": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]+\\.(SW|SE|NW|NE|start|end)$"
+          }
+        }
+      }
+    },
+    "members": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(J|CJ|RF|BM|H|G|P|ST)-[0-9A-Za-z]+$"
+          },
+          "use": {
+            "enum": [
+              "roof",
+              "ceiling",
+              "floor",
+              "deck"
+            ]
+          },
+          "ends": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "start",
+              "end"
+            ],
+            "properties": {
+              "start": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(W|P)-[0-9A-Za-z]+$"
+              },
+              "end": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "pattern": "^(W|P)-[0-9A-Za-z]+$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "chimneys": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "building_id",
+          "plan_point"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^CH-[0-9A-Za-z]+$"
+          },
+          "building_id": {
+            "type": "string",
+            "pattern": "^B-[0-9A-Za-z]+$"
+          },
+          "plan_point": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "x_ft",
+              "y_ft"
+            ],
+            "properties": {
+              "x_ft": {
+                "type": "number"
+              },
+              "y_ft": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

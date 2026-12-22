@@ -71,7 +71,8 @@ final class ReviewFixTests: XCTestCase {
         let s = try store.create(try sampleDraft())
         for path in try sampleBinaries() { try s.importFile(from: samplePackage.appendingPathComponent(path), to: path) }
         try s.apply(.seal(endedAt: "2026-12-18T18:01:00Z"))
-        let c1 = try startCorrection(from: s, newVisitID: "V20261222-P3R8T2WC", in: store)
+        // A fixed start, so the fixed seal time below is never before it (the default start is the real clock).
+        let c1 = try startCorrection(from: s, newVisitID: "V20261222-P3R8T2WC", in: store, startedAt: "2026-12-22T16:00:00Z")
         try c1.apply(.setArrival(gps: c1.draft.arrivalGPS ?? GPSFix(lat: 37, lon: -122, accuracyM: 5), nullReason: nil,
                                  at: "2026-12-22T16:02:00Z"))
         try c1.apply(.seal(endedAt: "2026-12-22T16:20:00Z"))

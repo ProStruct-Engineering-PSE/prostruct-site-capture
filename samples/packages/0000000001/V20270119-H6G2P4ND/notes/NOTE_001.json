@@ -1,0 +1,15 @@
+{
+  "format_version": "0.1",
+  "id": "NOTE_001",
+  "audio_file": "notes/NOTE_001.m4a",
+  "recorded_at": "2027-01-19T17:21:00Z",
+  "recorded_by": "ENG-0007",
+  "duration_s": 6.2,
+  "room_id": "R-1",
+  "photo_id": "IMG_014",
+  "checklist_item_id": "FR-1",
+  "transcript": "Joists over the kitchen are two by eight at sixteen inches.",
+  "locale": "en-US",
+  "null_reasons": {},
+  "carried_from_visit": null
+}

@@ -1,147 +1,86 @@
 # Plan generator export
 
-`export.py` reads one capture package and writes it in the plan generator's conventions: the walls in its
-coordinate frame, and the captured facts that have a plan generator field path as answer lines. It changes nothing
-in the package. Python 3.10+, standard library only, no network.
+`export.py` reads one capture package and writes it in the plan generator's conventions: the walls and the existing
+framing in its coordinate frame, and the captured facts that have a plan generator field path as answer lines. It
+changes nothing in the package. Python 3.10+, standard library only, no network.
+
+**Status: agreed with Utsav on 2026-12-21** (D-PG-1 to D-PG-10 in `docs/DECISIONS.md`). The full description for the
+plan generator side, with every field and an example, is **`docs/PLANGEN_HANDOFF.md`**. This file is for us.
 
 ```
 python3 tools/plangen_export/export.py <package folder> --out <folder>
 python3 tools/plangen_export/export.py <package folder> --out <folder> --check     # write nothing; fail on a difference
 python3 tools/plangen_export/export.py <package folder> --out <folder> --checklist <checklist file>
+python3 tools/plangen_export/samples.py [--check]       # every sample package -> samples/plangen_export/<visit id>/
 ```
 
 Exit code: `0` done, `1` `--check` found a difference, `2` the package could not be read (no `manifest.json`, bad
-JSON) or the checklist file is wrong. The same package always gives the same bytes (no clock, fixed rounding), so
-the sample output in `samples/plangen_export/V20261218-K7Q2M9XA/` is checked by `make test-tools`.
+JSON) or the checklist file is wrong. The same package always gives the same bytes (no clock, fixed rounding), so the
+stored sample output is checked by `make test-tools`, and the server can retry safely.
 
-**Status: draft, not agreed with the plan generator's owner.** The shapes below follow what the product owner
-wrote. The open points are questions `Q-EXP-1` to `Q-EXP-8` in `docs/RISKS_AND_QUESTIONS.md`.
+## Who runs it
 
-The output never holds the address, the GPS position or a person's name. It does hold the engineer's own reasons
-("Not visible: below grade") and free-text values (what a chimney serves), as the package does.
+- **Our server**, after every finalize (`server/src/plangen/exporter.ts`): downloads only the JSON files listed in
+  `INPUT_FILES` into a temp folder, runs this script as a child process (`python3 -I export.py ... --checklist
+  shared/checklists/standard-v0.1.json`), uploads `OUTPUT_FILES` to `<project>/<visit>/plangen/` in that order
+  (`manifest.json` last), deletes the temp folder. Retries, logs, Slack alert: D-PG-1, `server/README.md`.
+- **`npm run plangen:backfill`** (in `server/`) for visits already in the bucket.
+- **By hand**, for a package folder on disk.
+
+`INPUT_FILES` and `OUTPUT_FILES` exist in this script and in `exporter.ts`; a server test keeps them equal.
 
 ## What it writes
 
 | File | What |
 |---|---|
-| `walls.json` | Every wall as centreline start/end + thickness, with the transform used |
-| `answers.jsonl` | One line per captured fact that has a field path |
-| `not_verified.json` | Facts that are null (with the reason), conflicts, and captured values with no field path |
+| `walls.json` | Every wall: start/end, thickness, `wall_line` (`centreline` / `face` + `face_side` / `unknown`), the transform used per building, and `tape_checks` |
+| `framing.json` | Every member of `structure.json` and every run of `framing_plan.json`, with `use`, `ends`, `direction`, `grade_stamp`, points in the walls frame, `placed` |
+| `answers.jsonl` | One line per captured fact that has a field path (`plangen_map` in the checklist file, plus the agreed chimney fields) |
+| `not_verified.json` | Facts that are null (with the reason), conflicts, positions not known, and values with no field path yet |
 | `EXPORT_README.md` | What was done for this package, in plain English, with the transform as a formula |
+| `manifest.json` | `project_number`, `visit_id`, `replaces`, `visit_mode`, `date` only |
 
-## (a) Walls
+## The walls frame (D-PG-3)
 
-**From** (the package, `docs/PACKAGE_SCHEMA.md` §2): one origin per building, x and y described in words,
-`north_angle_deg` = angle from our x axis to true north, counter-clockwise.
+Package: one origin per building, y a quarter turn counter-clockwise from x seen from above (y up on the plan).
+Export: x left to right, y down the page, origin at the outside face of the left and top walls. Per building:
 
-**To** (the plan generator): decimal feet, x east, y south, origin at the outside face of the west and north walls.
-
-```
-   package (example: x east, y north)          export (x east, y SOUTH)
-
-   y                                           (0,0)----------------------> x
-   ^   +----------------+                        |  outside face of the north wall on y = 0
-   |   |   north wall   |                        |   +----------------+
-   |   |                |                        |   |   north wall   |
-   |   |   south wall   |                        |   |                |
-   |   +----------------+                        |   |   south wall   |
-   +------------------------> x                  v   +----------------+
- (0,0)                                           y   ^ outside face of the west wall on x = 0
-```
-
-Per building, in this order, the same for every floor of that building:
-
-1. **Rotate** by a whole number of quarter turns (0, 90, 180 or 270 degrees counter-clockwise), the one that brings
-   north closest to "up the page". Houses are rarely square to true north, so the rest is not rotated away (that
-   would put every wall at a slant); it is reported as `north_after_deg_clockwise_from_up` (between -45 and 45).
-   **If north is not known** (`north_angle_deg` is null): no rotation, the transform says so, and "north direction"
-   is listed in `not_verified.json` with the package's reason. x is then not known to be east.
-2. **Mirror y**, so y grows down the page (south).
-3. **Move** so that the smallest x and the smallest y over the outside faces of the exterior walls are 0. The outside
-   face is found from each wall's outline: its centreline moved half its thickness to each side, along the wall's own
-   normal (the direction square to the wall), so a wall at an angle is bounded correctly. If a building has no
-   exterior wall, all its walls are used and the transform says so.
-
-The transform block gives this as one formula and its inverse, with whole-number matrices:
+1. **No rotation.** `north_angle_deg` is copied for reference only.
+2. **Mirror y**, so y grows down the page. (The plan as seen is not mirrored, so left/right of a wall stay the same.)
+3. **Move** so the smallest x and y over the outside faces of the exterior walls are 0. A wall's outline is its line
+   plus its thickness: half to each side for `centreline` (and, as an assumption, for `unknown`), wholly on the far
+   side of the line for `face`. If a building has no exterior wall, all its walls are used.
 
 ```
-target  = matrix * package + translation_ft
-package = inverse_matrix * (target - translation_ft)
+target  = [[1, 0], [0, -1]] * package + translation_ft
+package = [[1, 0], [0, -1]] * (target - translation_ft)
 ```
 
-Numbers are rounded to 4 decimals (about 1/800 inch). `thickness_in` is copied as it is; `thickness_ft` is
-`thickness_in / 12`, rounded.
+## Fallbacks until the app records a value (D-PG-4..6, D-PG-9)
 
-```json
-{"id": "W-1", "building_id": "B-1", "floor_id": "first", "start": {"x_ft": 0.2292, "y_ft": 30.2292},
- "end": {"x_ft": 40.2292, "y_ft": 30.2292}, "thickness_ft": 0.4583, "thickness_in": 5.5,
- "side": "exterior", "status": "existing"}
-```
+| Value | Recorded by the app (`plangen_fields.json`, D-PG-11) | Fallback for older packages |
+|---|---|---|
+| Wall line | `walls[]`: `wall_line`, `face_side` | `unknown` |
+| Tape-check corners | `tape_checks[]`: `from_corner`, `to_corner` (`B-1.SW`, `W-1.start`) | `corner_from_text`: one compass corner + the word "corner", no "inside"; else null + the words |
+| Chimney point | `chimneys[]`: `plan_point` `{x_ft, y_ft}` (package frame) + `building_id` | Midpoint of `wall_id`'s wall; else null |
+| Chimney serves | the chimney's own `serves` = `fireplace_in_use` / `abandoned` / `appliance` / `unknown` | `map_serves`: mapped only when the words clearly mean one; else `unknown`; the words always in the note |
+| Member use | `members[]`: `use` | rafter = roof, ceiling_joist = ceiling, joist = floor; else null + reason |
+| Beam ends | `members[]`: `ends` `{start, end}` | null + reason |
+| Plan generator chimney id | a `site_answers.json` answer with `element_ids` [the chimney] and `field_path`/`path`/`key` containing `chimneys[<id>]` | key `chimneys[].<field>` + `chimney` position object |
 
-```json
-{"building_id": "B-1", "wall_count": 9,
- "north": {"known": true, "north_angle_deg": 90, "rotation_deg_ccw": 0, "north_after_deg_clockwise_from_up": 0.0},
- "mirror_y": true, "translation_ft": {"x": 0.2292, "y": 30.2292},
- "matrix": [[1, 0], [0, -1]], "inverse_matrix": [[1, 0], [0, -1]],
- "origin_from": "outside faces of exterior walls",
- "west_face_wall_ids": ["W-4"], "north_face_wall_ids": ["W-3", "W-13"],
- "walls_bounded_without_thickness": ["W-14"]}
-```
+`apply_plangen_fields` copies the entries onto the records they name before anything else runs, so every rule reads
+them in one place. The server downloads `plangen_fields.json` with the other JSON files (`INPUT_FILES`).
 
-Things it does not guess:
+## answers.jsonl rules
 
-- **Centreline or face.** The package does not say whether a wall's points are on its centreline or on one face.
-  The app puts a wall scanned from both sides on its centreline and a wall seen from one side on that face
-  (question Q-13); the sample package puts its exterior walls on the outside face. The export **assumes centreline
-  for every wall**, says so in `walls.json` (`assumptions`), in `EXPORT_README.md` and in `not_verified.json`
-  (`wall_line_position`). Where a wall was really stored on a face, its line and the origin are off by half that
-  wall's thickness (2 3/4 in for a 5 1/2 in wall). See `Q-EXP-2`.
-- **Unknown thickness.** The wall stays in the list with `thickness_ft: null`, is listed in `not_verified.json`, and
-  is bounded by its centreline only when the origin is found (named in `walls_bounded_without_thickness`).
-- **Angled corners.** Where two walls meet at an angle that is not square, the pointed tip of the corner is not added
-  to the outline.
-- **No walls** (a structure-only visit, or a package without `floorplan.json`): `walls: []` and `walls_reason` says why.
-- A wall without a usable start or end point is left out and listed in `not_verified.json`.
-
-Openings, rooms, floor levels and framing positions are not exported yet.
-
-## (b) answers.jsonl
-
-Driven only by `plangen_map` in the checklist file (`shared/checklists/standard-v0.1.json`, see
-`docs/CHECKLIST.md` §7). No path is written in the tool. For each map entry that has a `path`, and each record in
-that package list:
-
-```json
-{"step": 1, "key": "materials.sill_species", "status": "change", "value": "df_l", "note": "F-1; photos IMG_019, IMG_021; visit V20261218-K7Q2M9XA", "who": "site-capture"}
-```
-
-- `key` is always a field path. A question id (`stage1:Q5`) is never written; a checklist file that has one as a
-  path is refused.
-- `value` is in Site Capture's own words (`df_l`, `one_no4_top_and_bottom`, `brittle_other`). Nothing is translated
-  into guessed plan generator words (`Q-EXP-3`).
-- `note`: the record ID(s), the record's photo IDs, the visit ID, and "carried from visit ..." for a value taken
-  over from an earlier visit.
-- `step` is always 1 and `status` always `change`, as the product owner wrote it (`Q-EXP-5`).
-- `chimneys[].x` becomes `chimneys[0].x`, `chimneys[1].x`: the number is the chimney's place in the package,
-  starting at 0 (`Q-EXP-4`).
-- **Several records, one path** (two foundations, one `existing_footings.width_in`): if all values are equal, one
-  line naming every record. If they differ, **no line**: the key goes to `not_verified.json` as
-  `conflict: differs between F-1 and F-3` with each value. The export never picks one. A record whose value is null
-  does not make a conflict; it is listed as not verified next to the line from the other records.
-
-## not_verified.json
-
-```json
-{"not_verified": [
-   {"kind": "answer", "key": "existing_footings.width_in", "checklist_item": "FN-1",
-    "source": "structure.foundations.footing_width_in", "record_ids": ["F-1"], "reason": "Not visible: below grade"},
-   {"kind": "wall_thickness", "key": null, "record_ids": ["W-14"], "reason": "Wall type not confirmed"}],
- "no_field_path": [
-   {"hint": "roof panel type", "checklist_item": "RF-1", "source": "structure.roofing.roof_sheathing",
-    "record_id": "RC-1", "value": "skip_boards", "note": "RC-1; photos IMG_023, IMG_016; visit V20261218-K7Q2M9XA"}]}
-```
-
-`kind` is one of `answer`, `conflict`, `north_direction`, `wall_thickness`, `wall_line_position`, `wall_position`.
+- Keys come from `plangen_map` in the checklist file (`shared/checklists/standard-v0.1.json`); a question id as a path
+  is refused. Chimney fields add `plan_width_in`, `plan_depth_in` (from `_ft` x 12), `height_above_roof_ft` and
+  `condition`. Footing length/width/depth: all three or none.
+- Values in our words. `note`: record ids, photo ids, visit id, "carried from visit ..." for carried values.
+- `step` 1, `status` `change`.
+- Several records, one path: equal values = one line naming every record; different values = no line, a conflict.
+- `NO_FIELD_PATH_YET` (in `export.py`): facts with no field path yet go to `no_field_path` (value) or `not_verified`
+  (null with its reason), never to an answer line. Roof sheathing does the same through `path: null` in the map.
 
 | In the package | In the export |
 |---|---|
@@ -149,18 +88,19 @@ that package list:
 | Field is there and null | `not_verified` with the reason from `null_reasons` |
 | Field is not there, and its checklist item was on this visit's `checklist.json` | `not_verified`, reason "not recorded in this visit" |
 | Field is not there, and the item was not on this visit's checklist | Nothing |
-| No record at all for a one-per-project path, item on the checklist | `not_verified` with the checklist item's reason (for example "Not needed for a structure-only visit") |
-| Map entry with `path: null` and a `hint` (roof sheathing) | Never an answer line. A captured value goes to `no_field_path` so it is not lost |
+| No record at all for a one-per-project path, item on the checklist | `not_verified` with the checklist item's reason |
 
 ## Tests
 
-`python3 -m unittest discover -s tools/plangen_export -p 'test_*.py'` (part of `make test-tools`): the transform
-(known rectangle, all four quarter turns, lengths kept, back through the stated inverse), north unknown, unknown
-thickness, angled walls, several floors and buildings, every answers rule above, no private data in the output, every
-sample package, and the stored sample output.
+`python3 -m unittest discover -s tools/plangen_export -p 'test_*.py'` (part of `make test-tools`): the frame (no
+rotation for any north, mirror, origin from centreline / face / unknown lines, angled walls, several floors and
+buildings, round trip through the stated inverse), tape-check corners, framing (use, ends, direction, several runs,
+bearing walls, sketch), chimneys (no package order, position, plan generator id, units, footing all-or-none, serves),
+the export manifest, facts with no field path, every answers rule, no private data in the output, every sample
+package, and the stored sample output. `test_review3_numbers.py`: NaN/Infinity refused.
 
-After a change to the samples or the checklist map, refresh the stored output:
+After a change to the samples, the checklist map or this script, refresh the stored output:
 
 ```
-python3 tools/plangen_export/export.py samples/packages/0000000001/V20261218-K7Q2M9XA --out samples/plangen_export/V20261218-K7Q2M9XA
+python3 tools/plangen_export/samples.py
 ```

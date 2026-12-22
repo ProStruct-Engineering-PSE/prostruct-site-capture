@@ -412,8 +412,8 @@ final class Round3ScreenHelperTests: XCTestCase {
         XCTAssertTrue(FloorForm(floor: .first, buildingID: "B-1").askingForJob(gc).showsAtticClearHeight)
         XCTAssertTrue(FoundationForm().askingForJob(gc).showsMoistureBarrier)
         XCTAssertFalse(FoundationForm().askingForJob(sampleDraft()).showsMoistureBarrier)
-        var ch = ChimneyForm(); ch.setServes(ChimneyForm.servesChoices[1])
-        XCTAssertEqual(ch.serves.value, "Furnace flue")
+        var ch = ChimneyForm(); ch.setServes(.appliance)
+        XCTAssertEqual(ch.serves.value, "appliance", "D-PG-9: the pick-list word")
     }
 }
 

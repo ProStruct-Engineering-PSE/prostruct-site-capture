@@ -286,6 +286,9 @@ public struct MeasurementForm: RecordForm, RemembersValues, Equatable {
     /// The same distance on the merged plan (for tape checks).
     public var planLengthFt: FieldInput<Double>
     public var evidence: EvidenceInput
+    /// D-PG-9, tape checks: the corners picked on the plan (`TapeCornerOptions`), kept in plangen_fields.json.
+    public var fromCorner: String? = nil
+    public var toCorner: String? = nil
 
     public static let memoryKey = "measurement"
     public static let noPlan = "No scanned plan for this distance"

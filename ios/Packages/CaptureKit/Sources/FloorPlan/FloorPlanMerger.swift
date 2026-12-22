@@ -142,10 +142,14 @@ public struct MergeResult: Equatable, Sendable {
     public var sharedWallCount: Int
     /// A2: walls whose face was seen by more than one scan from the same side (one open space scanned twice).
     public var sameFaceWallCount: Int = 0
+    /// D-PG-9: where each merged wall's line is (centreline or one face), by wall ID.
+    public var wallLines: [String: WallLineInfo] = [:]
 
     /// The changes to send, in a safe order: walls, openings, rooms, then removals.
     public var changes: [VisitChange] {
-        walls.map(VisitChange.upsertWall) + openings.map(VisitChange.upsertOpening) + rooms.map(VisitChange.upsertRoom)
+        walls.map(VisitChange.upsertWall)
+            + walls.compactMap { w in wallLines[w.id].map { VisitChange.setWallLine(wallID: w.id, $0) } }
+            + openings.map(VisitChange.upsertOpening) + rooms.map(VisitChange.upsertRoom)
             + removedIDs.map { VisitChange.removeElement(id: $0) }
     }
 }
@@ -295,6 +299,7 @@ public struct FloorPlanMerger: Sendable {
             return best >= RoomOverlap.askFraction
         }
         var walls: [Record<WallValues>] = []
+        var wallLines: [String: WallLineInfo] = [:]
         var notesUpdated: [String] = []
         for (ci, c) in clusters.enumerated() {
             let id = wallIDs[ci]
@@ -307,6 +312,9 @@ public struct FloorPlanMerger: Sendable {
             let side = engineerSide ?? scanSide
             // The automatic note follows the side; none when the engineer set the side.
             let autoNote = engineerSide == nil && side == .exterior ? AutoNotes.exteriorFromScan : nil
+            // D-PG-9: where the stored line is. Both sides seen: the centreline. One side seen: that face, and the
+            // room it was seen from is on that side of the line (plus = left of start->end, seen from above).
+            wallLines[id] = WallLineInfo(c.wallLine.line, faceSide: c.wallLine.face)
             if var w = existingByID[id] {
                 w.values.start = start; w.values.end = end
                 if keepEngineerValue(w.evidence, "height_ft") == false { w.values.heightFt = height }
@@ -542,7 +550,7 @@ public struct FloorPlanMerger: Sendable {
         let result = MergeResult(walls: walls, openings: openings, rooms: roomRecords,
                                  removedIDs: removedRooms + removedOpenings + removedWalls, sources: sources,
                                  warnings: warnings, sharedWallCount: clusters.filter(\.isShared).count,
-                                 sameFaceWallCount: clusters.filter { $0.hasSameFace }.count)
+                                 sameFaceWallCount: clusters.filter { $0.hasSameFace }.count, wallLines: wallLines)
         if result.sameFaceWallCount > 0 {
             CaptureEvents.record(.captureWallSameFaceJoined, [
                 "floor_id": input.floor.rawValue, "walls": "\(result.sameFaceWallCount)",
@@ -605,6 +613,12 @@ public struct FloorPlanMerger: Sendable {
         var isShared: Bool { sideCounts.plus > 0 && sideCounts.minus > 0 }
         /// One side seen by more than one scan (an open space scanned twice).
         var hasSameFace: Bool { scansPerSide.plus > 1 || scansPerSide.minus > 1 }
+        /// D-PG-9: the stored line is the centreline when both sides were seen, else the one face that was seen:
+        /// the left face of `segment` (start to end, seen from above) when its room is on the left (plus) side.
+        var wallLine: (line: WallLine, face: FaceSide?) {
+            if isShared { return (.centreline, nil) }
+            return (.face, sideCounts.plus > 0 ? .left : .right)
+        }
 
         mutating func fit(_ all: [Piece]) {
             let ps = pieces.map { all[$0] }

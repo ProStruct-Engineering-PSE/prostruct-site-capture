@@ -12,6 +12,7 @@ import { testConfig, type Config } from "../src/config.js";
 import { StandInHub, StandInHubAuth } from "../src/hub/standin.js";
 import type { HubAuth, HubClient } from "../src/hub/types.js";
 import { setLogSink } from "../src/log.js";
+import type { ExportRunner } from "../src/plangen/exporter.js";
 import type { Alert, AlertSink } from "../src/monitor/alerts.js";
 import { LocalFolderStorage } from "../src/storage/local.js";
 import type { StorageBackend } from "../src/storage/types.js";
@@ -80,6 +81,8 @@ export async function harness(over: {
   checklistProvider?: (h: { store: Store; clock: FakeClock }) => ChecklistProvider;
   /** Google sign-in with a fake Google (test/google.test.ts). */
   google?: GoogleSignIn | null;
+  /** How the plan generator export runs (test/plangen.test.ts); needs config.plangenExport "on". */
+  plangenRunner?: ExportRunner;
 } = {}): Promise<Harness> {
   const logs = captureLogs();
   const server: Server = createServer();
@@ -97,7 +100,7 @@ export async function harness(over: {
   const hubAuth = over.hubAuth ?? new StandInHubAuth(config.devSigninCode, config.engineers);
   const alerts = new MemoryAlertSink();
   const checklist = new FakeChecklist();
-  const created = createApp({ config, clock, store, hubAuth, hub, storage, checklist: over.checklistProvider?.({ store, clock }) ?? checklist, alertSink: alerts, ...(over.google !== undefined ? { google: over.google } : {}) });
+  const created = createApp({ config, clock, store, hubAuth, hub, storage, checklist: over.checklistProvider?.({ store, clock }) ?? checklist, alertSink: alerts, ...(over.google !== undefined ? { google: over.google } : {}), ...(over.plangenRunner ? { plangenRunner: over.plangenRunner } : {}) });
   server.on("request", created.app);
 
   const req: Harness["req"] = async (method, path, opts = {}) => {

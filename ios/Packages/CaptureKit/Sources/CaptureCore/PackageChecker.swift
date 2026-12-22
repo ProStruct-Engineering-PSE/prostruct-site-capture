@@ -20,6 +20,7 @@ public enum PackageChecker {
         p += evidence(d)
         p += references(d, fileExists: fileExists)
         p += FramingRules.problems(d)
+        p += PlangenRules.problems(d)
         p += siteAnswers(d)
         p += checklist(d)
         p += drawingPins(d)
@@ -360,6 +361,7 @@ public enum PackageChecker {
         tree(PackageAssembler.siteAnswersFile(d), "site_answers.json")
         if let pins = d.drawingPinsFile { tree(pins, PackageFormat.drawingPins) }
         if let framing = d.framingPlanFile { tree(framing, "framing_plan.json") }
+        if let pg = d.plangenFieldsFile { tree(pg, PackageFormat.plangenFields) }
         for ph in d.photos { tree(ph, "photos/\(ph.id).json") }
         for n in d.notes { tree(n, "notes/\(n.id).json") }
         if let f = d.scanFrames { tree(f, PackageFormat.scanFrames) }

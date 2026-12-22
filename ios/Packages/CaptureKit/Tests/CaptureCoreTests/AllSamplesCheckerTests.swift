@@ -46,6 +46,9 @@ final class AllSamplesCheckerTests: XCTestCase {
             d.framingRuns = f.runs
             d.sketchRooms = f.sketchRooms.isEmpty ? nil : f.sketchRooms
         }
+        if has(PackageFormat.plangenFields) {
+            d.plangen = VisitDraft.plangenFields(from: try load(PlangenFieldsFile.self, PackageFormat.plangenFields))
+        }
         if has(PackageFormat.drawingPins) {
             let f = try load(DrawingPinsFile.self, PackageFormat.drawingPins)
             var p = DrawingPinsDraft()
@@ -74,7 +77,8 @@ final class AllSamplesCheckerTests: XCTestCase {
     func testCheckerAcceptsEverySample() throws {
         let names = try FileManager.default.contentsOfDirectory(atPath: samples.path).filter { $0.hasPrefix("V") }.sorted()
         XCTAssertEqual(names, ["V20261218-K7Q2M9XA", "V20261218-M3SH8VD2", "V20261222-P3R8T2WC", "V20261229-S5N4H8ZD",
-                               "V20270105-D7W3K9PB", "V20270112-C4M8V2QX", "V20270118-DK7P4R2M", "V20270119-RW3T8N6Q"])
+                               "V20270105-D7W3K9PB", "V20270112-C4M8V2QX", "V20270118-DK7P4R2M", "V20270119-H6G2P4ND",
+                               "V20270119-RW3T8N6Q"])
         for name in names {
             let dir = samples.appendingPathComponent(name)
             let d = try draft(dir)
