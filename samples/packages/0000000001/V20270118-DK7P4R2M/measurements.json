@@ -1,0 +1,53 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20270118-DK7P4R2M",
+  "measurements": [
+    {
+      "id": "M-10",
+      "kind": "height",
+      "length_ft": 6.5,
+      "from": "Top of the deck boards at the north-east corner",
+      "to": "Ground below",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T09:25:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    },
+    {
+      "id": "M-11",
+      "kind": "height",
+      "length_ft": 3.0,
+      "from": "Top of the deck boards",
+      "to": "Top of the guardrail",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_053"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T09:40:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    }
+  ]
+}

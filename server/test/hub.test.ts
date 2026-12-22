@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { HubHttpClient } from "../src/hub/http.js";
-import { hubProjectType, isFinishedMilestone, jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
+import { acceptsNewJobTypes, forOlderApp, hubProjectType, isFinishedMilestone, jobTypeFromServiceType, toFiles, toSummary, cityOf } from "../src/hub/map.js";
 import { StandInHub } from "../src/hub/standin.js";
 import type { HubAuth, HubClient, HubFile, HubProject, HubTokens, FileStream } from "../src/hub/types.js";
 import { HubUnauthorizedError, HubUnavailableError } from "../src/hub/types.js";
@@ -30,7 +30,7 @@ test("toSummary strips projectName and every client/PM field; job type from serv
     job_type: "garage_conversion",
     job_type_source: "mapped_from_service_type",
     scope_summary: "Convert garage to a bedroom (made up)",
-    hub_project_type: "Garage conversion",
+    hub_project_type: "Garage Conversion",
     site_capture_support: "set_up",
     stage: "active",
   });
@@ -41,9 +41,11 @@ test("toSummary strips projectName and every client/PM field; job type from serv
 test("job type: Hub field wins; ambiguous or missing service type -> null/unknown; non-10-digit ids dropped", () => {
   assert.equal(toSummary({ ...HUB_PROJECT, jobType: "ADU" })!.job_type_source, "hub_field");
   assert.equal(toSummary({ ...HUB_PROJECT, jobType: "ADU" })!.job_type, "adu");
-  const amb = toSummary({ ...HUB_PROJECT, projectType: "Addition/Remodel" })!;
+  const amb = toSummary({ ...HUB_PROJECT, projectType: "ADU + Remodel (made up)" })!;
   assert.equal(amb.job_type, null);
   assert.equal(amb.job_type_source, "unknown");
+  // D-JT-3: Hub's "Addition/Remodel" is its own job type now, no longer "the engineer picks".
+  assert.equal(toSummary({ ...HUB_PROJECT, projectType: "Addition/Remodel" })!.job_type, "addition_remodel");
   assert.equal(toSummary({ ...HUB_PROJECT, projectType: "N/A" })!.job_type_source, "unknown");
   assert.equal(toSummary({ ...HUB_PROJECT, recordId: "102312313214" }), null);
   // No project number in Hub yet: never offer HubSpot's own ID as one, even when it happens to have 10 digits.
@@ -272,18 +274,39 @@ test("HubHttpClient reads: GET only, Bearer token, response unwrapping, 401 -> u
 test("Hub's project types: which ones Site Capture has a checklist for", () => {
   // Names as in the Hub backend's src/data/projectFileTypes.ts.
   const cases: [string, string, string, string | null][] = [
+    // D-JT-1, D-JT-3: Hub's wording is the name; every variant Hub uses maps to its job type.
     ["ADU", "ADU", "set_up", "adu"],
-    ["Addition/Remodel", "Addition/Remodel", "set_up", null], // the engineer picks addition or remodel
-    ["Load-Bearing Wall Removal(LBWR)", "Load-Bearing Wall Removal", "set_up", "remodel"],
-    ["Deck/Patio/Porch", "Deck/Patio/Porch", "not_set_up", null],
-    ["Outdoor Living Space (Deck/Patio/Porch)", "Deck/Patio/Porch", "not_set_up", null],
-    ["Retaining Wall", "Retaining wall", "not_set_up", null],
-    ["Ground Up Construction", "New home", "not_set_up", null],
-    ["New Custom Home", "New home", "not_set_up", null],
-    ["New Home", "New home", "not_set_up", null],
-    ["Civil Engineering", "Civil engineering", "not_set_up", null],
-    ["OSE (Structural)", "Construction inspection", "not_set_up", null],
-    ["Special Inspection", "Construction inspection", "not_set_up", null],
+    ["Addition", "Addition", "set_up", "addition"],
+    ["Remodel", "Remodel", "set_up", "remodel"],
+    ["Addition/Remodel", "Addition/Remodel", "set_up", "addition_remodel"],
+    ["Load-Bearing Wall Removal(LBWR)", "Load-Bearing Wall Removal(LBWR)", "set_up", "lbwr"],
+    ["Load Bearing Wall", "Load-Bearing Wall Removal(LBWR)", "set_up", "lbwr"],
+    ["LBWR", "Load-Bearing Wall Removal(LBWR)", "set_up", "lbwr"],
+    ["Deck/Patio/Porch", "Deck/Patio/Porch", "set_up", "deck_patio_porch"],
+    ["Outdoor Living Space (Deck/Patio/Porch)", "Deck/Patio/Porch", "set_up", "deck_patio_porch"],
+    ["Outdoor Living Space (Decks/Patios/Pergolas etc.)", "Deck/Patio/Porch", "set_up", "deck_patio_porch"],
+    ["Deck/Patio/Patch", "Deck/Patio/Porch", "set_up", "deck_patio_porch"],
+    ["Retaining Wall", "Retaining Wall", "set_up", "retaining_wall"],
+    ["Legalization", "Legalization", "set_up", "legalization"],
+    // Not set up: new homes on empty lots, civil work, inspections (they have their own Hub checklist).
+    ["Ground Up Construction", "Ground Up Construction", "not_set_up", null],
+    ["New Custom Home", "New Custom Home", "not_set_up", null],
+    ["New Home", "New Home", "not_set_up", null],
+    ["Civil Engineering", "Civil Engineering", "not_set_up", null],
+    ["OSE", "OSE", "not_set_up", null],
+    ["OSE (Structural)", "OSE (Structural)", "not_set_up", null],
+    ["Special Inspection", "Special Inspection", "not_set_up", null],
+    // Unknown: the engineer picks from the list.
+    ["Foundation", "", "unknown", null],
+    ["Retrofit", "", "unknown", null],
+    ["Anchorage", "", "unknown", null],
+    ["Roof", "", "unknown", null],
+    ["Redline and Calcs", "", "unknown", null],
+    ["T24", "", "unknown", null],
+    ["Other", "", "unknown", null],
+    ["Pool", "", "unknown", null],
+    ["Commercial", "", "unknown", null],
+    ["As-Builts", "", "unknown", null],
     ["", "", "unknown", null],
     ["Something new (made up)", "", "unknown", null],
   ];
@@ -299,6 +322,36 @@ test("Hub's project types: which ones Site Capture has a checklist for", () => {
   const odd = toSummary({ projectId: "1234567890", projectType: "Deck for Jane Doe (made up)" })!;
   assert.equal(odd.hub_project_type, "Deck/Patio/Porch");
   assert.ok(!JSON.stringify(odd).includes("Jane"));
-  // A job type Hub gives directly is always set up.
-  assert.equal(toSummary({ projectId: "1234567890", projectType: "Retaining Wall", jobType: "remodel" })!.site_capture_support, "set_up");
+  // A job type Hub gives directly is always set up, and wins over the type text.
+  const direct = toSummary({ projectId: "1234567890", projectType: "New Home", jobType: "remodel" })!;
+  assert.equal(direct.site_capture_support, "set_up");
+  assert.equal(direct.job_type, "remodel");
+  // Two kinds of work named together: the engineer picks; a wall removal with a remodel or an addition is combined.
+  assert.equal(jobTypeFromServiceType("ADU and Deck (made up)"), null);
+  assert.equal(jobTypeFromServiceType("Kitchen Remodel + LBWR (made up)"), "remodel");
+  assert.equal(jobTypeFromServiceType("Addition + Load Bearing Wall (made up)"), "addition_remodel");
+  // Garage Conversion is never sent by Hub, but text that says it still maps.
+  assert.equal(jobTypeFromServiceType("Garage conversion (made up)"), "garage_conversion");
+});
+
+test("D-JT-7: an app that does not send X-Job-Types: 2 gets only the four job types it can read", () => {
+  assert.equal(acceptsNewJobTypes(undefined), false);
+  assert.equal(acceptsNewJobTypes(""), false);
+  assert.equal(acceptsNewJobTypes("1"), false);
+  assert.equal(acceptsNewJobTypes("2"), true);
+  assert.equal(acceptsNewJobTypes(" 3 "), true);
+  const old = (text: string) => forOlderApp(toSummary({ projectId: "1234567890", projectType: text })!);
+  // Exactly what the server sent before 2026-12-20.
+  assert.deepEqual([old("Load-Bearing Wall Removal(LBWR)").job_type, old("Load-Bearing Wall Removal(LBWR)").site_capture_support], ["remodel", "set_up"]);
+  assert.deepEqual([old("Addition/Remodel").job_type, old("Addition/Remodel").job_type_source, old("Addition/Remodel").site_capture_support], [null, "unknown", "set_up"]);
+  assert.deepEqual([old("Deck/Patio/Porch").job_type, old("Deck/Patio/Porch").site_capture_support], [null, "not_set_up"]);
+  assert.deepEqual([old("Retaining Wall").job_type, old("Retaining Wall").site_capture_support], [null, "not_set_up"]);
+  assert.deepEqual([old("Legalization").job_type, old("Legalization").site_capture_support], [null, "unknown"]);
+  for (const t of ["ADU", "Addition", "Remodel", "Garage conversion (made up)", "Pool"]) {
+    const s = toSummary({ projectId: "1234567890", projectType: t })!;
+    assert.deepEqual(forOlderApp(s), s, t);
+  }
+  for (const t of ["Deck/Patio/Porch", "Retaining Wall", "Legalization", "Addition/Remodel", "LBWR"]) {
+    assert.ok([null, "adu", "garage_conversion", "addition", "remodel"].includes(old(t).job_type), t);
+  }
 });

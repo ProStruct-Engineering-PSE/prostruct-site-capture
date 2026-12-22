@@ -1,0 +1,121 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20270119-RW3T8N6Q",
+  "measurements": [
+    {
+      "id": "M-20",
+      "kind": "other",
+      "length_ft": 42.0,
+      "from": "West end of the retaining wall",
+      "to": "East end of the retaining wall",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_060"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:10:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    },
+    {
+      "id": "M-21",
+      "kind": "height",
+      "length_ft": 3.5,
+      "from": "Top of the wall at the west end",
+      "to": "Ground in front",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:12:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    },
+    {
+      "id": "M-22",
+      "kind": "height",
+      "length_ft": 4.0,
+      "from": "Top of the wall at the middle",
+      "to": "Ground in front",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:13:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    },
+    {
+      "id": "M-23",
+      "kind": "height",
+      "length_ft": 2.5,
+      "from": "Top of the wall at the east end",
+      "to": "Ground in front",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:14:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    },
+    {
+      "id": "M-24",
+      "kind": "other",
+      "length_ft": 0.67,
+      "from": "Front face at the top of the wall",
+      "to": "Back face at the top of the wall",
+      "wall_id": null,
+      "building_id": "B-1",
+      "used_for": [],
+      "plan_length_ft": null,
+      "difference_in": null,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_061"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:24:00Z",
+      "null_reasons": {
+        "plan_length_ft": "Not a tape check"
+      },
+      "note": null
+    }
+  ]
+}

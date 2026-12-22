@@ -110,7 +110,7 @@ public struct VisitStarter {
         draft.floorplan.buildings = [BuildingSetup.starter(engineerID: engineer.engineerID, now: now)]
         // The mode the engineer picked: stored with the visit, and the checklist is scoped for it.
         draft.visitMode = mode
-        draft.checklist = VisitModeRules.apply(mode, to: draft.checklist)
+        draft.checklist = VisitModeRules.apply(mode, jobType: jobType, to: draft.checklist)
         var fields = ["visit_id": visitID, "job_type": jobType.rawValue, "visit_mode": mode.rawValue]
         if let pn = projectNumber { fields["project_number"] = pn }
         log.log(.visitStarted, fields)

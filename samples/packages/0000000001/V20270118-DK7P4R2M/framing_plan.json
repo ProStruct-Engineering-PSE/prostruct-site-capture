@@ -1,0 +1,255 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20270118-DK7P4R2M",
+  "sketch_rooms": [
+    {
+      "id": "SK-1",
+      "name": "Kitchen",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "points": [
+        {
+          "x_ft": 0,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 12,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 12,
+          "y_ft": 30
+        },
+        {
+          "x_ft": 0,
+          "y_ft": 30
+        }
+      ],
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:49:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "SK-2",
+      "name": "Living room",
+      "building_id": "B-1",
+      "floor_id": "first",
+      "points": [
+        {
+          "x_ft": 12,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 40,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 40,
+          "y_ft": 30
+        },
+        {
+          "x_ft": 12,
+          "y_ft": 30
+        }
+      ],
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:49:00Z",
+      "null_reasons": {},
+      "note": null
+    }
+  ],
+  "runs": [
+    {
+      "id": "FP-1",
+      "kind": "joists",
+      "member_id": "J-1",
+      "wall_id": null,
+      "building_id": "B-1",
+      "floor_id": "first",
+      "room_id": null,
+      "shape": "area",
+      "points": [
+        {
+          "x_ft": 0,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 12,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 12,
+          "y_ft": 30
+        },
+        {
+          "x_ft": 0,
+          "y_ft": 30
+        }
+      ],
+      "frame": "sketch",
+      "sketch_room_id": "SK-1",
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:50:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "FP-2",
+      "kind": "ceiling_joists",
+      "member_id": "CJ-1",
+      "wall_id": null,
+      "building_id": "B-1",
+      "floor_id": "second",
+      "room_id": null,
+      "shape": "area",
+      "points": [
+        {
+          "x_ft": 0,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 40,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 40,
+          "y_ft": 30
+        },
+        {
+          "x_ft": 0,
+          "y_ft": 30
+        }
+      ],
+      "frame": "sketch",
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:50:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "FP-3",
+      "kind": "header",
+      "member_id": "H-1",
+      "wall_id": null,
+      "building_id": "B-1",
+      "floor_id": "first",
+      "room_id": null,
+      "shape": "line",
+      "points": [
+        {
+          "x_ft": 25,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 30,
+          "y_ft": 0
+        }
+      ],
+      "frame": "sketch",
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:50:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "FP-4",
+      "kind": "post",
+      "member_id": "P-1",
+      "wall_id": null,
+      "building_id": "B-1",
+      "floor_id": "first",
+      "room_id": null,
+      "shape": "point",
+      "points": [
+        {
+          "x_ft": 12,
+          "y_ft": 15
+        }
+      ],
+      "frame": "sketch",
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:50:00Z",
+      "null_reasons": {},
+      "note": null
+    },
+    {
+      "id": "FP-5",
+      "kind": "bearing_wall",
+      "member_id": null,
+      "wall_id": null,
+      "building_id": "B-1",
+      "floor_id": "first",
+      "room_id": null,
+      "shape": "line",
+      "points": [
+        {
+          "x_ft": 12,
+          "y_ft": 0
+        },
+        {
+          "x_ft": 12,
+          "y_ft": 30
+        }
+      ],
+      "frame": "sketch",
+      "method": "estimated",
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:50:00Z",
+      "null_reasons": {
+        "wall_id": "No room scan on this floor"
+      },
+      "note": null
+    },
+    {
+      "id": "FP-6",
+      "kind": "rafters",
+      "member_id": "RF-1",
+      "wall_id": null,
+      "building_id": "B-1",
+      "floor_id": "second",
+      "room_id": null,
+      "shape": "area",
+      "points": null,
+      "frame": "sketch",
+      "method": null,
+      "method_by_field": {},
+      "photos": [],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-18T17:50:00Z",
+      "null_reasons": {
+        "points": "Rafters seen from the attic hatch only; where they stop over the plan was not followed"
+      },
+      "note": null
+    }
+  ]
+}

@@ -78,7 +78,7 @@ final class ChecklistMergeTests: XCTestCase {
     func testSharedFixture() throws {
         let fx = try readJSON(JSONValue.self, repoRoot.appendingPathComponent("shared/checklists/fixtures/merge-cases.json"))
         guard case .array(let cases)? = fx.objectValue?["cases"] else { return XCTFail("no cases") }
-        XCTAssertEqual(cases.count, 3)
+        XCTAssertEqual(cases.count, 6)
         for c in cases.compactMap(\.objectValue) {
             let name = c["name"]?.stringValue ?? "?"
             let jobType = try XCTUnwrap(JobType(rawValue: c["job_type"]?.stringValue ?? ""))

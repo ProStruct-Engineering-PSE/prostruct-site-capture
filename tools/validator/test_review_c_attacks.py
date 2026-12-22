@@ -63,13 +63,39 @@ class V01ReaderAttack(unittest.TestCase):
         finally:
             c.cleanup()
 
+    # D-JT-2 / D-JT-6 (2026-12-20): the only changes to the v0.1 schemas since the pre-v2 copy. Both are new enum
+    # values, so every package the pre-v2 reader accepts is still accepted; a package with one of them is refused by
+    # the pre-v2 reader (psdraft's copy needs the new schemas first: docs/HANDOFF.md).
+    NEW_JOB_TYPES = ["addition_remodel", "lbwr", "deck_patio_porch", "retaining_wall", "legalization"]
+    NEW_MODE_SCOPES = ["optional_for_job_type"]
+
     def test_v01_schemas_are_the_v1_schemas(self):
-        """contracts/ and the validator's v0.1 schemas are byte-identical to the v0.1 reader's."""
+        """contracts/ and the validator's v0.1 schemas equal the v0.1 reader's, apart from the additive D-JT values."""
+        import json
+
+        def strip(o):
+            if isinstance(o, dict):
+                o = {k: strip(v) for k, v in o.items()}
+                if isinstance(o.get("enum"), list):
+                    o["enum"] = [x for x in o["enum"] if x not in self.NEW_JOB_TYPES + self.NEW_MODE_SCOPES]
+                return o
+            return [strip(x) for x in o] if isinstance(o, list) else o
         for d in (ROOT / "contracts" / "package-schema" / "v0.1", HERE / "schemas" / "v0.1"):
             names = sorted(p.name for p in d.glob("*.schema.json"))
             self.assertEqual(names, sorted(p.name for p in (COMPAT / "schemas" / "v0.1").glob("*.schema.json")))
             for n in names:
-                self.assertEqual((d / n).read_bytes(), (COMPAT / "schemas" / "v0.1" / n).read_bytes(), f"{d}/{n}")
+                old = json.loads((COMPAT / "schemas" / "v0.1" / n).read_text())
+                self.assertEqual(strip(json.loads((d / n).read_text())), old, f"{d}/{n}")
+                if n not in ("manifest.schema.json", "checklist.schema.json"):
+                    self.assertEqual((d / n).read_bytes(), (COMPAT / "schemas" / "v0.1" / n).read_bytes(), f"{d}/{n}")
+
+    def test_pre_v2_reader_refuses_only_the_new_job_types(self):
+        """Known and accepted (D-JT-8): a reader with the old schemas refuses a package of a new job type, and says
+        why. Every older sample stays accepted (test_v01_era_validator_accepts_v01_samples)."""
+        for name in ("V20270118-DK7P4R2M", "V20270119-RW3T8N6Q"):
+            r = self.run_v01(V2.parent / name)
+            self.assertNotEqual(r.returncode, 0, name)
+            self.assertIn("job_type", r.stdout, name)
 
     def test_compat_copy_is_the_v1_validator(self):
         have = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{V1_COMMIT}^{{commit}}"],

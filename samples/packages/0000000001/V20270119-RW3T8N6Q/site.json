@@ -1,0 +1,135 @@
+{
+  "format_version": "0.1",
+  "project_number": "0000000001",
+  "visit_id": "V20270119-RW3T8N6Q",
+  "ground_slopes": [
+    {
+      "id": "GS-10",
+      "building_id": "B-1",
+      "near_wall_id": null,
+      "direction": "y",
+      "drop_ft": 2.0,
+      "over_distance_ft": 15.0,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_062"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:33:00Z",
+      "null_reasons": {
+        "near_wall_id": "No room scan in this visit"
+      },
+      "note": "Behind the wall: slopes up away from it"
+    },
+    {
+      "id": "GS-11",
+      "building_id": "B-1",
+      "near_wall_id": null,
+      "direction": "y",
+      "drop_ft": 0.5,
+      "over_distance_ft": 10.0,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_063"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:38:00Z",
+      "null_reasons": {
+        "near_wall_id": "No room scan in this visit"
+      },
+      "note": "In front of the wall: nearly level"
+    }
+  ],
+  "property_lines": [
+    {
+      "id": "PL-1",
+      "side": "front",
+      "from_wall_id": null,
+      "distance_ft": 20.0,
+      "identified_by": "plans",
+      "identified_note": "Site plan sheet A1.0",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_001"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:53:00Z",
+      "null_reasons": {
+        "from_wall_id": "No room scan in this visit"
+      },
+      "note": "Taped from the outside face of the street-side wall"
+    },
+    {
+      "id": "PL-10",
+      "side": "rear",
+      "from_wall_id": null,
+      "distance_ft": 5.0,
+      "identified_by": "fence",
+      "identified_note": "Rear fence; not confirmed by a survey",
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_063"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:39:00Z",
+      "null_reasons": {
+        "from_wall_id": "No room scan in this visit"
+      },
+      "note": "Taped from the front face of the retaining wall"
+    }
+  ],
+  "nearby_structures": [
+    {
+      "id": "NS-10",
+      "kind": "driveway",
+      "description": "Concrete driveway along the top of the wall",
+      "from_wall_id": null,
+      "distance_ft": 3.0,
+      "method": "measured",
+      "method_by_field": {},
+      "photos": [
+        "IMG_062"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T09:34:00Z",
+      "null_reasons": {
+        "from_wall_id": "No room scan in this visit"
+      },
+      "note": "Taped from the back face of the retaining wall"
+    }
+  ],
+  "utilities": [
+    {
+      "id": "U-1",
+      "kind": "electrical_panel",
+      "wall_id": null,
+      "method": "seen",
+      "method_by_field": {},
+      "photos": [
+        "IMG_027"
+      ],
+      "notes": [],
+      "recorded_by": "ENG-0007",
+      "recorded_at": "2027-01-19T17:58:00Z",
+      "null_reasons": {
+        "wall_id": "No room scan in this visit"
+      },
+      "note": null
+    }
+  ],
+  "yard": {
+    "photos": [
+      "IMG_030"
+    ],
+    "note": "Lawn at the back, slopes down to the north fence"
+  }
+}

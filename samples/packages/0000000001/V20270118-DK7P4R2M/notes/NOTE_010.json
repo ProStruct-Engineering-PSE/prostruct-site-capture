@@ -1,0 +1,15 @@
+{
+  "format_version": "0.1",
+  "id": "NOTE_010",
+  "audio_file": "notes/NOTE_010.m4a",
+  "recorded_at": "2027-01-18T09:21:00Z",
+  "recorded_by": "ENG-0007",
+  "duration_s": 5.0,
+  "room_id": null,
+  "photo_id": "IMG_050",
+  "checklist_item_id": "DCK-1",
+  "transcript": "Ledger is lagged into the rim joist through the stucco. Metal flashing over the top. Made-up sample.",
+  "locale": "en-US",
+  "null_reasons": {},
+  "carried_from_visit": null
+}

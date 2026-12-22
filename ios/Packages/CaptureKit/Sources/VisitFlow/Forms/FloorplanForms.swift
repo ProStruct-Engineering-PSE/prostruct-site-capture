@@ -144,7 +144,7 @@ public struct FloorForm: RecordForm, Equatable {
     /// Ask for the attic clear height when this visit's checklist has the item for it.
     public mutating func askForJob(_ d: VisitDraft) {
         asksAtticClearHeight = d.checklist.contains { $0.id == Self.atticItem }
-        levelsNotNeededReason = d.checklist.contains { $0.id == "FL-1" && $0.modeScope != nil } ? d.mode.notNeededReason : nil
+        levelsNotNeededReason = d.notNeededReason(forItem: "FL-1")
     }
 
     /// The same form, asking what this visit's job asks.

@@ -106,7 +106,7 @@ final class ScreenshotTour: XCTestCase {
         }
     }
 
-    /// The made-up project with no job type in Design Hub, set to "Garage conversion" on site: the garage-only rows
+    /// The made-up project with no job type in Design Hub, set to "Garage Conversion" on site: the garage-only rows
     /// (slab moisture barrier, attic clear height).
     func testTourGarage() {
         part = "garage"
@@ -115,7 +115,7 @@ final class ScreenshotTour: XCTestCase {
         guard openProject("7 Placeholder Lane") else { return }
         pause(1)
         shot("project-no-job-type")
-        pickJobType("Garage conversion", picture: "job-type-choices")
+        pickJobType("Garage Conversion", picture: "job-type-choices")
         setUpProject(mode: "full")
         shot("mode-chooser")
         guard startVisit() else { shot("visit-did-not-start"); return }

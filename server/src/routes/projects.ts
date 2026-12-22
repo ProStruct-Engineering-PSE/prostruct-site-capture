@@ -7,7 +7,7 @@ import { AppError } from "../errors.js";
 import { ah, ctxOf, logCtx, PROJECT_NUMBER } from "../http.js";
 import type { HubTokenVault } from "../auth/sessions.js";
 import type { ChecklistProvider } from "../checklistProvider.js";
-import { cityOf, JOB_TYPES, toFiles, toSummary, type JobType } from "../hub/map.js";
+import { acceptsNewJobTypes, cityOf, forOlderApp, JOB_TYPES, JOB_TYPES_HEADER, toFiles, toSummary, type JobType } from "../hub/map.js";
 import { HubUnauthorizedError, HubUnavailableError, type HubAuth, type HubClient, type HubFile, type HubTokens } from "../hub/types.js";
 import { log } from "../log.js";
 import type { Response } from "express";
@@ -82,10 +82,14 @@ export function projectRoutes(d: ProjectDeps): Router {
 
   r.get(
     "/projects",
-    ah(async (_req, res) => {
+    ah(async (req, res) => {
       const engineer = ctxOf(res).engineer!;
       const raw = await withHub(d, res, engineer, (t) => d.hub.listProjects(t));
-      const projects = raw.map(toSummary).filter((p): p is NonNullable<typeof p> => !!p);
+      const newTypes = acceptsNewJobTypes(req.get(JOB_TYPES_HEADER));
+      const projects = raw
+        .map(toSummary)
+        .filter((p): p is NonNullable<typeof p> => !!p)
+        .map((p) => (newTypes ? p : forOlderApp(p)));
       d.remember?.(engineer.engineer_id, projects.map((p) => p.project_number));
       log("info", "hub.projects_listed", logCtx(res), { count: projects.length, skipped_not_ten_digits: raw.length - projects.length, standin: d.hub.standIn });
       res.json({ projects });
@@ -119,8 +123,9 @@ export function projectRoutes(d: ProjectDeps): Router {
         const project = await d.hub.getProject(t, n);
         return { project, files: project ? await d.hub.listFiles(t, n) : [] };
       });
-      const summary = project ? toSummary(project) : null;
-      if (!summary) throw new AppError("HUB_PROJECT_NOT_FOUND");
+      const found = project ? toSummary(project) : null;
+      if (!found) throw new AppError("HUB_PROJECT_NOT_FOUND");
+      const summary = acceptsNewJobTypes(req.get(JOB_TYPES_HEADER)) ? found : forOlderApp(found);
       d.remember?.(engineer.engineer_id, [summary.project_number]);
       const list = toFiles(files);
       log("info", "hub.project_read", logCtx(res), { files: list.length, job_type_source: summary.job_type_source, standin: d.hub.standIn });

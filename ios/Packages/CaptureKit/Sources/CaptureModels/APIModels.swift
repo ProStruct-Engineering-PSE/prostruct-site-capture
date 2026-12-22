@@ -64,6 +64,24 @@ public struct ProjectSummary: Codable, Equatable, Sendable, Identifiable {
         case scopeSummary = "scope_summary", hubProjectType = "hub_project_type"
         case siteCaptureSupport = "site_capture_support", stage
     }
+    /// D-JT-7: a job type this build does not know (a newer server) is read as "not known, the engineer picks",
+    /// never as a broken project list.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        projectNumber = try c.decode(String.self, forKey: .projectNumber)
+        address = try c.decode(String.self, forKey: .address)
+        jobType = JobType.lenient(try c.decodeIfPresent(String.self, forKey: .jobType))
+        jobTypeSource = try c.decode(String.self, forKey: .jobTypeSource)
+        scopeSummary = try c.decode(String.self, forKey: .scopeSummary)
+        hubProjectType = try c.decodeIfPresent(String.self, forKey: .hubProjectType)
+        siteCaptureSupport = try c.decodeIfPresent(String.self, forKey: .siteCaptureSupport)
+        stage = try c.decodeIfPresent(String.self, forKey: .stage)
+    }
+}
+
+extension JobType {
+    /// A job type from the server's text, or nil when it is missing or unknown to this build (D-JT-7).
+    public static func lenient(_ raw: String?) -> JobType? { raw.flatMap(JobType.init(rawValue:)) }
 }
 
 public struct ProjectFile: Codable, Equatable, Sendable, Identifiable {
@@ -103,6 +121,18 @@ public struct ProjectDetail: Codable, Equatable, Sendable {
         case projectNumber = "project_number", address, jobType = "job_type", jobTypeSource = "job_type_source"
         case scopeSummary = "scope_summary", files, hubProjectType = "hub_project_type"
         case siteCaptureSupport = "site_capture_support"
+    }
+    /// D-JT-7: an unknown job type is read as nil (the engineer picks), as in `ProjectSummary`.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        projectNumber = try c.decode(String.self, forKey: .projectNumber)
+        address = try c.decode(String.self, forKey: .address)
+        jobType = JobType.lenient(try c.decodeIfPresent(String.self, forKey: .jobType))
+        jobTypeSource = try c.decode(String.self, forKey: .jobTypeSource)
+        scopeSummary = try c.decode(String.self, forKey: .scopeSummary)
+        files = try c.decode([ProjectFile].self, forKey: .files)
+        hubProjectType = try c.decodeIfPresent(String.self, forKey: .hubProjectType)
+        siteCaptureSupport = try c.decodeIfPresent(String.self, forKey: .siteCaptureSupport)
     }
 }
 

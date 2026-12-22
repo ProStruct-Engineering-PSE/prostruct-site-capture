@@ -32,7 +32,25 @@ test("standard list is DRAFT and has a list per job type", () => {
     assert.deepEqual(items.slice(0, f.items.length).map((i) => i.id), f.items.map((i) => i.id));
     assert.ok(items.length > f.items.length, `${jt} has extras`);
     assert.ok(items.every((i) => i.source === "standard" && i.also_asked_by.length === 0));
+    assert.equal(new Set(items.map((i) => i.id)).size, items.length, `${jt}: no item twice`);
   }
+});
+
+test("D-JT-2: the new job types' extras", () => {
+  const f = loadStandardFile();
+  const extras = (jt: (typeof JOB_TYPES)[number]) => standardItemsFor(f, jt).slice(f.items.length).map((i) => i.id);
+  assert.deepEqual(extras("addition_remodel"), ["ADD-1", "ADD-2", "REM-1", "REM-2", "REM-3", "REM-4"]);
+  assert.deepEqual(extras("lbwr"), ["REM-1", "REM-2", "REM-3", "REM-4"]);
+  assert.deepEqual(extras("deck_patio_porch"), ["DCK-1", "DCK-2", "DCK-3", "DCK-4", "DCK-5", "DCK-6", "DCK-7"]);
+  assert.deepEqual(extras("retaining_wall"), ["RW-1", "RW-2", "RW-3", "RW-4", "RW-5", "RW-6"]);
+  assert.deepEqual(extras("legalization"), ["LEG-1"]);
+  // Garage Conversion keeps its list unchanged (D-JT-5).
+  assert.deepEqual(extras("garage_conversion"), ["GC-1", "GC-2", "GC-3", "GC-4", "GC-5", "GC-6", "GC-7"]);
+  // The combined lists reuse the same items: no new IDs, nothing twice in the file.
+  const raw = JSON.parse(readFileSync(resolve(repoRoot, "shared/checklists/standard-v0.1.json"), "utf8"));
+  assert.deepEqual(raw.extras_from, { addition_remodel: ["addition", "remodel"], lbwr: ["remodel"] });
+  assert.throws(() => parseStandardFile(JSON.stringify({ ...raw, extras_from: { lbwr: ["boat"] } })), /unknown job type boat/);
+  assert.throws(() => parseStandardFile(JSON.stringify({ ...raw, extras_from: { lbwr: ["addition_remodel"], addition_remodel: ["remodel"] } })), /takes them from others/);
 });
 
 test("every value field in the package schema is asked for by a standard item", () => {

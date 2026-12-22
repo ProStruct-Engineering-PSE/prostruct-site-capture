@@ -47,6 +47,8 @@ export interface StandardChecklistFile {
   job_types: JobType[];
   items: StandardItemDef[];
   extras: Partial<Record<JobType, StandardItemDef[]>>;
+  /** D-JT-2: a job type that also gets other job types' extras (addition_remodel = addition + remodel). Optional. */
+  extras_from?: Partial<Record<JobType, JobType[]>>;
 }
 
 export const STANDARD_LIST_PATH = resolve(repoRoot, "shared/checklists/standard-v0.1.json");
@@ -75,6 +77,13 @@ export function parseStandardFile(text: string): StandardChecklistFile {
   for (const k of Object.keys(f.extras)) {
     if (!(JOB_TYPES as readonly string[]).includes(k)) throw new Error(`standard list: extras for unknown job type ${k}`);
   }
+  for (const [k, from] of Object.entries(f.extras_from ?? {})) {
+    if (!(JOB_TYPES as readonly string[]).includes(k)) throw new Error(`standard list: extras_from for unknown job type ${k}`);
+    for (const src of from ?? []) {
+      if (!(JOB_TYPES as readonly string[]).includes(src)) throw new Error(`standard list: ${k} takes extras from unknown job type ${src}`);
+      if (f.extras_from?.[src]) throw new Error(`standard list: ${k} takes extras from ${src}, which takes them from others`);
+    }
+  }
   for (const jt of JOB_TYPES) if (!f.job_types.includes(jt)) throw new Error(`standard list: no list for ${jt}`);
   return f;
 }
@@ -94,7 +103,14 @@ export function planGenMap(file: StandardChecklistFile): Array<PlanGenMapEntry &
 
 /** Standard items then that job type's extras, in file order. */
 export function standardDefsFor(file: StandardChecklistFile, jobType: JobType): StandardItemDef[] {
-  return [...file.items, ...(file.extras[jobType] ?? [])];
+  return [...file.items, ...extrasFor(file, jobType)];
+}
+
+/** A job type's extras: its own, then those of each job type in `extras_from`, each item once (D-JT-2). */
+export function extrasFor(file: StandardChecklistFile, jobType: JobType): StandardItemDef[] {
+  const all = [...(file.extras[jobType] ?? []), ...(file.extras_from?.[jobType] ?? []).flatMap((s) => file.extras[s] ?? [])];
+  const seen = new Set<string>();
+  return all.filter((i) => !seen.has(i.id) && !!seen.add(i.id));
 }
 
 /** The standard list for a job type as Checklist items. */

@@ -50,6 +50,12 @@ final class StandardChecklistsTests: XCTestCase {
             .garageConversion: ["GC-1", "GC-2", "GC-3", "GC-4", "GC-5", "GC-6", "GC-7"],
             .addition: ["ADD-1", "ADD-2"],
             .remodel: ["REM-1", "REM-2", "REM-3", "REM-4"],
+            // D-JT-2: combined lists reuse the same items (extras_from); D-JT-4: the DRAFT new lists.
+            .additionRemodel: ["ADD-1", "ADD-2", "REM-1", "REM-2", "REM-3", "REM-4"],
+            .lbwr: ["REM-1", "REM-2", "REM-3", "REM-4"],
+            .deckPatioPorch: ["DCK-1", "DCK-2", "DCK-3", "DCK-4", "DCK-5", "DCK-6", "DCK-7"],
+            .retainingWall: ["RW-1", "RW-2", "RW-3", "RW-4", "RW-5", "RW-6"],
+            .legalization: ["LEG-1"],
         ]
         for jt in JobType.allCases {
             let list = try StandardChecklists.list(for: jt)

@@ -40,8 +40,10 @@ extension VisitSteps {
     /// D-V2M-1: "3D scans and video" is there only with the setting "3D scans and video (v2 test)" on, and then it is
     /// an optional step in every mode (listed with the mode's other optional steps, never counted in "Step n of N",
     /// never in the way of Next, never blocking Finish). With the setting off the plan is exactly the one before v2.
-    public static func steps(for mode: VisitMode, v2Enabled: Bool = false) -> StepPlan {
-        let p = plan(mode, onlyInModes: onlyInModes, optional: optionalSteps(mode).union([.scans3D]))
+    /// D-JT-6: with a job type, the steps that job type makes optional are optional too (a deck visit's Rooms).
+    public static func steps(for mode: VisitMode, jobType: JobType? = nil, v2Enabled: Bool = false) -> StepPlan {
+        let jobOptional = jobType.map(VisitStep.optionalSteps(for:)) ?? []
+        let p = plan(mode, onlyInModes: onlyInModes, optional: optionalSteps(mode).union(jobOptional).union([.scans3D]))
         guard !v2Enabled else { return p }
         return StepPlan(required: p.required.filter { $0 != .scans3D }, optional: p.optional.filter { $0 != .scans3D })
     }
@@ -54,25 +56,27 @@ extension VisitSteps {
     }
 
     /// The step list of a visit.
-    public static func plan(_ d: VisitDraft, v2Enabled: Bool = false) -> StepPlan { steps(for: d.mode, v2Enabled: v2Enabled) }
+    public static func plan(_ d: VisitDraft, v2Enabled: Bool = false) -> StepPlan {
+        steps(for: d.mode, jobType: d.project.jobType, v2Enabled: v2Enabled)
+    }
 
     /// "Step 3 of 7": where a required step is among the required steps. Nil for an optional step.
-    public static func position(of step: VisitStep, in mode: VisitMode) -> (number: Int, of: Int)? {
-        let r = steps(for: mode).required
+    public static func position(of step: VisitStep, in mode: VisitMode, jobType: JobType? = nil) -> (number: Int, of: Int)? {
+        let r = steps(for: mode, jobType: jobType).required
         return r.firstIndex(of: step).map { ($0 + 1, r.count) }
     }
 
     /// The screen title of a step: "Step 3 of 7", or "Optional step".
-    public static func positionTitle(of step: VisitStep, in mode: VisitMode) -> String {
-        position(of: step, in: mode).map { "Step \($0.number) of \($0.of)" } ?? "Optional step"
+    public static func positionTitle(of step: VisitStep, in mode: VisitMode, jobType: JobType? = nil) -> String {
+        position(of: step, in: mode, jobType: jobType).map { "Step \($0.number) of \($0.of)" } ?? "Optional step"
     }
 }
 
 extension VisitStep {
     /// The step after this one in a mode. A required step leads to the next required step (optional steps are never
     /// in the way); an optional step leads to the next optional one, and the last of them back to Review.
-    public func next(in mode: VisitMode, v2Enabled: Bool = false) -> VisitStep? {
-        let plan = VisitSteps.steps(for: mode, v2Enabled: v2Enabled)
+    public func next(in mode: VisitMode, jobType: JobType? = nil, v2Enabled: Bool = false) -> VisitStep? {
+        let plan = VisitSteps.steps(for: mode, jobType: jobType, v2Enabled: v2Enabled)
         if let i = plan.required.firstIndex(of: self) { return i + 1 < plan.required.count ? plan.required[i + 1] : nil }
         if let i = plan.optional.firstIndex(of: self) { return i + 1 < plan.optional.count ? plan.optional[i + 1] : .review }
         return nil
@@ -123,7 +127,7 @@ public enum VisitModes {
     /// What changing to `mode` would do, in one plain sentence (shown before the engineer confirms).
     public static func changeSummary(_ d: VisitDraft, to mode: VisitMode) -> String {
         let now = Set(d.checklist.filter(\.required).map(\.id))
-        let then = Set(VisitModeRules.apply(mode, to: d.checklist).filter(\.required).map(\.id))
+        let then = Set(VisitModeRules.apply(mode, jobType: d.project.jobType, to: d.checklist).filter(\.required).map(\.id))
         let added = then.subtracting(now).count, dropped = now.subtracting(then).count
         var parts: [String] = []
         if added > 0 { parts.append("\(added) more item\(added == 1 ? "" : "s") needed") }
@@ -163,16 +167,16 @@ extension VisitModes {
     /// structure-only visit" in a visit that is not one. Where the mode does make them optional, an empty value
     /// with no reason (or another mode's) gets this mode's. Measured values and the engineer's reasons are not touched.
     static func floorReasonChanges(_ d: VisitDraft) -> [VisitChange] {
-        let scoped = d.checklist.contains { $0.id == "FL-1" && $0.modeScope != nil }
-        let modeReasons = Set(VisitMode.allCases.map(\.notNeededReason))
+        let scopedReason = d.notNeededReason(forItem: "FL-1")
+        let modeReasons = VisitDraft.allNotNeededReasons
         let fields = Set(FloorValues.valueFields.filter { !FloorValues.optionalValueFields.contains($0) })
         var out: [VisitChange] = []
         for floor in d.floorplan.floors {
             var r = floor
             for f in floor.nullValueFields() where fields.contains(f) {
                 let now = floor.evidence.nullReasons[f]
-                if scoped {
-                    if now == nil || modeReasons.contains(now ?? "") { r.evidence.nullReasons[f] = d.mode.notNeededReason }
+                if let scopedReason {
+                    if now == nil || modeReasons.contains(now ?? "") { r.evidence.nullReasons[f] = scopedReason }
                 } else if let now, modeReasons.contains(now) {
                     r.evidence.nullReasons[f] = nil
                 }
@@ -190,8 +194,8 @@ extension VisitModes {
         // The same holds when drawing pins closed FL-1 ("floor levels are as drawn"): the floors are written with
         // the pins' own reason, never with a value nobody measured.
         let reason: String
-        if d.checklist.contains(where: { $0.id == "FL-1" && $0.modeScope != nil }) {
-            reason = d.mode.notNeededReason
+        if let r = d.notNeededReason(forItem: "FL-1") {
+            reason = r
         } else if PinClosing.isPinClosed("FL-1", in: d), let r = d.progress["FL-1"]?.reason {
             reason = r
         } else {

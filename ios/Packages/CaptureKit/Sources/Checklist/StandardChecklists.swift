@@ -73,11 +73,22 @@ public struct StandardChecklistFile: Codable, Equatable, Sendable {
     public var items: [StandardItem]
     /// Extra items per job type, keyed by the job type's JSON name.
     public var extras: [String: [StandardItem]]
+    /// D-JT-2: job types that also get other job types' extras (`addition_remodel`: addition + remodel). Optional.
+    public var extrasFrom: [String: [String]]?
 
-    enum CodingKeys: String, CodingKey { case format, version, approved, jobTypes = "job_types", items, extras }
+    enum CodingKeys: String, CodingKey {
+        case format, version, approved, jobTypes = "job_types", items, extras, extrasFrom = "extras_from"
+    }
 
     /// Standard items then that job type's extras, in file order.
-    public func items(for jobType: JobType) -> [StandardItem] { items + (extras[jobType.rawValue] ?? []) }
+    public func items(for jobType: JobType) -> [StandardItem] { items + extras(for: jobType) }
+
+    /// A job type's extras: its own, then those of each job type in `extras_from`, each item once (D-JT-2).
+    public func extras(for jobType: JobType) -> [StandardItem] {
+        let all = (extras[jobType.rawValue] ?? []) + (extrasFrom?[jobType.rawValue] ?? []).flatMap { extras[$0] ?? [] }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.id).inserted }
+    }
 
     /// Every plan generator mapping in the file, with the item that carries it.
     public var planGenMap: [(itemID: String, entry: PlanGenMapEntry)] {
@@ -122,6 +133,17 @@ public enum StandardChecklists {
         }
         for key in file.extras.keys where JobType(rawValue: key) == nil {
             throw LoadError.invalid("extras for unknown job type \(key)")
+        }
+        for (key, from) in file.extrasFrom ?? [:] {
+            guard JobType(rawValue: key) != nil else { throw LoadError.invalid("extras_from for unknown job type \(key)") }
+            for src in from {
+                guard JobType(rawValue: src) != nil else {
+                    throw LoadError.invalid("\(key) takes extras from unknown job type \(src)")
+                }
+                guard file.extrasFrom?[src] == nil else {
+                    throw LoadError.invalid("\(key) takes extras from \(src), which takes them from others")
+                }
+            }
         }
         for jt in JobType.allCases where !file.jobTypes.contains(jt) {
             throw LoadError.invalid("job type \(jt.rawValue) has no list")

@@ -4,7 +4,7 @@ info:
   version: 0.2.0
   description: >
     Contract between the iPad app and our server. Lead-owned: agents implement it, only the lead changes it.
-    Every request carries `X-Visit-Id` when it concerns a visit and `X-App-Version`. Errors use the shape
+    Every request carries `X-Visit-Id` when it concerns a visit and `X-App-Version`. Apps that read every job type send `X-Job-Types: 2` (D-JT-7). Errors use the shape
     `Error` with codes from contracts/errors.json. All times ISO 8601 UTC. Hub is used read-only.
     Signed-in endpoints are rate limited per engineer (429 RATE_LIMITED, retry auto); sign-in endpoints per email
     and address (429 AUTH_RATE_LIMITED). Unknown emails get AUTH_CODE_INVALID like a wrong code. Responses carry
@@ -81,7 +81,12 @@ components:
       properties:
         engineer_id: {type: string, pattern: '^ENG-[0-9A-Z]{4,}$'}
         name: {type: string}
-    JobType: {enum: [adu, garage_conversion, addition, remodel]}
+    JobType:
+      enum: [adu, garage_conversion, addition, remodel, addition_remodel, lbwr, deck_patio_porch, retaining_wall, legalization]
+      description: >-
+        D-JT-2 (2026-12-20). The last five are sent in project lists and project details only to an app that sends the
+        header X-Job-Types 2 (D-JT-7); without it the server sends only the first four, exactly as before. Labels on
+        screen are Design Hub's wording (docs/JOB_TYPES.md).
     ProjectSummary:
       type: object
       description: No client names, phones or emails. Hub projectName is never passed on.
@@ -94,7 +99,7 @@ components:
         scope_summary: {type: string}
         hub_project_type:
           type: string
-          description: Our own name for Hub's project type (e.g. "Deck/Patio/Porch"), "" when not recognised. Optional. Never Hub's raw text.
+          description: Hub's project type in Hub's own wording from our fixed list (e.g. "Deck/Patio/Porch", "Load-Bearing Wall Removal(LBWR)"), "" when not recognised. Optional. Never Hub's raw text.
         site_capture_support:
           enum: [set_up, not_set_up, unknown]
           description: not_set_up = Site Capture has no checklist for this kind of project yet; the app says so. Optional.

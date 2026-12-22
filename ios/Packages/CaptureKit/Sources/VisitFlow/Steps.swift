@@ -93,7 +93,22 @@ public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
         "GC-1": .structure, "GC-2": .structure, "GC-3": .structure, "GC-4": .structure, "GC-5": .structure,
         "ADD-1": .structure, "ADD-2": .structure, "REM-1": .structure, "REM-2": .structure, "REM-3": .structure,
         "GC-6": .structure, "GC-7": .structure, "REM-4": .structure,
+        // D-JT-4 (DRAFT extras): the deck and the retaining wall are recorded on the Structure step; the ground around
+        // a retaining wall on the Site step; the unpermitted work of a legalization on the Structure step.
+        "DCK-1": .structure, "DCK-2": .structure, "DCK-3": .structure, "DCK-4": .structure, "DCK-5": .structure,
+        "DCK-6": .structure, "DCK-7": .structure,
+        "RW-1": .structure, "RW-2": .structure, "RW-3": .site, "RW-4": .site, "RW-5": .structure, "RW-6": .structure,
+        "LEG-1": .structure,
     ]
+
+    /// D-JT-6: steps a job type makes optional as a whole (every standard item on them is optional for that job
+    /// type). They show under "Optional for this visit" like a mode's optional steps.
+    static func optionalSteps(for jobType: JobType) -> Set<VisitStep> {
+        switch jobType {
+        case .deckPatioPorch, .retainingWall: return [.rooms, .wallTypes, .utilities, .measurements]
+        default: return []
+        }
+    }
 
     public static func step(for item: ChecklistEntry) -> VisitStep? {
         if let s = itemOverrides[item.id] { return s }

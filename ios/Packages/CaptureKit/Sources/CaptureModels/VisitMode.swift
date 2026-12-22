@@ -46,11 +46,12 @@ public enum VisitMode: String, Codable, CaseIterable, Sendable {
     }
 
     /// The mode shown first on the start screen. Only a suggestion: the engineer picks.
-    /// ADUs and additions are usually drawn as foundation and framing plans only.
+    /// ADUs and additions are usually drawn as foundation and framing plans only. A deck or a retaining wall needs
+    /// no rooms, floor levels or utilities either (D-JT-6). Legalization shows the whole house as built: everything.
     public static func suggested(for jobType: JobType) -> VisitMode {
         switch jobType {
-        case .adu, .addition: return .structureOnly
-        case .garageConversion, .remodel: return .full
+        case .adu, .addition, .deckPatioPorch, .retainingWall: return .structureOnly
+        case .garageConversion, .remodel, .additionRemodel, .lbwr, .legalization: return .full
         }
     }
 
@@ -62,6 +63,54 @@ public enum VisitMode: String, Codable, CaseIterable, Sendable {
 public enum ModeScope: String, Codable, Sendable {
     /// The visit mode made this item optional (it is required in a full visit).
     case optionalForMode = "optional_for_mode"
+    /// The job type made this item optional: a deck-only or retaining-wall-only visit does not need it (D-JT-6).
+    /// Holds in every visit mode, and wins over `optionalForMode` when both apply.
+    case optionalForJobType = "optional_for_job_type"
+}
+
+/// D-JT-6: the one place that decides what a job type makes optional. A deck, patio or porch, or a retaining wall, is
+/// outside the house: the house's rooms, walls, floors, framing, foundation, roof and utilities are not needed (the
+/// job type's own extras ask for the deck's or the wall's framing and footings). Never hidden: such an item stays in the
+/// checklist with `mode_scope: "optional_for_job_type"`, and the package says "Not needed for a ... visit" when the
+/// engineer did not do it. The validator keeps a copy of these tables (test_visit_modes.py checks they match).
+public enum JobTypeRules {
+    /// Standard sections a deck/patio/porch or retaining-wall visit does not need.
+    public static let outsideOnlySections: Set<String> = [
+        "Rooms", "Walls", "Wall types", "Floors", "Framing", "Foundation", "Lateral", "Roof", "Utilities",
+    ]
+    /// Single items outside those sections a deck visit does not need: the two tape checks (they check a room scan).
+    /// The outside wall finish (BLD-4) stays: the ledger is fixed through it.
+    public static let deckOptionalItemIDs: Set<String> = ["BLD-3"]
+    /// A retaining-wall visit does not need the tape checks or the house's outside wall finish either.
+    public static let retainingWallOptionalItemIDs: Set<String> = ["BLD-3", "BLD-4"]
+
+    /// The items a job type makes optional, as (sections, item IDs); nil when it makes none optional.
+    public static func scope(_ jobType: JobType?) -> (sections: Set<String>, itemIDs: Set<String>)? {
+        switch jobType {
+        case .deckPatioPorch: return (outsideOnlySections, deckOptionalItemIDs)
+        case .retainingWall: return (outsideOnlySections, retainingWallOptionalItemIDs)
+        default: return nil
+        }
+    }
+
+    /// Does the job type make this item optional? Only standard items, like a visit mode: an office (plan gen)
+    /// question, a Fable item, and a standard item that plan gen or Fable also asked for, stay as they are.
+    public static func isOptional(_ item: ChecklistEntry, for jobType: JobType?) -> Bool {
+        guard let s = scope(jobType), item.source == .standard, item.alsoAskedBy.isEmpty else { return false }
+        return s.sections.contains(item.section) || s.itemIDs.contains(item.id)
+    }
+
+    /// The reason written for an item the job type made optional and the engineer did not do.
+    public static func notNeededReason(_ jobType: JobType) -> String {
+        switch jobType {
+        case .deckPatioPorch: return "Not needed for a deck/patio/porch visit"
+        case .retainingWall: return "Not needed for a retaining wall visit"
+        default: return "Not needed for this job type"
+        }
+    }
+
+    /// Every reason a job type writes (to tell them from the engineer's own reasons).
+    public static var allNotNeededReasons: Set<String> { Set(JobType.allCases.map(notNeededReason)) }
 }
 
 /// The one place that decides what each mode makes optional.
@@ -95,14 +144,18 @@ public enum VisitModeRules {
         return optionalSections(mode).contains(item.section) || scanItemIDs.contains(item.id)
     }
 
-    /// The checklist as the mode sees it: items the mode makes optional get `required = false` and
-    /// `modeScope = .optionalForMode`; everything else is as in a full visit. Running it again with another mode
-    /// moves items back (an item with a `modeScope` was required before), so nothing is lost by changing mode.
-    public static func apply(_ mode: VisitMode, to items: [ChecklistEntry]) -> [ChecklistEntry] {
+    /// The checklist as the mode (and the job type) sees it: items the job type makes optional get
+    /// `required = false` and `modeScope = .optionalForJobType` (D-JT-6); other items the mode makes optional get
+    /// `required = false` and `modeScope = .optionalForMode`; everything else is as in a full visit. Running it again
+    /// with another mode moves items back (an item with a `modeScope` was required before), so nothing is lost by
+    /// changing mode. `jobType` nil: the mode alone decides (as before job types made anything optional).
+    public static func apply(_ mode: VisitMode, jobType: JobType? = nil, to items: [ChecklistEntry]) -> [ChecklistEntry] {
         items.map { item in
             var i = item
             let requiredInFull = item.required || item.modeScope != nil
-            if requiredInFull && isOptional(item, in: mode) {
+            if requiredInFull && JobTypeRules.isOptional(item, for: jobType) {
+                i.required = false; i.modeScope = .optionalForJobType
+            } else if requiredInFull && isOptional(item, in: mode) {
                 i.required = false; i.modeScope = .optionalForMode
             } else {
                 i.required = requiredInFull; i.modeScope = nil
@@ -121,6 +174,24 @@ extension VisitDraft {
     /// checks per building for BLD-3), so a mode that makes the item optional also drops the extra demand.
     public func isRequired(_ itemID: String, else fallback: Bool = true) -> Bool {
         checklist.first { $0.id == itemID }?.required ?? fallback
+    }
+
+    /// The "not needed" reason for an item with this scope: the mode's, or the job type's (D-JT-6).
+    public func notNeededReason(_ scope: ModeScope) -> String {
+        switch scope {
+        case .optionalForMode: return mode.notNeededReason
+        case .optionalForJobType: return JobTypeRules.notNeededReason(project.jobType)
+        }
+    }
+
+    /// The "not needed" reason for a checklist item, or nil when neither the mode nor the job type made it optional.
+    public func notNeededReason(forItem id: String) -> String? {
+        checklist.first { $0.id == id }?.modeScope.map(notNeededReason)
+    }
+
+    /// Every reason a mode or a job type writes for "not needed" (never the engineer's own).
+    public static var allNotNeededReasons: Set<String> {
+        Set(VisitMode.allCases.map(\.notNeededReason)).union(JobTypeRules.allNotNeededReasons)
     }
 
     /// Items the mode made optional that the engineer has not done or closed ("not needed for this visit").

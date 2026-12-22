@@ -74,7 +74,7 @@ final class AllSamplesCheckerTests: XCTestCase {
     func testCheckerAcceptsEverySample() throws {
         let names = try FileManager.default.contentsOfDirectory(atPath: samples.path).filter { $0.hasPrefix("V") }.sorted()
         XCTAssertEqual(names, ["V20261218-K7Q2M9XA", "V20261218-M3SH8VD2", "V20261222-P3R8T2WC", "V20261229-S5N4H8ZD",
-                               "V20270105-D7W3K9PB", "V20270112-C4M8V2QX"])
+                               "V20270105-D7W3K9PB", "V20270112-C4M8V2QX", "V20270118-DK7P4R2M", "V20270119-RW3T8N6Q"])
         for name in names {
             let dir = samples.appendingPathComponent(name)
             let d = try draft(dir)
@@ -82,6 +82,28 @@ final class AllSamplesCheckerTests: XCTestCase {
                 FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path)
             })
             XCTAssertEqual(problems, [], name)
+        }
+    }
+
+    /// D-JT-6: the deck and retaining wall samples carry `optional_for_job_type`, and the check really checks it:
+    /// the same package under another job type is refused, item by item.
+    func testJobTypeSamplesAndTheirMarker() throws {
+        for (name, jobType, reason) in [("V20270118-DK7P4R2M", JobType.deckPatioPorch, "Not needed for a deck/patio/porch visit"),
+                                         ("V20270119-RW3T8N6Q", JobType.retainingWall, "Not needed for a retaining wall visit")] {
+            let dir = samples.appendingPathComponent(name)
+            let d = try draft(dir)
+            XCTAssertEqual(d.project.jobType, jobType)
+            let scoped = d.checklist.filter { $0.modeScope == .optionalForJobType }
+            XCTAssertTrue(scoped.contains { $0.id == "RM-1" } && scoped.contains { $0.id == "FR-1" }, name)
+            XCTAssertTrue(scoped.allSatisfy { !$0.required }, name)
+            XCTAssertEqual(d.progress["RM-1"]?.reason, reason)
+            var other = d
+            other.project.jobType = .remodel
+            let problems = PackageChecker.check(draft: other, fileExists: {
+                FileManager.default.fileExists(atPath: dir.appendingPathComponent($0).path)
+            })
+            XCTAssertTrue(problems.contains("checklist RM-1: mode_scope optional_for_job_type on an item this job type does not make optional"),
+                          "\(problems)")
         }
     }
 

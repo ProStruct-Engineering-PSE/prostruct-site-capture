@@ -99,7 +99,8 @@ struct APIRequester: Sendable {
     /// Send and return the body of a 2xx answer; anything else becomes a `ServerError` with a contract code.
     func call(_ method: String, _ path: String, query: [String: String] = [:], body: Data? = nil,
               visitID: String? = nil, authenticated: Bool = true, fallback: ErrorCode? = nil) async throws -> Data {
-        var h = ["X-App-Version": appVersion, "Accept": "application/json"]
+        // X-Job-Types 2: this build reads every job type of D-JT-2; without it the server sends only the first four (D-JT-7).
+        var h = ["X-App-Version": appVersion, "Accept": "application/json", "X-Job-Types": "2"]
         if let v = visitID { h["X-Visit-Id"] = v }
         if body != nil { h["Content-Type"] = "application/json" }
         // Release: never plain http, so neither the token nor the email goes over the air unencrypted (AS-3).

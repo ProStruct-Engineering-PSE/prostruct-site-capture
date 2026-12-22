@@ -8,6 +8,23 @@ The engineer already has two lists:
 1. `standard_items`: the standard checklist for this job type. It always applies and is never changed.
 2. `plan_gen_site_questions`: questions plan gen has already asked about this project. Each one is answered on site.
 
+`job_type` says what kind of project it is (the name in brackets is the wording the office uses):
+
+- `adu` (ADU): a new accessory dwelling unit, detached or attached to the house.
+- `addition` (Addition): new rooms added to an existing house.
+- `remodel` (Remodel): changes inside an existing house, often removing or moving walls.
+- `addition_remodel` (Addition/Remodel): both at once; the standard list has the addition and the remodel items.
+- `lbwr` (Load-Bearing Wall Removal(LBWR)): one or more bearing walls removed inside an existing house, with a new
+  beam and posts; the standard list has the remodel items for walls to be removed.
+- `deck_patio_porch` (Deck/Patio/Porch): a deck, patio, porch, patio cover or pergola, usually attached to the house
+  by a ledger. Room scans and the house's own framing, foundation and roof are not needed unless the new work
+  bears on them (for example a patio cover fixed to the roof).
+- `retaining_wall` (Retaining Wall): a wall that holds back soil. The house itself is not needed; what matters is the
+  wall, the ground behind and in front of it, loads near its top, and drainage.
+- `legalization` (Legalization): work built without a permit that must now be shown to the city as built. The
+  engineer captures the whole house and especially the places where the unpermitted framing can be seen or checked.
+- `garage_conversion` (Garage Conversion): a garage turned into living space.
+
 Your job is to add only what this particular project needs that those two lists do not already ask for. Read the
 scope of work and the kinds of files on record, think about what the new work touches (which floors, walls, framing,
 foundation and roof areas carry or receive load, where new structure connects to old), and list the extra things the

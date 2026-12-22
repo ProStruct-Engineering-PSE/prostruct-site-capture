@@ -1,10 +1,11 @@
 {
   "_status": "DRAFT. Not approved. These lists stay DRAFT until Aakash and a US engineer approve them (Q-07, stand-in standard_checklist_approval). Source: docs/CHECKLIST.md sections 1 and 2.",
-  "_note": "Single source for the app (bundled copy in ios/Packages/CaptureKit/Sources/Checklist/Resources, synced by tools/checklists/sync_checklists.py) and the server (server/src/checklist). 'values' are package field names (docs/PACKAGE_SCHEMA.md) the item asks for; 'records' says where they live, as '<file>.<list>' or '<file>' for top-level fields. A test checks every value field in the package schema is asked for by at least one item. 'plangen_map' (optional, never shown to the engineer) says which plan generator field path a package field feeds: record = one of the item's records, field = the package field, path = the plan generator's path, or null with a 'hint' in words when the path is not known yet.",
+  "_note": "Single source for the app (bundled copy in ios/Packages/CaptureKit/Sources/Checklist/Resources, synced by tools/checklists/sync_checklists.py) and the server (server/src/checklist). 'values' are package field names (docs/PACKAGE_SCHEMA.md) the item asks for; 'records' says where they live, as '<file>.<list>' or '<file>' for top-level fields. A test checks every value field in the package schema is asked for by at least one item. 'plangen_map' (optional, never shown to the engineer) says which plan generator field path a package field feeds: record = one of the item's records, field = the package field, path = the plan generator's path, or null with a 'hint' in words when the path is not known yet. 'extras_from' (optional) gives a job type the extras of other job types as well, in that order, each item once (addition_remodel = addition + remodel; lbwr = remodel).",
   "format": "standard-checklist",
   "version": "0.1-draft",
   "approved": false,
-  "job_types": ["adu", "garage_conversion", "addition", "remodel"],
+  "job_types": ["adu", "garage_conversion", "addition", "remodel", "addition_remodel", "lbwr", "deck_patio_porch",
+                "retaining_wall", "legalization"],
   "items": [
     {
       "id": "ARR-1", "section": "Arrive", "title": "Street-front photo", "how": "photo",
@@ -408,6 +409,125 @@
         "why": "A new beam ends on posts. Each post puts a large load on one spot, so the office must know what is under that spot today.",
         "help": "For each place the scope or plans put a new post: say where it is, and what is under it today: the floor slab, a footing (with its size if you can see it), or a girder (a main beam under the floor). Take a photo. If you can't see what is there, tap Can't check and say why. If no bearing wall is removed, close as 'not present'."
       }
+    ],
+    "deck_patio_porch": [
+      {
+        "id": "DCK-1", "section": "Deck/Patio/Porch", "title": "Ledger on the house: board size, bolts or screws and their spacing, flashing, what it is fixed to", "how": "form",
+        "required": true, "required_if_present": true,
+        "values": ["nominal", "width_in", "depth_in", "condition", "kind", "label"],
+        "records": ["structure.members", "structure.hardware"],
+        "why": "The ledger carries half the deck into the house. A weak ledger connection is the most common way a deck fails.",
+        "help": "Record the ledger board as a beam with the location \"Deck ledger\" (actual size, e.g. 1.5 x 9.25 in). Add the bolts or screws as hardware: size and spacing in the label (e.g. \"1/2 in lag screws at 16 in\"). Say in a voice note whether there is flashing over it and what it is fixed to (rim joist, wall studs, concrete). Photo of the ledger. If the deck stands on its own posts with no ledger, close as 'not present'."
+      },
+      {
+        "id": "DCK-2", "section": "Deck/Patio/Porch", "title": "Deck height above the ground at its highest point", "how": "measurement",
+        "required": true, "required_if_present": false,
+        "values": ["length_ft"],
+        "records": ["measurements.measurements"],
+        "why": "The height decides whether a guardrail is needed and how the posts are braced.",
+        "help": "Tape from the top of the deck boards down to the ground where the deck is highest. Save it as a height measurement."
+      },
+      {
+        "id": "DCK-3", "section": "Deck/Patio/Porch", "title": "Posts and footings: post size and spacing, footing type and size if visible", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "support_kind", "footing_width_in", "footing_length_in", "footing_depth_in"],
+        "records": ["structure.members", "structure.post_supports"],
+        "why": "Posts and footings carry the deck to the ground; their size and spacing decide what the deck can hold.",
+        "help": "Record one post as a post: actual size and spacing to the next post. For what is under it, say footing or slab and the footing size if you can see it. If the footing is buried, tap Can't check and say why. Photo of a post and its base."
+      },
+      {
+        "id": "DCK-4", "section": "Deck/Patio/Porch", "title": "Joists and beams: size, spacing, span and direction", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["nominal", "width_in", "depth_in", "plies", "spacing_in", "span_ft", "direction"],
+        "records": ["structure.members"],
+        "why": "Joist and beam size, spacing and span decide whether the deck floor carries its load.",
+        "help": "Measure the actual size of the joists and of the beam under them, the joist spacing, the span and which way they run. Photo from below."
+      },
+      {
+        "id": "DCK-5", "section": "Deck/Patio/Porch", "title": "Guardrail and stairs: height, and how they are attached", "how": "measurement",
+        "required": true, "required_if_present": true,
+        "values": ["length_ft"],
+        "records": ["measurements.measurements"],
+        "why": "Guardrails and stairs are where people get hurt; the office checks their height and attachment.",
+        "help": "Tape the guardrail height from the deck boards. Photo of how the rail posts and the stair stringers are attached. Say the number of steps in a voice note. If there is no guardrail and no stairs, close as 'not present'."
+      },
+      {
+        "id": "DCK-6", "section": "Deck/Patio/Porch", "title": "Condition: rot, rusted hangers or connectors, loose boards", "how": "photo",
+        "required": true, "required_if_present": false,
+        "values": [],
+        "records": [],
+        "why": "Rot or rusted connectors may mean parts must be replaced before anything is added.",
+        "help": "Photo and a voice note for each soft or rotten board, joist or post, and each rusted hanger or connector. If all is sound, take one photo from below and say so."
+      },
+      {
+        "id": "DCK-7", "section": "Deck/Patio/Porch", "title": "Patio cover or pergola: how it attaches to the house wall or roof, post and beam sizes", "how": "form",
+        "required": true, "required_if_present": true,
+        "values": ["nominal", "width_in", "depth_in", "spacing_in", "span_ft"],
+        "records": ["structure.members"],
+        "why": "A cover attached to the house puts its load (and wind uplift) into the house wall or roof.",
+        "help": "Say in a voice note whether it is fixed to the wall, to the roof or stands on its own posts, and photo the connection. Record the posts and beams with their actual size and span. If there is no patio cover or pergola, close as 'not present'."
+      }
+    ],
+    "retaining_wall": [
+      {
+        "id": "RW-1", "section": "Retaining wall", "title": "Length, and exposed height at the start, the middle and the end", "how": "measurement",
+        "required": true, "required_if_present": false,
+        "values": ["length_ft"],
+        "records": ["measurements.measurements"],
+        "why": "The exposed height is what the wall holds back; it decides the wall's design.",
+        "help": "Tape the length of the wall. Then the height you can see (top of the wall to the ground in front) at the start, the middle and the end: one height measurement each, saying which in the 'from' words."
+      },
+      {
+        "id": "RW-2", "section": "Retaining wall", "title": "Material (concrete, block, wood, stone) and thickness", "how": "measurement",
+        "required": true, "required_if_present": false,
+        "values": ["length_ft"],
+        "records": ["measurements.measurements"],
+        "why": "The material and thickness show how the wall was built and what it can hold.",
+        "help": "Say the material in a voice note. Tape the thickness at the top of the wall and save it as a measurement (kind 'other'). Photo of the top and the face."
+      },
+      {
+        "id": "RW-3", "section": "Retaining wall", "title": "Ground behind the wall: level or sloping up, and anything on top close to the wall", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["direction", "drop_ft", "over_distance_ft", "kind", "description", "distance_ft"],
+        "records": ["site.ground_slopes", "site.nearby_structures"],
+        "why": "Sloping ground or a load near the top (a driveway, building, pool or fence) pushes harder on the wall.",
+        "help": "Record the slope of the ground behind the wall (or say it is level). Add anything within about the wall's height of the top: driveway, building, pool, fence, with its distance from the wall. Photo from the top."
+      },
+      {
+        "id": "RW-4", "section": "Retaining wall", "title": "Ground in front: slope, and distance to the property line and to buildings", "how": "form",
+        "required": true, "required_if_present": false,
+        "values": ["direction", "drop_ft", "over_distance_ft", "distance_ft", "identified_by"],
+        "records": ["site.ground_slopes", "site.property_lines", "site.nearby_structures"],
+        "why": "The ground in front holds the wall's toe; the property line and buildings decide what can be built there.",
+        "help": "Record the slope of the ground in front. Tape from the wall to the property line (say how you know where it is) and to any building nearby."
+      },
+      {
+        "id": "RW-5", "section": "Retaining wall", "title": "Drainage: weep holes, drain pipe, wet patches", "how": "photo",
+        "required": true, "required_if_present": false,
+        "values": [],
+        "records": [],
+        "why": "Water trapped behind a wall is the most common reason retaining walls fail.",
+        "help": "Photo of any weep holes or drain pipe outlets, and of any wet patches, white staining or standing water. If you see none, take one photo of the face and say so."
+      },
+      {
+        "id": "RW-6", "section": "Retaining wall", "title": "Condition: cracks, lean measured over the height, bulging", "how": "photo",
+        "required": true, "required_if_present": false,
+        "values": [],
+        "records": [],
+        "why": "Cracks, lean and bulging show the wall is moving.",
+        "help": "Photo and a voice note for each crack or bulge. Hold a level against the face: say how far it is out of plumb and over what height (e.g. \"1 in over 4 ft\"). If the wall is sound, take one photo and say so."
+      }
+    ],
+    "legalization": [
+      {
+        "id": "LEG-1", "section": "Legalization", "title": "The unpermitted work: where it is, what was built, spots where the framing can be seen or checked", "how": "photo",
+        "required": true, "required_if_present": false,
+        "values": [],
+        "records": [],
+        "why": "The office must show the city what was built without a permit; the framing that can be seen is the evidence.",
+        "help": "Photos of every part of the unpermitted work, and a voice note saying what was built and where. Look for places where framing can be seen or checked (attic, crawl space, garage, an access panel) and photo each one."
+      }
     ]
-  }
+  },
+  "extras_from": {"addition_remodel": ["addition", "remodel"], "lbwr": ["remodel"]}
 }

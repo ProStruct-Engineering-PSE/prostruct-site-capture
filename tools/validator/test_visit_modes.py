@@ -255,5 +255,84 @@ class Review3WhichItemsAModeMayDrop(unittest.TestCase):
         self.assertEqual(vp.MODE_ALWAYS_NEEDED_ITEMS, names("alwaysNeededItemIDs"))
 
 
+DECK = ROOT / "samples" / "packages" / "0000000001" / "V20270118-DK7P4R2M"
+RETAINING = ROOT / "samples" / "packages" / "0000000001" / "V20270119-RW3T8N6Q"
+
+
+class JobTypeScope(unittest.TestCase):
+    """D-JT-6: a deck-only or retaining-wall-only visit marks the house's items optional_for_job_type, in any mode."""
+
+    def test_samples_pass_and_say_why(self):
+        for pkg, job, reason in ((DECK, "deck_patio_porch", "Not needed for a deck/patio/porch visit"),
+                                 (RETAINING, "retaining_wall", "Not needed for a retaining wall visit")):
+            self.assertEqual(vp.validate(pkg, QUESTIONS).errors, [], pkg.name)
+            cl = json.loads((pkg / "checklist.json").read_text())
+            self.assertEqual(cl["job_type"], job)
+            self.assertEqual(json.loads((pkg / "manifest.json").read_text())["job_type"], job)
+            scoped = [i for i in cl["items"] if i.get("mode_scope") == "optional_for_job_type"]
+            self.assertTrue(scoped)
+            for i in scoped:
+                self.assertFalse(i["required"], i["id"])
+                if i["status"] == "closed_with_reason":
+                    self.assertEqual(i["reason"], reason, i["id"])
+
+    def _copy(self, pkg):
+        b = Broken(pkg)
+        self.addCleanup(b.cleanup)
+        return b
+
+    def test_marker_on_an_item_the_job_type_needs_fails(self):
+        b = self._copy(DECK)
+        b.edit("checklist.json", lambda c: item(c, "DCK-1").update(
+            {"required": False, "mode_scope": "optional_for_job_type"}))
+        recount(b)
+        self.assertTrue(any("checklist.json DCK-1: mode_scope optional_for_job_type" in e for e in b.errors(QUESTIONS)))
+
+    def test_marker_under_another_job_type_fails(self):
+        b = self._copy(DECK)
+        b.edit("checklist.json", lambda c: c.update({"job_type": "remodel"}))
+        errs = b.errors(QUESTIONS)
+        self.assertTrue(any("checklist.json RM-1: mode_scope optional_for_job_type" in e for e in errs), errs)
+
+    def test_marker_on_a_required_or_not_done_item_fails(self):
+        b = self._copy(DECK)
+        b.edit("checklist.json", lambda c: item(c, "RM-1").update({"required": True}))
+        recount(b)
+        self.assertTrue(any("RM-1: mode_scope on a required item" in e for e in b.errors(QUESTIONS)))
+        b2 = self._copy(DECK)
+        b2.edit("checklist.json", lambda c: item(c, "RM-1").update({"status": "not_done", "reason": None}))
+        recount(b2)
+        self.assertTrue(any("RM-1" in e and "not_done" in e for e in b2.errors(QUESTIONS)))
+
+    def test_retaining_wall_may_drop_the_wall_finish_but_a_deck_may_not(self):
+        rw = {"id": "BLD-4", "source": "standard", "section": "Building"}
+        self.assertTrue(vp.job_type_may_drop(rw, "retaining_wall"))
+        self.assertFalse(vp.job_type_may_drop(rw, "deck_patio_porch"))
+        for job in ("adu", "addition", "remodel", "addition_remodel", "lbwr", "legalization", "garage_conversion", None):
+            self.assertFalse(vp.job_type_may_drop({"id": "RM-1", "source": "standard", "section": "Rooms"}, job), job)
+        self.assertFalse(vp.job_type_may_drop({"id": "FB-1", "source": "fable", "section": "Rooms"}, "deck_patio_porch"))
+
+    def test_unknown_job_type_and_marker_fail_the_schema(self):
+        b = self._copy(DECK)
+        b.edit("checklist.json", lambda c: c.update({"job_type": "swimming_pool"}))
+        self.assertTrue(b.errors(QUESTIONS))
+        b2 = self._copy(DECK)
+        b2.edit("checklist.json", lambda c: item(c, "RM-1").update({"mode_scope": "optional_for_reasons"}))
+        self.assertTrue(b2.errors(QUESTIONS))
+
+    def test_validator_and_app_use_the_same_job_type_table(self):
+        """The validator's table is a copy of the app's one rule (JobTypeRules in VisitMode.swift)."""
+        import re
+        swift = (ROOT / "ios/Packages/CaptureKit/Sources/CaptureModels/VisitMode.swift").read_text()
+
+        def names(var):
+            m = re.search(rf"static let {var}: Set<String> = \[([^\]]*)\]", swift)
+            self.assertIsNotNone(m, var)
+            return set(re.findall(r'"([^"]+)"', m.group(1)))
+        outside = names("outsideOnlySections")
+        self.assertEqual(vp.JOB_TYPE_OPTIONAL, {"deck_patio_porch": (outside, names("deckOptionalItemIDs")),
+                                                "retaining_wall": (outside, names("retainingWallOptionalItemIDs"))})
+
+
 if __name__ == "__main__":
     unittest.main()

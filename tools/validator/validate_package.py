@@ -596,6 +596,22 @@ MODE_OPTIONAL_ITEMS = {"BLD-3"}          # the two tape checks: they check a sca
 MODE_ALWAYS_NEEDED_ITEMS = {"FL-2"}      # plate height: in "Floors", but a structure fact
 
 
+# What a job type makes optional (docs/DECISIONS.md D-JT-6). A copy of `JobTypeRules` in
+# ios/.../CaptureModels/VisitMode.swift; test_visit_modes.py checks the two say the same.
+_OUTSIDE_ONLY_SECTIONS = {"Rooms", "Walls", "Wall types", "Floors", "Framing", "Foundation", "Lateral", "Roof",
+                          "Utilities"}
+JOB_TYPE_OPTIONAL = {"deck_patio_porch": (_OUTSIDE_ONLY_SECTIONS, {"BLD-3"}),
+                     "retaining_wall": (_OUTSIDE_ONLY_SECTIONS, {"BLD-3", "BLD-4"})}
+
+
+def job_type_may_drop(item, job_type):
+    """Can this job type make this checklist item optional? Only standard items, never an office or Fable one."""
+    scope = JOB_TYPE_OPTIONAL.get(job_type)
+    if not scope or item.get("source") != "standard":
+        return False
+    return item.get("section") in scope[0] or item.get("id") in scope[1]
+
+
 def mode_may_drop(item, mode):
     """Can this visit mode make this checklist item optional? Only standard items, never an office or Fable one."""
     if mode not in MODE_OPTIONAL_SECTIONS or mode == "full" or item.get("source") != "standard" \
@@ -619,13 +635,19 @@ def check_checklist(data, manifest, rep: Report):
             rep.err(where, "closed_with_reason without a reason")
         # Visit modes: an item the mode made optional says so (mode_scope), is not required, and is never a silent
         # gap: done, or closed with a reason (the app writes one that names the mode).
-        if it.get("mode_scope") is not None:
+        if it.get("mode_scope") == "optional_for_job_type":
+            # D-JT-6: the job type made it optional (a deck-only or retaining-wall-only visit), in any visit mode.
+            if not job_type_may_drop(it, cl.get("job_type")):
+                rep.err(where, f"mode_scope optional_for_job_type on an item that a {cl.get('job_type')} visit does "
+                               "not make optional: it is needed, so it is done or closed with the engineer's own reason")
+        elif it.get("mode_scope") is not None:
             if mode == "full":
                 rep.err(where, "mode_scope on an item, but the visit mode is full (or not given): nothing is out of "
                                "scope in a full visit")
             elif mode in MODE_OPTIONAL_SECTIONS and not mode_may_drop(it, mode):
                 rep.err(where, f"mode_scope on an item that a {mode} visit does not make optional: it is needed, so "
                                "it is done or closed with the engineer's own reason")
+        if it.get("mode_scope") is not None:
             if it.get("required"):
                 rep.err(where, "mode_scope on a required item: an item the mode made optional has required false")
             if it.get("status") == "not_done":

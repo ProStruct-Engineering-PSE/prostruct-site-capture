@@ -82,7 +82,12 @@
         "adu",
         "garage_conversion",
         "addition",
-        "remodel"
+        "remodel",
+        "addition_remodel",
+        "lbwr",
+        "deck_patio_porch",
+        "retaining_wall",
+        "legalization"
       ]
     },
     "address": {
