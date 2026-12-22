@@ -231,40 +231,73 @@ def wall_line_of(wall):
     return "unknown", None
 
 
-TAPE_TOLERANCE_IN = 0.5      # D-PG-12: at most half an inch, and never more than a quarter of the wall's thickness
+TAPE_TOLERANCE_IN = 0.5      # D-PG-12: at most half an inch, and never more than a quarter of an end wall's thickness
+SQUARE_SIN = math.sin(math.radians(1.0))     # "square corner": the two walls within 1 degree of 90
+SHARED_END_FT = 0.01                         # two wall ends meet when they are within this distance
 
 
-def infer_face_from_tape(wall, page_pts, t_in, tape_checks, building_id, centroid):
-    """D-PG-12 (asked by Utsav, 2026-12-22): an EXTERIOR wall whose line the app did not record is on its OUTSIDE FACE
-    when a tape check between two outside corners of that wall (<building>.SW/SE/NW/NE, or the wall's own ends)
-    equals the wall's stored length. A centreline would be about one wall thickness shorter, so the match tells
-    the two apart. Returns the face side ('left' or 'right', looking from start to end on the page) or None.
-
-    Never inferred: without a known thickness, for an interior wall, when the tape check is not tied to this wall,
-    is not between two outside corners, or when the stored length is within tolerance of both readings."""
-    if wall.get("side") != "exterior" or not t_in or centroid is None:
-        return None
-    wid = wall.get("id")
-    (x1, y1), (x2, y2) = page_pts
-    length_ft = math.hypot(x2 - x1, y2 - y1)
-    if length_ft < EPS:
-        return None
-    tol_ft = min(TAPE_TOLERANCE_IN, t_in / 4.0) / 12.0
-    t_ft = t_in / 12.0
-    ok_corners = {f"{building_id}.{c}" for c in ("SW", "SE", "NW", "NE")} | {f"{wid}.start", f"{wid}.end"}
+def end_walls_proven_by_tape(usable, page, tape_checks, building_id):
+    """D-PG-12, as corrected by Utsav on 2026-12-23. A wall's stored length runs between the LINES of the walls at its
+    two ends. When a tape check between two outside corners of a wall (<building>.SW/SE/NW/NE, or the wall's own
+    ends) equals the length expected if every end wall whose line is unknown were on its outside face, those end walls
+    are on their outside faces. Ends whose line the app recorded count as recorded (a centreline end is half its
+    thickness shorter). Square corners only, exterior end walls with a known thickness only, exactly one end wall at
+    each end. The taped wall itself is not proven by this. Returns the set of id(record) proven to be faces."""
+    by_id = {u[0].get("id"): u for u in usable}
+    proven = set()
     for tc in tape_checks:
-        a, b, tape = tc.get("from_corner"), tc.get("to_corner"), tc.get("length_ft")
-        if tc.get("wall_id") != wid or not is_number(tape) or a == b or a not in ok_corners or b not in ok_corners:
+        wid, tape = tc.get("wall_id"), tc.get("length_ft")
+        u = by_id.get(wid)
+        if u is None or not is_number(tape):
             continue
-        face_match = abs(length_ft - tape) <= tol_ft
-        centre_match = abs(length_ft - (tape - t_ft)) <= tol_ft
-        if face_match and not centre_match:
-            # The wall's body lies toward the inside of the building; the line is the other (outside) face.
-            lx, ly = (y2 - y1) / length_ft, -(x2 - x1) / length_ft      # left of travel, y down the page
-            mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
-            inside_left = (centroid[0] - mx) * lx + (centroid[1] - my) * ly > 0
-            return "right" if inside_left else "left"
-    return None
+        ok = {f"{building_id}.{c}" for c in ("SW", "SE", "NW", "NE")} | {f"{wid}.start", f"{wid}.end"}
+        a, b = tc.get("from_corner"), tc.get("to_corner")
+        if a == b or a not in ok or b not in ok:
+            continue
+        (x1, y1), (x2, y2) = page[id(u[0])]
+        length = math.hypot(x2 - x1, y2 - y1)
+        if length < EPS:
+            continue
+        ux, uy = (x2 - x1) / length, (y2 - y1) / length
+        ends = []
+        for px, py in ((x1, y1), (x2, y2)):
+            found = []
+            for v in usable:
+                if v is u or v[0].get("floor_id") != u[0].get("floor_id"):     # a corner is on one floor
+                    continue
+                (q1, q2) = page[id(v[0])]
+                if not any(math.hypot(q[0] - px, q[1] - py) <= SHARED_END_FT for q in (q1, q2)):
+                    continue
+                vl = math.hypot(q2[0] - q1[0], q2[1] - q1[1])
+                if vl < EPS or abs(ux * (q2[0] - q1[0]) / vl + uy * (q2[1] - q1[1]) / vl) > SQUARE_SIN:
+                    found = None                     # a wall meets this end, but not at a square corner
+                    break
+                found.append(v)
+            if not found or len(found) != 1:
+                ends = None
+                break
+            ends.append(found[0])
+        if not ends:
+            continue
+        if any(e[0].get("side") != "exterior" or not e[2] for e in ends):
+            continue
+        tol_ft = min(TAPE_TOLERANCE_IN, min(e[2] for e in ends) / 4.0) / 12.0
+        # Expected stored length when every unknown end is a face; a recorded centreline end takes half its thickness.
+        expected = tape - sum(e[2] / 24.0 for e in ends if e[3] == "centreline")
+        unknown_ends = [e for e in ends if e[3] == "unknown"]
+        if unknown_ends and abs(length - expected) <= tol_ft:
+            proven.update(id(e[0]) for e in unknown_ends)
+    return proven
+
+
+def face_side_away_from(centroid, page_pts):
+    """'left' or 'right' (looking from start to end on the page): the face the line is on when the wall's body lies
+    toward the centroid of the building (the inside)."""
+    (x1, y1), (x2, y2) = page_pts
+    length = math.hypot(x2 - x1, y2 - y1)
+    lx, ly = (y2 - y1) / length, -(x2 - x1) / length          # left of travel, y down the page
+    mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+    return "right" if (centroid[0] - mx) * lx + (centroid[1] - my) * ly > 0 else "left"
 
 
 def wall_outline(p1, p2, thickness_ft, line="centreline", face_side=None):
@@ -323,18 +356,16 @@ def export_walls(floorplan, not_verified, tape_checks=()):
             usable.append([w, pts, t_in if is_number(t_in) and t_in > 0 else None, line, side,
                            "app" if line != "unknown" else "none"])
 
-        # D-PG-12: an unknown line that an outside-corner tape check shows to be the outside face.
+        # D-PG-12: end walls that an outside-corner tape check proves to be on their outside faces.
         mirror = make_transform()
         page = {id(u[0]): (apply_transform(mirror, *u[1][0]), apply_transform(mirror, *u[1][1])) for u in usable}
-        centroid = None
         if usable:
             mids = [((a[0] + b_[0]) / 2.0, (a[1] + b_[1]) / 2.0) for a, b_ in page.values()]
             centroid = (sum(m[0] for m in mids) / len(mids), sum(m[1] for m in mids) / len(mids))
-        for u in usable:
-            if u[3] == "unknown":
-                side = infer_face_from_tape(u[0], page[id(u[0])], u[2], tape_checks, bid, centroid)
-                if side:
-                    u[3], u[4], u[5] = "face", side, "tape_check"
+            proven = end_walls_proven_by_tape(usable, page, tape_checks, bid)
+            for u in usable:
+                if id(u[0]) in proven:
+                    u[3], u[4], u[5] = "face", face_side_away_from(centroid, page[id(u[0])]), "tape_check"
         usable = [tuple(u) for u in usable]
 
         # North: kept for reference only (D-PG-3). The plan is never turned toward it.
@@ -349,7 +380,10 @@ def export_walls(floorplan, not_verified, tape_checks=()):
         # Mirror y, then move so the outside faces of the exterior walls sit on x = 0 and y = 0.
         tr = make_transform()
         exterior = [u for u in usable if u[0].get("side") == "exterior"]
-        basis = exterior or usable
+        # D-PG-12: when some exterior walls have a known line (recorded by the app, or proven by a tape check), the
+        # origin comes from those alone, so a wall whose line is only assumed cannot move it.
+        lined = [u for u in exterior if u[5] != "none"]
+        basis = lined or exterior or usable
         left, top = [], []
         if basis:
             boxes = []
@@ -376,7 +410,8 @@ def export_walls(floorplan, not_verified, tape_checks=()):
             "inverse_matrix": [list(inv[0]), list(inv[1])],
             "formula": "target = matrix * package + translation_ft ; "
                        "package = inverse_matrix * (target - translation_ft)",
-            "origin_from": ("outside faces of exterior walls" if exterior else
+            "origin_from": ("outside faces of exterior walls with a known line" if lined else
+                            "outside faces of exterior walls" if exterior else
                             "all walls (no exterior wall in this building)" if usable else "no walls"),
             "left_face_wall_ids": left,
             "top_face_wall_ids": top,

@@ -29,7 +29,7 @@
       "mirror_y": true,
       "translation_ft": {
         "x": 0.0,
-        "y": 30.2292
+        "y": 30.0
       },
       "matrix": [
         [
@@ -52,25 +52,19 @@
         ]
       ],
       "formula": "target = matrix * package + translation_ft ; package = inverse_matrix * (target - translation_ft)",
-      "origin_from": "outside faces of exterior walls",
+      "origin_from": "outside faces of exterior walls with a known line",
       "left_face_wall_ids": [
         "W-1",
         "W-3",
-        "W-4",
-        "W-11",
-        "W-13",
-        "W-14"
+        "W-4"
       ],
       "top_face_wall_ids": [
-        "W-3",
-        "W-13"
-      ],
-      "walls_bounded_without_thickness": [
-        "W-14"
-      ],
-      "walls_with_unknown_line": [
         "W-2",
         "W-3",
+        "W-4"
+      ],
+      "walls_bounded_without_thickness": [],
+      "walls_with_unknown_line": [
         "W-5",
         "W-11",
         "W-12",
@@ -86,11 +80,11 @@
       "floor_id": "first",
       "start": {
         "x_ft": 0.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "end": {
         "x_ft": 40.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
@@ -107,17 +101,17 @@
       "floor_id": "first",
       "start": {
         "x_ft": 40.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "end": {
         "x_ft": 40.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
-      "wall_line": "unknown",
-      "face_side": null,
-      "wall_line_from": "none",
+      "wall_line": "face",
+      "face_side": "right",
+      "wall_line_from": "tape_check",
       "side": "exterior",
       "status": "existing",
       "bearing": null
@@ -128,17 +122,17 @@
       "floor_id": "first",
       "start": {
         "x_ft": 40.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "end": {
         "x_ft": 0.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
-      "wall_line": "unknown",
-      "face_side": null,
-      "wall_line_from": "none",
+      "wall_line": "face",
+      "face_side": "right",
+      "wall_line_from": "tape_check",
       "side": "exterior",
       "status": "existing",
       "bearing": null
@@ -149,11 +143,11 @@
       "floor_id": "first",
       "start": {
         "x_ft": 0.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "end": {
         "x_ft": 0.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
@@ -170,11 +164,11 @@
       "floor_id": "first",
       "start": {
         "x_ft": 12.5,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "end": {
         "x_ft": 12.5,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "thickness_ft": 0.375,
       "thickness_in": 4.5,
@@ -191,11 +185,11 @@
       "floor_id": "second",
       "start": {
         "x_ft": 0.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "end": {
         "x_ft": 40.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
@@ -212,11 +206,11 @@
       "floor_id": "second",
       "start": {
         "x_ft": 40.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "end": {
         "x_ft": 40.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
@@ -233,11 +227,11 @@
       "floor_id": "second",
       "start": {
         "x_ft": 40.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "end": {
         "x_ft": 0.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "thickness_ft": 0.4583,
       "thickness_in": 5.5,
@@ -254,11 +248,11 @@
       "floor_id": "second",
       "start": {
         "x_ft": 0.0,
-        "y_ft": 0.2292
+        "y_ft": 0.0
       },
       "end": {
         "x_ft": 0.0,
-        "y_ft": 30.2292
+        "y_ft": 30.0
       },
       "thickness_ft": null,
       "thickness_in": null,

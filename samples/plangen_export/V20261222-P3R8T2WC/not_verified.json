@@ -121,7 +121,7 @@
       "chimney": {
         "id": null,
         "x_ft": 0.0,
-        "y_ft": 15.2292,
+        "y_ft": 15.0,
         "wall_id": "W-4",
         "position_from": "wall_midpoint"
       }
@@ -138,7 +138,7 @@
       "chimney": {
         "id": null,
         "x_ft": 0.0,
-        "y_ft": 15.2292,
+        "y_ft": 15.0,
         "wall_id": "W-4",
         "position_from": "wall_midpoint"
       }
@@ -155,7 +155,7 @@
       "chimney": {
         "id": null,
         "x_ft": 0.0,
-        "y_ft": 15.2292,
+        "y_ft": 15.0,
         "wall_id": "W-4",
         "position_from": "wall_midpoint"
       }
@@ -172,7 +172,7 @@
       "chimney": {
         "id": null,
         "x_ft": 0.0,
-        "y_ft": 15.2292,
+        "y_ft": 15.0,
         "wall_id": "W-4",
         "position_from": "wall_midpoint"
       }
@@ -451,8 +451,6 @@
       "kind": "wall_line_position",
       "key": null,
       "record_ids": [
-        "W-2",
-        "W-3",
         "W-5",
         "W-11",
         "W-12",

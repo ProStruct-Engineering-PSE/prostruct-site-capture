@@ -16,7 +16,7 @@ Made by `tools/plangen_export/export.py` from the capture package (project 00000
 
 1. Rotation: none. The plan keeps the package x axis left to right. North is at 90 degrees from x (for reference only).
 2. Mirror: y is flipped, so y grows down the page.
-3. Move: +0.0 ft in x and +30.0 ft in y, so that the outside faces sit on x = 0 and y = 0. Origin taken from: outside faces of exterior walls. Left face from wall(s) W-1, W-3, W-4, W-11, W-13, W-14; top face from wall(s) W-2, W-3, W-4, W-12, W-13, W-14.
+3. Move: +0.0 ft in x and +30.0 ft in y, so that the outside faces sit on x = 0 and y = 0. Origin taken from: outside faces of exterior walls with a known line. Left face from wall(s) W-1, W-3, W-4, W-11, W-13, W-14; top face from wall(s) W-2, W-3, W-4, W-12, W-13, W-14.
    Wall(s) with unknown thickness were bounded by their line only: W-14.
 
 As one formula (same for every floor of this building):

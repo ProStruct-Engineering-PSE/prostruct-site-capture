@@ -207,14 +207,26 @@ tested the updated app on a device and it is released to the engineers, expect t
 The package format (all new package fields are optional), the upload, `site_answers.json`, the photos. The export
 never writes to anything outside `plangen/`, and never to your systems.
 
-## Wall line worked out from a tape check (D-PG-12, asked by Utsav on 2026-12-22)
+## Wall line worked out from a tape check (D-PG-12, asked by Utsav on 2026-12-22, corrected 2026-12-23)
 
-For a wall whose line the app did not record (`wall_line` would be `unknown`), the export sets `wall_line: "face"` when all of these hold:
+A wall's stored length runs between the LINES of the walls at its two ends. So when a tape check between two outside
+corners of a wall equals its stored length, it proves the two END walls are on their outside faces; it says nothing
+about the taped wall's own line. The export marks an end wall `wall_line: "face"` (`wall_line_from: "tape_check"`) when:
 
-- the wall is exterior and its thickness is known;
-- a tape check names this wall (`wall_id`) and runs between two outside corners: `<building>.SW/SE/NW/NE`, or the wall's own `.start` and `.end`;
-- the tape length equals the wall's stored length within min(0.5 in, a quarter of the thickness), and does not also match the centreline reading (the tape length minus one thickness).
+- the tape check names the wall (`wall_id`) and runs between two outside corners: `<building>.SW/SE/NW/NE`, or the
+  wall's own `.start` and `.end`;
+- each end of the taped wall meets exactly one other wall of the same floor, at a square corner (within 1 degree);
+- both end walls are exterior with a known thickness;
+- the stored length equals the tape length within min(0.5 in, a quarter of the thinner end wall's thickness), taking
+  any end wall whose line the app recorded as recorded (a recorded centreline end is half its thickness shorter).
 
-`face_side` is the side away from the building's inside (the wall's body lies toward the inside), looking from start to end on the page. Every wall carries `wall_line_from`: `app` (recorded by the app), `tape_check` (worked out by this rule) or `none` (still `unknown`). The origin is computed after this rule, so a corrected left or top wall moves the origin by half its thickness.
+`face_side` is the side away from the building's inside. A wall with no such proof stays `unknown` (the app can
+record a face for one wall and a centreline for another, so nothing else is assumed). Every wall carries
+`wall_line_from`: `app`, `tape_check` or `none`.
 
-In sample `V20261218-K7Q2M9XA`, W-1 and W-4 become faces and W-4 now sits on x = 0 (it was 0.2292). W-2 and W-3 have no tape check and stay `unknown`, so the top edge still assumes W-3 is a centreline.
+The origin comes from the exterior walls with a known line (`app` or `tape_check`) when there are any, so a wall
+whose line is only assumed cannot move it; otherwise from all exterior walls as before.
+
+In sample `V20261218-K7Q2M9XA`: W-1 (40 ft) proves W-4 and W-2, W-4 (30 ft) proves W-1 and W-3, so all four
+first-floor exterior walls are faces and the outline spans exactly 40 x 30 ft from (0, 0). The second-floor walls
+(W-11 to W-14) have no tape check and stay `unknown`.

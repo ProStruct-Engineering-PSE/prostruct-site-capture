@@ -51,7 +51,7 @@
         ]
       ],
       "formula": "target = matrix * package + translation_ft ; package = inverse_matrix * (target - translation_ft)",
-      "origin_from": "outside faces of exterior walls",
+      "origin_from": "outside faces of exterior walls with a known line",
       "left_face_wall_ids": [
         "W-1",
         "W-3",

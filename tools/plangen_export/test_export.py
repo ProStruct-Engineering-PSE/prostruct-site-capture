@@ -756,8 +756,9 @@ if __name__ == "__main__":
 
 
 class TapeFaceTests(unittest.TestCase):
-    """D-PG-12 (asked by Utsav, 2026-12-22): an outside-corner tape check equal to an exterior wall's stored length
-    shows the wall's line is its outside face."""
+    """D-PG-12, as corrected by Utsav on 2026-12-23: a wall's stored length runs between the lines of the walls at its
+    two ends. When an outside-corner tape check equals it, those two END walls are on their outside faces (at square
+    corners only); the taped wall itself is not proven."""
 
     def tape(self, mid, wid, length, frm, to):
         return {"id": mid, "kind": "tape_check", "length_ft": length, "from": "x", "to": "y", "from_corner": frm,
@@ -767,55 +768,62 @@ class TapeFaceTests(unittest.TestCase):
         return Pkg(self, {"buildings": [building()], "walls": walls},
                    extra_files={"measurements.json": {"measurements": tapes}}).run()
 
+    def lines(self, p):
+        return {wid: (w["wall_line"], w["wall_line_from"]) for wid, w in p.walls.items()}
+
     def test_utsavs_case_sample_k7q2m9xa(self):
         folder = next(f for f in SAMPLES if "V20261218-K7Q2M9XA" in f)
-        walls = {w["id"]: w for w in json.loads(export.build_export(folder)["walls.json"])["walls"]}
-        for wid in ("W-1", "W-4"):
-            self.assertEqual((walls[wid]["wall_line"], walls[wid]["wall_line_from"]), ("face", "tape_check"), wid)
-            self.assertEqual(walls[wid]["face_side"], "right", wid)   # the wall's body lies toward the inside
-        # The left wall's line is now the outside face, so it sits on x = 0 (it was 0.2292 = half of 5.5 in).
-        self.assertEqual(walls["W-4"]["start"]["x_ft"], 0.0)
-        self.assertEqual((walls["W-2"]["wall_line"], walls["W-2"]["wall_line_from"]), ("unknown", "none"))
-
-    def test_every_side_of_a_rectangle(self):
-        tapes = [self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE"), self.tape("M-2", "W-2", 30.0, "B-1.SE", "B-1.NE"),
-                 self.tape("M-3", "W-3", 40.0, "B-1.NE", "B-1.NW"), self.tape("M-4", "W-4", 30.0, "W-4.start", "W-4.end")]
-        p = self.run_with(rectangle(40, 30), tapes)
+        doc = json.loads(export.build_export(folder)["walls.json"])
+        walls = {w["id"]: w for w in doc["walls"]}
+        # W-1 (40 ft) proves W-4 and W-2; W-4 (30 ft) proves W-1 and W-3.
         for wid in ("W-1", "W-2", "W-3", "W-4"):
-            self.assertEqual(p.walls[wid]["wall_line"], "face", wid)
-        # All four lines are outside faces: the building's outline starts at 0 and the walls span 40 x 30 exactly.
-        xs = [c for w in p.walls.values() for c in (w["start"]["x_ft"], w["end"]["x_ft"])]
-        ys = [c for w in p.walls.values() for c in (w["start"]["y_ft"], w["end"]["y_ft"])]
+            self.assertEqual((walls[wid]["wall_line"], walls[wid]["wall_line_from"]), ("face", "tape_check"), wid)
+            self.assertEqual(walls[wid]["face_side"], "right", wid)   # body toward the inside on every side
+        # Both edges sit on outside faces now: the outline spans exactly 40 x 30 from (0, 0).
+        xs = [c for w in walls.values() if w["side"] == "exterior" for c in (w["start"]["x_ft"], w["end"]["x_ft"])]
+        ys = [c for w in walls.values() if w["side"] == "exterior" for c in (w["start"]["y_ft"], w["end"]["y_ft"])]
         self.assertEqual((min(xs), max(xs), min(ys), max(ys)), (0.0, 40.0, 0.0, 30.0))
-        self.assertEqual(p.transform["B-1"]["walls_with_unknown_line"], [])
-        self.assertFalse([n for n in p.nv if n["kind"] == "wall_line_position"])
+        self.assertEqual(walls["W-5"]["wall_line"], "unknown")           # interior wall: nothing proves it
 
-    def test_a_centreline_length_is_not_taken_for_a_face(self):
-        # Outside corners 40.5 ft apart, stored line 40 ft, 6 in walls: that is a centreline, not a face.
+    def test_one_tape_proves_only_the_two_end_walls(self):
+        p = self.run_with(rectangle(40, 30), [self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE")])
+        self.assertEqual(self.lines(p), {"W-1": ("unknown", "none"), "W-2": ("face", "tape_check"),
+                                         "W-3": ("unknown", "none"), "W-4": ("face", "tape_check")})
+
+    def test_a_centreline_reading_proves_nothing(self):
+        # Outside corners 40.5 ft apart, stored line 40 ft, 6 in end walls: the end walls are centrelines.
         p = self.run_with(rectangle(40, 30), [self.tape("M-1", "W-1", 40.5, "B-1.SW", "B-1.SE")])
-        self.assertEqual((p.walls["W-1"]["wall_line"], p.walls["W-1"]["wall_line_from"]), ("unknown", "none"))
+        self.assertEqual({v for v in self.lines(p).values()}, {("unknown", "none")})
 
     def test_tolerance_is_at_most_half_an_inch(self):
         ok = self.run_with(rectangle(40, 30), [self.tape("M-1", "W-1", 40.0 + 0.4 / 12, "B-1.SW", "B-1.SE")])
-        self.assertEqual(ok.walls["W-1"]["wall_line"], "face")
+        self.assertEqual(ok.walls["W-2"]["wall_line"], "face")
         off = self.run_with(rectangle(40, 30), [self.tape("M-1", "W-1", 40.0 + 0.7 / 12, "B-1.SW", "B-1.SE")])
-        self.assertEqual(off.walls["W-1"]["wall_line"], "unknown")
+        self.assertEqual(off.walls["W-2"]["wall_line"], "unknown")
+
+    def test_square_corners_only(self):
+        walls = rectangle(40, 30)
+        walls[1] = wall("W-2", 40, 0, 41, 30)                            # the east wall leans: not a square corner
+        p = self.run_with(walls, [self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE")])
+        self.assertEqual(self.lines(p)["W-2"], ("unknown", "none"))
+        self.assertEqual(self.lines(p)["W-4"], ("unknown", "none"))      # both ends must be square, or neither counts
 
     def test_never_inferred_without_what_it_needs(self):
         cases = {
-            "thickness unknown": (rectangle(40, 30, t=None), self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE")),
-            "interior wall": ([wall("W-1", 0, 0, 40, 0, side="interior")] + rectangle(40, 30)[1:],
-                              self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE")),
-            "tape on another wall": (rectangle(40, 30), self.tape("M-1", "W-3", 40.0, "B-1.SW", "B-1.SE")),
+            "end wall thickness unknown": ([rectangle(40, 30)[0], wall("W-2", 40, 0, 40, 30, t=None)]
+                                           + rectangle(40, 30)[2:], self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE")),
+            "end wall interior": ([rectangle(40, 30)[0], wall("W-2", 40, 0, 40, 30, side="interior")]
+                                  + rectangle(40, 30)[2:], self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE")),
+            "tape names no wall here": (rectangle(40, 30), self.tape("M-1", "W-9", 40.0, "B-1.SW", "B-1.SE")),
             "not two outside corners": (rectangle(40, 30), self.tape("M-1", "W-1", 40.0, "B-1.SW", None)),
             "another wall's ends": (rectangle(40, 30), self.tape("M-1", "W-1", 40.0, "W-3.start", "W-3.end")),
         }
         for name, (walls, tape) in cases.items():
             p = self.run_with(walls, [tape])
-            self.assertNotEqual(p.walls["W-1"].get("wall_line_from"), "tape_check", name)
+            self.assertFalse([w for w, v in self.lines(p).items() if v[1] == "tape_check"], name)
 
     def test_a_line_the_app_recorded_is_kept(self):
         walls = rectangle(40, 30)
-        walls[0]["wall_line"] = "centreline"
+        walls[1]["wall_line"] = "centreline"
         p = self.run_with(walls, [self.tape("M-1", "W-1", 40.0, "B-1.SW", "B-1.SE")])
-        self.assertEqual((p.walls["W-1"]["wall_line"], p.walls["W-1"]["wall_line_from"]), ("centreline", "app"))
+        self.assertEqual(self.lines(p)["W-2"], ("centreline", "app"))
