@@ -37,7 +37,7 @@ extension VisitSteps {
 
     /// The step list for a mode. Pure: depends on the mode and the v2 setting only.
     ///
-    /// D-V2M-1: "3D scans and video" is there only with the setting "3D scans and video (v2 test)" on, and then it is
+    /// D-V2M-1: "3D scans and video" is there only with the setting "3D scans and video" on, and then it is
     /// an optional step in every mode (listed with the mode's other optional steps, never counted in "Step n of N",
     /// never in the way of Next, never blocking Finish). With the setting off the plan is exactly the one before v2.
     /// D-JT-6: with a job type, the steps that job type makes optional are optional too (a deck visit's Rooms).

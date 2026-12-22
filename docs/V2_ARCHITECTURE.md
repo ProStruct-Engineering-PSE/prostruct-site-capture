@@ -36,8 +36,8 @@ Terms used below, explained once:
 - Offline-first: every v2 capture is saved to disk as it happens and survives a crash (journal rules of
   `docs/OFFLINE_AND_UPLOAD.md` §1: write to `files/.tmp/`, fsync, rename, then the journal line).
 - Manifest last, objects never overwritten (generation-match 0), the review gate, the stand-in rules.
-- v2 capture is behind the setting **3D scans and video (v2 test)** (`V2Features.enabled`, D-29): on in Debug builds,
-  off in Release until Talha's device test passes. With it off, the app behaves exactly like v1.
+- v2 capture is behind the setting **3D scans and video** (`V2Features.enabledByDefault(debugBuild:)`, D-29,
+  D-SPEC-2): on by default in Debug builds (Xcode, Expo preview), off in Release until Talha's device test passes. With it off, the app behaves exactly like v1.
 
 ## 2. Components and data flow
 

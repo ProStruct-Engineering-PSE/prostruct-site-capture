@@ -7,7 +7,7 @@ import Foundation
 
 public enum VisitStep: String, CaseIterable, Identifiable, Sendable {
     /// `drawings` ("Check drawings") exists only in a check-existing-drawings visit (`VisitSteps.onlyInModes`).
-    /// `scans3D` ("3D scans and video", v2) exists only with the setting "3D scans and video (v2 test)" on, and is then
+    /// `scans3D` ("3D scans and video", v2) exists only with the setting "3D scans and video" on, and is then
     /// an optional step in every visit mode (D-V2M-1).
     case arrive, building, drawings, rooms, wallTypes, structure, site, utilities, scans3D, measurements, questions, review
     public var id: String { rawValue }

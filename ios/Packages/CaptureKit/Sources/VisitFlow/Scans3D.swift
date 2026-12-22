@@ -6,20 +6,25 @@ import Foundation
 // steps name them. Nothing here has run on a device: NEEDS DEVICE TEST through the app.
 
 /// The v2 capture switch (D-29). Off by default in every build since v2 was merged onto main (D-V2M-2): the app
-/// behaves exactly as before v2 until the engineer turns "3D scans and video (v2 test)" on in Settings.
+/// behaves exactly as before v2 until the engineer turns "3D scans and video" on in Settings.
 public enum V2Features {
-    public static let enabledByDefault = false
+    /// D-SPEC-2: on by default in Debug builds (Xcode runs and Expo "preview" builds, which use Debug) so Talha's phone
+    /// test covers v2; off in Release builds (TestFlight, App Store) until the v2 device tests pass. An engineer's own
+    /// choice in Settings always wins over the default.
+    public static func enabledByDefault(debugBuild: Bool) -> Bool { debugBuild ? true : releaseEnabledByDefault }
+    /// Release default. Flip to true only when docs/DEVICE_TEST.md V-T00 to V-T14 pass on a device (D-SPEC-2).
+    public static let releaseEnabledByDefault = false
     /// UserDefaults key the app stores `V2Settings.captureEnabled` under.
     public static let userDefaultsKey = "v2CaptureEnabled"
     /// The Settings toggle.
-    public static let toggleTitle = "3D scans and video (v2 test)"
+    public static let toggleTitle = "3D scans and video"
     /// The row in `SettingsInfo`.
     public static let settingsRowLabel = "3D scans and video"
 }
 
 public struct V2Settings: Codable, Equatable, Sendable {
     public var captureEnabled: Bool
-    public init(captureEnabled: Bool = V2Features.enabledByDefault) { self.captureEnabled = captureEnabled }
+    public init(captureEnabled: Bool = V2Features.releaseEnabledByDefault) { self.captureEnabled = captureEnabled }
 }
 
 /// The step "3D scans and video", built from the draft.

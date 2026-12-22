@@ -24,6 +24,8 @@ const result = await callFable(createBedrockFableClient(cfg), cfg, {
   project_number: "0000000001",
   job_type: "remodel",
   city: "Faketown",
+  client_notes: null,
+  files_identity: [],
   scope_summary: "Made-up check project: remove one interior wall between kitchen and living room; new beam.",
   file_kinds: ["architectural_plans"],
   plan_gen_site_questions: [],

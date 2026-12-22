@@ -7,7 +7,8 @@ import { AppError } from "../errors.js";
 import { ah, ctxOf, logCtx, PROJECT_NUMBER } from "../http.js";
 import type { HubTokenVault } from "../auth/sessions.js";
 import type { ChecklistProvider } from "../checklistProvider.js";
-import { acceptsNewJobTypes, cityOf, forOlderApp, JOB_TYPES, JOB_TYPES_HEADER, toFiles, toSummary, type JobType } from "../hub/map.js";
+import { acceptsNewJobTypes, cityOf, clientNotesOf, forOlderApp, JOB_TYPES, JOB_TYPES_HEADER, toFiles, toSummary, type JobType } from "../hub/map.js";
+import { hubProjectNumber } from "../hub/types.js";
 import { HubUnauthorizedError, HubUnavailableError, type HubAuth, type HubClient, type HubFile, type HubTokens } from "../hub/types.js";
 import { log } from "../log.js";
 import type { Response } from "express";
@@ -96,15 +97,26 @@ export function projectRoutes(d: ProjectDeps): Router {
       // Warm-up: Fable's extra items are generated in the background (never awaited, never fails this request), so
       // they are usually ready when the engineer downloads a project. Only projects whose job type is known.
       try {
+        const notes = new Map(raw.map((p) => [hubProjectNumber(p), clientNotesOf(p)]));
         d.checklist.warm?.(
           projects.flatMap((p) => {
             const city = cityOf(p.address);
-            return p.job_type ? [{ project_number: p.project_number, job_type: p.job_type, scope_summary: p.scope_summary, ...(city ? { address_city: city } : {}) }] : [];
+            const note = notes.get(p.project_number);
+            return p.job_type ? [{ project_number: p.project_number, job_type: p.job_type, scope_summary: p.scope_summary,
+                                   ...(city ? { address_city: city } : {}), ...(note ? { client_notes: note } : {}) }] : [];
           }),
           async (n) => {
             const tokens = await d.vault.get(engineer.engineer_id);
             if (!tokens) throw new Error("no Hub session");
-            return fileKinds(await d.hub.listFiles(tokens, n));
+            // The files and a reader: Fable reads the drawings and photos (only on a cache miss).
+            return {
+              files: toFiles(await d.hub.listFiles(tokens, n)),
+              fetchFile: async (fileId: string) => {
+                const t = await d.vault.get(engineer.engineer_id);
+                if (!t) throw new Error("no Hub session");
+                return d.hub.openFile(t, n, fileId);
+              },
+            };
           },
           { request_id: ctxOf(res).request_id },
         );
@@ -164,10 +176,18 @@ export function projectRoutes(d: ProjectDeps): Router {
       const summary = project ? toSummary(project) : null;
       if (!summary) throw new AppError("HUB_PROJECT_NOT_FOUND");
       const city = cityOf(summary.address);
+      const notes = clientNotesOf(project!);
       const body = await d.checklist.build(
         n,
         jobType as JobType,
-        { scope_summary: summary.scope_summary, ...(city ? { address_city: city } : {}), file_kinds: fileKinds(files) },
+        {
+          scope_summary: summary.scope_summary, ...(city ? { address_city: city } : {}), file_kinds: fileKinds(files),
+          ...(notes ? { client_notes: notes } : {}),
+          // Fable reads the drawings and photos through the engineer's Hub session, the same path as a download.
+          // Only on a Fable cache miss; any failure here just leaves that file out.
+          files: toFiles(files),
+          fetchFile: (fileId: string) => withHub(d, res, engineer, (t) => d.hub.openFile(t, n, fileId)),
+        },
         { request_id: ctxOf(res).request_id },
       );
       res.json(body);

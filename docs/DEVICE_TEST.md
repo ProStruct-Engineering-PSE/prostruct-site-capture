@@ -280,17 +280,25 @@ or **Keep scanning**), **Take photo**; on the video screen (title **Record video
 recording**, **Continue video**, **Done**; the sheet **Place in building** with **Use reference points**, **Skip (keep
 without position)**, **Add point**, **Check fit**, **Save placement**.
 
+Since 21 Dec 2026 (D-SPEC-2) the Settings switch is called **3D scans and video** (no "(v2 test)") and is **ON by
+default in Debug builds** (Xcode runs and Expo **preview** builds), so this phone test covers it without a trip to
+Settings. Release builds (TestFlight, App Store) keep it **OFF** until these v2 tests pass; then Release is flipped on
+(`V2Features.releaseEnabledByDefault`). If you turned the switch off on this phone before, the app keeps your choice:
+turn it on by hand. What v2 records: an exterior LiDAR walk and attic / crawl space / other-area scans as a 3D mesh
+(USDZ + PLY), 4K video with the camera position of every frame, everything placed in the shared scan frame, and video
+that waits for Wi-Fi before uploading.
+
 ### V-T00 The switch is off: the app is exactly the live app
 
-0. Install this branch on a phone that never had a v2 build (or delete the app first). Go to **Settings**: the switch
-   **3D scans and video (v2 test)** must be **OFF**. Start a visit of each type (**Everything**, **Structure only**,
+0. Install this branch on a phone that never had a v2 build (or delete the app first). Go to **Settings**: in a Debug
+   build the switch **3D scans and video** is **ON**: turn it **OFF** for this test. Start a visit of each type (**Everything**, **Structure only**,
    **Check existing drawings**): there is **no** step "3D scans and video", the step count and "n of N steps done" are
    the same as on the live app, and Next goes from **Utilities** straight to **Tape checks**. Finish and upload one
    visit: the visit list shows no "video waits for Wi-Fi" and no **Upload video on cellular** button.
 
 ### V-T01 Turn the v2 features on
 
-1. Go to **Settings**. Turn **3D scans and video (v2 test)** ON. Go back and open a visit. The step **3D scans and
+1. Go to **Settings**. Turn **3D scans and video** ON. Go back and open a visit. The step **3D scans and
    video** is now in the step list under **Optional for this visit** (in an Everything visit it is the only step
    there). Open it: the title says **Optional step** and the badge at the top says **Optional**. The steps above it
    keep their numbers ("Step 5 of 10" stays "Step 5 of 10"). Do this once in each visit type: in **Structure only** it
@@ -450,7 +458,10 @@ The app now uses the ProStruct green and logo, and many screens changed. Nothing
 - **U-3 Next step:** each step ends with a green **Next: …** button and "Step n of 10". Walk the whole visit with it.
 - **U-4 Photos:** **Take photo** keeps the camera open: take 3 photos in a row; each shows "Saved – Photo N" and a
   thumbnail; **Done** closes. With camera access turned off for the app, expect **Open Settings**.
-- **U-5 Voice note:** tap once to start (red, with a timer), tap again to save. Holding and releasing also works.
+- **U-5 Voice note (D-SPEC-1):** the button says **Hold to talk**. Hold it and talk: it turns red with a timer and
+  says **Let go to save**; let go and the note is saved. Then a short tap: it starts and says **Tap to stop and save**;
+  tap again to save. Take a photo in a room, record a note within 3 minutes from the bottom bar: the note shows that
+  room and photo. With VoiceOver on, the button reads "Voice note: hold to talk, or tap to start and stop".
   Play a saved note back from **Photos and notes**.
 - **U-6 Delete by mistake:** swipe left on a record in a list → **Delete** asks first. Delete a photo from **Photos and
   notes**: it says where the photo is used. A wall from a scan can't be deleted and says why.

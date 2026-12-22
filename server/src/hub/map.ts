@@ -221,6 +221,12 @@ export function isoTime(v: unknown): string | null {
   return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : null;
 }
 
+/** Hub's client notes (projectDescription, request H-7), raw: the checklist provider scrubs them before Fable. */
+export function clientNotesOf(p: HubProject): string | undefined {
+  const t = typeof p.projectDescription === "string" ? p.projectDescription.trim() : "";
+  return t && t !== "N/A" ? t : undefined;
+}
+
 /** City only, for the checklist provider (never the street address). Expects "street, city, ST zip" shapes. */
 export function cityOf(address: string): string | undefined {
   const parts = address.split(",").map((s) => s.trim()).filter(Boolean);

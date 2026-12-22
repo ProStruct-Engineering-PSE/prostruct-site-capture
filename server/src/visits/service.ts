@@ -82,6 +82,8 @@ export class VisitService {
     private readonly alerts: Alerts,
     /** Can this engineer use this project? (Seen in their Hub project list, or found in Hub now.) */
     private readonly canUseProject?: (engineer: EngineerEntry, projectNumber: string) => Promise<boolean>,
+    /** Hub's own id for a project in this engineer's Hub list (for the link back); null when it can't be found. */
+    private readonly hubProjectId?: (engineer: EngineerEntry, projectNumber: string) => Promise<string | null>,
   ) {}
 
   private ctx(v: { visit_id: string; project_number: string }, engineer: EngineerEntry, extra: LogContext = {}): LogContext {
@@ -343,6 +345,15 @@ export class VisitService {
 
     const written = await storageCall(() => this.storage.createIfAbsent(manifestName, bytes, "application/json"));
     if (written === "exists") return this.alreadyFinalized(engineer, v, manifestName, bytes);
+    // Link back to Design Hub (HANDOFF H-5): Hub's id for the project and the visit type. Best effort: the package is
+    // complete whatever Hub answers.
+    let hubProjectId: string | null = null;
+    try {
+      hubProjectId = (await this.hubProjectId?.(engineer, v.project_number)) ?? null;
+    } catch {
+      hubProjectId = null;
+    }
+    const visitType = typeof m.visit_mode === "string" ? m.visit_mode : "full";
     const now = this.clock.now().toISOString();
     const rec = await this.store.update((d) => {
       const r = d.visits[visitId];
@@ -350,6 +361,7 @@ export class VisitService {
       r.manifest_sha256 = sha256hex(bytes);
       r.last_progress_at = now;
       r.stuck = [];
+      r.hub_link = { hub_project_id: hubProjectId, visit_type: visitType };
       delete d.appQueue[visitId];
       return r;
     });

@@ -6,8 +6,9 @@ import FloorPlan
 import Speech
 import SwiftUI
 import UIKit
+import VisitFlow
 
-// B-07: voice notes (tap to start and stop, or hold to talk). NEEDS DEVICE TEST: microphone, recording quality, on-device speech recognition.
+// B-07: voice notes (hold to talk; a short tap starts and a second tap stops, D-SPEC-1). NEEDS DEVICE TEST: microphone, recording quality, on-device speech recognition.
 //
 // Start: record AAC (.m4a) to a temp file. Stop: move it into the visit (notes/NOTE_nnn.m4a), save the note with
 // transcript null ("Transcription did not finish"), then transcribe the saved file ON DEVICE only
@@ -170,9 +171,11 @@ enum OnDeviceTranscriber {
     }
 }
 
-/// Voice note. UX-C6: tap to start, tap again to stop and save (works with gloves and VoiceOver); holding and
-/// releasing still works (hold to talk). The note is saved in the visit and `onSaved` gets its tags (again once the
-/// transcript is ready).
+/// Voice note. Spec: "hold a button and talk": the recording runs while the button is held and is saved on letting go.
+/// A short tap starts, and a second tap stops and saves, for people who prefer it (gloves, long notes, VoiceOver;
+/// D-SPEC-1). The rules are VoiceNotePress / NoteTie (VisitFlow, tested on Linux). The note is tied to the screen's room
+/// and the photo just taken (NoteTie), and in v2 to the active scan through its scan pose. `onSaved` gets its tags
+/// (again once the transcript is ready).
 public struct VoiceNoteButton: View {
     private let writer: VisitWriter
     private let engineerID: String
@@ -188,9 +191,10 @@ public struct VoiceNoteButton: View {
     /// When the finger went down, and whether a recording was already running then (so this touch is a "stop").
     @State private var pressedAt: Date?
     @State private var stopOnRelease = false
-
-    /// A press at least this long is "hold to talk": releasing it stops and saves. A shorter one is a tap.
-    private static let holdSeconds: TimeInterval = 0.6
+    /// The finger has been down for a hold: the button says "Let go to save".
+    @State private var holding = false
+    /// Room and photo the note is tied to, fixed when recording starts.
+    @State private var tie: (roomID: String?, photoID: String?) = (nil, nil)
 
     public init(writer: VisitWriter, engineerID: String, context: NoteContext, trailing: AnyView? = nil,
                 onSaved: @escaping (NoteMeta) -> Void) {
@@ -228,10 +232,9 @@ public struct VoiceNoteButton: View {
                 .onChange(of: pressing) { _, isDown in isDown ? pressDown() : pressUp() }
                 .accessibilityElement(children: .ignore)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityLabel(recorder.recording ? "Stop and save voice note" : "Record voice note")
+                .accessibilityLabel(VoiceNotePress.accessibilityLabel(recording: recorder.recording))
                 .accessibilityValue(recorder.recording ? "Recording" : "")
-                .accessibilityHint(recorder.recording ? "Double-tap to stop and save."
-                                   : "Double-tap to start recording, double-tap again to stop and save.")
+                .accessibilityHint(VoiceNotePress.accessibilityHint(recording: recorder.recording))
                 .accessibilityAction { toggle() }
                 .accessibilityIdentifier("voice-note")
     }
@@ -250,7 +253,8 @@ public struct VoiceNoteButton: View {
             }
     }
 
-    /// The big button: idle, starting, or recording with a red dot, the time and "Tap to stop".
+    /// The big button: idle ("Hold to talk"), starting, or recording with a red dot, the time and "Let go to save"
+    /// (while held) or "Tap to stop and save" (started by a tap).
     @ViewBuilder private var control: some View {
         HStack(spacing: 12) {
             if recorder.recording {
@@ -261,7 +265,7 @@ public struct VoiceNoteButton: View {
                         Text("Recording \(Self.clock(ctx.date.timeIntervalSince(recorder.startedAt)))")
                             .font(.headline.monospacedDigit())
                     }
-                    Text("Tap to stop and save").font(.callout)
+                    Text(VoiceNotePress.recordingHint(held: holding)).font(.callout)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "stop.circle.fill").font(.title)
@@ -270,8 +274,8 @@ public struct VoiceNoteButton: View {
             } else {
                 Image(systemName: recorder.starting ? "hourglass" : "mic.fill").font(.title2)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(recorder.starting ? "Starting…" : "Voice note").font(.headline)
-                    Text("Tap to start, or hold to talk").font(.callout).opacity(0.9)
+                    Text(recorder.starting ? "Starting…" : VoiceNotePress.idleTitle).font(.headline)
+                    Text(VoiceNotePress.idleSubtitle).font(.callout).opacity(0.9)
                 }
                 Spacer(minLength: 0)
             }
@@ -293,17 +297,26 @@ public struct VoiceNoteButton: View {
     }
 
     private func pressDown() {
-        pressedAt = Date()
-        stopOnRelease = recorder.recording
-        if !recorder.recording { begin() }
+        let down = Date()
+        pressedAt = down
+        let r = VoiceNotePress.pressDown(recording: recorder.recording)
+        stopOnRelease = r.stopOnRelease
+        if r.action == .start {
+            begin()
+            // Still down after the hold time: this is hold to talk.
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(VoiceNotePress.holdSeconds))
+                if pressedAt == down { holding = true }
+            }
+        }
     }
 
-    /// A tap leaves a new recording running (tap again to stop). A tap on a running recording, or the release of a
-    /// hold, stops and saves.
+    /// Letting go after a hold, or the second tap, stops and saves. A short first tap leaves the recording running.
     private func pressUp() {
         let held = pressedAt.map { Date().timeIntervalSince($0) } ?? 0
         pressedAt = nil
-        if stopOnRelease || held >= Self.holdSeconds { stopAndSave() }
+        holding = false
+        if VoiceNotePress.release(heldSeconds: held, stopOnRelease: stopOnRelease) == .stop { stopAndSave() }
         stopOnRelease = false
     }
 
@@ -314,6 +327,7 @@ public struct VoiceNoteButton: View {
 
     /// Start recording. v2: scan_pose at record start (the hub's session, or a running RoomPlan scan's frame).
     private func begin() {
+        tie = NoteTie.resolve(roomID: context.roomID, photoID: context.photoID, photos: writer.draft.photos, now: Date())
         startPose = ARSessionHub.shared.currentPose()
             ?? ActiveScan.shared.currentScanPose(draft: writer.draft)
         Task { await recorder.begin() }
@@ -321,6 +335,7 @@ public struct VoiceNoteButton: View {
 
     private func stopAndSave() {
         guard let (url, duration) = recorder.end() else { return }
+        let tie = self.tie // fixed for this note, even if a new recording starts while it is transcribed
         let id = CaptureMeta.nextNoteID(in: writer.draft, fileExists: { FileManager.default.fileExists(atPath: writer.fileURL($0).path) })
         let path = PackageFormat.noteAudio(id)
         let name = CaptureNames.note(id)
@@ -333,7 +348,7 @@ public struct VoiceNoteButton: View {
                                        reason: inRoomScan ? ScanFrames.roomScanReason : V2Records.noARSessionReason)
         func meta(_ transcript: String?, _ reason: String?) throws -> NoteMeta {
             try CaptureMeta.note(id: id, recordedAt: recordedAt, recordedBy: engineerID, durationS: duration,
-                                         roomID: context.roomID, photoID: context.photoID,
+                                         roomID: tie.roomID, photoID: tie.photoID,
                                          checklistItemID: context.checklistItemID, transcript: transcript,
                                          transcriptNullReason: reason, locale: localeID)
         }

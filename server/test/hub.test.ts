@@ -214,7 +214,7 @@ test("Hub 401 -> one Hub refresh, then retry; refresh refused -> AUTH_SESSION_EX
   }
 });
 
-test("checklist endpoint calls the injected ChecklistProvider with scope, city and file kinds only", async () => {
+test("checklist endpoint calls the injected ChecklistProvider with scope, city, file kinds and the files (no names)", async () => {
   const h = await harness();
   try {
     const s = await h.signIn();
@@ -224,7 +224,10 @@ test("checklist endpoint calls the injected ChecklistProvider with scope, city a
     const [n, job, project, ctx] = h.checklist.calls[0] as [string, string, Record<string, unknown>, { request_id: string }];
     assert.equal(n, "0000000001");
     assert.equal(job, "remodel");
-    assert.deepEqual(Object.keys(project).sort(), ["address_city", "file_kinds", "scope_summary"]);
+    assert.deepEqual(Object.keys(project).sort(), ["address_city", "fetchFile", "file_kinds", "files", "scope_summary"]);
+    // The files as the app sees them: neutral labels, never Hub's file names.
+    assert.ok(!JSON.stringify(project.files).includes("Made-up file name"));
+    assert.deepEqual((project.files as { label: string }[]).map((f) => f.label), ["Architectural plans 1", "Existing drawings 1", "Permit document 1"]);
     assert.equal(project.address_city, "Sampletown");
     assert.ok(ctx.request_id);
     assert.equal((await h.req("GET", "/v1/projects/0000000001/checklist?jobType=castle", { token: s.access_token })).status, 400);

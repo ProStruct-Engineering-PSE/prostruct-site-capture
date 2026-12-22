@@ -23,6 +23,24 @@ request. Everything on the phone is **NEEDS DEVICE TEST**.
 Blockers: none for coding. Waiting on: the US engineer's review of `docs/CHECKLIST.md` §10, Utsav's schema update
 (Q-JT-2) before psdraft reads a package of a new job type, Talha's phone test. Next step: Talha's lead reads the
 report and decides on merging into `main`.
+## Spec alignment (branch `claude/site-capture-spec-align`, from `main` e58c57f, 2026-12-21)
+
+Aligns the app and server with `docs/SPEC.md`. Not merged; no pull request. Full trace: `docs/SPEC_TRACE.md`.
+
+| Task | Status | Note |
+|---|---|---|
+| SA-1 Fable reads the project | done | Drawings, permits, plan gen drafts as PDFs, client photos as images, within `FABLE_FILES_*` caps (`server/src/checklist/projectFiles.ts`, docs/CHECKLIST.md §4a). Cache key includes file id + size + updated_at. Client notes ready, wait for Hub (H-7). Live Bedrock call with files never made: check the first `checklist.fable_call` lines on Render (tokens, `files_*`) |
+| SA-2 Hold to talk | done, NEEDS DEVICE TEST | D-SPEC-1; `VisitFlow/VoiceNotePress.swift`; note tied to the screen's room and the photo just taken |
+| SA-3 3D scans and video on in Debug/preview | done, NEEDS DEVICE TEST | D-SPEC-2; Release stays off until V-T00..V-T14 pass; switch renamed "3D scans and video" |
+| SA-4 Link back to Hub | done (our side) | `GET /v1/hub/site-visits` with `HUB_LINK_KEY` (off until set); request H-5 for the Hub owner (HANDOFF §3.1). Proposed openapi entry for the lead (we did not change `contracts/`) |
+| SA-5 Spec trace | done | `docs/SPEC_TRACE.md` (98 sentences) |
+
+Blockers: none for coding. Waiting on: Hub owner (H-5 link back, H-7 client notes), Utsav (prompt review, package
+agreement), Talha's phone test. Risks: the first checklist download of a project can take longer now (files are read
+before Fable; fetch budget 30 s, then Fable up to 120 s): the app's request may time out on a cold project, the
+server still stores the items and the next download is instant; the warm-up on the project list usually does it
+first. Each file read is one Hub `all-files` call plus the download. Next step: Talha's phone test
+(`docs/DEVICE_TEST.md`, U-5 and the v2 section now on by default in Debug), then his lead decides on merging.
 
 ## v2 merged onto main (branch `claude/site-capture-v2-on-main`, 2026-12-20)
 
@@ -460,3 +478,6 @@ Switch and check for each server stand-in: `docs/HANDOFF.md` §6 (settings) and 
 - Server live on Render at `https://site-capture-test.onrender.com` (Blueprint from `main`), `/ready` ok, storage `gcs` (bucket `prostruct-site-capture-prod`).
 - Stand-ins off: `hub_auth`, `hub_projects`, `storage_bucket`, `apple_team`, `server_address` (D-DEPLOY-2). Release builds now use the Render address.
 - Still active: `question_source` (Utsav), `fable_checklist` (AWS key), `standard_checklist_approval` (US engineer), `alert_email` (Slack on Render to confirm).
+- 2026-12-21: Spec alignment on `claude/site-capture-spec-align` (SA-1..SA-5): Fable reads drawings and photos,
+  hold-to-talk voice notes, 3D scans and video on in Debug/preview, Hub link-back endpoint, `docs/SPEC_TRACE.md`.
+  `make test` green on Linux (Swift 757, server 255, Python suites). ci and ios-build: see the report.

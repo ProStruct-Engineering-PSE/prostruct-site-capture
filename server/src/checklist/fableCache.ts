@@ -3,7 +3,7 @@
 // - One entry per (project number, job type) in the server's Store (StoreData.fableCache), so every engineer on the
 //   project gets the same items and they survive a restart.
 // - An entry is used only while the fingerprint of what Fable would be sent is unchanged. A changed scope, city,
-//   file kinds, job type, standard list, prompt, schema, model or effort means: ask again and replace the entry.
+//   client notes, file kinds, a new or changed file (id + size + updated_at), job type, standard list, prompt, schema, model or effort means: ask again and replace the entry.
 // - Only a successful, schema-checked answer is stored. A failure is never stored; the project is then left alone for
 //   a short time (retryAfterMs) so a broken Fable isn't called on every request.
 // - Two requests for the same thing at the same time share one call.
@@ -16,7 +16,8 @@ import { type FableConfig, type FableInput, systemPrompt } from "./fable.js";
 import { OUTPUT_SCHEMA_VERSION, outputSchema, validate } from "./schema.js";
 
 /** Raise to throw away every stored entry (e.g. after a change to how the request is built). */
-export const FABLE_CACHE_VERSION = 1;
+// 2: Fable also reads the project's drawings and photos, and the client notes (fingerprint covers both).
+export const FABLE_CACHE_VERSION = 2;
 
 export const sha256 = (text: string): string => createHash("sha256").update(text, "utf8").digest("hex");
 
@@ -39,10 +40,11 @@ export function settingsFingerprint(cfg: FableConfig, prompt: string = systemPro
 }
 
 /** What the project list alone tells us: scope, city, job type (with its standard list) and the Fable settings. */
-export function listFingerprint(cfg: FableConfig, input: Omit<FableInput, "file_kinds" | "plan_gen_site_questions">): string {
+export function listFingerprint(cfg: FableConfig,
+                                input: Omit<FableInput, "file_kinds" | "files_identity" | "plan_gen_site_questions">): string {
   return sha256(JSON.stringify({
     settings: settingsFingerprint(cfg), project_number: input.project_number, job_type: input.job_type,
-    city: input.city, scope_sha256: sha256(input.scope_summary),
+    city: input.city, scope_sha256: sha256(input.scope_summary), notes_sha256: sha256(input.client_notes ?? ""),
     standard_sha256: sha256(JSON.stringify([input.standard_items, input.package_value_fields])),
   }));
 }
@@ -52,7 +54,9 @@ export function fingerprintsOf(cfg: FableConfig, input: FableInput): FableFinger
   return {
     list_fingerprint: list,
     // The kinds as a set: their order in Hub's file list doesn't matter.
-    fingerprint: sha256(JSON.stringify({ list, file_kinds: [...new Set(input.file_kinds)].sort() })),
+    // Each readable file by id + size + updated_at: a new or changed drawing or photo means Fable runs again.
+    fingerprint: sha256(JSON.stringify({ list, file_kinds: [...new Set(input.file_kinds)].sort(),
+                                         files: [...input.files_identity].sort() })),
     questions_sha256: sha256(JSON.stringify(input.plan_gen_site_questions)),
   };
 }

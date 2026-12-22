@@ -35,10 +35,14 @@ final class Scans3DStepTests: XCTestCase {
     }
 
     func testSettingAndDefaults() {
-        XCTAssertFalse(V2Features.enabledByDefault, "off by default in every build (D-V2M-2), Debug included")
-        XCTAssertEqual(V2Settings().captureEnabled, V2Features.enabledByDefault)
+        // D-SPEC-2: on by default in Debug builds (Xcode, Expo preview) so the phone test covers it; off in Release
+        // (TestFlight, App Store) until the v2 device tests pass.
+        XCTAssertTrue(V2Features.enabledByDefault(debugBuild: true))
+        XCTAssertFalse(V2Features.enabledByDefault(debugBuild: false))
+        XCTAssertFalse(V2Features.releaseEnabledByDefault, "flip only when the v2 device tests pass (D-SPEC-2)")
+        XCTAssertEqual(V2Settings().captureEnabled, V2Features.releaseEnabledByDefault)
         XCTAssertEqual(V2Features.userDefaultsKey, "v2CaptureEnabled")
-        XCTAssertEqual(V2Features.toggleTitle, "3D scans and video (v2 test)")
+        XCTAssertEqual(V2Features.toggleTitle, "3D scans and video", "plain words, no \"(v2 test)\"")
         XCTAssertEqual(try JSONDecoder().decode(V2Settings.self, from: JSONEncoder().encode(V2Settings(captureEnabled: false))),
                        V2Settings(captureEnabled: false))
         let info = SettingsInfo(appVersion: "0.2.0", appBuild: "1", signedIn: nil, isDebugBuild: true, diagnostics: nil,

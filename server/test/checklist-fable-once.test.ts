@@ -43,7 +43,9 @@ class EchoFable implements FableClient {
   }
   messages = {
     create: async (body: MessageCreateParamsNonStreaming): Promise<Message> => {
-      const pn = /"project_number": "(\d{10})"/.exec(String(body.messages[0].content))![1];
+      const c = body.messages[0].content;
+      const text = typeof c === "string" ? c : c.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n");
+      const pn = /"project_number": "(\d{10})"/.exec(text)![1];
       this.calls.push(pn);
       this.active++;
       this.maxActive = Math.max(this.maxActive, this.active);
