@@ -3,6 +3,7 @@
 !contracts/
 !shared/checklists/standard-v0.1.json
 !samples/site_questions_SAMPLE_v2.json
+!tools/plangen_export/export.py
 !server/package.json
 !server/package-lock.json
 !server/tsconfig.json
